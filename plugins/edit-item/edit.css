@@ -78,3 +78,22 @@
   .edit-status, .edit-operation, .edit-two-cols { grid-template-columns: 1fr; }
   .actions-cell { text-align: left; }
 }
+
+/* communities and collections (plugins/edit-community, plugins/edit-collection) */
+.comcol-edit-head { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; }
+.comcol-edit-head h1 { margin: 0; }
+.comcol-role { border: 1px solid var(--border); border-radius: 6px; padding: .5rem 1rem 1rem; margin: 1rem 0; }
+.comcol-role h2 { margin: .5rem 0; }
+.comcol-role-row { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; }
+.comcol-role-row form { margin: 0; }
+.comcol-logo { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin-bottom: 1rem; }
+.comcol-logo .ui-label { flex-basis: 100%; font-weight: 600; }
+.comcol-logo img { max-height: 80px; width: auto; background: var(--surface, transparent); }
+.template-controls { margin-bottom: 1.5rem; }
+.template-controls .ui-actions { justify-content: flex-start; }
+.harvest-controls { margin-top: 2rem; }
+.source-settings { border: 0; padding: 0; margin: 1rem 0; }
+.ui-radios { border: 0; padding: 0; margin: .5rem 0; }
+.ui-radios label { display: block; margin: .25rem 0; }
+.ui-dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; }
+.ui-dl dd { margin: 0; }
