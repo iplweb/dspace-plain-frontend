@@ -5,12 +5,14 @@ export default {
     'admin.refresh': 'Refresh',
     'admin.refreshing': 'This page refreshes itself while processes are running.',
     'admin.selected': 'Selected',
+    'admin.choose': 'Choose',
     'admin.none': '—',
   },
   pl: {
     'admin.refresh': 'Odśwież',
     'admin.refreshing': 'Strona odświeża się sama, dopóki procesy działają.',
     'admin.selected': 'Zaznaczone',
+    'admin.choose': 'Wybierz',
     'admin.none': '—',
   },
 };

@@ -7,7 +7,9 @@
   }
   var ms = Number(el.getAttribute('data-admin-refresh')) || 5000;
   setTimeout(function tick() {
-    if (document.hidden || document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+    var busy = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    // do not reload away a selection (bulk delete) or a field being filled in
+    if (document.hidden || busy || document.querySelector('[data-admin-refresh] input[type=checkbox]:checked')) {
       setTimeout(tick, ms);
       return;
     }

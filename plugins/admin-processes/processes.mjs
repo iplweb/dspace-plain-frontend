@@ -339,7 +339,7 @@ async function newProcessPage(ctx, { script = null, values = new URLSearchParams
 <option value="">${t('ng:process.new.select-script.placeholder')}</option>
 ${scripts.map((s) => html`<option value="${s.id}"${s.id === script?.id ? raw(' selected') : ''}>${s.name ?? s.id}</option>`)}
 </select></div>
-<button type="submit" class="button secondary">${t('ng:process.new.select-script')}</button></form>`;
+<button type="submit" class="button secondary">${t('admin.choose')}</button></form>`;
   const form = script ? html`<form method="post" action="/processes/new?script=${encodeURIComponent(script.id)}" enctype="multipart/form-data" class="ui-form">${tokenField(ctx)}
 ${error || missing.length || Object.keys(errors).length ? html`<div class="ui-errors" role="alert">${error ? html`<p>${error}</p>` : ''}
 ${missing.length ? html`<p>${t('ng:process.new.parameter.required.missing')}</p><ul>${missing.map((m) => html`<li>${m}</li>`)}</ul>` : ''}
