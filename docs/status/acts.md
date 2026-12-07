@@ -62,8 +62,9 @@ Branch `acts`. Plugins `plugins/iplweb-share/`, `plugins/iplweb-citation/`,
 - The OpenSearch description link points to `/server/opensearch/service`
   (upstream's `…/search/service` returns 404 on DSpace 10.1).
 - Cite needs `npm ci` in `plugins/iplweb-citation/` (citation-js is not in
-  the core). Without it the plugin shows CSL-JSON only and reports
-  "citation formatting unavailable"; library-dependent unit tests are skipped.
+  the core). Without it CSL-JSON still works, every other format logs the
+  error (console.error with stack) and shows dspace-iplweb's "This format
+  cannot be prepared right now"; library-dependent unit tests are skipped.
 
 ## Cost for anonymous pages
 - Same REST calls with and without the plugins once the shared cache is warm
