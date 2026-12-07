@@ -3,7 +3,7 @@
 // "register" requests. The rest of a logged-in visitor's work (cache bypass,
 // token refresh, CSRF) is done by the core (src/core/auth.mjs, server.mjs).
 //
-// Config (ungular.config.mjs): angularUrl — the dspace-angular UI, for the pages
+// Config (plain.config.mjs): angularUrl — the dspace-angular UI, for the pages
 // this frontend does not have yet (profile, MyDSpace, other login methods).
 
 import { createApi, list } from '../../src/core/api.mjs';

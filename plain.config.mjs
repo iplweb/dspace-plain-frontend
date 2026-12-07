@@ -1,4 +1,4 @@
-// dspace-ungular-frontend configuration. Environment variables override the
+// dspace-plain-frontend configuration. Environment variables override the
 // values below (see README).
 
 const env = process.env;

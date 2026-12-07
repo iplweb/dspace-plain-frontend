@@ -1,4 +1,4 @@
-# dspace-ungular-frontend
+# dspace-plain-frontend
 
 A fast public frontend for DSpace 7+ (tested with DSpace 10.1): what an
 anonymous visitor can do in dspace-angular — home page, search with facets,
@@ -29,7 +29,7 @@ page cache.
 
 ## Configuration
 
-`ungular.config.mjs` (or another file given in `CONFIG=`); environment variables
+`plain.config.mjs` (or another file given in `CONFIG=`); environment variables
 override it:
 
 | Variable | Default | Meaning |

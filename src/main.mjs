@@ -26,7 +26,7 @@ export async function buildApp(config) {
 }
 
 export async function loadConfig() {
-  const file = process.env.CONFIG ? path.resolve(process.env.CONFIG) : path.join(ROOT, 'ungular.config.mjs');
+  const file = process.env.CONFIG ? path.resolve(process.env.CONFIG) : path.join(ROOT, 'plain.config.mjs');
   return (await import(pathToFileURL(file).href)).default;
 }
 
@@ -35,7 +35,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const app = await buildApp(config);
   const server = createServer(app);
   server.listen(config.port, config.host, () => {
-    console.log(`dspace-ungular-frontend http://localhost:${config.port}  REST ${config.rest}`
+    console.log(`dspace-plain-frontend http://localhost:${config.port}  REST ${config.rest}`
       + `  plugins: ${app.plugins.join(', ')}`);
   });
 }

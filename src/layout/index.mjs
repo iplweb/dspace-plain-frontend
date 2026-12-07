@@ -24,7 +24,7 @@ function schemeScript(config) {
     return '';
   }
   // runs before the first paint, so cached HTML can be shared by all schemes
-  return raw('<script>try{var s=localStorage.getItem("ungular-scheme");'
+  return raw('<script>try{var s=localStorage.getItem("plain-scheme");'
     + 'if(s)document.documentElement.dataset.scheme=s}catch(e){}</script>');
 }
 
@@ -51,8 +51,8 @@ export default {
     app.style(new URL('./layout.css', import.meta.url));
     app.script(new URL('./client.js', import.meta.url));
 
-    // Language switch: /_ungular/lang?l=pl&next=/items/…
-    app.endpoint('GET', '/_ungular/lang', (req, res, ctx) => {
+    // Language switch: /_plain/lang?l=pl&next=/items/…
+    app.endpoint('GET', '/_plain/lang', (req, res, ctx) => {
       const lang = ctx.query.get('l');
       let next = ctx.query.get('next') ?? '/';
       if (!next.startsWith('/') || next.startsWith('//')) {
@@ -60,7 +60,7 @@ export default {
       }
       const headers = { Location: next, 'Cache-Control': 'no-store' };
       if (ctx.config.languages.includes(lang)) {
-        headers['Set-Cookie'] = `ungular_lang=${lang}; Path=/; Max-Age=31536000; SameSite=Lax`;
+        headers['Set-Cookie'] = `plain_lang=${lang}; Path=/; Max-Age=31536000; SameSite=Lax`;
       }
       res.writeHead(303, headers);
       res.end();
@@ -69,7 +69,7 @@ export default {
     app.endpoint('GET', '/robots.txt', (req, res, ctx) => {
       const sitemap = `${ctx.config.publicRest}/sitemaps/sitemap_index.xml`;
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'max-age=3600' });
-      res.end(`User-agent: *\nDisallow: /search\nDisallow: /_ungular/\nDisallow: /statistics/\n\nSitemap: ${sitemap}\n`);
+      res.end(`User-agent: *\nDisallow: /search\nDisallow: /_plain/\nDisallow: /statistics/\n\nSitemap: ${sitemap}\n`);
     });
 
     app.component('document', async (ctx, page) => {
@@ -115,7 +115,7 @@ ${a.assets.js ? html`<script src="${a.assets.js}" defer></script>` : ''}
       const languages = ctx.config.languages.length > 1
         ? html`<nav class="langs" aria-label="${t('language')}">${ctx.config.languages.map((l) => (l === ctx.lang
           ? html`<strong>${l.toUpperCase()}</strong>`
-          : html`<a href="/_ungular/lang?l=${l}&amp;next=${encodeURIComponent(here)}" hreflang="${l}" rel="nofollow">${l.toUpperCase()}</a>`))}</nav>`
+          : html`<a href="/_plain/lang?l=${l}&amp;next=${encodeURIComponent(here)}" hreflang="${l}" rel="nofollow">${l.toUpperCase()}</a>`))}</nav>`
         : '';
       const browses = chrome.browses.map((b) => html`<li><a href="/browse/${b.id}">${t(`browse.by.${b.id}`)}</a></li>`);
       return html`<header class="site-header">

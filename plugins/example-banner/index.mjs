@@ -1,7 +1,7 @@
 // Example plugin: a site-wide announcement banner and a page of its own.
 //
 // Enable it with PLUGINS=./plugins/example-banner/index.mjs (or add it to
-// "plugins" in ungular.config.mjs) and set BANNER_TEXT. It shows the four things
+// "plugins" in plain.config.mjs) and set BANNER_TEXT. It shows the four things
 // most plugins need: a slot, a route, messages and a stylesheet.
 
 import { html } from '../../src/core/html.mjs';

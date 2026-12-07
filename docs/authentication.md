@@ -12,7 +12,7 @@ Plugins `plugins/auth` (log in, log out, forgotten password, registration) and
   other methods DSpace offers (Shibboleth, ORCID, OIDC, SAML) are listed on
   `/login` with a link to dspace-angular (`ANGULAR_URL`).
 - **Where the token lives**: the browser gets only an opaque cookie
-  `ungular_session` (random 256 bits, `HttpOnly`, `SameSite=Lax`, `Secure` behind
+  `plain_session` (random 256 bits, `HttpOnly`, `SameSite=Lax`, `Secure` behind
   HTTPS — `SECURE_COOKIES=1` or `X-Forwarded-Proto: https`). The DSpace JWT and
   the DSpace CSRF token stay in the session in server memory
   (`createSessionStore`; idle timeout `SESSION_IDLE_MS`, default 8 hours).
@@ -73,7 +73,7 @@ The DSpace demo data has accounts like `dspacedemo+admin@gmail.com`; their
 password is the one published with the DSpace demo data (`dspace`).
 
     PORT=4410 REST=http://localhost:8086/server ANGULAR_URL=http://localhost:4100 npm start
-    UNGULAR_URL=http://localhost:4410 python test/e2e/edit_metadata.py   # needs Playwright
+    PLAIN_URL=http://localhost:4410 python test/e2e/edit_metadata.py   # needs Playwright
 
 The end-to-end script edits a real item (changes, adds and moves `dc.subject`
 values) and then puts it back.

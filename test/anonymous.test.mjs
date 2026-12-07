@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 
-import config from '../ungular.config.mjs';
+import config from '../plain.config.mjs';
 import { createServer } from '../src/core/server.mjs';
 import { buildApp } from '../src/main.mjs';
 
@@ -104,6 +104,6 @@ test('home, community tabs, collection, info pages, statistics menu', { skip }, 
   await get('/info/accessibility');
   const feedback = await rest(`/api/authz/authorizations/search/object?uri=${encodeURIComponent(`${process.env.PUBLIC_REST ?? REST}/api/core/sites/${(await rest('/api/core/sites'))._embedded.sites[0].uuid}`)}&feature=canSendFeedback`);
   await get('/info/feedback', feedback.page.totalElements ? 200 : 403);
-  const bad = await fetch(`${base}/_ungular/feedback`, { method: 'POST', body: 'email=x&message=', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+  const bad = await fetch(`${base}/_plain/feedback`, { method: 'POST', body: 'email=x&message=', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
   assert.equal(bad.status, 400);
 });

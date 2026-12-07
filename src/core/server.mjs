@@ -33,7 +33,7 @@ function parseCookies(header) {
 }
 
 function pickLanguage(req, languages) {
-  const cookie = parseCookies(req.headers.cookie).ungular_lang;
+  const cookie = parseCookies(req.headers.cookie).plain_lang;
   if (languages.includes(cookie)) {
     return cookie;
   }
@@ -152,17 +152,17 @@ export function createServer(app) {
   const cssHash = hash(bundle.css);
   const jsHash = hash(bundle.js);
   const assets = {
-    [`/_ungular/app.${cssHash}.css`]: { type: 'text/css; charset=utf-8', body: bundle.css },
-    [`/_ungular/app.${jsHash}.js`]: { type: 'text/javascript; charset=utf-8', body: bundle.js },
+    [`/_plain/app.${cssHash}.css`]: { type: 'text/css; charset=utf-8', body: bundle.css },
+    [`/_plain/app.${jsHash}.js`]: { type: 'text/javascript; charset=utf-8', body: bundle.js },
   };
   for (const asset of Object.values(assets)) {
     asset.br = zlib.brotliCompressSync(asset.body, BROTLI_OPTIONS);
     asset.gz = zlib.gzipSync(asset.body);
   }
   app.assets = {
-    css: config.inlineCss ? null : `/_ungular/app.${cssHash}.css`,
+    css: config.inlineCss ? null : `/_plain/app.${cssHash}.css`,
     inlineCss: config.inlineCss ? bundle.css : null,
-    js: bundle.js.trim() ? `/_ungular/app.${jsHash}.js` : null,
+    js: bundle.js.trim() ? `/_plain/app.${jsHash}.js` : null,
   };
 
   function makeContext(req, url, lang, params, session = null) {

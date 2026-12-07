@@ -10,10 +10,10 @@ document.addEventListener('click', (event) => {
   const next = current === 'dark' ? 'light' : 'dark';
   if (next === system) {
     delete root.dataset.scheme;
-    localStorage.removeItem('ungular-scheme');
+    localStorage.removeItem('plain-scheme');
   } else {
     root.dataset.scheme = next;
-    localStorage.setItem('ungular-scheme', next);
+    localStorage.setItem('plain-scheme', next);
   }
 });
 

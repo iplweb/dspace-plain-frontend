@@ -46,11 +46,11 @@ export default {
         ctx.api.get('/api/system/systemwidealerts/search/active', ctx.shared),
         siteFeature(ctx, 'canSendFeedback'),
       ]);
-      ctx.ungularChrome = { alerts: list(alerts.body, 'systemwidealerts').filter((a) => a.active), feedback };
+      ctx.plainChrome = { alerts: list(alerts.body, 'systemwidealerts').filter((a) => a.active), feedback };
       return next(ctx, page);
     });
 
-    app.slot('page.top', (ctx) => (ctx.ungularChrome?.alerts ?? []).map((a) => html`<div class="system-alert" role="alert">
+    app.slot('page.top', (ctx) => (ctx.plainChrome?.alerts ?? []).map((a) => html`<div class="system-alert" role="alert">
 ${a.countdownTo ? countdown(ctx, a.countdownTo) : ''}${a.message}</div>`));
 
     app.component('footer', (ctx, chrome) => {
@@ -68,7 +68,7 @@ ${a.countdownTo ? countdown(ctx, a.countdownTo) : ''}${a.message}</div>`));
     <a href="/info/accessibility">${t('ng:footer.link.accessibility')}</a>
     <a href="/info/privacy">${t('ng:footer.link.privacy-policy')}</a>
     <a href="/info/end-user-agreement">${t('ng:footer.link.end-user-agreement')}</a>
-    ${ctx.ungularChrome?.feedback ? html`<a href="/info/feedback">${t('ng:footer.link.feedback')}</a>` : ''}
+    ${ctx.plainChrome?.feedback ? html`<a href="/info/feedback">${t('ng:footer.link.feedback')}</a>` : ''}
   </nav>
 </div>
 </footer>`;

@@ -3,7 +3,7 @@
 //    the usage reports DSpace offers for the object (one REST request), shown
 //    only when anonymous visitors may see them (canViewUsageStatistics).
 //  - View events: pages of items, communities and collections carry a
-//    <meta name="ungular-view">; a small script posts it to /_ungular/view, and the
+//    <meta name="plain-view">; a small script posts it to /_plain/view, and the
 //    server forwards it to DSpace /api/statistics/viewevents (with the CSRF
 //    token DSpace requires). Only real browsers run the script, cached pages
 //    are counted too.
@@ -120,23 +120,23 @@ export default {
     // "Statistics" in the main menu, as in Angular: the statistics of the
     // object on the page, else of the whole repository
     app.component('document', async (ctx, page, next) => {
-      ctx.ungularStats = { allowed: await siteAllowed(ctx), page };
+      ctx.plainStats = { allowed: await siteAllowed(ctx), page };
       return next(ctx, page);
     });
     app.slot('header.nav', (ctx) => {
-      if (!ctx.ungularStats?.allowed) {
+      if (!ctx.plainStats?.allowed) {
         return '';
       }
-      const dso = ctx.ungularStats.page?.item ?? ctx.ungularStats.page?.dso;
+      const dso = ctx.plainStats.page?.item ?? ctx.plainStats.page?.dso;
       const href = dso ? `/statistics/${{ item: 'items', community: 'communities', collection: 'collections' }[dso.type]}/${dso.uuid}` : '/statistics';
       return html`<a href="${href}">${ctx.t('ng:menu.section.statistics')}</a>`;
     });
     app.slot('head', (ctx, page) => {
       const dso = page.item ?? page.dso;
-      return dso ? html`<meta name="ungular-view" content="${dso.type}:${dso.uuid}">` : '';
+      return dso ? html`<meta name="plain-view" content="${dso.type}:${dso.uuid}">` : '';
     });
 
-    app.endpoint('POST', '/_ungular/view', async (req, res, ctx) => {
+    app.endpoint('POST', '/_plain/view', async (req, res, ctx) => {
       let event;
       try {
         event = JSON.parse(await readBody(req, MAX_BODY));

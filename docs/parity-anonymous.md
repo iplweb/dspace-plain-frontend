@@ -2,14 +2,14 @@
 
 What a visitor who is not logged in can see and do in dspace-angular 10.1,
 checked against the Angular UI on the demo backend (DSpace 10), and the state
-in dspace-ungular-frontend. Logged-in features: [parity-authenticated.md](parity-authenticated.md).
+in dspace-plain-frontend. Logged-in features: [parity-authenticated.md](parity-authenticated.md).
 
 Legend: ✅ done · ≈ done, differs on purpose (see note) · ❌ missing · — not
 active on the demo backend (built only when it is configured).
 
 ## Around every page
 
-| Angular | Ungular | Where |
+| Angular | Plain | Where |
 |---|---|---|
 | System-wide alert above the page, with countdown | ✅ | plugins/chrome |
 | Menu: Communities & Collections | ✅ | layout |
@@ -19,13 +19,13 @@ active on the demo backend (built only when it is configured).
 | Language switch | ✅ | layout |
 | Log in, register, forgot password | → | auth plugins (other owner) |
 | Footer: copyright line, Accessibility settings, Privacy policy, End User Agreement, Send Feedback (when `canSendFeedback`) | ✅ | plugins/chrome |
-| Footer: Cookie settings (Klaro consent) | ≈ | ungular sets no tracking cookies, so there is nothing to consent to; returns with an analytics plugin |
+| Footer: Cookie settings (Klaro consent) | ≈ | plain sets no tracking cookies, so there is nothing to consent to; returns with an analytics plugin |
 | Footer: COAR Notify link (`ldn.enabled`) | — | off on the demo |
-| Page title "DSpace Repository :: Home" | ≈ | ungular: "Home \| <site name>" (layout) |
+| Page title "DSpace Repository :: Home" | ≈ | plain: "Home \| <site name>" (layout) |
 
 ## Home
 
-| Angular | Ungular |
+| Angular | Plain |
 |---|---|
 | Header text `dspace.cms.home-header` | ✅ |
 | News `dspace.cms.home-news` | ✅ |
@@ -35,10 +35,10 @@ active on the demo backend (built only when it is configured).
 
 ## Search
 
-| Angular | Ungular |
+| Angular | Plain |
 |---|---|
 | `/search`, `/search/<configuration>` | ✅ |
-| Angular URL parameters `spc.page`, `spc.rpp`, `spc.sf`, `spc.sd` | ✅ (read; ungular writes `page`, `rpp`, `sort`) |
+| Angular URL parameters `spc.page`, `spc.rpp`, `spc.sf`, `spc.sd` | ✅ (read; plain writes `page`, `rpp`, `sort`) |
 | Scope selector "All of DSpace" | ≈ select with the top communities instead of the tree dialog |
 | Facets from the discovery configuration, open as `openByDefault` | ✅ |
 | Facet values with counts (19K), selected values | ✅ |
@@ -55,7 +55,7 @@ active on the demo backend (built only when it is configured).
 
 ## Browse
 
-| Angular | Ungular |
+| Angular | Plain |
 |---|---|
 | `/browse/<index>` value lists with `startsWith`, items of a value | ✅ |
 | Flat lists (title, date issued) with `startsWith`, sort direction | ✅ |
@@ -65,7 +65,7 @@ active on the demo backend (built only when it is configured).
 
 ## Communities and collections
 
-| Angular | Ungular |
+| Angular | Plain |
 |---|---|
 | `/community-list` with descriptions, expandable tree | ≈ two levels expandable without JS; deeper levels on the community page |
 | Name, logo, Permanent URI, introductory text, news, copyright text | ✅ |
@@ -74,12 +74,12 @@ active on the demo backend (built only when it is configured).
 
 ## Item pages
 
-| Angular | Ungular |
+| Angular | Plain |
 |---|---|
 | Untyped item: thumbnail, files (name, size), date (→ browse by date), authors (→ browse by author / Person page), journal title, ISSN, volume, publisher, DOI | ✅ |
 | Abstract, description, keywords (→ search facet), citation, URI, collections, endorsement, review, supplemented by, referenced by, licence (CC or rights), "Full item page" | ✅ |
 | Publication: related projects, org units, journal issue | ✅ |
-| Person: email, birth date, projects, org units, job title, last/first name, name, ORCID; publications search tab | ✅ — fixes the ORCID shown as "Description" (ungular showed `dc.description`, which Angular does not show for Person; on the demo the ORCID is stored there) |
+| Person: email, birth date, projects, org units, job title, last/first name, name, ORCID; publications search tab | ✅ — fixes the ORCID shown as "Description" (plain showed `dc.description`, which Angular does not show for Person; on the demo the ORCID is stored there) |
 | OrgUnit: founding date, city, country, ID, ROR, publications, description; tabs people / projects | ✅ (ROR as link, Angular shows the ROR image) |
 | Project: status, contributors, funder, ID, expected completion, authors, publications, org units, description, keywords | ✅ |
 | Journal, JournalVolume, JournalIssue: Angular's fields and relations; journal publications tab | ✅ |
@@ -94,23 +94,23 @@ active on the demo backend (built only when it is configured).
 
 ## Files
 
-| Angular | Ungular |
+| Angular | Plain |
 |---|---|
-| `/bitstreams/<id>/download` | ✅ streamed through ungular (works from any machine; ranges, ETag) |
-| Thumbnails and logos | ✅ `/bitstreams/<id>/content` through ungular |
+| `/bitstreams/<id>/download` | ✅ streamed through plain (works from any machine; ranges, ETag) |
+| Thumbnails and logos | ✅ `/bitstreams/<id>/content` through plain |
 | Restricted file: page with "Request a copy" (`canRequestACopy`) | ✅ (no restricted file on the demo to check by hand) |
 | `/items/<id>/request-a-copy` form | ✅ (POST `/api/tools/itemrequests`) |
 | DSpace 6 URLs `/bitstream/handle/…`, `/bitstream/<p>/<s>/<seq>/<name>` | ✅ |
 
 ## Other pages
 
-| Angular | Ungular |
+| Angular | Plain |
 |---|---|
 | `/handle/…`, `/id/handle/…`, `/id/uuid/…`, legacy `/id/<p>/<s>`; "No item found for the identifier" | ✅ |
 | `/statistics`, `/statistics/items|communities|collections/<id>`, `/statistics/entities/<type>/<id>` | ✅ |
 | `/info/end-user-agreement`, `/info/privacy` | ✅ |
 | `/info/feedback` form | ✅ (POST `/api/tools/feedbacks`) |
-| `/info/accessibility` | ≈ Angular's two time-out settings have nothing to act on (ungular shows no timed pop-ups); the page offers the colour scheme |
+| `/info/accessibility` | ≈ Angular's two time-out settings have nothing to act on (plain shows no timed pop-ups); the page offers the colour scheme |
 | `/info/coar-notify-support` | — `ldn.enabled=false` |
 | Sitemaps `/sitemap*` | ✅ passed to the backend (the demo backend has none generated: 404) |
 | 404 / 403 pages | ✅ |
@@ -131,8 +131,8 @@ other owner (login, register, forgot password) 1. Nothing anonymous is missing.
 
 ## How it was checked
 
-Playwright script comparing Angular (port 4100) with ungular: for each URL the
+Playwright script comparing Angular (port 4100) with plain: for each URL the
 browser title, the visible lines of `<main>` that exist only on one side, and
-the file links. Ungular screenshots were taken of every compared page and looked
+the file links. Plain screenshots were taken of every compared page and looked
 at. `test/anonymous.test.mjs` covers files, lookups, the person page, search
 parameters, home, community tabs and info pages against a live backend.

@@ -79,7 +79,7 @@ function requestForm(ctx, item, bitstream, { values = {}, error = '' } = {}) {
 <p>${t('rc.intro')}</p>
 <p>${t('rc.item', { title })}</p>
 ${error ? html`<p class="notice">${error}</p>` : ''}
-<form class="stacked-form" method="post" action="/_ungular/request-a-copy">
+<form class="stacked-form" method="post" action="/_plain/request-a-copy">
 <input type="hidden" name="item" value="${item.uuid}">
 <input type="hidden" name="bitstream" value="${bitstream?.uuid ?? ''}">
 <label>${t('rc.name')} <input name="name" required value="${values.name ?? ''}" autocomplete="name"></label>
@@ -199,7 +199,7 @@ export default {
       return { ...requestForm(ctx, target.item, target.bitstream), cacheable: false, head: html`<meta name="robots" content="noindex">` };
     }, { cache: false });
 
-    app.endpoint('POST', '/_ungular/request-a-copy', async (req, res, ctx) => {
+    app.endpoint('POST', '/_plain/request-a-copy', async (req, res, ctx) => {
       const { t } = ctx;
       let form;
       try {

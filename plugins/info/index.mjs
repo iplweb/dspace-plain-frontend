@@ -30,7 +30,7 @@ function feedbackForm(ctx, { values = {}, errors = [] } = {}) {
 <h1>${title}</h1>
 <p>${t('ng:info.feedback.info')}</p>
 ${errors.map((e) => html`<p class="notice">${e}</p>`)}
-<form class="stacked-form" method="post" action="/_ungular/feedback">
+<form class="stacked-form" method="post" action="/_plain/feedback">
 <label>${t('ng:info.feedback.email-label')} <input type="email" name="email" required value="${values.email ?? ''}" autocomplete="email">
 <small class="muted">${t('ng:info.feedback.email_help')}</small></label>
 <label>${t('ng:info.feedback.comments')} <textarea name="message" rows="6" required>${values.message ?? ''}</textarea></label>
@@ -87,7 +87,7 @@ export default {
 ${schemes.length ? html`<fieldset class="a11y-scheme"><legend>${t('info.a11y.scheme')}</legend>
 ${schemes.map((s) => html`<label class="inline"><input type="radio" name="scheme" value="${s}"> ${t(`info.a11y.${s}`)}</label> `)}
 </fieldset>
-<script>(function(){var k="ungular-scheme",c;try{c=localStorage.getItem(k)||"auto"}catch(e){c="auto"}
+<script>(function(){var k="plain-scheme",c;try{c=localStorage.getItem(k)||"auto"}catch(e){c="auto"}
 document.querySelectorAll('.a11y-scheme input').forEach(function(i){i.checked=i.value===c;i.addEventListener('change',function(){
 try{if(i.value==="auto"){localStorage.removeItem(k);delete document.documentElement.dataset.scheme}else{localStorage.setItem(k,i.value);document.documentElement.dataset.scheme=i.value}}catch(e){}})})})();</script>` : ''}`,
       };
@@ -101,7 +101,7 @@ try{if(i.value==="auto"){localStorage.removeItem(k);delete document.documentElem
       return { ...feedbackForm(ctx, { values: { page: ctx.query.get('page') ?? referer } }), cacheable: false };
     }, { cache: false });
 
-    app.endpoint('POST', '/_ungular/feedback', async (req, res, ctx) => {
+    app.endpoint('POST', '/_plain/feedback', async (req, res, ctx) => {
       const { t } = ctx;
       let form;
       try {

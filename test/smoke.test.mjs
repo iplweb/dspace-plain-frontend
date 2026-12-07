@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 
-import config from '../ungular.config.mjs';
+import config from '../plain.config.mjs';
 import { createServer } from '../src/core/server.mjs';
 import { buildApp } from '../src/main.mjs';
 

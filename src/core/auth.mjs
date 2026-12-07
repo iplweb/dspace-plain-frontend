@@ -2,7 +2,7 @@
 // logout, CSRF) and the server-side session store.
 //
 // The browser never sees the DSpace JWT. It gets an opaque, HttpOnly session
-// cookie (ungular_session); the session in server memory holds the JWT and the
+// cookie (plain_session); the session in server memory holds the JWT and the
 // DSpace CSRF token/cookie pair. This mirrors what dspace-angular keeps in its
 // auth store and its XSRF interceptor:
 //
@@ -17,7 +17,7 @@
 
 import { randomBytes } from 'node:crypto';
 
-const SESSION_COOKIE = 'ungular_session';
+const SESSION_COOKIE = 'plain_session';
 /** Refresh the DSpace token when it expires within this time. */
 const REFRESH_BEFORE_MS = 5 * 60 * 1000;
 

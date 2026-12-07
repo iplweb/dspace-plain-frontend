@@ -202,7 +202,7 @@ test('pages: anonymous cached, logged-in private and never cached, logout ends t
     assert.equal(r.status, 303);
     assert.equal(r.headers.get('location'), '/whoami');
     const cookie = r.headers.get('set-cookie');
-    assert.match(cookie, /^ungular_session=[\w-]{40,}; Path=\/; HttpOnly; SameSite=Lax/);
+    assert.match(cookie, /^plain_session=[\w-]{40,}; Path=\/; HttpOnly; SameSite=Lax/);
     const session = cookie.split(';')[0];
 
     r = await fetch(`${base}/whoami`, { headers: { Cookie: session } });
@@ -220,9 +220,9 @@ test('pages: anonymous cached, logged-in private and never cached, logout ends t
     assert.doesNotMatch(anonymousPage, /Ann Lee/);
 
     // an unknown session cookie: anonymous page, cookie cleared
-    r = await fetch(`${base}/whoami`, { headers: { Cookie: 'ungular_session=forged' } });
+    r = await fetch(`${base}/whoami`, { headers: { Cookie: 'plain_session=forged' } });
     assert.equal(who(await r.text()), 'anonymous anonymous');
-    assert.match(r.headers.get('set-cookie'), /ungular_session=; Max-Age=0/);
+    assert.match(r.headers.get('set-cookie'), /plain_session=; Max-Age=0/);
 
     // logout needs the form token
     const formToken = /name="_token" value="([^"]+)"/.exec(page)[1];
