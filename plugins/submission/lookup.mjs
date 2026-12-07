@@ -61,6 +61,17 @@ export function matchRelationshipType(types, label, itemType, otherType = null) 
   return null;
 }
 
+/**
+ * Without the other item (the import tab, the warning): among the types with
+ * this label, the one whose other entity type is the search configuration's
+ * name (dspace's configurations are named after the entity: person, orgunit…).
+ */
+export function preferredMatch(types, label, itemType, searchConfiguration = '') {
+  const all = types.map((type) => matchRelationshipType([type], label, itemType)).filter(Boolean);
+  const wanted = String(searchConfiguration ?? '').toLowerCase();
+  return all.find((m) => (otherEntityType(m) ?? '').toLowerCase() === wanted) ?? all[0] ?? null;
+}
+
 /** Entity type of the related side. */
 export function otherEntityType(match) {
   return match ? (match.switched ? match.type.leftLabel : match.type.rightLabel) : null;
@@ -93,7 +104,7 @@ export function registerLookup(app) {
       const item = env.item;
       const itemType = meta(item, 'dspace.entity.type');
       const types = await relationshipTypes(ctx.api);
-      const match = matchRelationshipType(types, label, itemType);
+      const match = preferredMatch(types, label, itemType, rel.searchConfiguration);
       const otherType = otherEntityType(match);
       const base = `${ctx.url.pathname}?section=${encodeURIComponent(s.id)}&field=${encodeURIComponent(field.key)}`;
       const back = `${editUrl(kind, env.id)}#section_${s.id}`;
@@ -115,7 +126,14 @@ export function registerLookup(app) {
           if (!/^[0-9a-f-]{36}$/i.test(uuid)) {
             continue;
           }
-          const r = await addRelationship(ctx.api, match, item, { uuid });
+          // the type between the two entity types (Angular: getRelationshipTypeByLabelAndTypes)
+          const other = await ctx.api.get(`/api/core/items/${uuid}`);
+          const exact = other.ok ? matchRelationshipType(types, label, itemType, meta(other.body, 'dspace.entity.type')) : null;
+          if (!exact) {
+            failed.push(t('subm.relation.no-type', { type: label }));
+            continue;
+          }
+          const r = await addRelationship(ctx.api, exact, item, { uuid });
           if (r.ok) {
             added += 1;
           } else {
@@ -135,7 +153,8 @@ export function registerLookup(app) {
           if (!created.ok || !created.body?.uuid) {
             failed.push(created.error?.formMessage(t) ?? t('api.error', { status: created.status }));
           } else {
-            const r = await addRelationship(ctx.api, match, item, created.body);
+            const exact = matchRelationshipType(types, label, itemType, meta(created.body, 'dspace.entity.type')) ?? match;
+            const r = await addRelationship(ctx.api, exact, item, created.body);
             if (r.ok) {
               added += 1;
               const key = `ng:submission.sections.describe.relationship-lookup.external-source.import-modal.${label}.added.new-entity`;
