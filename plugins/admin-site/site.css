@@ -10,3 +10,6 @@
 .health-props { list-style: none; padding-left: 1rem; margin: .4rem 0; overflow-wrap: anywhere; }
 .alert-countdown { border: 0; padding: 0; margin: 0; }
 .alert-preview { margin-top: 2rem; }
+/* as Angular: the date and time appear only with the countdown switched on */
+form:has(#f-countdown:not(:checked)) .alert-countdown { display: none; }
+.alert-countdown .admin-search { margin-top: 0; }
