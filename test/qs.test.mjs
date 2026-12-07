@@ -306,3 +306,26 @@ test('the browser scripts stay small: a loader in the bundle, the rest on first 
   assert.equal(r.status, 200);
   assert.match(await r.text(), /dsIplwebQuickSearchRecent/);
 });
+
+test('S3: HOME_RECENT sets the recent submissions on the home page, 0 hides them', async () => {
+  for (const [homeRecent, size] of [[3, '3'], [0, null], [undefined, '5']]) {
+    const app = createApp({
+      port: 0, host: '127.0.0.1', rest: dspace.rest, publicRest: dspace.rest, siteName: 'T', languages: ['en'],
+      colorScheme: 'light', cache: { max: 0 }, sharedTtlMs: 1, inlineCss: true, pageSize: 10, homeRecent,
+    });
+    for (const p of ['../src/layout/index.mjs', '../plugins/home/index.mjs']) {
+      await app.use(new URL(p, import.meta.url).href);
+    }
+    const server = createServer(app);
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    try {
+      dspace.state.requests.length = 0;
+      const page = await (await fetch(`http://127.0.0.1:${server.address().port}/`)).text();
+      const recent = dspace.state.requests.find((r) => r.path === '/api/discover/search/objects');
+      assert.equal(recent?.query.get('size') ?? null, size);
+      assert.equal(/class="recent"/.test(page), size !== null);
+    } finally {
+      server.close();
+    }
+  }
+});
