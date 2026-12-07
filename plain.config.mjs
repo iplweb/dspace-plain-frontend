@@ -61,6 +61,7 @@ export default {
     './plugins/edit-item/index.mjs',
     './plugins/admin-menu/index.mjs',
     './plugins/account/index.mjs',
+    './plugins/admin-all/index.mjs',
     ...(env.PLUGINS ? env.PLUGINS.split(',') : []),
   ],
 
