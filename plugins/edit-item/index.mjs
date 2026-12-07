@@ -47,6 +47,7 @@ export default {
     app.messages(messages);
     app.style(new URL('./toolbar.css', import.meta.url), { scope: 'user' });
     app.style(new URL('./edit.css', import.meta.url), { scope: 'user' });
+    app.pageScript('edit-access', new URL('./access.js', import.meta.url));
 
     // Item pages: which actions this user has (only for logged-in users), one request.
     app.hook('item.loaded', async (ctx, data) => {

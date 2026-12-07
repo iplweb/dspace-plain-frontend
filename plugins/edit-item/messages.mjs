@@ -1,5 +1,9 @@
 export default {
   en: {
+    'edit.access.error.unknown': 'Unknown access condition.',
+    'edit.access.error.date': 'Enter the date as YYYY-MM-DD.',
+    'edit.access.error.max': 'The date may not be later than {max}.',
+    'edit.access.error.none': 'Switch on the changes for the item, the bitstreams or both.',
     'edit.bitstreams.info': 'Bitstreams can be reordered within their bundles with the ↑ and ↓ buttons, or by dragging a row by its handle (⠿) onto another row. A move is saved at once; removals are saved with “Save”.',
     'edit.upload.file': 'File',
     'edit.upload.nofile': 'Choose a file to upload.',
@@ -44,6 +48,10 @@ export default {
     'edit.error.dspace': 'DSpace did not save the changes ({status}): {message}',
   },
   pl: {
+    'edit.access.error.unknown': 'Nieznany warunek dostępu.',
+    'edit.access.error.date': 'Podaj datę w postaci RRRR-MM-DD.',
+    'edit.access.error.max': 'Data nie może być późniejsza niż {max}.',
+    'edit.access.error.none': 'Włącz zmiany dla metadanych pozycji, plików albo obu.',
     'edit.bitstreams.info': 'Kolejność plików w paczce można zmienić przyciskami ↑ i ↓ albo przeciągając wiersz za uchwyt (⠿) na inny wiersz. Przeniesienie zapisuje się od razu; usunięcia zapisuje przycisk „Zapisz”.',
     'edit.upload.file': 'Plik',
     'edit.upload.nofile': 'Wybierz plik do przesłania.',
