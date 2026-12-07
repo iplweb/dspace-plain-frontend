@@ -89,5 +89,10 @@ export default {
   // visit; the CSS is small) instead of a separate cached file.
   inlineCss: (env.INLINE_CSS ?? '1') === '1',
 
-  pageSize: 10,
+  // Results per page of search and browse pages (dspace-iplweb search.pageSize,
+  // DSPACE_SEARCH_PAGESIZE), 1–100.
+  pageSize: Math.min(100, Math.max(1, Number.parseInt(env.PAGE_SIZE ?? '10', 10) || 10)),
+  // Recent submissions on the home page (homePage.recentSubmissions.pageSize),
+  // 0–100; 0 hides the section.
+  homeRecent: Math.min(100, Math.max(0, Number.parseInt(env.HOME_RECENT, 10) >= 0 ? Number.parseInt(env.HOME_RECENT, 10) : 5)),
 };
