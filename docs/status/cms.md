@@ -1,0 +1,48 @@
+# WP4 — dspace-iplweb CMS content (status)
+
+Package WP4 of [../parity-iplweb.md](../parity-iplweb.md): news, site texts,
+the `site/` directory. Plugins (all opt-in, add them to `PLUGINS`):
+`iplweb-news`, `iplweb-site-texts`, `iplweb-site`. Site write helpers (P6):
+`plugins/common/site-admin.mjs`, documented in
+[../writing-authenticated-plugins.md](../writing-authenticated-plugins.md#writing-to-the-site-object).
+
+Tests: `test/cms.test.mjs` (12 tests, fake DSpace);
+`test/e2e/cms_news.py`, `test/e2e/cms_site_texts.py` (Playwright, restore the
+Site fields they touch).
+
+## Done
+
+| Item | What | Where |
+|---|---|---|
+| C1 | `/news` archive (10 per page, pinned first, then newest; language: all + the reader's), `/news/:slug` (sanitized body, date, pinned badge, 404 for unknown/hidden; administrators see hidden items with a notice) | `plugins/iplweb-news/index.mjs` |
+| C1 | OpenGraph on the item: `og:title/description/type=article/url/site_name/image` (first image), `article:published_time`, `description`; archive: `og:type=website` | same |
+| C1 | home block (`home.top`, `data-ap-section="news"`): `HOME_NEWS` / `DSPACE_HOMEPAGE_NEWS_PAGESIZE` items (default 5, 0 = off), "All news"; nothing on a DSpace without news | same |
+| C1 | slot `news.actions` ({ item, url }) in the item's title row, for the share button (WP2) | same |
+| C2 | `/admin/news`: list with pin/unpin, hide/show, delete (confirmation page without JS), size counter, invalid stored values counted and kept | same |
+| C2 | editor `/admin/news/new`, `/admin/news/:id`: title, date, language, address (follows the title while typing; "make from the title" button works without JS), pinned, hidden, shared HTML editor with size counter; validation as dspace-iplweb (`news.model.ts` port) | `model.mjs`, `admin.js` |
+| C2 | storage identical to dspace-iplweb: `dspace.cms.news`, one JSON value per item, language null, remove + add of the whole field built from a fresh Site, invalid values kept at the end | `plugins/common/site-admin.mjs` |
+| C3 | footer: `dspace.cms.footer` (reader's language only, as upstream) + `dspace.cms.footer-bottom` (reader's → no language → default → en; `{year}`, `#cookie-settings` links removed, list = one line of links), else the standard bar (+ feedback link) | `plugins/iplweb-site-texts/index.mjs` |
+| C3 | `/info/privacy`, `/info/end-user-agreement`: Site text (`dspace.cms.privacy-statement`, `dc.rights`, iplweb order) → `site/texts` file → built-in text | same |
+| C3 | editor `/admin/edit-cms-metadata` ("Site texts", menu entry of upstream "Edit CMS metadata"): all 7 iplweb fields, filled-in state per language, a tab per UI language, HTML editor (deposit licence: plain text), "Insert the standard bar", fields missing in the registry shown as not available + clear save error; `/admin/site-texts` → 301 | same |
+| C4 | `SITE_DIR` (default `./site`): `branding/logo.*` (header, size read from the file, `SITE_LOGO_NAME=1` keeps the name), `favicon.svg/ico/png` (+ `/favicon.ico`, apple-touch-icon, web manifest), `banner.*` (home hero), `css/*.css` (name order), `i18n/<lang>.json` (Angular keys, `plain:` for own keys, `{{x}}`), `texts/privacy|end-user-agreement.<lang>.html`, `UI_LANGUAGES` / `UI_DEFAULT_LANGUAGE`, `repository.title` → site name | `plugins/iplweb-site/index.mjs` |
+| P6 | `isSiteAdmin`, `requireSiteAdmin`, `loadSite`, `siteFieldOperations`, `patchSite` (invalidates `{ site: true }`, missing-field detection), `replaceSiteField`, `missingSiteFields` | `plugins/common/site-admin.mjs` |
+
+## Not done / differences (and why)
+
+- **No RSS** for news: dspace-iplweb has none.
+- **No image upload** in the news editor: dspace-iplweb inserts images by URL
+  only (the shared editor does the same).
+- **Home header/news texts** (`dspace.cms.home-header`, `home-news`) are
+  rendered by `plugins/home` with its own language fallback; upstream and
+  iplweb use the exact language only. A one-line change in `plugins/home`
+  (not owned by this package).
+- `site/ui/config.yml` (Angular runtime config) is ignored: its settings map
+  to plain's environment variables, not to a file.
+- No cookie-settings dialog: plain sets no consent-requiring cookies;
+  `#cookie-settings` links are removed from the footer bar.
+- The end user agreement editor (`/admin/edit-user-agreement`) belongs to
+  the admin-registries package; this one only renders `dc.rights`.
+- The site-text editor saves one language tab at a time and returns to the
+  same tab (iplweb saves all tabs and returns to the list).
+- The site name from `repository.title` is not per language (plain has one
+  `siteName`).

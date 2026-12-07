@@ -1,0 +1,17 @@
+/* dspace-iplweb "Site texts" administrator page (logged-in bundle). */
+.site-texts { list-style: none; padding: 0; margin: 1rem 0 2rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.site-text { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; padding: .8rem 1rem; border-bottom: 1px solid var(--border); }
+.site-text:last-child { border-bottom: 0; }
+.site-text-about { flex: 1 1 22rem; min-width: 0; }
+.site-text-name { font-weight: 700; }
+.site-text-langs { margin-top: .3rem; font-size: .85rem; display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+.site-text-langs code { color: var(--muted); }
+.site-text-lang { display: inline-block; padding: .05rem .5rem; border-radius: 1rem; font-size: .8rem; background: var(--muted-bg); color: var(--muted); }
+.site-text-lang.filled { background: var(--ok-bg, #e4f5e9); color: var(--ok-text, #14532d); }
+.site-text-lang.missing { background: var(--warn-bg, #fff4d6); color: var(--warn-text, #6b4a00); }
+.site-text-buttons { display: flex; gap: .4rem; flex-wrap: wrap; }
+.site-text-insert { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: flex-start; }
+.site-text-insert p { flex: 1 1 20rem; margin: 0; }
+.site-text-plain { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.site-text-actions { justify-content: flex-end; }
+.small { font-size: .88rem; }

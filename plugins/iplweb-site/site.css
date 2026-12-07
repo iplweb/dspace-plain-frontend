@@ -1,0 +1,4 @@
+/* dspace-iplweb site/ branding: the logo's height comes from the theme
+   (--ds-header-logo-height as in dspace-iplweb, else --site-logo-height). */
+.brand:has(.site-logo) { display: inline-flex; align-items: center; gap: .6rem; }
+.site-logo { display: block; height: var(--ds-header-logo-height, var(--site-logo-height, 2.6rem)); width: auto; max-width: 60vw; }

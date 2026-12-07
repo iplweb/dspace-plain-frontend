@@ -1,0 +1,8 @@
+/* dspace-iplweb bottom footer bar (dspace.cms.footer-bottom): paragraphs without
+   margins, a list shown as one line of links separated by thin rules. */
+.footer-bottom { margin-top: .6rem; text-align: center; }
+.footer-bottom p { margin: 0; }
+.footer-bottom a { color: inherit; }
+.footer-bottom ul, .footer-bottom ol { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; padding: 0; margin: .2rem 0 0; }
+.footer-bottom li { display: inline-flex; align-items: center; padding: .3rem .6rem; font-size: .9em; }
+.footer-bottom li:not(:last-child) { border-right: 1px solid currentColor; border-right-color: color-mix(in srgb, currentColor 45%, transparent); }

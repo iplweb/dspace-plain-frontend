@@ -265,3 +265,59 @@ that implements the page changes only `target` (and `top` for new-community).
   `test/foundation.test.mjs` and `test/account.test.mjs` show how.
 - Test objects on the shared backend go only in the community
   "plain-frontend tests". Revert every change to existing data.
+
+## Writing to the Site object
+
+`plugins/common/site-admin.mjs` holds the helpers for plugins that store
+content in the Site object (the dspace-iplweb `dspace.cms.*` fields): the
+news, the site texts and any later editor.
+
+```js
+import {
+  isSiteAdmin, loadSite, patchSite, replaceSiteField, requireSiteAdmin, siteFieldOperations, useSiteAdmin,
+} from '../common/site-admin.mjs';
+
+export default function plugin(app) {
+  useSiteAdmin(app); // the administratorOf feature + the shared messages
+  app.route('/admin/my-text', async (ctx) => {
+    await requireSiteAdmin(ctx);           // login, then 403 for non-administrators
+    const form = await ctx.readForm();
+    const result = await replaceSiteField(ctx, 'dspace.cms.my-text',
+      [{ value: form.text, language: ctx.lang }]);
+    if (!result.ok) {
+      return { status: result.status, body: `<p class="error">${esc(result.message)}</p>` };
+    }
+    ctx.flash('success', 'Saved');
+    ctx.redirect('/admin/my-text');
+  }, { methods: ['GET', 'POST'], cache: false });
+}
+```
+
+- `isSiteAdmin(ctx)`: `false` for anonymous visitors; otherwise the
+  `administratorOf` feature on the Site (through `ctx.can` when the feature is
+  registered, else a direct `/api/authz/authorizations` lookup). Use it to show
+  administrator-only content (e.g. hidden news) on public pages. Those pages
+  are cached only for anonymous visitors, so this is safe.
+- `requireSiteAdmin(ctx)`: login first, then 403.
+- `loadSite(ctx)`: a fresh Site with `projection=allLanguages`, read with the
+  user's token and never from the cache. **Always build a write from this
+  copy**, not from `loadChrome(ctx).site`: the shared cache may be up to
+  `SHARED_TTL_MS` old, and remove + add from stale data would drop another
+  administrator's change.
+- `siteFieldOperations(site, field, values)`: the JSON Patch dspace-iplweb
+  uses: `remove` of the whole field (only when it exists; DSpace answers 422
+  otherwise), then one `add` per value with `language` (`null` when empty).
+  Keep values you cannot parse: pass them through unchanged.
+- `patchSite(ctx, ops, { site })`: sends the patch. On success it calls
+  `app.invalidate({ site: true })`, so public pages show the change at once in
+  this process (others within `SHARED_TTL_MS`). On 400/422 it checks which
+  fields of the patch are missing from the metadata registry and returns
+  `{ ok: false, missingFields, message }` with "This DSpace has no metadata
+  field …": a stock DSpace without the iplweb registry gets a clear error, not
+  a generic one. Other errors give `message` from `error.formMessage(t)`.
+- `replaceSiteField(ctx, field, values)`: `loadSite` + `siteFieldOperations`
+  + `patchSite` in one call.
+- `missingSiteFields(ctx, fields)`: the fields absent from the registry
+  (shared-cache lookups), e.g. to disable an editor before the user types.
+- `languageLabel(code)`: the language names of Angular's language menu, for
+  per-language tabs.

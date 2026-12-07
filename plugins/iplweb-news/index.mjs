@@ -1,0 +1,482 @@
+// dspace-iplweb news ("Aktualności", dspace-iplweb docs/news.md), on the same
+// data as dspace-iplweb's Angular UI (Site field dspace.cms.news, one JSON
+// value per item, see model.mjs):
+//
+//   home page    block of the latest items for the UI language, pinned first
+//                (slot home.top, data-ap-section="news"); absent when empty.
+//                HOME_NEWS (or dspace-iplweb's DSPACE_HOMEPAGE_NEWS_PAGESIZE):
+//                how many, default 5, 0 hides the block
+//   /news        every item visitors see, pinned first, then newest, 10 per page
+//   /news/<slug> one item: own <title>, meta description, OpenGraph tags;
+//                404 for unknown or hidden ones (administrators see hidden
+//                items, with a notice). Slot news.actions in the title row
+//                (Share…), drawn by the titleRow component
+//   /admin/news  administrators: list (also hidden), pin/unpin, hide/show,
+//                delete (confirmed), add and edit (/admin/news/new, /admin/news/<id>)
+//                with the shared HTML editor. Every save reloads the Site,
+//                changes only that item and writes the field back (remove +
+//                add), invalid stored values untouched; then the caches are
+//                invalidated (app.invalidate({ site: true })).
+//
+// Opt-in: PLUGINS=./plugins/iplweb-news/index.mjs. On a DSpace without the
+// dspace.cms.news field nothing is shown; saving reports the missing field.
+
+import { html } from '../../src/core/html.mjs';
+import { loadChrome } from '../../src/layout/index.mjs';
+import { confirmed } from '../../src/ui/forms.mjs';
+import { htmlEditor, useHtmlEditor } from '../common/html-editor/index.mjs';
+import { useAngularMessages } from '../common/i18n.mjs';
+import { sanitizeNewsHtml, safeHtml } from '../common/sanitize.mjs';
+import {
+  isSiteAdmin, languageLabel, loadSite, patchSite, requireSiteAdmin, siteFieldOperations, useSiteAdmin,
+} from '../common/site-admin.mjs';
+import messages from './messages.mjs';
+import {
+  NEWS_FIELD, NEWS_LIMITS, excerpt, firstImage, formatNewsDate, newId, paginate, serializeNewsItem, siteNews,
+  slugify, sortNews, storedSize, today, uniqueSlug, validateNewsItem, visibleNews,
+} from './model.mjs';
+
+/** Items per page of /news (dspace-iplweb NEWS_PAGE_SIZE). */
+export const NEWS_PAGE_SIZE = 10;
+/** Default number of items on the home page (homePage.news.pageSize). */
+export const DEFAULT_HOME_NEWS = 5;
+
+/** The home page setting: a whole number from 0 (block hidden) up to 50; anything else → the default. */
+export function homeNewsCount(value) {
+  if (value === undefined || value === null || value === '') {
+    return DEFAULT_HOME_NEWS;
+  }
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 ? Math.min(n, 50) : DEFAULT_HOME_NEWS;
+}
+
+/** Absolute origin of this site for og:url (config.publicUrl, else the Host the visitor used). */
+function publicOrigin(ctx) {
+  if (ctx.config.publicUrl) {
+    return ctx.config.publicUrl.replace(/\/$/, '');
+  }
+  const proto = String(ctx.req.headers['x-forwarded-proto'] ?? '').split(',')[0].trim() === 'https' ? 'https' : 'http';
+  return `${proto}://${ctx.req.headers.host ?? 'localhost'}`;
+}
+
+/** <meta> description and OpenGraph tags of a news page (dspace-iplweb news-head.service.ts). */
+function headTags(ctx, { title, description, type, published, image }) {
+  const url = publicOrigin(ctx) + ctx.url.pathname + ctx.url.search;
+  return html`<meta name="description" content="${description}">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${description}">
+<meta property="og:type" content="${type}">
+<meta property="og:url" content="${url}">
+<meta property="og:site_name" content="${ctx.config.siteName}">
+${image ? html`<meta property="og:image" content="${image}">\n` : ''}${published ? html`<meta property="article:published_time" content="${published}">` : ''}`;
+}
+
+const pinIcon = html`<svg class="news-icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M10.5 1.5 14.5 5.5 12.6 6.1 10.4 8.3 10.9 11.8 9.6 13.1 6.9 10.4 3.2 14.1 1.9 14.1 1.9 12.8 5.6 9.1 2.9 6.4 4.2 5.1 7.7 5.6 9.9 3.4z"/></svg>`;
+
+/** One item in a list (home block, /news): date, title, excerpt, Read more. */
+function newsEntry(ctx, item, level) {
+  const { t } = ctx;
+  const href = `/news/${item.slug}`;
+  const title = html`<a href="${href}">${item.title}</a>`;
+  const text = excerpt(item.html);
+  return html`<article class="news-entry${item.pinned ? ' news-pinned' : ''}">
+<div class="news-meta"><time datetime="${item.date}">${formatNewsDate(item.date, ctx.lang)}</time>${item.pinned ? html` <span class="news-badge">${pinIcon}${t('iplweb.news.pinned')}</span>` : ''}</div>
+${level === 2 ? html`<h2 class="news-title">${title}</h2>` : html`<h3 class="news-title">${title}</h3>`}
+${text ? html`<p class="news-excerpt">${text}</p>` : ''}
+<a class="news-more" href="${href}" tabindex="-1" aria-hidden="true">${t('iplweb.news.more')} ›</a>
+</article>`;
+}
+
+/** The news of the Site as visitors get it (shared cache, already loaded for the page). */
+async function allNews(ctx) {
+  const { site } = await loadChrome(ctx);
+  return siteNews(site).items;
+}
+
+// ---- admin ------------------------------------------------------------------
+
+/** Values of the editor form as an item (trimmed); a new item gets the posted id. */
+function itemFromForm(form, id) {
+  return {
+    id,
+    title: (form.get('title') ?? '').trim(),
+    date: (form.get('date') ?? '').trim(),
+    html: sanitizeNewsHtml(form.get('html') ?? '').trim(),
+    lang: (form.get('lang') ?? '').trim(),
+    pinned: form.get('pinned') === 'on',
+    hidden: form.get('hidden') === 'on',
+    slug: (form.get('slug') ?? '').trim(),
+  };
+}
+
+class NewsSaveError extends Error {
+  constructor(key, detail) {
+    super(key);
+    this.key = key;
+    this.detail = detail;
+  }
+}
+
+/**
+ * Reloads the Site, applies change(news) → new item list, checks the limits
+ * and writes the field (remove + add, invalid values kept at the end), as
+ * dspace-iplweb's NewsService.update. Returns the saved { items, invalid }.
+ */
+async function updateNews(ctx, change) {
+  const site = await loadSite(ctx);
+  const news = siteNews(site);
+  const items = change(news);
+  if (storedSize(items, news.invalid) > NEWS_LIMITS.total) {
+    throw new NewsSaveError('total-too-big');
+  }
+  const values = [...items.map(serializeNewsItem), ...news.invalid].map((value) => ({ value, language: null }));
+  const r = await patchSite(ctx, siteFieldOperations(site, NEWS_FIELD, values), { site });
+  if (!r.ok) {
+    throw new NewsSaveError('save', r.message);
+  }
+  return { items, invalid: news.invalid };
+}
+
+function saveErrorText(ctx, error) {
+  const text = ctx.t(`iplweb.news.error.${error.key}`);
+  return error.detail ? `${text} ${error.detail}` : text;
+}
+
+function languageOptions(ctx) {
+  return [['', ctx.t('iplweb.news.admin.all-languages')], ...ctx.config.languages.map((code) => [code, languageLabel(code)])];
+}
+
+/** The editor page (new or existing item). */
+function editorPage(ctx, { item, isNew, taken, errors = [], error = '', status }) {
+  const { t } = ctx;
+  const errorText = (key) => (errors.includes(key) ? t(`iplweb.news.error.${key}`) : '');
+  const fieldErrors = {};
+  for (const key of errors) {
+    const field = { 'title-required': 'title', 'title-too-long': 'title', date: 'date', lang: 'lang', slug: 'slug',
+      'slug-taken': 'slug', 'html-too-long': 'html' }[key];
+    if (field) {
+      fieldErrors[field] = t(`iplweb.news.error.${key}`);
+    }
+  }
+  const generalErrors = errors.filter((k) => k === 'id' || k === 'too-many' || k === 'total-too-big');
+  const title = t(isNew ? 'iplweb.news.admin.new' : 'iplweb.news.admin.edit');
+  const action = isNew ? '/admin/news/new' : `/admin/news/${item.id}`;
+  return {
+    title,
+    status,
+    cacheable: false,
+    scripts: ['iplweb-news-admin'],
+    body: html`${ctx.c.breadcrumbs([{ href: '/admin/news', label: t('iplweb.news.admin.title') }, { label: title }])}
+<h1>${title}</h1>
+${ctx.c.uiForm({
+    action,
+    class: 'wide news-editor',
+    error: [error, ...generalErrors.map((k) => t(`iplweb.news.error.${k}`))].filter(Boolean).join(' '),
+    errors: fieldErrors,
+    attrs: { 'data-news-editor': true, 'data-taken': JSON.stringify(taken), 'data-new': isNew ? '1' : null },
+    body: html`<input type="hidden" name="id" value="${item.id}">
+${ctx.c.uiText({ name: 'title', label: t('iplweb.news.admin.field.title'), value: item.title, required: true, error: errorText('title-required') || errorText('title-too-long'), attrs: { maxlength: NEWS_LIMITS.title, 'data-news-title': true } })}
+<div class="news-editor-row">
+${ctx.c.uiDate({ name: 'date', label: t('iplweb.news.admin.field.date'), value: item.date, required: true, error: errorText('date') })}
+${ctx.c.uiSelect({ name: 'lang', label: t('iplweb.news.admin.field.language'), value: item.lang, options: languageOptions(ctx), error: errorText('lang') })}
+</div>
+<div class="ui-field news-slug${fieldErrors.slug ? ' has-error' : ''}">
+<label for="f-slug">${t('iplweb.news.admin.field.slug')} <span class="ui-req" aria-hidden="true">*</span></label>
+<div class="news-slug-input"><span class="news-slug-prefix" aria-hidden="true">/news/</span><input type="text" id="f-slug" name="slug" value="${item.slug}" maxlength="${NEWS_LIMITS.slug}" pattern="[a-z0-9]+(-[a-z0-9]+)*" spellcheck="false" aria-describedby="f-slug-note" data-news-slug${fieldErrors.slug ? html` aria-invalid="true"` : ''}${isNew ? '' : html` required`}>
+<button type="submit" class="button secondary" name="action" value="slug" formnovalidate data-news-slug-button title="${t('iplweb.news.admin.slug-from-title')}">${t('iplweb.news.admin.slug-from-title')}</button></div>
+<div class="ui-note" id="f-slug-note">${fieldErrors.slug ? html`<span class="ui-error">${fieldErrors.slug}</span>` : ''}<span class="ui-hint">${t('iplweb.news.admin.slug-help')}</span></div>
+</div>
+<div class="news-editor-flags">
+${ctx.c.uiCheckbox({ name: 'pinned', label: t('iplweb.news.admin.field.pinned'), checked: item.pinned })}
+${ctx.c.uiCheckbox({ name: 'hidden', label: t('iplweb.news.admin.field.hidden'), checked: item.hidden })}
+</div>
+<div class="ui-field${fieldErrors.html ? ' has-error' : ''}">
+${htmlEditor(ctx, { name: 'html', value: item.html, label: t('iplweb.news.admin.field.body'), hint: t('iplweb.news.admin.body-help'), rows: 14 })}
+<div class="ui-note news-size"><span class="ui-hint" data-news-size data-max="${NEWS_LIMITS.html}" data-template="${t('iplweb.news.admin.size', { used: '{used}', max: '{max}' })}">${t('iplweb.news.admin.size', { used: item.html.length, max: NEWS_LIMITS.html })}</span>${fieldErrors.html ? html`<span class="ui-error">${fieldErrors.html}</span>` : ''}</div>
+</div>`,
+    actions: html`<div class="ui-actions news-editor-actions">
+${isNew ? '' : html`<a class="news-view" href="/news/${item.slug}" target="_blank">${t('iplweb.news.admin.view')} ↗</a>`}
+<a class="button secondary" href="/admin/news">‹ ${t('iplweb.news.admin.cancel')}</a>
+<button type="submit" class="button" name="action" value="save" data-test="iplweb-news-save">${t('iplweb.news.admin.save')}</button>
+</div>`,
+  })}`,
+  };
+}
+
+/** The list page. */
+async function listPage(ctx) {
+  const { t } = ctx;
+  const site = await loadSite(ctx);
+  const news = siteNews(site);
+  const items = sortNews(news.items);
+  const used = Math.min(100, Math.round(storedSize(news.items, news.invalid) * 100 / NEWS_LIMITS.total));
+  const token = html`<input type="hidden" name="_token" value="${ctx.session.formToken}">`;
+  const actionButton = (item, action, label, extra = {}) => html`<form method="post" action="/admin/news">${token}<input type="hidden" name="id" value="${item.id}">${extra.confirm
+    ? ctx.c.uiDangerButton({ label, name: 'action', value: action, confirm: extra.confirm })
+    : html`<button type="submit" class="button secondary small" name="action" value="${action}"${extra.pressed !== undefined ? html` aria-pressed="${String(extra.pressed)}"` : ''}>${label}</button>`}</form>`;
+  const full = news.items.length >= NEWS_LIMITS.items;
+  return {
+    title: t('iplweb.news.admin.title'),
+    cacheable: false,
+    body: html`${ctx.c.breadcrumbs([{ label: t('iplweb.news.admin.title') }])}
+<div class="news-admin-head"><h1>${t('iplweb.news.admin.title')}</h1>
+${full ? html`<span class="button disabled" aria-disabled="true">${t('iplweb.news.admin.add')}</span>` : html`<a class="button" href="/admin/news/new" data-test="iplweb-news-add">+ ${t('iplweb.news.admin.add')}</a>`}</div>
+<p>${t('iplweb.news.admin.intro')} <a href="/news" target="_blank">${t('iplweb.news.admin.view-archive')} ↗</a></p>
+${items.length ? html`${ctx.c.uiTable({
+    columns: [
+      {
+        key: 'title',
+        label: t('iplweb.news.admin.field.title'),
+        render: (item) => html`<a class="news-admin-title" href="/admin/news/${item.id}">${item.title}</a>${item.pinned ? html` <span class="news-badge">${pinIcon}${t('iplweb.news.pinned')}</span>` : ''}${item.hidden ? html` <span class="news-badge muted">${t('iplweb.news.admin.is-hidden')}</span>` : ''}
+<div class="news-admin-slug">/news/${item.slug}</div>`,
+      },
+      { key: 'date', label: t('iplweb.news.admin.field.date'), render: (item) => html`<time datetime="${item.date}">${formatNewsDate(item.date, ctx.lang)}</time>` },
+      { key: 'lang', label: t('iplweb.news.admin.field.language'), render: (item) => (item.lang ? languageLabel(item.lang) : t('iplweb.news.admin.all-languages')) },
+      {
+        key: 'actions',
+        label: t('iplweb.news.admin.actions'),
+        class: 'actions',
+        render: (item) => html`<div class="news-admin-actions">
+<a class="button secondary small" href="/admin/news/${item.id}">${t('iplweb.news.admin.edit')}<span class="visually-hidden">: ${item.title}</span></a>
+${actionButton(item, item.pinned ? 'unpin' : 'pin', t(item.pinned ? 'iplweb.news.admin.unpin' : 'iplweb.news.admin.pin'), { pressed: item.pinned })}
+${actionButton(item, item.hidden ? 'show' : 'hide', t(item.hidden ? 'iplweb.news.admin.show' : 'iplweb.news.admin.hide'), { pressed: item.hidden })}
+${actionButton(item, 'delete', t('iplweb.news.admin.delete'), { confirm: t('iplweb.news.admin.confirm-delete', { title: item.title }) })}
+</div>`,
+      },
+    ],
+    rows: items,
+  })}
+<p class="muted">${t('iplweb.news.admin.usage', { count: news.items.length, max: NEWS_LIMITS.items, percent: used })}</p>`
+    : html`<p class="muted">${t('iplweb.news.admin.none')}</p>`}
+${news.invalid.length ? html`<p class="flash flash-warning" role="status">${t('iplweb.news.admin.invalid', { count: news.invalid.length })}</p>` : ''}`,
+  };
+}
+
+const FLAG_ACTIONS = {
+  pin: [{ pinned: true }, 'iplweb.news.admin.pinned'],
+  unpin: [{ pinned: false }, 'iplweb.news.admin.unpinned'],
+  hide: [{ hidden: true }, 'iplweb.news.admin.hidden'],
+  show: [{ hidden: false }, 'iplweb.news.admin.shown'],
+};
+
+export default {
+  name: 'iplweb-news',
+  setup(app) {
+    useAngularMessages(app);
+    useHtmlEditor(app);
+    useSiteAdmin(app);
+    app.messages(messages);
+    app.messages({
+      en: { 'iplweb.news.admin.confirm-title': 'Delete the news item' },
+      pl: { 'iplweb.news.admin.confirm-title': 'Usuń aktualność' },
+    });
+    app.style(new URL('./news.css', import.meta.url));
+    app.style(new URL('./admin.css', import.meta.url), { scope: 'user' });
+    app.pageScript('iplweb-news-admin', new URL('./admin.js', import.meta.url));
+
+    const env = process.env;
+    const homeCount = homeNewsCount(app.config.homeNews ?? env.HOME_NEWS ?? env.DSPACE_HOMEPAGE_NEWS_PAGESIZE);
+
+    // ---- home page block (slots render synchronously: load the news first) ----
+    if (homeCount > 0) {
+      app.guard(async (ctx, route) => {
+        if (route.pattern === '/') {
+          ctx.iplwebNews = visibleNews(await allNews(ctx), ctx.lang).slice(0, homeCount);
+        }
+      });
+      app.slot('home.top', (ctx) => {
+        const items = ctx.iplwebNews ?? [];
+        if (!items.length) {
+          return '';
+        }
+        const { t } = ctx;
+        return html`<section class="news-home" aria-labelledby="news-home-heading" data-ap-section="news" data-test="iplweb-news-home">
+<div class="news-home-head"><h2 id="news-home-heading">${t('iplweb.news.title')}</h2><a class="news-home-all" href="/news">${t('iplweb.news.all')} ›</a></div>
+<ul class="news-home-list">${items.map((item) => html`<li>${newsEntry(ctx, item, 3)}</li>`)}</ul>
+</section>`;
+      });
+    }
+
+    // ---- /news ------------------------------------------------------------------
+    app.route('/news', async (ctx) => {
+      const { t } = ctx;
+      const items = visibleNews(await allNews(ctx), ctx.lang);
+      const page = paginate(items, Number.parseInt(ctx.query.get('page') ?? '1', 10), NEWS_PAGE_SIZE);
+      const title = page.page > 1 ? `${t('iplweb.news.title')} (${t('iplweb.news.page', { page: page.page })})` : t('iplweb.news.title');
+      return {
+        title,
+        head: headTags(ctx, { title, description: t('iplweb.news.description'), type: 'website' }),
+        body: html`${ctx.c.breadcrumbs([{ label: t('iplweb.news.breadcrumbs') }])}
+<div class="news-page" data-test="iplweb-news-list">
+<h1>${t('iplweb.news.title')}</h1>
+${page.total === 0 ? html`<p class="empty">${t('iplweb.news.empty')}</p>` : html`<ul class="news-archive">${page.items.map((item) => html`<li>${newsEntry(ctx, item, 2)}</li>`)}</ul>
+${ctx.c.pagination({ page: page.page - 1, totalPages: page.pages })}`}
+</div>`,
+      };
+    });
+
+    app.route('/news/:slug', async (ctx) => {
+      const { t } = ctx;
+      const item = (await allNews(ctx)).find((i) => i.slug === ctx.params.slug);
+      const visible = item && (!item.hidden || await isSiteAdmin(ctx));
+      if (!visible) {
+        const title = t('iplweb.news.not-found');
+        return {
+          status: 404,
+          title,
+          head: headTags(ctx, { title, description: title, type: 'website' }),
+          body: html`<div class="news-page" data-test="iplweb-news-item">
+<h1>${title}</h1><p>${t('iplweb.news.not-found.hint')}</p>
+<p><a class="news-back" href="/news">‹ ${t('iplweb.news.all')}</a></p></div>`,
+        };
+      }
+      const body = sanitizeNewsHtml(item.html);
+      const heading = html`<h1>${item.title}</h1>`;
+      return {
+        title: item.title,
+        cacheable: !item.hidden,
+        head: headTags(ctx, {
+          title: item.title,
+          description: excerpt(item.html, 200) || item.title,
+          type: 'article',
+          published: item.date,
+          image: firstImage(body),
+        }),
+        body: html`${ctx.c.breadcrumbs([{ href: '/news', label: t('iplweb.news.breadcrumbs') }, { label: item.title }])}
+<article class="news-page news-article" data-test="iplweb-news-item">
+${ctx.c.titleRow(heading, 'news.actions', { item, url: publicOrigin(ctx) + ctx.url.pathname })}
+<div class="news-meta"><time datetime="${item.date}">${formatNewsDate(item.date, ctx.lang)}</time>${item.pinned ? html` <span class="news-badge">${pinIcon}${t('iplweb.news.pinned')}</span>` : ''}</div>
+${item.hidden ? html`<p class="news-hidden-notice" role="status">${t('iplweb.news.hidden-notice')}</p>` : ''}
+<div class="news-body cms">${safeHtml(body, { news: true })}</div>
+</article>
+<p><a class="news-back" href="/news">‹ ${t('iplweb.news.all')}</a></p>`,
+      };
+    });
+
+    // ---- administration -----------------------------------------------------------
+    // next to "Site texts" (edit-cms-metadata) in the admin sidebar, as in dspace-iplweb
+    const cms = app.menuEntries('admin').find((e) => e.id === 'edit-cms-metadata');
+    app.menu('admin', {
+      id: 'iplweb_news', label: 'menu.section.iplweb-news', icon: '✦', href: '/admin/news', feature: 'administratorOf',
+      order: (cms?.order ?? 430) + 1,
+    });
+
+    app.route('/admin/news', async (ctx) => {
+      await requireSiteAdmin(ctx);
+      if (ctx.req.method !== 'POST') {
+        return listPage(ctx);
+      }
+      const { t } = ctx;
+      const form = await ctx.readForm();
+      const id = form.get('id') ?? '';
+      const action = form.get('action') ?? '';
+      if (action === 'delete' && !confirmed(form)) {
+        const item = siteNews(await loadSite(ctx)).items.find((i) => i.id === id);
+        if (!item) {
+          ctx.redirect('/admin/news');
+        }
+        return ctx.c.uiConfirm({
+          title: t('iplweb.news.admin.confirm-title'),
+          message: t('iplweb.news.admin.confirm-delete', { title: item.title }),
+          action: '/admin/news',
+          fields: form,
+          confirm: t('iplweb.news.admin.delete'),
+          cancel: '/admin/news',
+        });
+      }
+      if (action !== 'delete' && !FLAG_ACTIONS[action]) {
+        ctx.fail(400);
+      }
+      try {
+        await updateNews(ctx, (news) => {
+          if (!news.items.some((i) => i.id === id)) {
+            throw new NewsSaveError('save');
+          }
+          return action === 'delete'
+            ? news.items.filter((i) => i.id !== id)
+            : news.items.map((i) => (i.id === id ? { ...i, ...FLAG_ACTIONS[action][0] } : i));
+        });
+        ctx.flash(t(action === 'delete' ? 'iplweb.news.admin.deleted' : FLAG_ACTIONS[action][1]), 'success');
+      } catch (error) {
+        if (!(error instanceof NewsSaveError)) {
+          throw error;
+        }
+        ctx.flash(saveErrorText(ctx, error), 'error');
+      }
+      ctx.redirect('/admin/news');
+      return null;
+    }, { methods: ['POST'], cache: false });
+
+    async function editor(ctx, isNew) {
+      await requireSiteAdmin(ctx);
+      const { t } = ctx;
+      const site = await loadSite(ctx);
+      const news = siteNews(site);
+      const existing = isNew ? null : news.items.find((i) => i.id === ctx.params.id);
+      if (!isNew && !existing) {
+        ctx.fail(404);
+      }
+      const taken = (id) => news.items.filter((i) => i.id !== id).map((i) => i.slug);
+      if (ctx.req.method !== 'POST') {
+        if (isNew && news.items.length >= NEWS_LIMITS.items) {
+          ctx.flash(t('iplweb.news.error.too-many'), 'error');
+          ctx.redirect('/admin/news');
+        }
+        const item = existing ?? {
+          id: newId(), title: '', date: today(), html: '', lang: '', pinned: false, hidden: false, slug: '',
+        };
+        return editorPage(ctx, { item, isNew, taken: taken(item.id) });
+      }
+      const form = await ctx.readForm();
+      const id = isNew ? form.get('id') ?? '' : existing.id;
+      const item = itemFromForm(form, id);
+      if (form.get('action') === 'slug') {
+        // "Make the address from the title" without JavaScript: the same form, new address
+        item.slug = slugify(item.title) ? uniqueSlug(item.title, taken(id)) : '';
+        return editorPage(ctx, { item, isNew, taken: taken(id) });
+      }
+      if (!item.slug && isNew && slugify(item.title)) {
+        item.slug = uniqueSlug(item.title, taken(id)); // the address follows the title until it is typed
+      }
+      const errors = validateNewsItem(item, news.items.filter((i) => i.id !== id));
+      if (errors.length) {
+        return editorPage(ctx, { item, isNew, taken: taken(id), errors, status: 422 });
+      }
+      try {
+        await updateNews(ctx, (current) => {
+          const others = current.items.filter((i) => i.id !== item.id);
+          const problems = validateNewsItem(item, others);
+          if (problems.length) {
+            throw new NewsSaveError(problems[0]);
+          }
+          const exists = current.items.some((i) => i.id === item.id);
+          if (!exists && current.items.length >= NEWS_LIMITS.items) {
+            throw new NewsSaveError('too-many');
+          }
+          return exists ? current.items.map((i) => (i.id === item.id ? item : i)) : [...current.items, item];
+        });
+      } catch (error) {
+        if (!(error instanceof NewsSaveError)) {
+          throw error;
+        }
+        const fieldKeys = ['title-required', 'title-too-long', 'date', 'html-too-long', 'lang', 'slug', 'slug-taken',
+          'id', 'too-many', 'total-too-big'];
+        return editorPage(ctx, {
+          item,
+          isNew,
+          taken: taken(id),
+          errors: fieldKeys.includes(error.key) ? [error.key] : [],
+          error: fieldKeys.includes(error.key) ? '' : saveErrorText(ctx, error),
+          status: error.key === 'save' ? 502 : 422,
+        });
+      }
+      ctx.flash(t('iplweb.news.admin.saved'), 'success');
+      ctx.redirect('/admin/news');
+      return null;
+    }
+
+    // registered before "new", which therefore wins for /admin/news/new
+    app.route('/admin/news/:id', (ctx) => editor(ctx, false), { methods: ['POST'], cache: false });
+    app.route('/admin/news/new', (ctx) => editor(ctx, true), { methods: ['POST'], cache: false });
+  },
+};
