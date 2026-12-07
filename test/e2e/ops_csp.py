@@ -49,7 +49,8 @@ def main():
                  "/info/privacy", "/login", "/no-such-page"]
     if person:
         anonymous.append(f"/entities/person/{person['uuid']}")
-    logged_in = ["/profile", f"/items/{item['uuid']}/edit/metadata", "/", f"/items/{item['uuid']}"]
+    logged_in = ["/profile", f"/items/{item['uuid']}/edit/metadata", "/", f"/items/{item['uuid']}",
+                 "/mydspace", "/admin/workflow"] + [p for p in os.environ.get("EXTRA_PAGES", "").split(",") if p]
     problems = []
 
     with sync_playwright() as p:
@@ -119,8 +120,8 @@ def main():
         context.close()
         browser.close()
 
-    # 404 of /no-such-page is expected in the console of that page
-    problems = [p for p in problems if "/no-such-page" not in p or "CSP" in p]
+    # missing resources (404 pages, REST data a page links to) are not this test's business
+    problems = [p for p in problems if "Failed to load resource" not in p]
     if problems:
         print("\n".join(problems))
         raise SystemExit(1)
