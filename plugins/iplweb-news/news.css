@@ -8,7 +8,7 @@
 .news-home-list > li { display: flex; }
 .news-entry { display: flex; flex-direction: column; width: 100%; padding: .8rem 1rem; background: var(--surface);
   border: 1px solid var(--border); border-radius: var(--radius); }
-.news-entry.news-pinned { border-left: 4px solid var(--primary); }
+.news-entry.news-pinned { border-left: 4px solid var(--primary); padding-left: calc(1rem - 3px); }
 .news-meta { color: var(--muted); font-size: .88rem; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .news-title { margin: .25rem 0 .35rem; font-size: 1.12rem; }
 .news-title a { text-decoration: none; }
