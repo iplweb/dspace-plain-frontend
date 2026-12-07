@@ -1,0 +1,2 @@
+/* themes/iplweb: the logo in the header (also while no theme is published). */
+.brand img.ap-logo { display: block; height: 40px; width: auto; max-width: min(60vw, 22rem); }

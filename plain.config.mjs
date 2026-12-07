@@ -39,6 +39,8 @@ export default {
   languages: (env.LANGUAGES ?? 'en,pl').split(','),
 
   // Theme: a plugin module that sets colours and may override components.
+  // './themes/iplweb/index.mjs' renders the look published by dspace-iplweb's
+  // appearance designer (Site field dspace.cms.theme).
   theme: env.THEME ?? './themes/default/index.mjs',
   // Colour scheme offered to visitors: "auto" (follows the system, with a
   // switch), "light" or "dark".

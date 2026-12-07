@@ -1,0 +1,359 @@
+// dspace-iplweb appearance for dspace-plain-frontend: theme document → CSS
+// and <html> attributes. The plain counterpart of dspace-iplweb's
+// engine/render.ts: the same theme document and the same derived colours
+// (engine/*.mjs are ported verbatim), painted onto plain's markup and its
+// custom properties (--bg, --surface, --text, … of themes/default/theme.css)
+// instead of Bootstrap's and dspace-angular's.
+//
+// Pure functions (no I/O): index.mjs caches the result per theme version.
+//
+// Scoping: every rule is under html[data-ap] (the attribute is set only while
+// a theme applies), so ?appearance=safe, which removes the attributes,
+// brings back plain's default look. Colours of the mode shown first are on
+// html[data-ap]:root; the other mode (when rendered) on
+// html[data-ap][data-scheme="<mode>"]:root, plus a prefers-color-scheme media
+// query when the theme follows the device. Both beat themes/default's
+// :root[data-scheme] rules, which stay underneath as the fallback look.
+
+import { adminColors, adminContrastPairs } from './engine/admin.mjs';
+import {
+  away, contrast, darken, isDark, lighten, mix, readableHsl, readableOnAll, shade, solidFill, textOn, withAlpha,
+} from './engine/color.mjs';
+import { fontStack } from './engine/fonts.mjs';
+import { defaultScheme, flatten, otherMode, schemeColors } from './engine/palette.mjs';
+import { checkCustomCss } from './engine/sanitize.mjs';
+import { layoutCss } from './layouts.mjs';
+
+/** Max width of the page column (Angular's Bootstrap container at xl/xxl, narrow 860). */
+export const WIDTHS = { narrow: '860px', standard: '1320px', wide: '1520px', full: 'none' };
+
+/** Colours of one mode derived from the palette: what the CSS paints (cf. render.ts modeColors). */
+export function modeColors(theme, c, mode) {
+  const dark = mode === 'dark';
+  const variant = theme.footer.variant;
+  const topFooterBg = variant === 'light' ? c.surface : (dark ? lighten(c.surface, 0.04) : darken(c.surface, 0.04));
+  const bannerFlat = flatten(c.bannerOverlay, '#000000');
+  const fill = solidFill(c.primary);
+  const cardBg = dark ? lighten(c.background, 0.05) : c.background;
+  const navHoverBg = shade(c.navBg, 0.06);
+  const secondary = solidFill(mix(c.muted, c.text, 0.3));
+  // badges, chips and notices: a tint of the primary colour with its ink on top
+  const accentBg = flatten(withAlpha(c.primary, dark ? 0.22 : 0.12), c.background);
+  const headerInput = flatten(withAlpha(c.headerText, 0.15), c.headerBg);
+  const footerBg = variant === 'light' ? c.surface
+    : variant === 'dark' && !isDark(c.footerBg) ? darken(c.footerBg, 0.6) : c.footerBg;
+  const footerText = variant === 'light' ? c.text
+    : variant === 'dark' && !isDark(c.footerBg) ? '#f1f3f5' : c.footerText;
+  const mark = dark ? '#5c4d00' : '#fff0a6';
+  return {
+    dark,
+    fill,
+    fillText: textOn(fill),
+    secondary,
+    cardBg,
+    navBorder: withAlpha(c.navText, 0.15),
+    topFooterBg,
+    topFooterText: textOn(topFooterBg, c.text, '#f1f3f5'),
+    footerBg,
+    footerText: readableHsl(footerText, footerBg),
+    bannerFlat,
+    newsLink: bannerLink(c.accent, bannerFlat),
+    // hover colours never read worse than the colour they replace (up to 7:1)
+    navHover: contrast(c.accent, c.headerBg) >= Math.min(7, contrast(c.headerText, c.headerBg)) ? c.accent
+      : away(c.headerText, c.headerBg, 0.25),
+    inputBg: dark ? lighten(c.background, 0.06) : c.background,
+    linkHover: away(c.link, c.background, 0.18),
+    primaryInk: readableOnAll(fill, [c.background, c.surface, cardBg]),
+    navHoverBg,
+    navTextHover: readableHsl(c.navText, navHoverBg),
+    navHeading: readableHsl(mix(c.navText, c.navBg, 0.3), c.navBg),
+    accentBg,
+    accentText: readableOnAll(readableHsl(c.primary, accentBg, 4.5), [accentBg]),
+    headerInput,
+    headerInputText: readableHsl(c.headerText, headerInput),
+    mark,
+    markText: textOn(mark, c.text, '#ffffff'),
+    secondaryHover: away(c.surface, c.text, 0.08),
+  };
+}
+
+/** Links on the banner box: the accent when it reads like body text (up to 7:1), else a readable shade of it. */
+function bannerLink(accent, box) {
+  const own = readableHsl(accent, box, 7);
+  return contrast(own, box) >= 4.5 ? own : textOn(box, darken(accent, 0.6), lighten(accent, 0.7));
+}
+
+/** A button's resting, hover and active text/background (hover and active move away from the text). */
+export function buttonStates(bg) {
+  const fg = textOn(bg);
+  const hover = away(bg, fg, 0.15);
+  const active = away(bg, fg, 0.22);
+  return [['', textOn(bg), bg], [' (hover)', textOn(hover), hover], [' (active)', textOn(active), active]];
+}
+
+/**
+ * Every text/background pair the colour CSS of one mode paints on plain's
+ * markup (page, cards, facets, forms, header and its menus, footer, banner
+ * variants, buttons, badges, pagination, admin sidebar). The renderer warns
+ * about each one below its ratio and the tests require none to be.
+ */
+export function contrastPairs(theme, mode) {
+  const c = schemeColors(theme, mode);
+  const d = modeColors(theme, c, mode);
+  const out = [];
+  const add = (what, fg, bg, min = 4.5, under = c.background) => {
+    const flat = flatten(bg, under);
+    out.push({ what, fg, bg: flat, min, ratio: contrast(flatten(fg, flat), flat) });
+  };
+  const minimal = theme.footer.variant === 'minimal';
+  const banded = theme.footer.variant === 'dark' || theme.footer.variant === 'light';
+
+  add('text', c.text, c.background);
+  add('muted text', c.muted, c.background);
+  add('links', c.link, c.background);
+  add('links (hover)', d.linkHover, c.background);
+  add('primary colour as UI accent (checkboxes, outlines, focus)', c.primary, c.background, 3);
+  add('text on surfaces (facets, breadcrumbs, secondary buttons)', c.text, c.surface);
+  add('links on surfaces (facets)', c.link, c.surface);
+  add('muted text on surfaces (facet counts)', c.muted, c.surface);
+  add('card text', c.text, d.cardBg);
+  add('card links', c.link, d.cardBg);
+  add('card muted text', c.muted, d.cardBg);
+  add('form fields', c.text, d.inputBg);
+  add('form placeholders', c.muted, d.inputBg);
+  add('header text', c.headerText, c.headerBg);
+  add('header links (hover, current page)', d.navHover, c.headerBg);
+  add('header search field', d.headerInputText, d.headerInput, 4.5, c.headerBg);
+  add('menu bar and drop-down text', c.navText, c.navBg);
+  add('menu text (hover)', d.navTextHover, d.navHoverBg, 4.5, c.navBg);
+  add('menu headings', d.navHeading, c.navBg);
+  if (minimal) {
+    add('footer text', c.muted, c.background);
+    add('top footer text', c.text, c.background);
+  } else {
+    add('footer text', d.footerText, d.footerBg);
+    add('top footer text', banded ? d.footerText : d.topFooterText, banded ? d.footerBg : d.topFooterBg);
+  }
+  add('banner text', c.bannerText, d.bannerFlat);
+  add('banner links', d.newsLink, d.bannerFlat);
+  add('plain banner text', d.fillText, d.fill);
+  add('split banner text', c.text, c.surface);
+  add('split banner links', c.link, c.surface);
+  add('pagination', c.link, c.background);
+  add('pagination (current page)', d.fillText, d.fill);
+  for (const [state, fg, bg] of buttonStates(d.fill)) add(`primary buttons${state}`, fg, bg);
+  add('secondary buttons', c.text, c.surface);
+  add('secondary buttons (hover)', c.text, d.secondaryHover);
+  add('outline / primary-coloured text', d.primaryInk, c.background);
+  add('outline / primary-coloured text on surfaces', d.primaryInk, c.surface);
+  add('badges, filter chips, notices', d.accentText, d.accentBg);
+  add('search highlights', d.markText, d.mark);
+  add('light/dark switch icon', c.headerText, c.headerBg, 3);
+  for (const [what, fg, bg, min] of adminContrastPairs(adminColors(theme, c, mode))) add(what, fg, bg, min);
+  return out;
+}
+
+/** Modes the CSS is rendered for: both while visitors may switch or the device decides. */
+export function renderedModes(theme) {
+  const def = defaultScheme(theme);
+  if (theme.scheme.toggle || def === 'system') {
+    return [theme.mode, otherMode(theme.mode)];
+  }
+  return [def];
+}
+
+/** The mode shown before the visitor chooses ('system': the theme's own until the media query says otherwise). */
+export function initialMode(theme) {
+  const def = defaultScheme(theme);
+  return def === 'system' ? theme.mode : def;
+}
+
+const block = (selector, vars) => `${selector} {\n${Object.entries(vars).map(([k, v]) => `  ${k}: ${v};`).join('\n')}\n}`;
+
+/** Custom properties of one mode (plain's and the theme's own --ap-*). */
+function modeVars(theme, c, mode) {
+  const d = modeColors(theme, c, mode);
+  const admin = adminColors(theme, c, mode);
+  const [, [, hoverText, hoverBg], [, activeText, activeBg]] = buttonStates(d.fill);
+  return {
+    'color-scheme': mode,
+    // plain (themes/default/theme.css)
+    '--bg': c.background,
+    '--surface': d.cardBg,
+    '--text': c.text,
+    '--muted': c.muted,
+    '--muted-bg': c.surface,
+    '--border': c.border,
+    '--link': c.link,
+    '--link-hover': d.linkHover,
+    '--primary': d.fill,
+    '--primary-text': d.fillText,
+    '--accent-bg': d.accentBg,
+    '--accent-text': d.accentText,
+    '--mark': d.mark,
+    '--header-bg': c.headerBg,
+    '--header-text': c.headerText,
+    '--header-input-bg': d.headerInput,
+    '--footer-bg': d.footerBg,
+    '--footer-text': d.footerText,
+    // the theme's own
+    '--ap-primary': c.primary,
+    '--ap-accent': c.accent,
+    '--ap-link': c.link,
+    '--ap-text': c.text,
+    '--ap-muted': c.muted,
+    '--ap-surface': c.surface,
+    '--ap-card-bg': d.cardBg,
+    '--ap-card-border': c.border,
+    '--ap-input-bg': d.inputBg,
+    '--ap-primary-ink': d.primaryInk,
+    '--ap-primary-hover': hoverBg,
+    '--ap-primary-hover-text': hoverText,
+    '--ap-primary-active': activeBg,
+    '--ap-primary-active-text': activeText,
+    '--ap-secondary-hover': d.secondaryHover,
+    '--ap-mark-text': d.markText,
+    '--ap-header-input-text': d.headerInputText,
+    '--ap-header-hover': d.navHover,
+    '--ap-nav-bg': c.navBg,
+    '--ap-nav-text': c.navText,
+    '--ap-nav-bg-hover': d.navHoverBg,
+    '--ap-nav-text-hover': d.navTextHover,
+    '--ap-nav-heading': d.navHeading,
+    '--ap-nav-border': d.navBorder,
+    '--ap-footer-rule': withAlpha(d.footerText, 0.15),
+    '--ap-top-footer-bg': d.topFooterBg,
+    '--ap-top-footer-text': d.topFooterText,
+    '--ap-hero-bg': d.dark ? darken(c.background, 0.35) : mix(c.surface, c.text, 0.88),
+    '--ap-banner-text': c.bannerText,
+    '--ap-banner-overlay': c.bannerOverlay,
+    '--ap-banner-link': d.newsLink,
+    '--ap-banner-plain-bg': d.fill,
+    '--ap-banner-plain-text': d.fillText,
+    '--ap-focus': withAlpha(c.primary, 0.35),
+    '--ap-toggle-icon': c.headerText,
+    // administrator sidebar (plugins/admin-menu)
+    '--ap-admin-bg': admin.bg,
+    '--ap-admin-text': admin.text,
+    '--ap-admin-icon': admin.icon,
+    '--ap-admin-header-bg': admin.headerBg,
+    '--ap-admin-header-text': admin.headerText,
+    '--ap-admin-hover-bg': admin.hoverBg,
+    '--ap-admin-hover-text': admin.hoverText,
+    '--ap-admin-open-bg': admin.openBg,
+    '--ap-admin-active-bg': admin.activeBg,
+    '--ap-admin-active-text': admin.activeText,
+    '--ap-admin-marker': admin.marker,
+    '--ap-admin-focus': admin.focus,
+    '--ap-admin-border': admin.border,
+  };
+}
+
+/** Colour CSS of every rendered mode, plus contrast warnings. */
+function colorCss(theme, warnings) {
+  const modes = renderedModes(theme);
+  const first = initialMode(theme);
+  const css = [];
+  for (const mode of modes) {
+    const c = schemeColors(theme, mode);
+    for (const p of contrastPairs(theme, mode)) {
+      if (p.ratio < p.min) {
+        warnings.push(`${mode === theme.mode ? '' : `${mode} mode: `}low contrast (${p.ratio.toFixed(1)}:1, needs ${p.min}:1) for ${p.what}`);
+      }
+    }
+    const vars = modeVars(theme, c, mode);
+    if (mode === first) {
+      css.push(block('html[data-ap]:root', vars));
+    } else {
+      css.push(block(`html[data-ap][data-scheme="${mode}"]:root`, vars));
+      if (defaultScheme(theme) === 'system') {
+        css.push(`@media (prefers-color-scheme: ${mode}) {\n${block('html[data-ap]:not([data-scheme]):root', vars)}\n}`);
+      }
+    }
+  }
+  return css.join('\n');
+}
+
+/**
+ * Renders a validated theme. `assets` gives what the pure engine cannot know:
+ *   fontFaces(fontId) -> '@font-face …' rules of a bundled font ('' for system fonts)
+ *   bannerUrl         -> URL of the home banner image, or '' (banners then use colours only)
+ * Returns { css, attrs, fonts, warnings }: attrs go on <html>, fonts are the
+ * ids of the bundled fonts in use.
+ */
+export function renderTheme(theme, assets = {}) {
+  const warnings = [];
+  const t = theme.typography;
+  const radius = theme.shape.radius;
+  const btnRadius = theme.shape.buttons === 'pill' ? '50rem' : theme.shape.buttons === 'square' ? '0' : `${radius}px`;
+  const shadow = {
+    none: ['none', 'none'],
+    soft: ['0 1px 2px rgba(0, 0, 0, .06), 0 4px 14px rgba(0, 0, 0, .06)', '0 4px 10px rgba(0, 0, 0, .08), 0 12px 28px rgba(0, 0, 0, .10)'],
+    strong: ['0 2px 6px rgba(0, 0, 0, .14), 0 10px 30px rgba(0, 0, 0, .14)', '0 6px 14px rgba(0, 0, 0, .18), 0 18px 40px rgba(0, 0, 0, .18)'],
+  }[theme.shape.shadow];
+  const fonts = [...new Set([t.body, t.headings])];
+  const fontFaces = fonts.map((id) => assets.fontFaces?.(id) ?? '').filter(Boolean);
+  const width = WIDTHS[theme.layout.width];
+  const banner = assets.bannerUrl ? `url("${String(assets.bannerUrl).replace(/["\\\n<>]/g, '')}")` : 'none';
+
+  const vars = {
+    '--font': fontStack(t.body),
+    '--font-heading': fontStack(t.headings),
+    '--font-size': `${t.baseSize}px`,
+    '--radius': `${radius}px`,
+    '--shadow': shadow[0] === 'none' ? '0 4px 14px rgba(0, 0, 0, .12)' : shadow[1],
+    '--width': width === 'none' ? '100%' : width,
+    '--ap-cw': width === 'none' ? '100%' : `min(${width}, 100%)`,
+    '--ap-shadow': shadow[0],
+    '--ap-shadow-hover': shadow[1],
+    '--ap-btn-radius': btnRadius,
+    '--ap-radius-lg': `${Math.round(radius * 1.4)}px`,
+    '--ap-logo-h': `${theme.header.logoHeight}px`,
+    '--ap-accent-bar': theme.header.accentBar ? '5px' : '0px',
+    '--ap-side-width': '17rem',
+    '--ap-gap': theme.shape.density === 'compact' ? '.35rem' : theme.shape.density === 'spacious' ? '1.25rem' : '.6rem',
+    '--ap-card-pad': theme.shape.density === 'compact' ? '.55rem' : theme.shape.density === 'spacious' ? '1.1rem' : '.8rem',
+    '--ap-line-height': String(t.lineHeight),
+    '--ap-banner-img': banner,
+  };
+
+  const headings = 'h1, h2, h3, h4, h5, h6';
+  const css = [
+    `/* dspace-iplweb appearance: ${String(theme.name).replace(/[*/<>]/g, '')} */`,
+    ...fontFaces,
+    block('html[data-ap]:root', vars),
+    colorCss(theme, warnings),
+    `html[data-ap] body { line-height: ${t.lineHeight}; }`,
+    `html[data-ap] :is(${headings}) { font-family: var(--font-heading); font-weight: ${t.headingWeight};
+  letter-spacing: ${t.headingSpacing}em; text-transform: ${t.headingCase === 'uppercase' ? 'uppercase' : 'none'};
+  font-variant: ${t.headingCase === 'small-caps' ? 'small-caps' : 'normal'}; }`,
+    'html[data-ap] :is(button, .button) { border-radius: var(--ap-btn-radius); }',
+    layoutCss(theme),
+  ];
+
+  if (theme.customCss) {
+    const check = checkCustomCss(theme.customCss, theme.customCssExternal);
+    if (check.ok) {
+      css.push(`/* custom CSS */\n${check.css}`);
+    } else {
+      warnings.push(...check.errors.map((e) => `custom CSS not applied: ${e}`));
+    }
+  }
+
+  const def = defaultScheme(theme);
+  const attrs = {
+    'data-ap': theme.preset || 'custom',
+    'data-ap-header': theme.header.variant,
+    'data-ap-banner': theme.home.banner,
+    'data-ap-results': theme.results.layout,
+    'data-ap-filters': theme.results.filters,
+    'data-ap-item': theme.item.layout,
+    'data-ap-footer': theme.footer.variant,
+    'data-ap-width': theme.layout.width,
+    'data-ap-scheme': def,
+  };
+  if (theme.scheme.toggle) attrs['data-ap-toggle'] = '';
+  if (theme.header.sticky) attrs['data-ap-sticky'] = '';
+  if (theme.header.megaMenu) attrs['data-ap-mega'] = '';
+  return { css: css.join('\n'), attrs, fonts: fonts.filter((id) => assets.fontFaces?.(id)), warnings };
+}
