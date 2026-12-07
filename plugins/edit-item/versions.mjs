@@ -147,7 +147,15 @@ async function deleteVersionPage(ctx) {
   const back = `/items/${item.uuid}/edit/versionhistory`;
   if (ctx.req.method === 'POST') {
     await ctx.readForm();
-    const r = await ctx.api.del(`/api/core/items/${target.uuid}`);
+    let r = await ctx.api.del(`/api/core/items/${target.uuid}`);
+    if (r.status === 422 && target.inArchive === false) {
+      // A draft version is a workspace item, which REST does not delete through
+      // /core/items (Angular fails here); discard it as the workspace does.
+      const ws = await ctx.api.get(`/api/submission/workspaceitems/search/item?uuid=${target.uuid}`);
+      if (ws.ok && ws.body?.id !== undefined) {
+        r = await ctx.api.del(`/api/submission/workspaceitems/${ws.body.id}`);
+      }
+    }
     purgePages(ctx, item.uuid);
     purgePages(ctx, target.uuid);
     if (!r.ok) {
