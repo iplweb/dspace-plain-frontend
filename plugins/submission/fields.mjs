@@ -1,0 +1,201 @@
+// HTML of the submission form fields (dspace-angular's ds-dynamic-form-ui
+// controls), server-rendered. Every row of a field repeats the same input
+// names (m.<section>.<key>.<part>), so rows can be added and removed in the
+// browser and are read back by position (model.readField). Without
+// JavaScript a repeatable field shows one empty row more; emptying a row
+// removes its value.
+
+import { html, raw } from '../../src/core/html.mjs';
+import { fieldId } from '../../src/ui/index.mjs';
+import {
+  fieldValues, inputName, isVirtual, splitDate, splitParts, typeBound, virtualId,
+} from './model.mjs';
+
+const SEP = '\u001f';
+
+/** Option value of a vocabulary entry (authority and value; dropdowns and lists). */
+export function entryOption(entry) {
+  return `${entry.authority ?? ''}${SEP}${entry.value}`;
+}
+
+function labelOf(field) {
+  return field.label || field.metadata[0] || field.key;
+}
+
+function controlId(sectionId, field, part = 'v') {
+  return fieldId(`${sectionId}-${field.key}-${part}`);
+}
+
+function hiddenAuthority(name, v) {
+  return html`<input type="hidden" name="${name('a')}" value="${v.authority && !isVirtual(v) ? v.authority : ''}"><input type="hidden" name="${name('o')}" value="${v.authority ? v.value : ''}"><input type="hidden" name="${name('c')}" value="${v.authority ? (v.confidence ?? 600) : ''}">`;
+}
+
+function languageSelect(ctx, field, name, v, id) {
+  if (!field.languageCodes?.length) {
+    return '';
+  }
+  return html`<select name="${name('l')}" class="subm-lang" aria-label="${ctx.t('subm.language')}"${id ? html` id="${id}-l"` : ''}${field.readOnly ? raw(' disabled') : ''}>
+<option value=""></option>
+${field.languageCodes.map((l) => html`<option value="${l.code}"${l.code === v.language ? raw(' selected') : ''}>${l.display}</option>`)}
+</select>`;
+}
+
+/** The controls of one row (one value) of a field. */
+function rowControls(ctx, sectionId, field, v, index, opts) {
+  const name = (part) => inputName(sectionId, field.key, part);
+  const id = index === 0 ? controlId(sectionId, field) : `${controlId(sectionId, field)}-${index}`;
+  const ro = field.readOnly ? raw(' readonly') : '';
+  const label = labelOf(field);
+  const required = field.mandatory && index === 0 && !field.repeatable ? raw(' required') : '';
+  const pattern = field.regex && opts.pattern ? html` pattern="${opts.pattern}"` : '';
+  const vocab = field.vocabulary ? html` data-vocab="${field.vocabulary}" data-section="${sectionId}" data-key="${field.key}" autocomplete="off"` : '';
+  switch (field.kind) {
+    case 'textarea':
+      return html`<textarea name="${name('v')}" id="${id}" rows="4" aria-label="${label}"${ro}${required}>${v.value ?? ''}</textarea>${hiddenAuthority(name, v)}${languageSelect(ctx, field, name, v)}`;
+    case 'date': {
+      const d = splitDate(v.value);
+      return html`<span class="subm-date">
+<input type="number" name="${name('y')}" id="${id}" value="${d.y}" min="0" max="9999" placeholder="${ctx.t('ng:form.date-picker.placeholder.year')}" aria-label="${label}: ${ctx.t('ng:form.date-picker.placeholder.year')}"${ro}${required}>
+<input type="number" name="${name('mo')}" value="${d.m}" min="1" max="12" placeholder="${ctx.t('ng:form.date-picker.placeholder.month')}" aria-label="${ctx.t('ng:form.date-picker.placeholder.month')}"${ro}>
+<input type="number" name="${name('d')}" value="${d.d}" min="1" max="31" placeholder="${ctx.t('ng:form.date-picker.placeholder.day')}" aria-label="${ctx.t('ng:form.date-picker.placeholder.day')}"${ro}>
+</span>`;
+    }
+    case 'name':
+    case 'lookup-name':
+    case 'series': {
+      const [p1, p2] = splitParts(field.kind, v.value);
+      const labels = field.kind === 'series'
+        ? (field.label.split('/').length === 2 ? field.label.split('/') : [label, ''])
+        : [ctx.t('ng:form.last-name'), ctx.t('ng:form.first-name')];
+      return html`<span class="subm-pair">
+<input type="text" name="${name('p1')}" id="${id}" value="${p1}" placeholder="${labels[0]}" aria-label="${labels[0] || label}"${ro}${required}${field.kind === 'lookup-name' ? vocab : ''}>
+<input type="text" name="${name('p2')}" value="${p2}" placeholder="${labels[1]}" aria-label="${labels[1] || label}"${ro}>
+</span>${hiddenAuthority(name, v)}`;
+    }
+    case 'qualdrop':
+      return html`<span class="subm-qualdrop">
+<select name="${name('q')}" aria-label="${label}"${field.readOnly ? raw(' disabled') : ''}>
+${field.selectable.map((s) => html`<option value="${s.metadata}"${s.metadata === (v.metadata ?? field.metadata[0]) ? raw(' selected') : ''}>${s.label}</option>`)}
+</select>
+<input type="text" name="${name('v')}" id="${id}" value="${v.value ?? ''}" aria-label="${label}"${ro}${pattern}>
+</span>${hiddenAuthority(name, v)}${languageSelect(ctx, field, name, v)}`;
+    case 'dropdown': {
+      const entries = opts.entries ?? [];
+      const current = v.value ? `${v.authority && !isVirtual(v) ? v.authority : ''}${SEP}${v.value}` : '';
+      const known = entries.some((e) => entryOption(e) === current || e.value === v.value);
+      return html`<select name="${name('v')}" id="${id}" aria-label="${label}"${field.readOnly ? raw(' disabled') : ''}${required}>
+<option value=""></option>
+${!known && v.value ? html`<option value="${current}" selected>${v.display ?? v.value}</option>` : ''}
+${entries.map((e) => {
+    const value = entryOption(e);
+    const selected = known && e.value === v.value;
+    return html`<option value="${value}"${selected ? raw(' selected') : ''}>${e.display ?? e.value}</option>`;
+  })}
+</select>${languageSelect(ctx, field, name, v)}`;
+    }
+    default: {
+      // onebox, lookup, tag: a text box (with a vocabulary: suggestions while typing)
+      return html`<input type="text" name="${name('v')}" id="${id}" value="${v.value ?? ''}" aria-label="${label}"${ro}${required}${pattern}${vocab}${v.authority && !isVirtual(v) ? html` data-authority="${v.authority}"` : ''}>${hiddenAuthority(name, v)}${languageSelect(ctx, field, name, v)}`;
+    }
+  }
+}
+
+/** Checkboxes (repeatable) or radio buttons of a "list" field. */
+function listControls(ctx, sectionId, field, values, entries) {
+  const name = inputName(sectionId, field.key, 'sel');
+  const chosen = new Set(values.map((v) => v.value));
+  const type = field.repeatable ? 'checkbox' : 'radio';
+  return html`<div class="subm-list" role="${type === 'radio' ? 'radiogroup' : 'group'}">
+${entries.map((e, i) => {
+    const id = `${controlId(sectionId, field)}-${i}`;
+    return html`<label class="subm-option" for="${id}"><input type="${type}" name="${name}" id="${id}" value="${entryOption(e)}"${chosen.has(e.value) ? raw(' checked') : ''}${field.readOnly ? raw(' disabled') : ''}> ${e.display ?? e.value}</label>`;
+  })}
+${!field.repeatable && !field.mandatory ? html`<label class="subm-option"><input type="radio" name="${name}" value=""${chosen.size ? '' : raw(' checked')}${field.readOnly ? raw(' disabled') : ''}> —</label>` : ''}
+</div>`;
+}
+
+/** Relationships shown in a field (virtual metadata), each with "remove". */
+function virtualValues(ctx, sectionId, field, virtuals, readOnly) {
+  if (!virtuals.length) {
+    return '';
+  }
+  return html`<ul class="subm-relations">${virtuals.map((v) => html`<li><span class="subm-chip">${v.display ?? v.value}</span>${readOnly ? '' : html` <button type="submit" class="button small secondary" name="_action" value="relremove:${virtualId(v)}" formnovalidate aria-label="${ctx.t('ng:form.remove')} ${v.value}">${ctx.t('ng:form.remove')}</button>`}</li>`)}</ul>`;
+}
+
+/**
+ * One field of a submission form.
+ * opts: { values (stored), errors: [text], entries (vocabulary entries for
+ *   dropdown/list), typeValues, hierarchical (vocabulary is a tree), pattern }
+ */
+export function renderField(ctx, sectionId, field, opts = {}) {
+  const { t } = ctx;
+  const all = opts.values ?? [];
+  const virtuals = all.filter(isVirtual);
+  const plain = all.filter((v) => !isVirtual(v));
+  const visible = typeBound(field, opts.typeValues ?? []);
+  const errors = opts.errors ?? [];
+  const id = controlId(sectionId, field);
+  const bind = field.typeBind?.length ? html` data-type-bind="${field.typeBind.join('|')}"` : '';
+  const typeField = field.metadata.includes(opts.typeField ?? 'dc.type') ? raw(' data-type-field') : '';
+  const req = field.mandatory ? html` <span class="ui-req" aria-hidden="true">*</span>` : '';
+  const cls = `subm-field subm-${field.kind}${errors.length ? ' has-error' : ''}${field.style ? ` ${field.style.replace(/[^\w -]/g, '')}` : ''}`;
+  const note = html`<div class="ui-note" id="${id}-note">${errors.map((e) => html`<span class="ui-error">${e}</span>`)}${field.hints ? html`<span class="ui-hint">${raw(field.hints.replace(/&nbsp;/g, ' ').replace(/[<>]/g, ''))}</span>` : ''}</div>`;
+  // lookup buttons: vocabulary page (tree or search) and relationships
+  const buttons = [];
+  if (!field.readOnly && field.vocabulary && ['onebox', 'tag', 'lookup', 'lookup-name', 'qualdrop'].includes(field.kind)) {
+    buttons.push(html`<button type="submit" class="button small secondary" name="_action" value="vocab:${sectionId}:${field.key}" formnovalidate>${opts.hierarchical ? t('subm.vocab.browse') : t('ng:form.lookup')}</button>`);
+  }
+  if (!field.readOnly && field.relationship) {
+    buttons.push(html`<button type="submit" class="button small secondary" name="_action" value="rel:${sectionId}:${field.key}" formnovalidate>${t('ng:form.lookup')}</button>`);
+  }
+  const head = html`<span class="subm-label" id="${id}-label">${labelOf(field)}${req}</span>`;
+  let body;
+  if (field.kind === 'relation') {
+    body = html`${virtualValues(ctx, sectionId, field, virtuals, field.readOnly)}${virtuals.length ? '' : html`<p class="muted subm-empty">${t('subm.relation.none')}</p>`}`;
+  } else if (field.kind === 'list') {
+    body = listControls(ctx, sectionId, field, plain, opts.entries ?? []);
+  } else {
+    const rows = [...plain];
+    const repeatable = field.repeatable || field.kind === 'tag';
+    if (!rows.length || (repeatable && !field.readOnly)) {
+      rows.push({ value: '' });
+    }
+    const row = (v, i) => html`<div class="ui-row subm-row" data-repeat-row>${rowControls(ctx, sectionId, field, v, i, opts)}${repeatable && !field.readOnly ? html`<button type="button" class="ui-remove js-only" data-repeat-remove aria-label="${t('ng:form.remove')}" title="${t('ng:form.remove')}">×</button>` : ''}</div>`;
+    body = html`${virtualValues(ctx, sectionId, field, virtuals, field.readOnly)}
+${rows.map(row)}
+${repeatable && !field.readOnly ? html`<template data-repeat-template>${row({ value: '' }, 'N')}</template>
+<button type="button" class="button small secondary js-only" data-repeat-add>${t('ng:form.add')}</button>` : ''}`;
+  }
+  return html`<div class="${cls}" data-repeat data-field="${field.key}"${bind}${typeField}${visible ? '' : raw(' hidden')} role="group" aria-labelledby="${id}-label"${errors.length || field.hints ? html` aria-describedby="${id}-note"` : ''}>
+${head}
+${body}
+${buttons.length ? html`<div class="subm-buttons">${buttons}</div>` : ''}
+${note}
+</div>`;
+}
+
+/**
+ * A submission-form section: rows of fields (Angular puts the fields of a row
+ * side by side). opts as renderField plus errorsByField (key -> [texts]),
+ * entriesByField (key -> entries), hierarchicalByField (key -> boolean).
+ */
+export function renderFormFields(ctx, sectionId, parsed, data, opts = {}) {
+  return html`${parsed.rows.map((row) => html`<div class="subm-form-row${row.length > 1 ? ' subm-cols' : ''}">${row.map((field) => renderField(ctx, sectionId, field, {
+    values: fieldValues(field, data),
+    errors: opts.errorsByField?.get(field.key) ?? [],
+    entries: opts.entriesByField?.get(field.key),
+    hierarchical: opts.hierarchicalByField?.get(field.key),
+    typeValues: opts.typeValues,
+    typeField: opts.typeField,
+    pattern: field.regex ? patternAttr(field.regex) : null,
+  }))}</div>`)}`;
+}
+
+/** An HTML pattern attribute from a DSpace regex ("/…/flags" or bare), when it has no flags. */
+export function patternAttr(regex) {
+  const m = /^\/(.+)\/([a-z]*)$/.exec(regex);
+  if (m) {
+    return m[2] ? null : m[1];
+  }
+  return regex;
+}
