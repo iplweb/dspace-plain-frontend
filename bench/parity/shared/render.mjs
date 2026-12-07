@@ -41,7 +41,7 @@ export function page(app, title, body) {
   return {
     title: title ? `${title} · DSpace` : 'DSpace',
     html: `${header(app)}<main>${body}</main>
-<footer>${e(meta(app.site, 'dc.title') || 'DSpace')} · dspace-ungular-frontend</footer>`,
+<footer>${e(meta(app.site, 'dc.title') || 'DSpace')} · dspace-plain-frontend</footer>`,
   };
 }
 

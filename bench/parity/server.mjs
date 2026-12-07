@@ -1,4 +1,4 @@
-// dspace-ungular-frontend server: plain Node, no dependencies.
+// dspace-plain-frontend server: plain Node, no dependencies.
 //
 //   ?mode=ssr (default)  the server asks REST and sends finished HTML, no JS
 //   ?mode=csr            the server sends an empty shell, the browser asks REST
@@ -161,5 +161,5 @@ http.createServer((req, res) => {
     res.end('Internal error');
   });
 }).listen(PORT, '127.0.0.1', () => {
-  console.log(`dspace-ungular-frontend http://localhost:${PORT}  REST ${REST}  cache ${CACHE_MAX}`);
+  console.log(`dspace-plain-frontend http://localhost:${PORT}  REST ${REST}  cache ${CACHE_MAX}`);
 });
