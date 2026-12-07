@@ -49,7 +49,8 @@ function partHeaders(text) {
     const value = line.slice(i + 1).trim();
     if (key === 'content-disposition') {
       for (const [, k, quoted, bare] of value.matchAll(/;\s*([\w*]+)=(?:"((?:[^"\\]|\\.)*)"|([^;]*))/g)) {
-        const v = quoted !== undefined ? quoted.replace(/\\(.)/g, '$1') : bare.trim();
+        // only \" is an escape: old browsers send Windows paths with bare backslashes
+        const v = quoted !== undefined ? quoted.replace(/\\"/g, '"') : bare.trim();
         if (k === 'name') {
           out.name = v;
         } else if (k === 'filename' && out.filename === null) {
