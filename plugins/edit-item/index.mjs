@@ -1,165 +1,54 @@
-// Editing items, for logged-in users with the rights to do it.
+// Editing items, for logged-in users with the rights to do it — dspace-angular
+// 10.1's "Edit item" pages (item-page/edit-item-page) with the same REST calls:
 //
-//   - item pages: an "Edit" menu above the page, shown only when DSpace grants
-//     canEditMetadata (the features dspace-angular asks for its item context
-//     menu are fetched in one request);
-//   - /items/<id>/edit/metadata: dspace-angular's "Edit item → Metadata" tab —
-//     change, add, remove and reorder values and their language; saved with the
-//     same JSON Patch. The other tabs link to dspace-angular (config.angularUrl).
+//   - item pages: the context menu (Edit, New version, Claim) by the item's
+//     authorization features, fetched in one request;
+//   - /items/<id>/edit/<tab>: Status, Bitstreams, Metadata, Curate,
+//     Relationships, Version history, Access control, Collection mapper;
+//   - the pages the status tab opens (withdraw, reinstate, private, public,
+//     move, delete, register DOI, authorizations), uploading a bitstream,
+//     creating a version, claiming a researcher profile, and the
+//     request-a-copy answer page behind the e-mail link.
 //
-// Pages work without JavaScript; a little inline script adds rows and moves
-// values up and down. Neither the script nor the CSS reaches anonymous pages.
+// Pages work without JavaScript; small page scripts add Angular's
+// conveniences (moving rows, drag and drop). Neither the scripts nor the CSS
+// reach anonymous pages, except the few toolbar rules.
 
-import { readFileSync } from 'node:fs';
-
-import { createApi, list, meta } from '../../src/core/api.mjs';
-import { objectFeatures } from '../../src/core/authz.mjs';
-import { html, raw } from '../../src/core/html.mjs';
-import { isUuid } from '../../src/layout/util.mjs';
+import { html } from '../../src/core/html.mjs';
+import { registerAccessControl } from './access-control.mjs';
+import { registerBitstreams } from './bitstreams.mjs';
+import { registerClaim } from './claim.mjs';
+import { ITEM_FEATURES, itemFeatures } from './common.mjs';
+import { registerCurate } from './curate.mjs';
+import { useEditMessages } from './i18n.mjs';
+import { registerMapper } from './mapper.mjs';
 import messages from './messages.mjs';
-import { buildPatch, metadataVersion, parseForm } from './patch.mjs';
+import { registerMetadata } from './metadata.mjs';
+import { registerRelationships } from './relationships.mjs';
+import { registerRequestCopy } from './request-copy.mjs';
+import { registerStatus } from './status.mjs';
+import { registerVersions } from './versions.mjs';
 
-const CSS = readFileSync(new URL('./edit.css', import.meta.url), 'utf8');
-const JS = readFileSync(new URL('./edit.js', import.meta.url), 'utf8');
-const REGISTRY_TTL_MS = 10 * 60 * 1000;
-const NEW_ROWS = 3;
+export { ITEM_FEATURES, itemFeatures };
 
-/** The features dspace-angular checks for an item's context menu and edit tabs. */
-export const ITEM_FEATURES = [
-  'canEditMetadata', 'canEditItem', 'canCreateVersion', 'canManageVersions', 'canManageBitstreamBundles',
-  'canManageRelationships', 'canManageMappings', 'canMove', 'canDelete', 'canWithdrawItem', 'canReinstateItem',
-  'canMakePrivate', 'canMakeDiscoverable', 'canClaimItem', 'canSynchronizeWithORCID', 'administratorOf',
-];
-
-/** Angular's edit tabs: [path, label key, feature that shows it]. */
-const TABS = [
-  ['status', 'edit.tab.status', 'canEditItem'],
-  ['bitstreams', 'edit.tab.bitstreams', 'canManageBitstreamBundles'],
-  ['metadata', 'edit.tab.metadata', 'canEditMetadata'],
-  ['relationships', 'edit.tab.relationships', 'canManageRelationships'],
-  ['versionhistory', 'edit.tab.versionhistory', 'canManageVersions'],
-  ['mapper', 'edit.tab.mapper', 'canManageMappings'],
-  ['curate', 'edit.tab.curate', 'administratorOf'],
-  ['access-control', 'edit.tab.access', 'administratorOf'],
-];
-
-/** Granted features for one item, in a single request (authorizations/search/objects). */
-export function itemFeatures(api, uuid, features = ITEM_FEATURES) {
-  return objectFeatures(api, 'core.items', uuid, features);
-}
-
-function angularUrl(ctx, path) {
-  const base = ctx.config.angularUrl;
-  return base ? `${base.replace(/\/$/, '')}${path}` : null;
-}
-
-/** All metadata field names (schema.element.qualifier), for the "add value" field list. */
-function createRegistry(config) {
-  let names = [];
-  let at = 0;
-  let loading = null;
-  async function load() {
-    const api = createApi({ rest: config.rest, publicRest: config.publicRest });
-    const r = await api.get('/api/core/metadatafields?size=5000&embed=schema');
-    names = list(r.body, 'metadatafields')
-      .map((f) => [f._embedded?.schema?.prefix, f.element, f.qualifier].filter(Boolean).join('.'))
-      .sort();
-    at = Date.now();
+/** The context menu of a DSO page (Angular's dso-edit-menu): entries [{ id, href, label }]. */
+export function contextMenu(ctx, entries) {
+  if (!entries.length) {
+    return '';
   }
-  return async function fieldNames() {
-    if (Date.now() - at > REGISTRY_TTL_MS) {
-      loading ??= load()
-        .catch((error) => console.error('edit-item: metadata registry:', error.message))
-        .finally(() => {
-          loading = null;
-        });
-      if (!names.length) {
-        await loading;
-      }
-    }
-    return names;
-  };
-}
-
-/** Each field's values in DSpace order (by place): the array index is the index JSON Patch uses. */
-export function normalizeMetadata(metadata) {
-  const out = {};
-  for (const [field, values] of Object.entries(metadata ?? {})) {
-    out[field] = [...values].sort((a, b) => (a.place ?? 0) - (b.place ?? 0));
-  }
-  return out;
-}
-
-/** Rows of the form for the item as it is. */
-function rowsFromItem(item) {
-  const existing = [];
-  for (const field of Object.keys(item.metadata).sort()) {
-    item.metadata[field].forEach((v, place) => existing.push({
-      field, place, value: v.value, language: v.language, order: place, remove: false,
-    }));
-  }
-  return { existing, added: [] };
-}
-
-function metadataForm(ctx, item, rows, { version, fieldNames, error }) {
-  const { t } = ctx;
-  const byField = new Map();
-  for (const row of rows.existing) {
-    byField.set(row.field, [...(byField.get(row.field) ?? []), row]);
-  }
-  const groups = [...byField.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([field, values]) => {
-    const sorted = [...values].sort((a, b) => a.order - b.order || a.place - b.place);
-    return html`<tbody class="field-group" data-field="${field}">
-${sorted.map((r, i) => {
-    const base = `m.${field}.${r.place}`;
-    const lines = Math.min(8, Math.max(1, Math.ceil(String(r.value).length / 70)));
-    return html`<tr class="${r.remove ? 'removed' : ''}">
-  ${i === 0 ? html`<th scope="rowgroup" rowspan="${sorted.length}">${field}</th>` : ''}
-  <td><textarea name="${base}.value" rows="${lines}" aria-label="${field} ${i + 1}">${r.value}</textarea></td>
-  <td><input name="${base}.language" value="${r.language ?? ''}" size="5" aria-label="${t('edit.lang')}"></td>
-  <td class="order"><input type="number" name="${base}.order" value="${r.order}" min="0" aria-label="${t('edit.order')}">
-    <span class="js-only"><button type="button" data-move="-1" title="${t('edit.up')}" aria-label="${t('edit.up')}">↑</button><button type="button" data-move="1" title="${t('edit.down')}" aria-label="${t('edit.down')}">↓</button></span></td>
-  <td><label class="remove"><input type="checkbox" name="${base}.remove"${r.remove ? ' checked' : ''}> ${t('edit.remove')}</label></td>
-</tr>`;
-  })}</tbody>`;
-  });
-  const added = rows.added.length ? rows.added : [];
-  const newRows = [...added, ...Array.from({ length: Math.max(NEW_ROWS - added.length, 1) }, () => ({ field: '', value: '', language: null }))];
-  return html`<form method="post" class="edit-metadata" data-edit-metadata>
-<input type="hidden" name="_token" value="${ctx.session.formToken}">
-<input type="hidden" name="version" value="${version}">
-${error ? html`<div class="form-error" role="alert">${error}</div>` : ''}
-<table class="edit-table">
-<thead><tr><th>${t('edit.field')}</th><th>${t('edit.value')}</th><th>${t('edit.lang')}</th><th>${t('edit.order')}</th><th></th></tr></thead>
-${groups}
-</table>
-<h2>${t('edit.add')}</h2>
-<table class="edit-table new-values">
-<thead><tr><th>${t('edit.field')}</th><th>${t('edit.value')}</th><th>${t('edit.lang')}</th></tr></thead>
-<tbody data-new-rows>
-${newRows.map((r, k) => html`<tr>
-  <td><input name="n.${k}.field" value="${r.field}" list="metadata-fields" placeholder="dc.subject" aria-label="${t('edit.field')}" autocomplete="off"></td>
-  <td><textarea name="n.${k}.value" rows="1" aria-label="${t('edit.value')}">${r.value}</textarea></td>
-  <td><input name="n.${k}.language" value="${r.language ?? ''}" size="5" aria-label="${t('edit.lang')}"></td>
-</tr>`)}
-</tbody></table>
-<p class="js-only"><button type="button" class="button secondary" data-add-row>${t('edit.add.row')}</button></p>
-<datalist id="metadata-fields">${fieldNames.map((n) => html`<option value="${n}">`)}</datalist>
-<div class="actions">
-  <button type="submit" class="button">${t('edit.save')}</button>
-  <a class="button secondary" href="${ctx.url.pathname}">${t('edit.discard')}</a>
-</div>
-</form>`;
+  return html`<div class="item-toolbar"><details class="menu edit-menu"><summary>${ctx.t('edit.menu')}</summary><ul>
+${entries.map((e) => html`<li><a href="${e.href}"${e.id ? html` data-menu="${e.id}"` : ''}>${e.label}</a></li>`)}</ul></details></div>`;
 }
 
 export default {
   name: 'edit-item',
   setup(app) {
+    useEditMessages(app);
     app.messages(messages);
-    app.style(new URL('./toolbar.css', import.meta.url));
-    const fieldNames = createRegistry(app.config);
+    app.style(new URL('./toolbar.css', import.meta.url), { scope: 'user' });
+    app.style(new URL('./edit.css', import.meta.url), { scope: 'user' });
 
-    // Item pages: which actions this user has (only for logged-in users).
+    // Item pages: which actions this user has (only for logged-in users), one request.
     app.hook('item.loaded', async (ctx, data) => {
       if (!ctx.user) {
         return;
@@ -174,110 +63,33 @@ export default {
       }
       const { t } = ctx;
       const { item, can } = actions;
-      const links = [];
+      const entries = [];
       if (can.has('canEditMetadata')) {
-        links.push(html`<li><a href="/items/${item.uuid}/edit/metadata">${t('edit.menu.metadata')}</a></li>`);
+        entries.push({ id: 'edit-dso', href: `/items/${item.uuid}/edit/metadata`, label: t('ng:item.page.edit') });
       }
-      for (const [path, label, feature] of TABS) {
-        const href = path !== 'metadata' && can.has(feature) ? angularUrl(ctx, `/items/${item.uuid}/edit/${path}`) : null;
-        if (href) {
-          links.push(html`<li><a href="${href}">${t(label)} ↗</a></li>`);
-        }
+      if (can.has('canCreateVersion')) {
+        entries.push({ id: 'version-dso', href: `/items/${item.uuid}/version/create`, label: t('ng:item.page.version.create') });
       }
-      if (can.has('canCreateVersion') && angularUrl(ctx, '/')) {
-        links.push(html`<li><a href="${angularUrl(ctx, `/items/${item.uuid}`)}">${t('edit.menu.version')} ↗</a></li>`);
+      const entityType = item.entityType ?? item.metadata?.['dspace.entity.type']?.[0]?.value;
+      if (can.has('canClaimItem') && String(entityType).toLowerCase() === 'person') {
+        entries.push({ id: 'claim-dso', href: `/items/${item.uuid}/claim`, label: t('ng:item.page.claim.button') });
       }
-      if (!links.length) {
-        return '';
-      }
-      return html`<div class="item-toolbar"><details class="menu edit-menu"><summary>${t('edit.menu')}</summary><ul>${links}</ul></details></div>`;
+      return contextMenu(ctx, entries);
     }, { order: 10 });
 
-    async function loadForEdit(ctx) {
-      ctx.requireLogin();
-      const id = ctx.params.id;
-      if (!isUuid(id)) {
-        ctx.fail(404);
-      }
-      // allLanguages: the default projection hides values in other languages than
-      // the request's, and patch indexes count every value of a field
-      const [found, can] = await Promise.all([
-        ctx.api.get(`/api/core/items/${id}?projection=allLanguages`),
-        itemFeatures(ctx.api, id, ['canEditMetadata', ...TABS.map(([, , f]) => f)]),
-      ]);
-      if (found.status === 401 || found.status === 403) {
-        ctx.fail(403);
-      }
-      if (!found.ok || !found.body) {
-        ctx.fail(404);
-      }
-      if (!can.has('canEditMetadata')) {
-        ctx.fail(403);
-      }
-      const item = found.body;
-      item.metadata = normalizeMetadata(item.metadata);
-      return { item, can };
-    }
-
-    function page(ctx, item, can, rows, { error, status } = {}) {
-      const { t } = ctx;
-      const title = meta(item, 'dc.title') || item.name || item.uuid;
-      const tabs = TABS.filter(([, , f]) => can.has(f)).map(([path, label]) => (path === 'metadata'
-        ? html`<li><a aria-current="page" href="/items/${item.uuid}/edit/metadata">${t(label)}</a></li>`
-        : angularUrl(ctx, '/') ? html`<li><a href="${angularUrl(ctx, `/items/${item.uuid}/edit/${path}`)}">${t(label)} ↗</a></li>` : ''));
-      return fieldNames().then((names) => ({
-        title: `${t('edit.title')}: ${title}`,
-        status,
-        bodyClass: 'page-edit-item',
-        body: html`<style>${raw(CSS)}</style>
-${ctx.c.breadcrumbs([{ href: `/items/${item.uuid}`, label: title }, { label: t('edit.title') }])}
-<h1>${t('edit.title')}: ${title}</h1>
-<nav class="edit-tabs" aria-label="${t('edit.tabs')}"><ul>
-<li><a href="/items/${item.uuid}">${t('edit.tab.view')}</a></li>${tabs}</ul></nav>
-${metadataForm(ctx, item, rows, { version: metadataVersion(item.metadata), fieldNames: names, error })}
-<script>${raw(JS)}</script>`,
-      }));
-    }
-
-    function purgeItemPages(ctx, uuid) {
-      ctx.app.pageCache?.purge((key) => key.includes(uuid));
-    }
-
-    app.route('/items/:id/edit', (ctx) => ({ redirect: `/items/${ctx.params.id}/edit/metadata`, cacheable: false }));
+    app.route('/items/:id/edit', (ctx) => ({ redirect: `/items/${ctx.params.id}/edit/status`, cacheable: false }));
+    app.route('/entities/:type/:id/edit', (ctx) => ({ redirect: `/items/${ctx.params.id}/edit/status`, cacheable: false }));
     app.route('/entities/:type/:id/edit/:tab', (ctx) => ({ redirect: `/items/${ctx.params.id}/edit/${ctx.params.tab}`, cacheable: false }));
 
-    app.route('/items/:id/edit/metadata', async (ctx) => {
-      const { item, can } = await loadForEdit(ctx);
-      if (ctx.req.method !== 'POST') {
-        return page(ctx, item, can, rowsFromItem(item));
-      }
-      const { t } = ctx;
-      const form = await ctx.readForm();
-      if (form.get('version') !== metadataVersion(item.metadata)) {
-        return page(ctx, item, can, rowsFromItem(item), { error: t('edit.error.conflict'), status: 409 });
-      }
-      const rows = parseForm(form);
-      const { operations, errors } = buildPatch(item.metadata, rows);
-      if (errors.length) {
-        const text = errors.map((e) => t(`edit.error.${e.message}`, { field: e.field })).join(' ');
-        return page(ctx, item, can, rows, { error: text, status: 422 });
-      }
-      if (!operations.length) {
-        ctx.flash(t('edit.nochanges'));
-        ctx.redirect(ctx.url.pathname);
-      }
-      const result = await ctx.api.patch(`/api/core/items/${item.uuid}`, operations);
-      if (!result.ok) {
-        const { error } = result;
-        return page(ctx, item, can, rows, {
-          error: t('edit.error.dspace', { status: error.status, message: error.message }),
-          status: error.status >= 400 && error.status < 500 ? error.status : 502,
-        });
-      }
-      purgeItemPages(ctx, item.uuid);
-      ctx.flash(t('edit.saved'), 'success');
-      ctx.redirect(ctx.url.pathname);
-      return null;
-    }, { methods: ['POST'], cache: false });
+    registerStatus(app);
+    registerMetadata(app);
+    registerBitstreams(app);
+    registerRelationships(app);
+    registerVersions(app);
+    registerMapper(app);
+    registerCurate(app);
+    registerAccessControl(app);
+    registerClaim(app);
+    registerRequestCopy(app);
   },
 };

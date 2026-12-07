@@ -11,7 +11,7 @@ const FIELD = /^[a-zA-Z][\w-]*\.[a-zA-Z][\w-]*(\.[a-zA-Z][\w-]*)?$/;
 /** A short fingerprint of an item's metadata, to notice that someone else changed it meanwhile. */
 export function metadataVersion(metadata) {
   const keys = Object.keys(metadata ?? {}).sort();
-  const normal = keys.map((k) => [k, metadata[k].map((v) => [v.value, v.language ?? null, v.authority ?? null])]);
+  const normal = keys.map((k) => [k, metadata[k].map((v) => [v.value, v.language ?? null, v.authority ?? null, v.confidence ?? -1])]);
   return createHash('sha1').update(JSON.stringify(normal)).digest('base64url').slice(0, 20);
 }
 
@@ -28,7 +28,7 @@ export function parseForm(form) {
   const existing = new Map();
   const added = new Map();
   for (const [name, value] of form) {
-    let m = name.match(/^m\.(.+)\.(\d+)\.(value|language|order|remove)$/);
+    let m = name.match(/^m\.(.+)\.(\d+)\.(value|language|authority|confidence|order|remove)$/);
     if (m) {
       const key = `${m[1]}\u0000${m[2]}`;
       const row = existing.get(key) ?? { field: m[1], place: Number(m[2]) };
@@ -36,7 +36,7 @@ export function parseForm(form) {
       existing.set(key, row);
       continue;
     }
-    m = name.match(/^n\.(\d+)\.(field|value|language)$/);
+    m = name.match(/^n\.(\d+)\.(field|value|language|authority|confidence)$/);
     if (m) {
       const row = added.get(m[1]) ?? { key: Number(m[1]) };
       row[m[2]] = value;
@@ -49,14 +49,39 @@ export function parseForm(form) {
       place: r.place,
       value: r.value ?? '',
       language: (r.language ?? '').trim() || null,
+      // absent fields (older forms, virtual values) mean "unchanged"
+      authority: r.authority === undefined ? undefined : r.authority.trim() || null,
+      confidence: confidenceOf(r.confidence),
       order: r.order === undefined || r.order === '' ? r.place : Number(r.order),
       remove: r.remove === 'on' || r.remove === '1' || r.remove === 'true',
     })),
     added: [...added.values()]
       .sort((a, b) => a.key - b.key)
-      .map((r) => ({ field: (r.field ?? '').trim(), value: r.value ?? '', language: (r.language ?? '').trim() || null }))
+      .map((r) => ({
+        field: (r.field ?? '').trim(),
+        value: r.value ?? '',
+        language: (r.language ?? '').trim() || null,
+        authority: (r.authority ?? '').trim() || null,
+        confidence: confidenceOf(r.confidence),
+      }))
       .filter((r) => r.field || r.value.trim()),
   };
+}
+
+/** DSpace's confidence values (Angular ConfidenceType). */
+export const CONFIDENCES = [-1, 0, 100, 200, 300, 400, 500, 600];
+
+function confidenceOf(text) {
+  if (text === undefined || text === '') {
+    return undefined;
+  }
+  const n = Number(text);
+  return CONFIDENCES.includes(n) ? n : undefined;
+}
+
+/** Is it a value DSpace derives from a relationship (read-only)? */
+export function isVirtual(value) {
+  return String(value?.authority ?? '').startsWith('virtual::');
 }
 
 /** Move operations turning `from` (array of ids) into the order of `to` (same ids). */
@@ -93,9 +118,16 @@ export function buildPatch(metadata, { existing, added }) {
         errors.push({ field, message: 'stale' });
         continue;
       }
+      if (isVirtual(original)) {
+        errors.push({ field, message: 'virtual' });
+        continue;
+      }
+      const authority = row.authority === undefined ? original.authority ?? null : row.authority;
+      const confidence = row.confidence === undefined ? original.confidence ?? -1 : row.confidence;
       if (row.remove) {
         removes.push(row.place);
-      } else if (row.value !== original.value || (row.language ?? null) !== (original.language ?? null)) {
+      } else if (row.value !== original.value || (row.language ?? null) !== (original.language ?? null)
+        || authority !== (original.authority ?? null) || confidence !== (original.confidence ?? -1)) {
         if (!row.value.trim()) {
           errors.push({ field, message: 'empty' });
           continue;
@@ -106,8 +138,8 @@ export function buildPatch(metadata, { existing, added }) {
           value: {
             value: row.value,
             language: row.language,
-            authority: original.authority ?? null,
-            confidence: original.confidence ?? -1,
+            authority,
+            confidence,
           },
         });
       }
@@ -125,7 +157,12 @@ export function buildPatch(metadata, { existing, added }) {
       adds.push({
         op: 'add',
         path: `/metadata/${field}/-`,
-        value: { value: row.value, language: row.language, authority: null, confidence: -1 },
+        value: {
+          value: row.value,
+          language: row.language,
+          authority: row.authority ?? null,
+          confidence: row.confidence ?? (row.authority ? 600 : -1),
+        },
       });
     }
     operations.push(...replaces);

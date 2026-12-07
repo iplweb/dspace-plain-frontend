@@ -1,0 +1,213 @@
+// The "Metadata" tab (dspace-angular dso-edit-metadata): change, add, remove
+// and reorder values, their language, authority key and confidence; saved
+// with the same JSON Patch (see patch.mjs). Values DSpace derives from
+// relationships (authority "virtual::<id>") are shown read-only, as Angular
+// disables their buttons. Works without JavaScript; edit.js moves values up
+// and down and adds rows.
+
+import { readFileSync } from 'node:fs';
+
+import { createApi, list } from '../../src/core/api.mjs';
+import { html, raw } from '../../src/core/html.mjs';
+import { itemEditPage, loadItem, purgePages, sortedMetadata } from './common.mjs';
+import { CONFIDENCES, buildPatch, isVirtual, metadataVersion, parseForm } from './patch.mjs';
+
+const JS = readFileSync(new URL('./edit.js', import.meta.url), 'utf8');
+const REGISTRY_TTL_MS = 10 * 60 * 1000;
+const NEW_ROWS = 3;
+
+const CONFIDENCE_NAMES = {
+  '-1': 'unset', 0: 'novalue', 100: 'rejected', 200: 'failed', 300: 'notfound', 400: 'ambiguous', 500: 'uncertain', 600: 'accepted',
+};
+
+/** All metadata field names (schema.element.qualifier), for the "add value" field list. */
+export function createRegistry(config) {
+  let names = [];
+  let at = 0;
+  let loading = null;
+  async function load() {
+    const api = createApi({ rest: config.rest, publicRest: config.publicRest });
+    const r = await api.get('/api/core/metadatafields?size=5000&embed=schema');
+    names = list(r.body, 'metadatafields')
+      .map((f) => [f._embedded?.schema?.prefix, f.element, f.qualifier].filter(Boolean).join('.'))
+      .sort();
+    at = Date.now();
+  }
+  return async function fieldNames() {
+    if (Date.now() - at > REGISTRY_TTL_MS) {
+      loading ??= load()
+        .catch((error) => console.error('edit-item: metadata registry:', error.message))
+        .finally(() => {
+          loading = null;
+        });
+      if (!names.length) {
+        await loading;
+      }
+    }
+    return names;
+  };
+}
+
+/** Rows of the form for the item as it is. */
+function rowsFromItem(item) {
+  const existing = [];
+  for (const field of Object.keys(item.metadata).sort()) {
+    item.metadata[field].forEach((v, place) => existing.push({
+      field,
+      place,
+      value: v.value,
+      language: v.language,
+      authority: v.authority ?? null,
+      confidence: v.confidence ?? -1,
+      order: place,
+      remove: false,
+      virtual: isVirtual(v),
+    }));
+  }
+  return { existing, added: [] };
+}
+
+function confidenceSelect(ctx, name, value, label) {
+  const current = Number(value ?? -1);
+  return html`<select name="${name}" aria-label="${label}" title="${ctx.t(`ng:confidence.indicator.help-text.${CONFIDENCE_NAMES[current] ?? 'unknown'}`)}">
+${CONFIDENCES.map((c) => html`<option value="${c}"${c === current ? raw(' selected') : ''}>${CONFIDENCE_NAMES[c]}</option>`)}</select>`;
+}
+
+function metadataForm(ctx, item, rows, { version, fieldNames, error }) {
+  const { t } = ctx;
+  const byField = new Map();
+  for (const row of rows.existing) {
+    byField.set(row.field, [...(byField.get(row.field) ?? []), row]);
+  }
+  const originals = item.metadata;
+  const groups = [...byField.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([field, values]) => {
+    const sorted = [...values].sort((a, b) => a.order - b.order || a.place - b.place);
+    return html`<tbody class="field-group" data-field="${field}">
+${sorted.map((r, i) => {
+    const base = `m.${field}.${r.place}`;
+    const head = i === 0 ? html`<th scope="rowgroup" rowspan="${sorted.length}">${field}</th>` : '';
+    const virtual = r.virtual || isVirtual(originals[field]?.[r.place]);
+    if (virtual) {
+      return html`<tr class="virtual" title="${t('ng:item.edit.metadata.edit.buttons.virtual')}">
+  ${head}
+  <td><span class="virtual-value">${r.value}</span> <span class="badge">${t('edit.virtual')}</span></td>
+  <td>${r.language ?? ''}</td>
+  <td class="authority" colspan="2"><code>${r.authority}</code></td>
+  <td class="order"><input type="hidden" name="${base}.order" value="${r.order}" disabled></td>
+  <td></td>
+</tr>`;
+    }
+    const lines = Math.min(8, Math.max(1, Math.ceil(String(r.value).length / 70)));
+    return html`<tr class="${r.remove ? 'removed' : ''}">
+  ${head}
+  <td><textarea name="${base}.value" rows="${lines}" aria-label="${field} ${i + 1}">${r.value}</textarea></td>
+  <td><input name="${base}.language" value="${r.language ?? ''}" size="5" aria-label="${t('ng:item.edit.metadata.edit.language')}"></td>
+  <td class="authority"><input name="${base}.authority" value="${r.authority ?? ''}" aria-label="${t('ng:item.edit.metadata.edit.authority.key')}"></td>
+  <td class="confidence">${confidenceSelect(ctx, `${base}.confidence`, r.confidence, t('ng:audit.detail.metadata.confidence'))}</td>
+  <td class="order"><input type="number" name="${base}.order" value="${r.order}" min="0" aria-label="${t('edit.order')}">
+    <span class="js-only"><button type="button" data-move="-1" title="${t('edit.up')}" aria-label="${t('edit.up')}">↑</button><button type="button" data-move="1" title="${t('edit.down')}" aria-label="${t('edit.down')}">↓</button></span></td>
+  <td><label class="remove"><input type="checkbox" name="${base}.remove"${r.remove ? raw(' checked') : ''}> ${t('ng:item.edit.metadata.edit.buttons.remove')}</label></td>
+</tr>`;
+  })}</tbody>`;
+  });
+  const added = rows.added.length ? rows.added : [];
+  const newRows = [...added, ...Array.from({ length: Math.max(NEW_ROWS - added.length, 1) }, () => ({ field: '', value: '', language: null }))];
+  return html`<form method="post" class="edit-metadata" data-edit-metadata>
+<input type="hidden" name="_token" value="${ctx.session.formToken}">
+<input type="hidden" name="version" value="${version}">
+${error ? html`<div class="form-error ui-errors" role="alert">${error}</div>` : ''}
+${groups.length ? '' : html`<p class="empty">${t('ng:item.edit.metadata.empty')}</p>`}
+<table class="edit-table">
+<thead><tr><th>${t('ng:item.edit.metadata.headers.field')}</th><th>${t('ng:item.edit.metadata.headers.value')}</th><th>${t('ng:item.edit.metadata.headers.language')}</th><th>${t('ng:item.edit.metadata.headers.authority')}</th><th>${t('edit.confidence')}</th><th>${t('edit.order')}</th><th></th></tr></thead>
+${groups}
+</table>
+<h2>${t('edit.add')}</h2>
+<table class="edit-table new-values">
+<thead><tr><th>${t('ng:item.edit.metadata.headers.field')}</th><th>${t('ng:item.edit.metadata.headers.value')}</th><th>${t('ng:item.edit.metadata.headers.language')}</th><th>${t('ng:item.edit.metadata.headers.authority')}</th></tr></thead>
+<tbody data-new-rows>
+${newRows.map((r, k) => html`<tr>
+  <td><input name="n.${k}.field" value="${r.field}" list="metadata-fields" placeholder="dc.subject" aria-label="${t('ng:item.edit.metadata.metadatafield')}" autocomplete="off"></td>
+  <td><textarea name="n.${k}.value" rows="1" aria-label="${t('ng:item.edit.metadata.edit.value')}">${r.value}</textarea></td>
+  <td><input name="n.${k}.language" value="${r.language ?? ''}" size="5" aria-label="${t('ng:item.edit.metadata.edit.language')}"></td>
+  <td><input name="n.${k}.authority" value="${r.authority ?? ''}" aria-label="${t('ng:item.edit.metadata.edit.authority.key')}"></td>
+</tr>`)}
+</tbody></table>
+<p class="js-only"><button type="button" class="button secondary" data-add-row>${t('edit.add.row')}</button></p>
+<datalist id="metadata-fields">${fieldNames.map((n) => html`<option value="${n}">`)}</datalist>
+<div class="actions">
+  <button type="submit" class="button">${t('ng:item.edit.metadata.save-button')}</button>
+  <a class="button secondary" href="${ctx.url.pathname}">${t('edit.discard')}</a>
+</div>
+</form>`;
+}
+
+export function registerMetadata(app) {
+  const fieldNames = createRegistry(app.config);
+
+  async function load(ctx) {
+    // allLanguages: the default projection hides values in other languages than
+    // the request's, and patch indexes count every value of a field
+    const { item, can } = await loadItem(ctx, { need: ['canEditMetadata'] });
+    item.metadata = sortedMetadata(item.metadata);
+    return { item, can };
+  }
+
+  async function page(ctx, item, can, rows, { error, status } = {}) {
+    const names = await fieldNames();
+    return itemEditPage(ctx, item, can, {
+      tab: 'metadata',
+      status,
+      body: html`${metadataForm(ctx, item, rows, { version: metadataVersion(item.metadata), fieldNames: names, error })}
+<script>${raw(JS)}</script>`,
+    });
+  }
+
+  app.route('/items/:id/edit/metadata', async (ctx) => {
+    const { item, can } = await load(ctx);
+    if (ctx.req.method !== 'POST') {
+      return page(ctx, item, can, rowsFromItem(item));
+    }
+    const { t } = ctx;
+    const form = await ctx.readForm();
+    if (form.get('version') !== metadataVersion(item.metadata)) {
+      return page(ctx, item, can, rowsFromItem(item), { error: t('edit.error.conflict'), status: 409 });
+    }
+    const rows = parseForm(form);
+    const { operations, errors } = buildPatch(item.metadata, rows);
+    if (errors.length) {
+      const text = errors.map((e) => t(`edit.error.${e.message}`, { field: e.field })).join(' ');
+      return page(ctx, item, can, { ...rows, existing: mergeVirtual(item, rows.existing) }, { error: text, status: 422 });
+    }
+    if (!operations.length) {
+      ctx.flash(t('edit.nochanges'));
+      ctx.redirect(ctx.url.pathname);
+    }
+    const result = await ctx.api.patch(`/api/core/items/${item.uuid}`, operations);
+    if (!result.ok) {
+      const { error } = result;
+      return page(ctx, item, can, { ...rows, existing: mergeVirtual(item, rows.existing) }, {
+        error: t('edit.error.dspace', { status: error.status, message: error.formMessage(t) }),
+        status: error.status >= 400 && error.status < 500 ? error.status : 502,
+      });
+    }
+    purgePages(ctx, item.uuid);
+    ctx.flash(t('ng:item.edit.metadata.notifications.saved.content'), 'success');
+    ctx.redirect(ctx.url.pathname);
+    return null;
+  }, { methods: ['POST'], cache: false });
+}
+
+/** Posted rows plus the (unposted) virtual values, to show the form again. */
+function mergeVirtual(item, existing) {
+  const out = [...existing];
+  for (const [field, values] of Object.entries(item.metadata)) {
+    values.forEach((v, place) => {
+      if (isVirtual(v)) {
+        out.push({
+          field, place, value: v.value, language: v.language, authority: v.authority, confidence: v.confidence, order: place, virtual: true,
+        });
+      }
+    });
+  }
+  return out;
+}
