@@ -1,0 +1,7 @@
+/* Admin search results (plugins/admin-search). */
+.admin-results .admin-result { border-bottom: 1px solid rgb(127 127 127 / .2); padding-bottom: .6rem; margin-bottom: .6rem; }
+.admin-results .admin-result .card { border-bottom: 0; margin-bottom: .25rem; }
+.admin-search-actions { margin-left: 0; }
+.admin-search-badges { display: flex; gap: .35rem; margin-bottom: .25rem; }
+.admin-badge-withdrawn { background: #b02a37; color: #fff; }
+.admin-badge-private { background: #6c757d; color: #fff; }
