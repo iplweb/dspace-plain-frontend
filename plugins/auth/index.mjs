@@ -8,8 +8,9 @@
 
 import { createApi, list } from '../../src/core/api.mjs';
 import { DSpaceError, sessionCookie } from '../../src/core/auth.mjs';
-import { html } from '../../src/core/html.mjs';
+import { html, raw } from '../../src/core/html.mjs';
 import { safeNext } from '../../src/core/server.mjs';
+import { useAngularMessages } from '../common/i18n.mjs';
 import messages from './messages.mjs';
 
 const FEATURES_TTL_MS = 5 * 60 * 1000;
@@ -94,22 +95,30 @@ async function sendPage(res, ctx, page, status = 200, headers = {}) {
 export default {
   name: 'auth',
   setup(app) {
+    useAngularMessages(app);
     app.messages(messages);
     app.style(new URL('./auth.css', import.meta.url));
+    app.style(new URL('./user.css', import.meta.url), { scope: 'user' });
     const info = createSiteInfo(app);
+
+    // Angular's user menu (shared/auth-nav-menu/user-menu). Pages this frontend
+    // does not have yet point to dspace-angular; a plugin that adds one
+    // replaces the link: app.menu('user', { id: 'mydspace', href: '/mydspace' }).
+    app.menu('user', { id: 'profile', label: 'ng:nav.profile', angular: '/profile', order: 10 });
+    app.menu('user', { id: 'mydspace', label: 'ng:nav.mydspace', angular: '/mydspace', order: 20 });
+    app.menu('user', { id: 'subscriptions', label: 'ng:nav.subscriptions', angular: '/subscriptions', order: 30 });
 
     // Header: login menu for visitors, user menu for logged-in users.
     app.slot('header.tools', (ctx) => {
       const { t } = ctx;
       info.refresh();
       if (ctx.user) {
-        const profile = angular(ctx, '/profile');
-        const mydspace = angular(ctx, '/mydspace');
+        // Angular's user menu: name and email, Profile, MyDSpace, Subscriptions, Log out
         return html`<details class="menu user-menu"><summary>${ctx.user.name}</summary>
-<ul>
+<ul aria-label="${t('ng:nav.user-profile-menu-and-logout')}">
+  <li class="who"><span>${ctx.user.name}</span><span class="muted">${ctx.user.email}</span></li>
+  ${ctx.menu('user').map((e) => html`<li><a href="${e.href}"${e.current ? raw(' aria-current="page"') : ''}>${t(e.label)}${e.external ? ' ↗' : ''}</a></li>`)}
   ${ctx.slot('user.menu')}
-  ${mydspace ? html`<li><a href="${mydspace}">${t('auth.mydspace')}</a></li>` : ''}
-  ${profile ? html`<li><a href="${profile}">${t('auth.profile')}</a></li>` : ''}
   <li><form method="post" action="/logout"><input type="hidden" name="_token" value="${ctx.session.formToken}"><button type="submit" class="linklike">${t('auth.logout')}</button></form></li>
 </ul></details>`;
       }
@@ -169,16 +178,9 @@ ${loginForm(ctx, { next, email, error })}</section>`,
         }
         throw error;
       }
-      if (ctx.session) {
-        ctx.sessions.delete(ctx.session.id);
-      }
-      const session = ctx.sessions.create(result);
-      session.flash.push({ text: ctx.t('auth.welcome', { name: result.user.name }), kind: 'success' });
-      res.writeHead(303, {
-        Location: next,
-        'Set-Cookie': sessionCookie(session, { secure: ctx.secureCookies }),
-        'Cache-Control': 'no-store',
-      });
+      const cookie = ctx.beginSession(result);
+      ctx.flash(ctx.t('auth.welcome', { name: result.user.name }), 'success');
+      res.writeHead(303, { Location: next, 'Set-Cookie': cookie, 'Cache-Control': 'no-store' });
       res.end();
     });
 

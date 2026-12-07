@@ -13,6 +13,7 @@
 import { readFileSync } from 'node:fs';
 
 import { createApi, list, meta } from '../../src/core/api.mjs';
+import { objectFeatures } from '../../src/core/authz.mjs';
 import { html, raw } from '../../src/core/html.mjs';
 import { isUuid } from '../../src/layout/util.mjs';
 import messages from './messages.mjs';
@@ -43,18 +44,8 @@ const TABS = [
 ];
 
 /** Granted features for one item, in a single request (authorizations/search/objects). */
-export async function itemFeatures(api, uuid, features = ITEM_FEATURES) {
-  const params = features.map((f) => `&feature=${f}`).join('');
-  const r = await api.get(`/api/authz/authorizations/search/objects?type=core.items&uuid=${uuid}${params}`
-    + `&embed=feature&size=${features.length}`);
-  const granted = new Set();
-  for (const a of list(r.body, 'authorizations')) {
-    const id = a._embedded?.feature?.id ?? String(a.id).split('_')[1];
-    if (id) {
-      granted.add(id);
-    }
-  }
-  return granted;
+export function itemFeatures(api, uuid, features = ITEM_FEATURES) {
+  return objectFeatures(api, 'core.items', uuid, features);
 }
 
 function angularUrl(ctx, path) {
@@ -275,18 +266,14 @@ ${metadataForm(ctx, item, rows, { version: metadataVersion(item.metadata), field
         ctx.flash(t('edit.nochanges'));
         ctx.redirect(ctx.url.pathname);
       }
-      const response = await ctx.dspace('PATCH', `/api/core/items/${item.uuid}`, {
-        body: JSON.stringify(operations),
-        contentType: 'application/json-patch+json',
-      });
-      if (!response.ok) {
-        const error = await ctx.dspaceAuth.errorFrom(response);
+      const result = await ctx.api.patch(`/api/core/items/${item.uuid}`, operations);
+      if (!result.ok) {
+        const { error } = result;
         return page(ctx, item, can, rows, {
           error: t('edit.error.dspace', { status: error.status, message: error.message }),
           status: error.status >= 400 && error.status < 500 ? error.status : 502,
         });
       }
-      await response.arrayBuffer();
       purgeItemPages(ctx, item.uuid);
       ctx.flash(t('edit.saved'), 'success');
       ctx.redirect(ctx.url.pathname);

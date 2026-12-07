@@ -1,0 +1,26 @@
+/* Admin sidebar (logged-in pages only). Collapsing it leaves a narrow strip. */
+.admin-sidebar { position: fixed; z-index: 20; inset: 0 auto 0 0; width: 15rem; overflow-y: auto;
+  background: var(--header-bg); color: var(--header-text); font-size: .93rem; box-shadow: 1px 0 0 rgb(0 0 0 / .15); }
+.admin-sidebar:not([open]) { width: 2.75rem; }
+body:has(> .admin-sidebar[open]) { padding-left: 15rem; }
+body:has(> .admin-sidebar:not([open])) { padding-left: 2.75rem; }
+.admin-sidebar summary { list-style: none; cursor: pointer; }
+.admin-sidebar summary::-webkit-details-marker { display: none; }
+.admin-sidebar > summary { display: flex; align-items: center; gap: .5rem; min-height: 3.6rem; padding: 0 .8rem;
+  font-weight: 700; border-bottom: 1px solid rgb(255 255 255 / .15); }
+.admin-sidebar ul { list-style: none; margin: 0; padding: 0; }
+.admin-sidebar nav > ul { padding: .4rem 0; }
+.admin-sidebar a, .admin-sidebar .group summary { display: flex; align-items: center; gap: .5rem; padding: .45rem .8rem;
+  color: var(--header-text); text-decoration: none; }
+.admin-sidebar a:hover, .admin-sidebar .group summary:hover, .admin-sidebar a[aria-current] { background: rgb(255 255 255 / .12); }
+.admin-sidebar a[aria-current] { font-weight: 600; }
+.admin-sidebar .group summary::after { content: "›"; margin-left: auto; transition: transform .15s; }
+.admin-sidebar .group details[open] > summary::after { transform: rotate(90deg); }
+.admin-sidebar .group ul a { padding-left: 2.5rem; }
+.admin-sidebar .icon { display: inline-block; width: 1.2rem; text-align: center; flex: none; font-weight: 700; }
+.admin-sidebar a.external .label { opacity: .9; }
+@media (max-width: 800px) {
+  .admin-sidebar, .admin-sidebar:not([open]) { position: static; width: auto; box-shadow: none; }
+  body:has(> .admin-sidebar[open]), body:has(> .admin-sidebar:not([open])) { padding-left: 0; }
+  .admin-sidebar > summary { min-height: 2.6rem; }
+}

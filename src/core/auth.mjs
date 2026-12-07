@@ -17,18 +17,15 @@
 
 import { randomBytes } from 'node:crypto';
 
+import {
+  DSpaceError, errorFrom, fetchCsrf, setCookieValue, updateCsrf as rotateCsrf,
+} from './api.mjs';
+
+export { DSpaceError, errorFrom, setCookieValue };
+
 const SESSION_COOKIE = 'plain_session';
 /** Refresh the DSpace token when it expires within this time. */
 const REFRESH_BEFORE_MS = 5 * 60 * 1000;
-
-/** Error with the HTTP status and message DSpace answered with. */
-export class DSpaceError extends Error {
-  constructor(status, message, body) {
-    super(message || `DSpace answered ${status}`);
-    this.status = status;
-    this.body = body;
-  }
-}
 
 /** Seconds since epoch when the JWT expires (from its payload), or 0. */
 export function jwtExpiry(jwt) {
@@ -43,62 +40,16 @@ export function jwtExpiry(jwt) {
   }
 }
 
-/** The last non-empty value DSpace set for a cookie (it first deletes the old one, then sets the new one). */
-export function setCookieValue(headers, name) {
-  let value = null;
-  for (const line of headers.getSetCookie?.() ?? []) {
-    const [pair] = line.split(';');
-    const i = pair.indexOf('=');
-    if (pair.slice(0, i).trim() === name && pair.slice(i + 1).trim()) {
-      value = pair.slice(i + 1).trim();
-    }
-  }
-  return value;
-}
-
-/** Reads a DSpace error answer into a message for the visitor. */
-async function errorFrom(response) {
-  const text = await response.text();
-  let body = null;
-  try {
-    body = text ? JSON.parse(text) : null;
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) {
-      throw error;
-    }
-  }
-  return new DSpaceError(response.status, body?.message || response.statusText, body);
-}
-
 /**
  * Client for the parts of the DSpace REST API that need CSRF tokens.
  * @param {{rest: string, timeoutMs?: number}} options
  */
 export function createDSpaceAuth({ rest, timeoutMs = 15000 }) {
-  /** Takes a rotated CSRF token from a DSpace answer, if there is one. */
-  function updateCsrf(csrf, response) {
-    const token = response.headers.get('dspace-xsrf-token');
-    const cookie = setCookieValue(response.headers, 'DSPACE-XSRF-COOKIE');
-    if (token) {
-      csrf.token = token;
-    }
-    if (cookie) {
-      csrf.cookie = cookie;
-    } else if (token && !csrf.cookie) {
-      csrf.cookie = token;
-    }
-  }
+  const updateCsrf = rotateCsrf;
 
   /** A fresh CSRF token pair (GET /api/security/csrf). */
-  async function newCsrf() {
-    const response = await fetch(`${rest}/api/security/csrf`, { signal: AbortSignal.timeout(timeoutMs) });
-    await response.arrayBuffer();
-    const csrf = { token: null, cookie: null };
-    updateCsrf(csrf, response);
-    if (!csrf.token) {
-      throw new DSpaceError(response.status, 'DSpace did not send a CSRF token');
-    }
-    return csrf;
+  function newCsrf() {
+    return fetchCsrf(rest, undefined, timeoutMs);
   }
 
   /**
@@ -149,7 +100,7 @@ export function createDSpaceAuth({ rest, timeoutMs = 15000 }) {
     return { jwt, csrf, user };
   }
 
-  /** The logged-in user for a token ({ uuid, name, email }), or null. */
+  /** The logged-in user for a token (see userFromEPerson), or null. */
   async function status(jwt) {
     const response = await fetch(`${rest}/api/authn/status?embed=eperson`, {
       headers: { Accept: 'application/json', Authorization: `Bearer ${jwt}` },
@@ -163,14 +114,7 @@ export function createDSpaceAuth({ rest, timeoutMs = 15000 }) {
     if (!body.authenticated) {
       return null;
     }
-    const person = body._embedded?.eperson ?? {};
-    const first = person.metadata?.['eperson.firstname']?.[0]?.value ?? '';
-    const last = person.metadata?.['eperson.lastname']?.[0]?.value ?? '';
-    return {
-      uuid: person.uuid ?? person.id,
-      email: person.email ?? '',
-      name: `${first} ${last}`.trim() || person.email || person.name || '',
-    };
+    return userFromEPerson(body._embedded?.eperson ?? {});
   }
 
   /** A new token for a session whose token still works; throws DSpaceError if it does not. */
@@ -204,6 +148,25 @@ export function createDSpaceAuth({ rest, timeoutMs = 15000 }) {
   }
 
   return { newCsrf, send, login, status, refresh, logout, methods, errorFrom };
+}
+
+/** Metadata field where DSpace keeps a user's acceptance of the end user agreement. */
+export const END_USER_AGREEMENT_FIELD = 'dspace.agreements.end-user';
+
+/**
+ * What the session keeps about a user, from a DSpace EPerson:
+ * { uuid, email, name, language, agreed } (agreed: the end user agreement).
+ */
+export function userFromEPerson(person) {
+  const first = person.metadata?.['eperson.firstname']?.[0]?.value ?? '';
+  const last = person.metadata?.['eperson.lastname']?.[0]?.value ?? '';
+  return {
+    uuid: person.uuid ?? person.id,
+    email: person.email ?? '',
+    name: `${first} ${last}`.trim() || person.email || person.name || '',
+    language: person.metadata?.['eperson.language']?.[0]?.value ?? '',
+    agreed: person.metadata?.[END_USER_AGREEMENT_FIELD]?.[0]?.value === 'true',
+  };
 }
 
 /** Parses "password realm=\"DSpace REST API\", shibboleth realm=\"…\", location=\"…\"". */

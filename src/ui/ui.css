@@ -1,0 +1,65 @@
+/* Forms kit (logged-in pages only). Colours from the theme's custom properties;
+   the few status colours have dark variants below. */
+:root { --danger: #b42318; --danger-text: #fff; --ok-bg: #e4f5e9; --ok-text: #14532d; --err-bg: #fde8e8; --err-text: #8a1c1c;
+  --warn-bg: #fff4d6; --warn-text: #6b4a00; }
+:root[data-scheme="dark"] { --danger: #e5484d; --danger-text: #fff; --ok-bg: #12341f; --ok-text: #c9f0d4;
+  --err-bg: #3d1515; --err-text: #ffd4d4; --warn-bg: #3a2e05; --warn-text: #ffe8a3; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-scheme="light"]) { --danger: #e5484d; --ok-bg: #12341f; --ok-text: #c9f0d4;
+    --err-bg: #3d1515; --err-text: #ffd4d4; --warn-bg: #3a2e05; --warn-text: #ffe8a3; }
+}
+html:not(.js) .js-only { display: none; }
+.ui-form { display: grid; gap: .9rem; max-width: 46rem; margin: .5rem 0 1.5rem; }
+.ui-form.wide { max-width: none; }
+.ui-field { display: grid; gap: .25rem; margin: 0; }
+.ui-field > label, .ui-field legend { font-weight: 600; font-size: .93rem; }
+.ui-field input:not([type=checkbox]):not([type=radio]):not([type=file]), .ui-field select, .ui-field textarea,
+.ui-row input, .ui-row select, .ui-row textarea {
+  width: 100%; padding: .45rem .6rem; border: 1px solid var(--border); border-radius: var(--radius, 6px);
+  font: inherit; background: var(--surface); color: var(--text); }
+.ui-field textarea { resize: vertical; }
+.ui-field input:focus-visible, .ui-field select:focus-visible, .ui-field textarea:focus-visible {
+  outline: 2px solid var(--link); outline-offset: 1px; }
+.ui-field input[readonly], .ui-field input:disabled { background: var(--muted-bg); color: var(--muted); }
+.ui-check { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.ui-check label { font-weight: normal; }
+.ui-req { color: var(--danger); }
+.ui-note { font-size: .86rem; display: grid; gap: .1rem; }
+.ui-hint { color: var(--muted); }
+.ui-error { color: var(--err-text); background: var(--err-bg); padding: .1rem .4rem; border-radius: .25rem; justify-self: start; }
+.has-error input, .has-error select, .has-error textarea { border-color: var(--danger) !important; }
+.ui-errors { padding: .6rem .9rem; border-radius: var(--radius, 6px); background: var(--err-bg); color: var(--err-text); }
+.ui-errors p { margin: .1rem 0; }
+.ui-errors ul { margin: .3rem 0 0; padding-left: 1.2rem; }
+.ui-errors a { color: inherit; }
+.ui-repeat { border: 1px solid var(--border); border-radius: var(--radius, 6px); padding: .6rem .8rem .8rem; }
+.ui-row { display: flex; gap: .4rem; align-items: start; margin-bottom: .4rem; }
+.ui-remove { padding: .3rem .65rem; background: var(--muted-bg); color: var(--text); }
+.ui-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.button.danger, button.danger { background: var(--danger); color: var(--danger-text); }
+.button.small, button.small { padding: .25rem .6rem; font-size: .88rem; }
+.ui-confirm { max-width: 36rem; margin: 2rem auto; padding: 1.2rem 1.4rem; background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius, 6px); }
+.ui-confirm h1 { font-size: 1.35rem; margin-top: 0; }
+.ui-table-wrap { overflow-x: auto; }
+.ui-table { width: 100%; border-collapse: collapse; font-size: .94rem; background: var(--surface); }
+.ui-table th, .ui-table td { padding: .45rem .6rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.ui-table thead th { background: var(--muted-bg); font-weight: 600; white-space: nowrap; }
+.ui-table th a { color: inherit; text-decoration: none; }
+.ui-table td.actions { white-space: nowrap; text-align: right; }
+.ui-table td form { display: inline; margin: 0; }
+.ui-count { margin: .4rem 0 0; }
+.ui-tabs ul { display: flex; flex-wrap: wrap; gap: .2rem; margin: 1rem 0; padding: 0; list-style: none;
+  border-bottom: 1px solid var(--border); }
+.ui-tabs a { display: block; padding: .45rem .9rem; border: 1px solid transparent; border-bottom: 0;
+  border-radius: var(--radius, 6px) var(--radius, 6px) 0 0; text-decoration: none; }
+.ui-tabs a[aria-current] { border-color: var(--border); background: var(--surface); color: var(--text); font-weight: 600; margin-bottom: -1px; }
+.ui-select-list { list-style: none; padding: 0; margin: .5rem 0; border: 1px solid var(--border); border-radius: var(--radius, 6px); background: var(--surface); }
+.ui-select-list li { padding: .5rem .8rem; border-bottom: 1px solid var(--border); }
+.ui-select-list li:last-child { border-bottom: 0; }
+.ui-or { color: var(--muted); }
+.ui-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius, 6px); margin: 0 0 1.2rem; }
+.ui-card > h2 { margin: 0; padding: .6rem 1rem; font-size: 1.05rem; background: var(--muted-bg); border-bottom: 1px solid var(--border);
+  border-radius: var(--radius, 6px) var(--radius, 6px) 0 0; }
+.ui-card > .ui-card-body { padding: .9rem 1rem; }
+.flash-warning { background: var(--warn-bg); color: var(--warn-text); }

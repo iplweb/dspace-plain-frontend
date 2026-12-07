@@ -81,7 +81,12 @@ export default {
         throw error;
       });
       ctx.chrome = chrome;
+      if (ctx.user) {
+        await ctx.loadMenus(); // header and sidebar read ctx.menu(…)
+      }
       const { config, app: a } = ctx;
+      // logged-in visitors (and pages that ask, e.g. forms for anonymous visitors) get the forms kit
+      const ui = Boolean(ctx.user || page.ui);
       const siteName = config.siteName;
       const title = page.title ? `${page.title} | ${siteName}` : siteName;
       const forced = config.colorScheme === 'auto' ? null : config.colorScheme;
@@ -93,11 +98,13 @@ export default {
 <title>${title}</title>
 ${schemeScript(config)}
 ${a.assets.inlineCss ? html`<style>${raw(a.assets.inlineCss)}</style>` : html`<link rel="stylesheet" href="${a.assets.css}">`}
+${ui && a.assets.userCss ? html`<link rel="stylesheet" href="${a.assets.userCss}">` : ''}
 ${page.head}
 ${ctx.slot('head', page)}
 </head>
 <body class="${page.bodyClass ?? ''}">
 <a class="skip" href="#main">${ctx.t('skip')}</a>
+${ui ? ctx.slot('body.start', page) : ''}
 ${ctx.c.header(chrome)}
 <main id="main" class="container">
 ${ctx.slot('page.top', page)}
@@ -105,6 +112,7 @@ ${page.body}
 </main>
 ${ctx.c.footer(chrome)}
 ${a.assets.js ? html`<script src="${a.assets.js}" defer></script>` : ''}
+${ui && a.assets.userJs ? html`<script src="${a.assets.userJs}" defer></script>` : ''}
 </body>
 </html>`;
     });

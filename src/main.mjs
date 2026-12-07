@@ -16,6 +16,7 @@ function resolve(ref) {
 export async function buildApp(config) {
   const app = createApp(config);
   await app.use(resolve('./src/layout/index.mjs'));
+  await app.use(resolve('./src/ui/index.mjs')); // forms kit for logged-in pages
   for (const plugin of config.plugins) {
     await app.use(resolve(plugin));
   }

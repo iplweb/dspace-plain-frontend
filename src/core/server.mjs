@@ -5,13 +5,15 @@ import http from 'node:http';
 import { promisify } from 'node:util';
 import zlib from 'node:zlib';
 
-import { createApi, isBackendDown } from './api.mjs';
+import { DSpaceError, createApi, isBackendDown } from './api.mjs';
 import {
-  DSpaceError, REFRESH_BEFORE_MS, SESSION_COOKIE, createDSpaceAuth, createSessionStore, jwtExpiry,
-  sessionCookie,
+  REFRESH_BEFORE_MS, SESSION_COOKIE, createDSpaceAuth, createSessionStore, jwtExpiry, sessionCookie,
 } from './auth.mjs';
+import { objectFeatures, siteUuid } from './authz.mjs';
 import { createPageCache } from './cache.mjs';
 import { html, raw } from './html.mjs';
+import { resolveMenus } from './menu.mjs';
+import { DEFAULT_LIMITS, MultipartError, boundaryOf, parseMultipart } from './multipart.mjs';
 
 const brotli = promisify(zlib.brotliCompress);
 const gzip = promisify(zlib.gzip);
@@ -48,13 +50,32 @@ function pickLanguage(req, languages) {
 
 const FORM_LIMIT = 1024 * 1024;
 
-/** Reads an application/x-www-form-urlencoded body (at most 1 MB). */
-async function readForm(req) {
+/**
+ * Reads a posted form into URLSearchParams: application/x-www-form-urlencoded,
+ * or multipart/form-data without files (a file part is an error: use
+ * ctx.readMultipart() for uploads). At most `limit` bytes.
+ */
+async function readForm(req, limit = FORM_LIMIT) {
+  const type = req.headers['content-type'] ?? '';
+  if (boundaryOf(type)) {
+    const form = new URLSearchParams();
+    for await (const part of parseMultipart(req, type, { fieldBytes: limit })) {
+      if (part.filename !== undefined) {
+        if (part.filename === '') {
+          await part.skip(); // an empty file input
+          continue;
+        }
+        throw new HttpError(400, 'Unexpected file in the form');
+      }
+      form.append(part.name, part.value);
+    }
+    return form;
+  }
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > FORM_LIMIT) {
+    if (size > limit) {
       throw new HttpError(413);
     }
     chunks.push(chunk);
@@ -64,10 +85,11 @@ async function readForm(req) {
 
 /** Thrown by handlers (ctx.redirect) to answer with a redirect. */
 export class Redirect extends Error {
-  constructor(location, status = 303) {
+  constructor(location, status = 303, headers = {}) {
     super(`Redirect to ${location}`);
     this.location = location;
     this.status = status;
+    this.headers = headers;
   }
 }
 
@@ -75,6 +97,13 @@ export class Redirect extends Error {
 export function safeNext(next, fallback = '/') {
   return typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\')
     ? next : fallback;
+}
+
+function rethrowMultipart(error) {
+  if (error instanceof MultipartError) {
+    throw new HttpError(error.status, error.message);
+  }
+  throw error;
 }
 
 /** Thrown by handlers (ctx.fail) to answer with an error page. */
@@ -151,9 +180,13 @@ export function createServer(app) {
   const bundle = app.bundle();
   const cssHash = hash(bundle.css);
   const jsHash = hash(bundle.js);
+  const userCssHash = hash(bundle.userCss);
+  const userJsHash = hash(bundle.userJs);
   const assets = {
     [`/_plain/app.${cssHash}.css`]: { type: 'text/css; charset=utf-8', body: bundle.css },
     [`/_plain/app.${jsHash}.js`]: { type: 'text/javascript; charset=utf-8', body: bundle.js },
+    [`/_plain/user.${userCssHash}.css`]: { type: 'text/css; charset=utf-8', body: bundle.userCss },
+    [`/_plain/user.${userJsHash}.js`]: { type: 'text/javascript; charset=utf-8', body: bundle.userJs },
   };
   for (const asset of Object.values(assets)) {
     asset.br = zlib.brotliCompressSync(asset.body, BROTLI_OPTIONS);
@@ -163,9 +196,17 @@ export function createServer(app) {
     css: config.inlineCss ? null : `/_plain/app.${cssHash}.css`,
     inlineCss: config.inlineCss ? bundle.css : null,
     js: bundle.js.trim() ? `/_plain/app.${jsHash}.js` : null,
+    // loaded only by pages of logged-in visitors (app.style(file, { scope: 'user' }))
+    userCss: bundle.userCss.trim() ? `/_plain/user.${userCssHash}.css` : null,
+    userJs: bundle.userJs.trim() ? `/_plain/user.${userJsHash}.js` : null,
   };
+  const limits = { ...DEFAULT_LIMITS, formBytes: FORM_LIMIT, ...config.limits };
 
   function makeContext(req, url, lang, params, session = null) {
+    const impersonating = session?.impersonating ?? null;
+    let publicApi = null;
+    let features = null;
+    let menus = null;
     const ctx = {
       app,
       config,
@@ -175,18 +216,39 @@ export function createServer(app) {
       params,
       lang,
       t: app.translator(lang),
-      api: createApi({ rest: config.rest, publicRest: config.publicRest, token: session?.jwt }),
+      /** REST as the visitor: with the session's token, CSRF pair and impersonation. */
+      api: createApi({
+        rest: config.rest,
+        publicRest: config.publicRest,
+        token: session?.jwt,
+        csrf: session?.csrf,
+        onBehalfOf: impersonating?.uuid,
+      }),
+      /** REST as an anonymous visitor (may use the shared cache), also on logged-in pages. */
+      get publicApi() {
+        publicApi ??= session ? createApi({ rest: config.rest, publicRest: config.publicRest }) : ctx.api;
+        return publicApi;
+      },
       shared: { shared: config.sharedTtlMs },
       /** The logged-in visitor's session, or null for anonymous visitors. */
       session,
-      user: session?.user ?? null,
+      /**
+       * The user pages are shown for: { uuid, name, email, language, agreed }.
+       * While an administrator impersonates somebody, that person (with
+       * impersonatedBy: the administrator).
+       */
+      user: impersonating ? { ...impersonating, impersonatedBy: session.user } : session?.user ?? null,
+      /** The user who logged in (the administrator while impersonating). */
+      realUser: session?.user ?? null,
       sessions,
       dspaceAuth,
+      limits,
       fail(status, message) {
         throw new HttpError(status, message);
       },
-      redirect(location, status = 303) {
-        throw new Redirect(location, status);
+      /** Answers with a redirect (303 after a form post: POST-redirect-GET); headers e.g. Set-Cookie. */
+      redirect(location, status = 303, headers = {}) {
+        throw new Redirect(location, status, headers);
       },
       /** Sends the visitor to the login page unless logged in. */
       requireLogin() {
@@ -195,27 +257,115 @@ export function createServer(app) {
         }
         return session;
       },
-      /** The posted form; checks that it comes from this site and, for logged-in visitors, its token. */
-      async readForm({ checkToken = true } = {}) {
+      /** Throws 403 unless the user has the site feature (logs in first if anonymous). */
+      async requireFeature(...names) {
+        ctx.requireLogin();
+        const granted = await ctx.features();
+        if (!names.every((n) => granted.has(n))) {
+          throw new HttpError(403);
+        }
+      },
+      /** Checks that a form post comes from this site (Origin, else Referer). */
+      checkOrigin() {
         if (!sameOrigin(req)) {
           throw new HttpError(403, 'Cross-site form post');
         }
-        const form = await readForm(req);
+      },
+      /**
+       * The posted form (URLSearchParams); checks that it comes from this site
+       * and, for logged-in visitors, its _token. Multipart forms without files
+       * are read too.
+       */
+      async readForm({ checkToken = true, maxBytes = limits.formBytes } = {}) {
+        ctx.checkOrigin();
+        const form = await readForm(req, maxBytes).catch(rethrowMultipart);
         if (checkToken && session && form.get('_token') !== session.formToken) {
           throw new HttpError(403, 'Form token mismatch');
         }
         return form;
       },
-      /** Sends a changing request to DSpace as the logged-in visitor (CSRF handled). */
-      dspace(method, path, options) {
-        if (!session) {
-          throw new HttpError(401);
+      /**
+       * A multipart upload, part by part (see src/core/multipart.mjs):
+       *   for await (const part of ctx.readMultipart()) { part.value | part.stream }
+       * Fields are strings; a file part's stream must be read (or it is
+       * skipped) before the next part. For logged-in visitors the _token
+       * field must come before the first file (put it first in the form;
+       * the forms kit does).
+       */
+      readMultipart({ checkToken = true, fileBytes = limits.fileBytes, fieldBytes = limits.formBytes } = {}) {
+        ctx.checkOrigin();
+        const type = req.headers['content-type'] ?? '';
+        if (!boundaryOf(type)) {
+          throw new HttpError(400, 'Expected multipart/form-data');
         }
-        return dspaceAuth.send(session.csrf, session.jwt, method, path, options);
+        const parts = parseMultipart(req, type, { ...limits, fileBytes, fieldBytes });
+        const needToken = checkToken && session;
+        return (async function* checked() {
+          let tokenOk = !needToken;
+          try {
+            for await (const part of parts) {
+              if (part.filename === undefined) {
+                if (part.name === '_token' && needToken) {
+                  if (part.value !== session.formToken) {
+                    throw new HttpError(403, 'Form token mismatch');
+                  }
+                  tokenOk = true;
+                }
+              } else if (!tokenOk) {
+                throw new HttpError(403, 'Form token missing before the file');
+              }
+              yield part;
+            }
+          } catch (error) {
+            rethrowMultipart(error);
+          }
+          if (!tokenOk) {
+            throw new HttpError(403, 'Form token mismatch');
+          }
+        }());
+      },
+      /**
+       * Granted site features of the current user (one request per page, all
+       * features registered with app.siteFeatures and app.menu). Anonymous: empty.
+       */
+      features() {
+        if (!features) {
+          features = session
+            ? siteUuid(ctx.publicApi, ctx.shared).then((uuid) => (uuid
+              ? objectFeatures(ctx.api, 'core.sites', uuid, app.siteFeatureNames())
+              : new Set()))
+            : Promise.resolve(new Set());
+        }
+        return features;
+      },
+      /** Is a site feature granted? (await ctx.can('administratorOf')) */
+      async can(feature) {
+        return (await ctx.features()).has(feature);
+      },
+      /** Resolves every menu for this page (the layout calls it for logged-in visitors). */
+      async loadMenus() {
+        menus ??= await resolveMenus(ctx);
+        return menus;
+      },
+      /** Resolved entries of a menu (after loadMenus; [] before). */
+      menu(menuId) {
+        return menus?.[menuId] ?? [];
+      },
+      /**
+       * Starts a session for a login result ({ jwt, csrf, user } from
+       * dspaceAuth.login) and returns the Set-Cookie header value.
+       */
+      beginSession(result) {
+        if (session) {
+          sessions.delete(session.id);
+        }
+        const created = sessions.create(result);
+        ctx.newSession = created;
+        return sessionCookie(created, { secure: ctx.secureCookies });
       },
       /** A message shown on the next page the visitor sees. */
       flash(text, kind = 'info') {
-        session?.flash.push({ text, kind });
+        (ctx.newSession ?? session)?.flash.push({ text, kind });
       },
       takeFlash() {
         if (!session || !session.flash.length) {
@@ -254,15 +404,21 @@ export function createServer(app) {
       if (!match) {
         throw new HttpError(404);
       }
+      await app.runGuards(ctx, match.route);
       page = await match.route.handler(ctx);
       if (!page) {
         throw new HttpError(404);
       }
     } catch (error) {
       if (error instanceof Redirect) {
-        return { status: error.status, body: '', headers: { Location: error.location }, cacheable: false };
+        return {
+          status: error.status, body: '', headers: { Location: error.location, ...error.headers }, cacheable: false,
+        };
       }
       if (error instanceof HttpError) {
+        return errorPage(ctx, error.status, error);
+      }
+      if (error instanceof MultipartError) {
         return errorPage(ctx, error.status, error);
       }
       if (error instanceof DSpaceError && (error.status === 401 || error.status === 403)) {
@@ -277,7 +433,7 @@ export function createServer(app) {
     }
     if (page.redirect) {
       return {
-        status: page.status ?? 302, body: '', headers: { Location: page.redirect },
+        status: page.status ?? 302, body: '', headers: { ...page.headers, Location: page.redirect },
         cacheable: page.cacheable ?? true,
       };
     }
@@ -387,12 +543,18 @@ export function createServer(app) {
         await endpoint.handler(req, res, ctx);
       } catch (error) {
         if (error instanceof Redirect) {
-          res.writeHead(error.status, { Location: error.location, 'Cache-Control': 'no-store', ...extraHeaders });
+          res.writeHead(error.status, {
+            Location: error.location, 'Cache-Control': 'no-store', ...extraHeaders, ...error.headers,
+          });
           res.end();
           return;
         }
-        if (error instanceof HttpError) {
+        if (error instanceof HttpError || error instanceof MultipartError) {
           await sendPage(req, res, await errorPage(ctx, error.status, error), 'off', extraHeaders);
+          return;
+        }
+        if (error instanceof DSpaceError && (error.status === 401 || error.status === 403)) {
+          await sendPage(req, res, await errorPage(ctx, 403, error), 'off', extraHeaders);
           return;
         }
         throw error;

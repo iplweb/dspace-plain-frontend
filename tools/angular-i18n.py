@@ -32,7 +32,7 @@ PREFIXES = [
     'grant-request-copy.', 'request.', 'withdrawn', 'admin.access-control', 'menu.header.',
     'vocabulary-treeview.load-more', 'menu.section.',
     # logged-in foundation: profile, confirmations, forms, impersonation
-    'profile.', 'confirmation-modal.', 'form.', 'admin.access-control.epeople.actions.',
+    'profile.', 'confirmation-modal.', 'form.', 'admin.access-control.epeople.actions.', 'dso-selector.',
 ]
 
 

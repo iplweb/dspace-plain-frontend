@@ -71,7 +71,8 @@ export default {
         const text = metaLang(site, page.field, ctx.lang) || ctx.t(page.text);
         return {
           title: ctx.t(page.title),
-          body: html`${ctx.c.breadcrumbs([{ label: ctx.t(page.title) }])}<h1>${ctx.t(page.title)}</h1><div class="cms info">${raw(text)}</div>`,
+          body: html`${ctx.c.breadcrumbs([{ label: ctx.t(page.title) }])}<h1>${ctx.t(page.title)}</h1><div class="cms info">${raw(text)}</div>
+${ctx.slot(`info.${slug}`)}`,
         };
       });
     }

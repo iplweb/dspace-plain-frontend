@@ -22,6 +22,15 @@ export default {
 
   // Logged-in visitors (plugins/auth): sessions live in server memory.
   session: { idleMs: Number(env.SESSION_IDLE_MS ?? 8 * 60 * 60 * 1000) },
+  // Send logged-in users who have not accepted the end user agreement to it
+  // first (dspace-angular's info.enableEndUserAgreement, on by default there).
+  endUserAgreement: (env.END_USER_AGREEMENT ?? '1') === '1',
+  // Request body limits: urlencoded/multipart form fields, and one uploaded
+  // file (streamed to DSpace, never held in memory).
+  limits: {
+    formBytes: Number(env.FORM_LIMIT_BYTES ?? 1024 * 1024),
+    fileBytes: Number(env.UPLOAD_LIMIT_BYTES ?? 512 * 1024 * 1024),
+  },
   // Mark the session cookie Secure (behind HTTPS; also set automatically when
   // a proxy sends X-Forwarded-Proto: https).
   secureCookies: env.SECURE_COOKIES === '1',
@@ -50,6 +59,8 @@ export default {
     './plugins/chrome/index.mjs',
     './plugins/auth/index.mjs',
     './plugins/edit-item/index.mjs',
+    './plugins/admin-menu/index.mjs',
+    './plugins/account/index.mjs',
     ...(env.PLUGINS ? env.PLUGINS.split(',') : []),
   ],
 

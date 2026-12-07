@@ -1,0 +1,6 @@
+/* Logged-in visitors only (scope: 'user'). */
+.user-menu .who { display: grid; padding: .35rem 1rem .5rem; border-bottom: 1px solid var(--border); margin-bottom: .3rem;
+  color: var(--text); font-size: .92rem; }
+.user-menu .who .muted { font-size: .85rem; }
+.flash-warning { background: #fff4d6; color: #6b4a00; }
+[data-scheme="dark"] .flash-warning { background: #3a2e05; color: #ffe8a3; }

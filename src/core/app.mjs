@@ -38,6 +38,11 @@ export function createApp(config) {
   const messages = {};
   const styles = [];
   const scripts = [];
+  const userStyles = [];
+  const userScripts = [];
+  const guards = [];
+  const menus = new Map();
+  const siteFeatureNames = new Set();
   const endpoints = [];
   const plugins = [];
   const hooks = new Map();
@@ -86,14 +91,76 @@ export function createApp(config) {
       }
     },
 
-    /** Adds a CSS file (URL or path) to the page stylesheet. */
-    style(file) {
-      styles.push(readFileSync(file instanceof URL ? fileURLToPath(file) : file, 'utf8'));
+    /**
+     * Adds a CSS file (URL or path) to the page stylesheet. { scope: 'user' }
+     * puts it into a second stylesheet that only pages of logged-in visitors
+     * (and pages that ask for it with page.ui = true) load, so anonymous pages
+     * stay as small as they are.
+     */
+    style(file, { scope = 'all' } = {}) {
+      (scope === 'user' ? userStyles : styles).push(readFileSync(file instanceof URL ? fileURLToPath(file) : file, 'utf8'));
     },
 
-    /** Adds a browser script (URL or path); all scripts are bundled into one deferred file. */
-    script(file) {
-      scripts.push(readFileSync(file instanceof URL ? fileURLToPath(file) : file, 'utf8'));
+    /** Adds a browser script (URL or path); bundled into one deferred file ({ scope: 'user' }: see style). */
+    script(file, { scope = 'all' } = {}) {
+      (scope === 'user' ? userScripts : scripts).push(readFileSync(file instanceof URL ? fileURLToPath(file) : file, 'utf8'));
+    },
+
+    /**
+     * Runs before every page handler: guard(ctx, route). It may throw
+     * ctx.redirect(…) or ctx.fail(…). Keep it cheap: it runs for anonymous
+     * visitors too (return at once when it does not apply).
+     */
+    guard(fn) {
+      guards.push(fn);
+    },
+
+    /**
+     * Adds or changes an entry of a menu ('admin', 'user', …). An entry with an
+     * id that is already there is merged into it, so a later plugin can replace
+     * the link of an entry that points to dspace-angular:
+     *   app.menu('admin', { id: 'registries_metadata', href: '/admin/registries/metadata' })
+     * See src/core/menu.mjs for the fields.
+     */
+    menu(menuId, entry) {
+      if (!entry?.id) {
+        throw new Error(`menu ${menuId}: entry needs an id`);
+      }
+      const entries = menus.get(menuId) ?? new Map();
+      const merged = { order: 0, ...entries.get(entry.id), ...entry };
+      if (entry.href !== undefined) {
+        delete merged.angular; // a local page replaces the dspace-angular link
+      }
+      entries.set(entry.id, merged);
+      menus.set(menuId, entries);
+      for (const name of [merged.feature, merged.anyFeature, merged.features].flat()) {
+        if (typeof name === 'string') {
+          siteFeatureNames.add(name);
+        }
+      }
+    },
+
+    /** Registered entries of a menu (unresolved), by id. */
+    menuEntries(menuId) {
+      return [...(menus.get(menuId)?.values() ?? [])];
+    },
+
+    menuIds() {
+      return [...menus.keys()];
+    },
+
+    /**
+     * Site authorization features a logged-in page may need (ctx.can(…));
+     * all of them are asked for in one request. Menu entries add theirs.
+     */
+    siteFeatures(...names) {
+      for (const name of names.flat()) {
+        siteFeatureNames.add(name);
+      }
+    },
+
+    siteFeatureNames() {
+      return [...siteFeatureNames].sort();
     },
 
     async use(plugin) {
@@ -147,6 +214,12 @@ export function createApp(config) {
       return render(ctx, ...args);
     },
 
+    async runGuards(ctx, route) {
+      for (const fn of guards) {
+        await fn(ctx, route);
+      }
+    },
+
     async runHooks(name, ...args) {
       for (const fn of hooks.get(name) ?? []) {
         await fn(...args);
@@ -166,7 +239,12 @@ export function createApp(config) {
     },
 
     bundle() {
-      return { css: styles.join('\n'), js: scripts.join('\n;\n') };
+      return {
+        css: styles.join('\n'),
+        js: scripts.join('\n;\n'),
+        userCss: userStyles.join('\n'),
+        userJs: userScripts.join('\n;\n'),
+      };
     },
   };
 

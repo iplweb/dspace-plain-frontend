@@ -1,0 +1,8 @@
+/* Account pages (logged-in bundle). */
+.impersonating { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem;
+  margin: .8rem 0; padding: .55rem .9rem; border-radius: var(--radius, 6px); background: var(--warn-bg); color: var(--warn-text); }
+.impersonating form { margin: 0; }
+.profile-form .ui-card { margin: 0; }
+.plain-list { padding-left: 1.2rem; }
+.eua-form { margin-top: 1.5rem; }
+.inline-form { display: inline; margin: 0; }
