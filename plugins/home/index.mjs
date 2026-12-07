@@ -10,7 +10,7 @@ import { metaLang, searchObjects } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { safeHtml } from '../common/sanitize.mjs';
 
-const RECENT = 5;
+const RECENT = 5; // default of config.homeRecent (HOME_RECENT)
 const COMMUNITIES = 5;
 
 export default {
@@ -22,11 +22,12 @@ export default {
     app.route('/', async (ctx) => {
       const { t } = ctx;
       const page = Math.max(1, Number.parseInt(ctx.query.get('tl.page') ?? '1', 10) || 1);
+      const recentSize = ctx.config.homeRecent ?? RECENT;
       const [chrome, communities, recent] = await Promise.all([
         loadChrome(ctx),
         ctx.api.get(`/api/core/communities/search/top?page=${page - 1}&size=${COMMUNITIES}&sort=dc.title,ASC`, ctx.shared),
-        ctx.api.get(`/api/discover/search/objects?sort=dc.date.accessioned,DESC&page=0&size=${RECENT}`
-          + '&dsoType=ITEM&embed=thumbnail'),
+        recentSize > 0 ? ctx.api.get(`/api/discover/search/objects?sort=dc.date.accessioned,DESC&page=0&size=${recentSize}`
+          + '&dsoType=ITEM&embed=thumbnail') : null,
       ]);
       const header = metaLang(chrome.site, 'dspace.cms.home-header', ctx.lang);
       const news = metaLang(chrome.site, 'dspace.cms.home-news', ctx.lang);
@@ -53,11 +54,11 @@ ${ctx.slot('home.top')}
     ${page < p.totalPages ? html`<a class="next" href="${pageLink(page + 1)}">»</a>` : ''}
   </nav>` : ''}
 </section>
-<section class="recent">
+${recent ? html`<section class="recent">
   <h2>${t('ng:home.recent-submissions.head')}</h2>
   ${ctx.c.resultList(searchObjects(recent.body))}
   <p><a class="button secondary" href="/search?sort=dc.date.accessioned,DESC">${t('ng:vocabulary-treeview.load-more')} …</a></p>
-</section>
+</section>` : ''}
 ${ctx.slot('home.bottom')}`,
       };
     });
