@@ -357,7 +357,7 @@ test('discard: asks, then DELETE without saving anything', async () => {
     body: new URLSearchParams({ _token: tokenOf(page), _action: 'discard', _confirm: '1' }),
   });
   assert.equal(r.status, 303);
-  assert.equal(r.headers.get('location'), '/workspaceitems');
+  assert.equal(r.headers.get('location'), '/');
   assert.equal(requests('DELETE', '/api/submission/workspaceitems/7').length, 1);
   assert.equal(requests('PATCH', '/api/submission/workspaceitems/7').length, 0);
 });
@@ -384,7 +384,7 @@ test('deposit: only without errors, as a uri-list to workflowitems', async () =>
   item.errors = [];
   patchResponse = null;
   r = await postEdit(cookie, {}, { action: 'deposit' });
-  assert.equal(r.headers.get('location'), '/workspaceitems');
+  assert.equal(r.headers.get('location'), '/');
   const [dep] = requests('POST', '/api/workflow/workflowitems');
   assert.match(dep.headers['content-type'], /text\/uri-list/);
   assert.match(dep.text.trim(), /\/api\/submission\/workspaceitems\/7$/);

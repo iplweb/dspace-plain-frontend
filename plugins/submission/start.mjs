@@ -2,8 +2,6 @@
 //
 //   /submit?collection=<uuid>[&entityType=<type>]  creates the workspace item
 //       (SubmissionSubmitComponent: POST workspaceitems, then /workspaceitems/<id>/edit)
-//   /submit/new        "New submission": the entity types the user may submit
-//       (MyDSpaceNewSubmissionDropdownComponent: entitytypes/search/findAllByAuthorizedCollection)
 //   /submit/select     the collection selector (CreateItemParentSelectorComponent:
 //       collections/search/findSubmitAuthorized[ByEntityType], 10 per page)
 //   /<kind>/<id>/edit/collection   changing the collection of a submission
@@ -77,7 +75,9 @@ export function registerStart(app) {
     const collection = ctx.query.get('collection') ?? '';
     const entityType = ctx.query.get('entityType') ?? '';
     if (!collection) {
-      ctx.redirect(`/submit/select${entityType ? `?entityType=${encodeURIComponent(entityType)}` : ''}`, 302);
+      // MyDSpace's chooser when it is there (entity type, then collection), else ours
+      const chooser = ctx.app.match('/mydspace/new-submission') && !entityType ? '/mydspace/new-submission' : '/submit/select';
+      ctx.redirect(`${chooser}${entityType ? `?entityType=${encodeURIComponent(entityType)}` : ''}`, 302);
     }
     if (!/^[0-9a-f-]{36}$/i.test(collection)) {
       ctx.fail(404);
@@ -89,27 +89,6 @@ export function registerStart(app) {
     }
     ctx.redirect(`${editUrl('workspaceitems', r.body.id)}?new=1`, 302);
     return null;
-  }, { cache: false });
-
-  // "New submission": choose the entity type (Angular shows a dropdown when there is more than one)
-  app.route('/submit/new', async (ctx) => {
-    ctx.requireLogin();
-    const { t } = ctx;
-    const types = await submitEntityTypes(ctx);
-    if (types.length === 1) {
-      ctx.redirect(`/submit/select?entityType=${encodeURIComponent(types[0].label)}`, 302);
-    }
-    if (!types.length) {
-      ctx.redirect('/submit/select', 302);
-    }
-    const title = t('ng:mydspace.new-submission');
-    return {
-      title,
-      body: html`${ctx.c.breadcrumbs([{ href: mydspaceUrl(ctx), label: t('ng:mydspace.title') }, { label: title }])}
-<h1>${title}</h1>
-<ul class="ui-select-list subm-entity-types">${types.map((type) => html`<li><a href="/submit/select?entityType=${encodeURIComponent(type.label)}">${entityLabel(ctx, type.label)}</a></li>`)}</ul>`,
-      ui: true,
-    };
   }, { cache: false });
 
   // the collection selector (Angular's modal)

@@ -1,13 +1,16 @@
 // Submission: dspace-angular's whole submission flow for logged-in users.
 //
-//   /submit, /submit/new, /submit/select     start a submission (entity type, collection)
+//   /submit, /submit/select                  start a submission (collection)
 //   /workspaceitems/<id>/edit                 the submission form (all section types)
 //   /workflowitems/<id>/edit                  the same form in the workflow scope
 //   …/edit/files/<uuid>                       file metadata, primary, access conditions
 //   …/edit/collection                         change the collection
 //   …/edit/vocabulary                         controlled vocabulary (tree / search)
 //   …/edit/lookup                             relationships (local entities, external sources)
-//   /workspaceitems, /workspaceitems/<id>/view, …/delete   the submitter's workspace items
+//
+// MyDSpace (plugins/mydspace, plugins/workflow) owns the lists, /…/view,
+// /workspaceitems/<id>/delete and the "New submission" chooser
+// (/mydspace/new-submission), which link here.
 //   /import-external                          import metadata from an external source
 //   /_subm/files/<uuid>                       download an uploaded file (as the user)
 //   /_subm/vocab                              suggestions while typing (JSON, for the script)
@@ -25,7 +28,6 @@ import messages from './messages.mjs';
 import { editPage, handleEditPost, loadEnv } from './edit.mjs';
 import { fileEditPage, fileEditPost } from './file-edit.mjs';
 import { registerStart } from './start.mjs';
-import { registerWorkspace } from './workspace.mjs';
 import { registerVocabulary } from './vocabulary.mjs';
 import { registerLookup } from './lookup.mjs';
 import { registerImport } from './import-external.mjs';
@@ -42,12 +44,8 @@ export default {
 
     // "New → Item" of the admin sidebar opens the submission (Angular: /submit?collection=…)
     app.selector?.('new-item', { target: (ctx, dso) => `/submit?collection=${dso.uuid}` });
-    app.menu('user', {
-      id: 'submissions', label: 'ng:mydspace.show.workspace', href: '/workspaceitems', order: 21, feature: 'canSubmit',
-    });
 
     registerStart(app);
-    registerWorkspace(app);
     registerVocabulary(app);
     registerLookup(app);
     registerImport(app);

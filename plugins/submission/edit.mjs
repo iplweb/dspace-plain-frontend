@@ -24,9 +24,9 @@ import {
 
 export const TYPE_FIELD = 'dc.type';
 
-/** Where Angular's redirectToMyDSpace() goes: MyDSpace when a plugin provides it, else the workspace list. */
+/** Where Angular's redirectToMyDSpace() goes: MyDSpace (plugins/mydspace) when it is there, else home. */
 export function mydspaceUrl(ctx) {
-  return ctx.app.match('/mydspace') ? '/mydspace' : '/workspaceitems';
+  return ctx.app.match('/mydspace') ? '/mydspace' : '/';
 }
 
 export function editUrl(kind, id) {
