@@ -31,6 +31,8 @@ PREFIXES = [
     'login.', 'logout.', 'auth.', 'grant-deny-request-copy.', 'request-copy.', 'deny-request-copy.',
     'grant-request-copy.', 'request.', 'withdrawn', 'admin.access-control', 'menu.header.',
     'vocabulary-treeview.load-more', 'menu.section.',
+    # logged-in foundation: profile, confirmations, forms, impersonation
+    'profile.', 'confirmation-modal.', 'form.', 'admin.access-control.epeople.actions.',
 ]
 
 
