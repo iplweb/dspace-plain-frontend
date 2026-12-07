@@ -5,13 +5,13 @@ In the test community (SUBM_COMMUNITY) the script creates through REST:
   - "e2e publications" a Publication collection (form with relation fields),
   - "e2e people"       a Person collection with one person to relate to.
 Then, in the browser:
-  1. simple: New submission -> choose the collection -> describe (name, title,
+  1. simple: MyDSpace "New submission" -> entity type -> collection -> describe (name, title,
      date, type) -> upload a file (multipart) -> file editor: embargo ->
      accept the license -> deposit; checked through REST (archived item,
      metadata, the file and its embargo policy).
   2. complex: Publication -> the author lookup relates the person -> title,
-     date, type -> no file (deposit is refused: the upload is mandatory),
-     then save for later, discard from the list.
+     date -> no file (deposit is refused: the upload is mandatory),
+     then save for later (back to MyDSpace), open it again and discard.
 Everything created is deleted at the end (the collections with their items).
 
     PLAIN_URL=http://localhost:4431 REST=http://127.0.0.1:8089/server \\
@@ -95,22 +95,26 @@ def shot(page, name):
 
 
 def login(page):
-    page.goto(f"{PLAIN}/login?next=/workspaceitems")
+    page.goto(f"{PLAIN}/login?next=/mydspace")
     page.locator("main").get_by_label("Email address").fill(USER)
     page.locator("main").get_by_label("Password").fill(PASSWORD)
     page.locator("main").get_by_role("button", name="Log in").click()
     if "/info/end-user-agreement" in page.url:
         page.get_by_label("I have read and I agree").check()
         page.locator(".eua-form").get_by_role("button", name="Save").click()
-    expect(page.locator("h1")).to_have_text("Your submissions")
+    page.wait_for_url("**/mydspace**")
 
 
 def start_submission(page, entity_label, collection_name):
+    """MyDSpace (plugins/mydspace): New submission -> entity type -> collection -> /submit."""
+    page.goto(f"{PLAIN}/mydspace")
     page.get_by_role("link", name="New submission").click()
-    if "/submit/new" in page.url:
-        page.get_by_role("link", name=entity_label, exact=True).click()
-    page.get_by_placeholder("Search for a collection").fill(collection_name)
-    page.get_by_placeholder("Search for a collection").press("Enter")
+    choice = page.locator("main .ui-select-list").get_by_role("link", name=entity_label, exact=True)
+    if choice.count():
+        choice.click()
+    search = page.locator("main input[type=search]").last
+    search.fill(collection_name)
+    search.press("Enter")
     page.get_by_role("link", name=collection_name).click()
     expect(page.locator(".subm-collection")).to_contain_text(collection_name)
     return int(page.url.split("/workspaceitems/")[1].split("/")[0])
@@ -172,7 +176,6 @@ def simple(page, rest, collection):
 
 def complex_form(page, rest, person):
     name = f"e2e publications {STAMP}"
-    page.goto(f"{PLAIN}/workspaceitems")
     ws = start_submission(page, "Publication", name)
     print("workspace item", ws)
     s = "publicationStep"
@@ -200,13 +203,14 @@ def complex_form(page, rest, person):
     expect(page.locator("#section_upload")).to_contain_text("upload")
     assert rest.status(f"/api/submission/workspaceitems/{ws}") == 200
 
-    # save for later, then delete from the list
+    # save for later (back to MyDSpace), open it again, discard
     page.get_by_role("button", name="Save for later").click()
-    row = page.locator(".subm-ws-list li", has_text=f"E2E publication {STAMP}")
-    expect(row).to_be_visible()
+    page.wait_for_url("**/mydspace**")
+    expect(page.locator(".flash-success")).to_contain_text("saved")
+    page.goto(f"{PLAIN}/workspaceitems/{ws}/edit")
     page.on("dialog", lambda d: d.accept())
-    row.get_by_role("button", name="Delete").click()
-    expect(page.locator(".flash-success")).to_be_visible()
+    page.get_by_role("button", name="Discard").click()
+    expect(page.locator(".flash-success")).to_contain_text("discarded")
     assert rest.status(f"/api/submission/workspaceitems/{ws}") == 404
     print("complex: related, refused, discarded")
 
