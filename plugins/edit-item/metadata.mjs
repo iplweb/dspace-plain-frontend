@@ -46,7 +46,7 @@ export function createRegistry(config) {
 }
 
 /** Rows of the form for the item as it is. */
-function rowsFromItem(item) {
+export function rowsFromItem(item) {
   const existing = [];
   for (const field of Object.keys(item.metadata).sort()) {
     item.metadata[field].forEach((v, place) => existing.push({
@@ -70,7 +70,7 @@ function confidenceSelect(ctx, name, value, label) {
 ${CONFIDENCES.map((c) => html`<option value="${c}"${c === current ? raw(' selected') : ''}>${CONFIDENCE_NAMES[c]}</option>`)}</select>`;
 }
 
-function metadataForm(ctx, item, rows, { version, fieldNames, error }) {
+export function metadataForm(ctx, item, rows, { version, fieldNames, error }) {
   const { t } = ctx;
   const byField = new Map();
   for (const row of rows.existing) {
@@ -196,7 +196,7 @@ export function registerMetadata(app) {
 }
 
 /** Posted rows plus the (unposted) virtual values, to show the form again. */
-function mergeVirtual(item, existing) {
+export function mergeVirtual(item, existing) {
   const out = [...existing];
   for (const [field, values] of Object.entries(item.metadata)) {
     values.forEach((v, place) => {

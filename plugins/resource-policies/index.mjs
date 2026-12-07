@@ -21,6 +21,7 @@ import { list } from '../../src/core/api.mjs';
 import { objectFeatures } from '../../src/core/authz.mjs';
 import { html, raw } from '../../src/core/html.mjs';
 import { dsoUrl, isUuid } from '../../src/layout/util.mjs';
+import { comcolEditPage } from '../edit-community/comcol.mjs';
 import { failure, groupHref, nameOf } from '../edit-item/common.mjs';
 import { useEditMessages } from '../edit-item/i18n.mjs';
 
@@ -266,6 +267,13 @@ async function listPage(ctx, kind) {
   const resources = await resourcesOf(ctx, kind, dso);
   const tables = await Promise.all(resources.map((r) => policiesTable(ctx, { base, ...r })));
   const title = t('ng:item.edit.tabs.status.buttons.authorizations.button');
+  if (kind === 'communities' || kind === 'collections') {
+    // a tab of the community/collection edit page, as in Angular
+    return comcolEditPage(ctx, KINDS[kind].type, dso, null, {
+      tab: 'authorizations',
+      body: resources.map((r, i) => html`<section>${tables[i]}</section>`),
+    });
+  }
   return {
     title: `${title}: ${nameOf(dso)}`,
     bodyClass: 'page-edit page-policies',

@@ -64,6 +64,8 @@ export default {
     './plugins/edit-bitstream/index.mjs',
     './plugins/resource-policies/index.mjs',
     './plugins/admin-menu/index.mjs',
+    './plugins/edit-community/index.mjs',
+    './plugins/edit-collection/index.mjs',
     './plugins/account/index.mjs',
     './plugins/admin-all/index.mjs',
     './plugins/mydspace/index.mjs',
