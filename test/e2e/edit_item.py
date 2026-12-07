@@ -8,7 +8,8 @@ Works on an item of the test community and puts everything back:
   Authorizations  add a READ policy for Anonymous -> delete it
   Collection mapper  map into the other collection -> unmap
   Version history    create a version with a summary -> delete it
-  Curate, Access control, Relationships: the tabs open; access control
+  Curate      run the first task (a process starts)
+  Access control, Relationships: the tabs open; access control
               without a choice answers with the error Angular shows
 
     PLAIN_URL=http://localhost:4433 REST=http://127.0.0.1:8089/server \
@@ -169,8 +170,14 @@ def main():
             flash_ok(page)
             assert rest.status(f"/api/versioning/versions/{new[0]['id']}") == 404
 
+            # Curate: run the first task; it starts a "curate" process
+            page.goto(f"{PLAIN}/items/{ITEM}/edit/curate")
+            with page.expect_navigation():
+                page.locator("main form button.button[type=submit]").first.click()
+            assert re.search(r"/processes/\d+", page.url), page.url
+
             # the other tabs open
-            for tab in ("curate", "relationships", "access-control"):
+            for tab in ("relationships", "access-control"):
                 page.goto(f"{PLAIN}/items/{ITEM}/edit/{tab}")
                 expect(page.locator(f'[data-tab-pane="{tab}"], .edit-tab-pane')).to_be_visible()
             page.get_by_role("button", name="Execute").click()
