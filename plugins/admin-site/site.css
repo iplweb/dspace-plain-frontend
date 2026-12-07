@@ -1,0 +1,12 @@
+/* Health, system-wide alert, CMS texts (logged-in bundle). */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.health-status { display: inline-block; min-width: 1.3em; text-align: center; font-weight: 700; }
+.health-ok { color: #1e7b34; }
+.health-warn { color: #b8860b; }
+.health-bad { color: #b02a37; }
+.health-panel > summary { border-bottom: 1px solid rgb(127 127 127 / .25); }
+.health-sub { margin: .4rem 0 .4rem 1rem; }
+.health-sub > summary { cursor: pointer; font-weight: 600; }
+.health-props { list-style: none; padding-left: 1rem; margin: .4rem 0; overflow-wrap: anywhere; }
+.alert-countdown { border: 0; padding: 0; margin: 0; }
+.alert-preview { margin-top: 2rem; }
