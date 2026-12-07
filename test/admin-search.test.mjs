@@ -89,12 +89,12 @@ test('admin search: administrativeView, actions linked locally or to dspace-angu
   assert.equal(calls.length, 1);
   assert.equal(calls[0].query.get('configuration'), 'administrativeView');
   assert.equal(calls[0].query.get('query'), 'gone');
-  // edit is a local page (plugins/edit-item), the others are in Angular for now
+  // item edit sub-pages are local (plugins/edit-item); edit-collection is not loaded here
   assert.match(page, new RegExp(`<a class="button small secondary" href="/items/${ITEM}/edit">`));
-  assert.match(page, new RegExp(`href="http://ng.example/items/${ITEM}/edit/move" rel="external">Move ↗`));
-  assert.match(page, new RegExp(`href="http://ng.example/items/${ITEM}/edit/private"`));
-  assert.match(page, new RegExp(`href="http://ng.example/items/${WITHDRAWN}/edit/reinstate"`));
-  assert.match(page, new RegExp(`href="http://ng.example/items/${WITHDRAWN}/edit/public"`));
+  assert.match(page, new RegExp(`href="/items/${ITEM}/edit/move"`));
+  assert.match(page, new RegExp(`href="/items/${ITEM}/edit/private"`));
+  assert.match(page, new RegExp(`href="/items/${WITHDRAWN}/edit/reinstate"`));
+  assert.match(page, new RegExp(`href="/items/${WITHDRAWN}/edit/public"`));
   assert.match(page, /admin-badge-withdrawn/);
   assert.match(page, new RegExp(`href="http://ng.example/collections/${COLL}/edit"`));
   assert.match(page, /action="\/admin\/search"/);
