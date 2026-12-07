@@ -1,0 +1,13 @@
+{
+  "name": "plain-iplweb-citation",
+  "private": true,
+  "description": "Dependencies of the iplweb-citation plugin only (formatting with CSL styles, BibTeX and RIS export), loaded lazily; the same citation-js version as dspace-iplweb, so the output is identical",
+  "license": "BSD-3-Clause",
+  "type": "module",
+  "dependencies": {
+    "@citation-js/core": "0.9.0",
+    "@citation-js/plugin-bibtex": "0.9.0",
+    "@citation-js/plugin-csl": "0.9.0",
+    "@citation-js/plugin-ris": "0.9.0"
+  }
+}

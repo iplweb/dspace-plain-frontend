@@ -1,0 +1,44 @@
+/* dspace-iplweb citation export: colours from the theme's custom properties
+   (light and dark mode). */
+.iplweb-cite { position: relative; display: inline-block; }
+.iplweb-cite [hidden], .iplweb-cite-page [hidden] { display: none !important; }
+.iplweb-cite-toggle { display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; list-style: none;
+  padding: .3rem .7rem; font-size: .9rem; line-height: 1.4; white-space: nowrap; color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); user-select: none; }
+.iplweb-cite-toggle::-webkit-details-marker { display: none; }
+.iplweb-cite-toggle:hover, .iplweb-cite[open] > .iplweb-cite-toggle { background: var(--muted-bg); }
+.iplweb-cite-toggle:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.iplweb-cite-icon { fill: currentColor; }
+.iplweb-cite-panel { position: absolute; right: 0; z-index: 20; margin-top: .3rem; width: min(38rem, calc(100vw - 2rem));
+  box-sizing: border-box; padding: 1rem; background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow); }
+.iplweb-cite-title { font-size: 1.1rem; margin: 0 0 .6rem; }
+.iplweb-cite-form label, .iplweb-cite-label { display: block; font-weight: 600; font-size: .9rem; margin: 0 0 .25rem; }
+.iplweb-cite-label { margin-top: .9rem; }
+.iplweb-cite-format-row { display: flex; gap: .5rem; flex-wrap: wrap; }
+.iplweb-cite-format-row select { flex: 1 1 16rem; min-width: 0; padding: .4rem .5rem; font: inherit; color: var(--text);
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
+.iplweb-cite-preview { padding: .75rem .9rem; background: var(--bg); border: 1px solid var(--border);
+  border-radius: var(--radius); max-height: 20rem; overflow: auto; overflow-wrap: anywhere; }
+.iplweb-cite-preview p { margin: 0; }
+.iplweb-cite-formatted .csl-entry { line-height: 1.5; }
+.iplweb-cite-formatted .csl-left-margin { float: left; padding-right: .5em; }
+.iplweb-cite-formatted .csl-right-inline { margin-left: 2.5em; }
+.iplweb-cite-code { margin: 0; white-space: pre-wrap; font-size: .85rem; }
+.iplweb-cite-warning { margin: .75rem 0 0; padding: .5rem .75rem; font-size: .9rem; border-radius: var(--radius);
+  background: var(--warning-bg, var(--muted-bg)); color: var(--warning-text, var(--text)); border: 1px solid var(--border); }
+.iplweb-cite-manual { margin-top: .75rem; }
+.iplweb-cite-manual label { display: block; font-size: .9rem; margin-bottom: .25rem; }
+.iplweb-cite-manual textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: .85rem; color: var(--text);
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
+.iplweb-cite-buttons { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .75rem; }
+.iplweb-cite-ext { opacity: .75; }
+.iplweb-cite-loading { color: var(--muted); }
+.iplweb-cite-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.iplweb-cite-of { font-size: 1.05rem; }
+.iplweb-cite-page { max-width: 46rem; }
+.iplweb-cite-toast { position: fixed; right: 1rem; bottom: 1rem; z-index: 100; padding: .6rem 1rem; border-radius: var(--radius);
+  background: var(--primary); color: var(--primary-text); box-shadow: var(--shadow); }
+@media (max-width: 40rem) {
+  .iplweb-cite-panel { position: fixed; left: 1rem; right: 1rem; top: auto; width: auto; max-height: 80vh; overflow: auto; }
+}
