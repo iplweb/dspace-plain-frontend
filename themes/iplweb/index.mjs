@@ -33,7 +33,8 @@ import { promisify } from 'node:util';
 import zlib from 'node:zlib';
 
 import { html, raw } from '../../src/core/html.mjs';
-import { fontById } from './engine/fonts.mjs';
+import { setupDesigner } from '../../plugins/iplweb-appearance-designer/index.mjs';
+import { FONTS, fontById } from './engine/fonts.mjs';
 import { parseThemeJson, validateTheme } from './engine/validate.mjs';
 import { renderTheme } from './render.mjs';
 
@@ -252,6 +253,9 @@ export default {
 
     app.component('document', async (ctx, page, next) => {
       const out = String(await next(ctx, page));
+      if (page?.plainLook) {
+        return raw(out); // pages with a look of their own (the designer)
+      }
       const { entry, preview, safe } = resolve(ctx, ctx.chrome?.site);
       if (!entry) {
         return raw(safe ? out.replace('</head>', `${headScript({ safe: true })}\n</head>`) : out);
@@ -328,6 +332,8 @@ export default {
     });
 
     app.iplwebAppearance = {
+      /** @font-face rules of every bundled font (the designer's font samples) */
+      allFontFaces: () => FONTS.map((f) => fontFaces(f.id)).join('\n'),
       field: THEME_FIELD,
       /** the seed theme JSON (or null) */
       seedJson,
@@ -336,5 +342,10 @@ export default {
       /** { hash, css, url, attrs, warnings, theme } of a theme (validated first; cached like the published one) */
       render: (theme) => renderJson(JSON.stringify(validateTheme(theme).theme)),
     };
+
+    // the appearance designer (/admin/appearance), unless switched off
+    if (options.designer !== false && process.env.APPEARANCE_DESIGNER !== '0') {
+      setupDesigner(app);
+    }
   },
 };

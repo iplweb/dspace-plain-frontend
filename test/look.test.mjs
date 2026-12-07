@@ -174,7 +174,7 @@ const publish = (theme) => {
 test('no published theme: plain\'s look, no attributes, no stylesheet link', async () => {
   const site = await startSite({ IPLWEB_SITE_DIR: siteDir });
   const page = await (await fetch(`${site.base}/`)).text();
-  assert.ok(!page.includes('data-ap'));
+  assert.ok(!/<html[^>]*data-ap/.test(page));
   assert.ok(!page.includes('/_plugin/iplweb/theme/'));
 });
 

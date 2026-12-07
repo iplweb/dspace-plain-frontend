@@ -18,6 +18,7 @@ const config = await loadConfig();
 config.theme = './themes/iplweb/index.mjs';
 config.cache = { ...config.cache, max: 0 };
 const app = await buildApp(config);
+const designerPreview = app.appearancePreview;
 app.appearancePreview = (ctx) => {
   const q = ctx.query;
   const mode = ['light', 'dark'].includes(q.get('_ap_mode')) ? q.get('_ap_mode') : null;
@@ -28,7 +29,7 @@ app.appearancePreview = (ctx) => {
   if (q.get('_ap_layout') || q.get('_ap_palette')) {
     return { theme: composeTheme(q.get('_ap_layout') ?? 'classic', q.get('_ap_palette') ?? 'dspace'), mode };
   }
-  return null;
+  return designerPreview?.(ctx) ?? null;
 };
 createServer(app).listen(config.port, config.host, () => {
   console.log(`iplweb preview server http://localhost:${config.port}  REST ${config.rest}`);
