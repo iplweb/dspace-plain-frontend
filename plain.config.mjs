@@ -64,6 +64,10 @@ export default {
     './plugins/admin-all/index.mjs',
     './plugins/mydspace/index.mjs',
     './plugins/workflow/index.mjs',
+    // Sentry/GlitchTip error reporting: does nothing until SENTRY_DSN is set
+    './plugins/iplweb-error-reporting/index.mjs',
+    // /healthz, /readyz, security headers, Content-Security-Policy (docs/deployment.md)
+    './plugins/ops/index.mjs',
     ...(env.PLUGINS ? env.PLUGINS.split(',') : []),
   ],
 
