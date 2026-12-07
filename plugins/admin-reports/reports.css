@@ -6,9 +6,15 @@
 .report-filter-group { border: 0; padding: 0; margin: 0; }
 .report-filter-group legend { font-weight: 600; margin-bottom: .25rem; }
 .report-check { display: block; padding: .1rem 0; }
-.report-multi { width: 100%; max-width: 40rem; }
+.report-multi, .report-predicate select, .report-predicate input {
+  padding: .4rem .55rem; border: 1px solid var(--border); border-radius: var(--radius, 6px);
+  font: inherit; background: var(--surface); color: var(--text); max-width: 100%; }
+.report-multi { width: 100%; max-width: 40rem; padding: .25rem; }
+.report-multi option { padding: .1rem .3rem; }
+.report-multi option:disabled { color: var(--muted); font-weight: 600; }
 .report-predicate { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: .4rem 0; }
-.report-predicate select, .report-predicate input { max-width: 100%; }
+.report-predicate select[name=pf] { flex: 1 1 16rem; }
+.report-predicate select[name=po] { flex: 0 1 12rem; }
 .report-predicate input[type=text] { flex: 1 1 12rem; }
 .report-table th, .report-table td { font-size: .9rem; }
 .audit-details summary { cursor: pointer; }
