@@ -51,7 +51,7 @@ ${ctx.c.uiTable({
         render: (s) => html`<div class="admin-row-actions">
 <a class="button small secondary" href="${SERVICES}/edit/${s.id}" aria-label="${t('ng:ldn-service-overview-select-edit')}">${t('ng:ldn-service-overview-select-edit')}</a>
 <form method="post" action="${SERVICES}/${s.id}/delete" class="inline-form">${tokenField(ctx)}
-${ctx.c.uiDangerButton({ label: t('ng:service.overview.delete'), confirm: `${t('ng:service.overview.delete.header')}: ${t('ng:service.overview.delete.body')}` })}</form></div>`,
+<button type="submit" class="button small danger" aria-label="${t('ng:ldn-service-overview-select-delete')}" data-confirm="${t('ng:service.overview.delete.header')}: ${t('ng:service.overview.delete.body')}">${t('ng:service.overview.delete')}</button></form></div>`,
       },
     ],
     rows: services,
@@ -222,7 +222,7 @@ ${PATTERNS.map((p) => html`<option value="${p}" title="${t(`ng:ldn-service.form.
 ${filters.map((f) => html`<option value="${f}"${row.constraint === f ? html` selected` : ''}>${ctx.t(`ng:${f}.label`) === `ng:${f}.label` ? f : ctx.t(`ng:${f}.label`)}</option>`)}
 </select></td>
 <td><input type="checkbox" name="p.${i}.automatic" value="true" aria-label="${t('ng:ldn-new-service.form.label.automatic')}"${row.automatic ? html` checked` : ''}></td>
-<td><label class="ui-check"><input type="checkbox" name="p.${i}.remove" value="1"${row.remove ? html` checked` : ''}> ${t('ng:ldn-service-button-mark-inbound-deletion')}</label></td>
+<td class="check"><input type="checkbox" name="p.${i}.remove" value="1" aria-label="${t('ng:ldn-service-button-mark-inbound-deletion')}" title="${t('ng:ldn-service-button-mark-inbound-deletion')}"${row.remove ? html` checked` : ''}></td>
 </tr>`;
 }
 
@@ -272,7 +272,7 @@ ${text('lowerIp', '', 'ng:ldn-new-service.form.placeholder.lowerIp', { required:
 ${text('upperIp', '', 'ng:ldn-new-service.form.placeholder.upperIp', { required: true, hint: t('ng:ldn-new-service.form.hint.ipRange') })}</fieldset>
 ${text('ldnUrl', 'ng:ldn-new-service.form.label.ldnUrl', 'ng:ldn-new-service.form.placeholder.ldnUrl', { required: true })}
 ${isNew ? html`${ctx.c.uiCheckbox({ name: 'usesActorEmailId', value: 'true', label: t('ng:ldn-service-usesActorEmailId'), checked: values.usesActorEmailId === true, hint: t('ng:ldn-service-usesActorEmailId-description') })}` : ''}
-<div class="ui-table-wrap"><table class="ui-table"><thead><tr><th>${t('ng:ldn-new-service.form.label.inboundPattern')}</th><th>${t('ng:ldn-new-service.form.label.ItemFilter')}</th><th>${t('ng:ldn-new-service.form.label.automatic')}</th><th></th></tr></thead>
+<div class="ui-table-wrap"><table class="ui-table ldn-patterns"><thead><tr><th>${t('ng:ldn-new-service.form.label.inboundPattern')}</th><th>${t('ng:ldn-new-service.form.label.ItemFilter')}</th><th>${t('ng:ldn-new-service.form.label.automatic')}</th><th>${t('ng:ldn-service-button-mark-inbound-deletion')}</th></tr></thead>
 <tbody>${[...rows, ...blank].map((row) => patternRow(ctx, filters, row, row.index))}</tbody></table></div>
 <p><button type="submit" class="button secondary small" name="_more" value="1" formnovalidate>${t('ng:ldn-new-service.form.label.addPattern')}</button></p>`,
     actions: html`<div class="ui-actions"><a class="button secondary" href="${SERVICES}">${t('ng:submission.general.back.submit')}</a>

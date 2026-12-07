@@ -5,3 +5,9 @@
 .notify-box:hover, .notify-box:focus { outline: 2px solid currentColor; outline-offset: 2px; }
 .notify-box .count { font-size: 2rem; font-weight: 700; line-height: 1.1; }
 .notify-box .label { font-size: .9rem; }
+/* LDN services: the pattern rows and the row actions of the list */
+.ldn-patterns { max-width: 46rem; }
+.ldn-patterns select { width: 100%; min-width: 10rem; }
+.ldn-patterns th:nth-child(n+3), .ldn-patterns td:nth-child(n+3) { text-align: center; width: 1%; }
+.ldn-patterns th:last-child { white-space: normal; min-width: 7rem; font-weight: 600; }
+.ui-table .admin-row-actions .button { white-space: nowrap; }
