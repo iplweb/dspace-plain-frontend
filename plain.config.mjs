@@ -62,6 +62,8 @@ export default {
     './plugins/admin-menu/index.mjs',
     './plugins/account/index.mjs',
     './plugins/admin-all/index.mjs',
+    './plugins/mydspace/index.mjs',
+    './plugins/workflow/index.mjs',
     ...(env.PLUGINS ? env.PLUGINS.split(',') : []),
   ],
 
