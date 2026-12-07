@@ -8,8 +8,9 @@ Needs the preview server (any look by query parameter, no publishing):
 
     PORT=4436 REST=… node themes/iplweb/tools/preview-server.mjs
     PLAIN_URL=http://localhost:4436 SHOTS=/tmp/shots uv run python -I test/e2e/look_shots.py [presets|layouts|angular]
+    PLAIN_USER=… PLAIN_PASSWORD=… … look_shots.py designer   (the designer's steps; an administrator account)
 
-Reads only; changes nothing.
+Reads only; changes nothing (the designer is only looked at, nothing is published).
 """
 import json
 import os
@@ -50,9 +51,33 @@ def shoot(page, url, name, problems, full=True):
     page.screenshot(path=f"{SHOTS}/{name}.png", full_page=full)
 
 
+def designer():
+    """The designer's steps, light and dark, desktop and phone (log in, look, log nothing in)."""
+    steps = ["style", "layout", "header", "home", "results", "colors", "fonts", "admin", "css", "imitate", "history"]
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        for device, viewport in (("desktop", {"width": 1440, "height": 900}), ("phone", {"width": 390, "height": 844})):
+            for mode in ("light", "dark"):
+                context = browser.new_context(viewport=viewport, color_scheme=mode)
+                page = context.new_page()
+                page.goto(f"{PLAIN}/login?next=/admin/appearance")
+                page.locator("main").get_by_label("Email address").fill(os.environ["PLAIN_USER"])
+                page.locator("main").get_by_label("Password").fill(os.environ["PLAIN_PASSWORD"])
+                page.locator("main").get_by_role("button", name="Log in").click()
+                page.wait_for_load_state("networkidle")
+                for step in steps if device == "desktop" and mode == "light" else ["style", "colors"]:
+                    page.goto(f"{PLAIN}/admin/appearance?step={step}", wait_until="networkidle")
+                    page.screenshot(path=f"{SHOTS}/designer-{step}-{device}-{mode}.png", full_page=device == "phone")
+                context.close()
+        browser.close()
+    return 0
+
+
 def main():
     what = sys.argv[1] if len(sys.argv) > 1 else "presets"
     os.makedirs(SHOTS, exist_ok=True)
+    if what == "designer":
+        return designer()
     item = first_item()
     pages = {"home": "/", "search": "/search", "item": item}
     problems = []
