@@ -16,6 +16,17 @@ statistics — rendered on the server from the standard DSpace REST API.
   API you can use for your own; a theme is a plugin that sets colours and may
   replace any component.
 
+## Documentation
+
+- [docs/writing-plugins.md](docs/writing-plugins.md) — writing plugins and themes: pages, slots
+  (incl. `item.actions`, `community.actions`, `collection.actions`), components (`headerSearch`,
+  `titleRow`), hooks (`render.error`), static files (`app.asset`), page scripts, the HTML sanitizer,
+  the HTML editor, cache invalidation (`app.invalidate`), retry after HTTP 429, translations
+- [docs/writing-authenticated-plugins.md](docs/writing-authenticated-plugins.md) — pages for logged-in users: forms, writes, menus
+- [docs/authentication.md](docs/authentication.md) — login, sessions, tokens
+- [docs/parity-anonymous.md](docs/parity-anonymous.md), [docs/parity-authenticated.md](docs/parity-authenticated.md),
+  [docs/parity-iplweb.md](docs/parity-iplweb.md) — what is done compared to dspace-angular and dspace-iplweb
+
 ## Run
 
 ```bash
@@ -47,6 +58,7 @@ override it:
 | `CACHE_TTL_MS` | `60000` | after this a cached page is refreshed in the background |
 | `CACHE_STALE_MS` | `3600000` | after this a cached page is not served any more |
 | `SHARED_TTL_MS` | `300000` | REST data that is the same for everybody (site, browse indexes, discovery configuration, top communities) |
+| `RATE_LIMIT_RETRY` | `1` | retry REST reads answered with HTTP 429 (`0` = off); limits `RATE_LIMIT_MAX_RETRIES` (2), `RATE_LIMIT_MAX_WAIT_MS` (2000), `RATE_LIMIT_TOTAL_WAIT_MS` (3000) |
 | `INLINE_CSS` | `1` | put the stylesheet in each page (saves a round trip) |
 | `ANGULAR_URL` | empty | dspace-angular, for menu entries and pages not done here yet (marked ↗) |
 | `END_USER_AGREEMENT` | `1` | logged-in users must accept the end user agreement first (as in dspace-angular) |
@@ -122,11 +134,11 @@ writes: `post`/`put`/`patch`/`del`/`uriList`/`upload`), `publicApi`, `user`, `re
 `slot(name, …)`, `fail(status)`, `config`, `app`, `req`.
 
 **`html`** escapes interpolated values; nest `html` templates freely, use `raw()`
-only for trusted HTML.
+only for trusted HTML; HTML typed by people goes through `safeHtml()` (`plugins/common/sanitize.mjs`).
 
 **Components** (core layout): `document`, `header`, `footer`, `errorPage`,
 `breadcrumbs`, `pagination`, `thumbnail`, `itemCard`, `dsoCard`, `resultList`,
-`metadataValue`, `field`, `searchForm`; item plugin: `itemPage`, `itemFullPage`; search plugin: `typeBadge`.
+`metadataValue`, `field`, `searchForm`, `headerSearch`, `titleRow`; item plugin: `itemPage`, `itemFullPage`; search plugin: `typeBadge`.
 
 **Shared helpers** for plugins: `plugins/common/rest.mjs` (anonymous POST with
 CSRF, streaming proxy, `localContent`, `findByUuid`, `sendPage`),
@@ -134,11 +146,15 @@ CSRF, streaming proxy, `localContent`, `findByUuid`, `sendPage`),
 `searchView` (plugins/search, also `app.searchView`, `app.relatedSearch`) and
 `browseView` (plugins/browse).
 
-**Slots**: `head`, `body.start`, `header.nav`, `page.top`, `user.menu`, `info.<slug>`, `footer`, `home.top`, `home.bottom`,
-`item.sidebar`, `item.main`, `item.after`, `item.full`, `community.sidebar`,
-`community.after`, `collection.sidebar`, `collection.after`.
+**Slots**: `head`, `body.start`, `header.nav`, `header.tools`, `page.top`, `user.menu`, `info.<slug>`, `footer`, `home.top`, `home.bottom`,
+`item.actions`, `item.sidebar`, `item.main`, `item.after`, `item.full`, `community.actions`, `community.sidebar`,
+`community.after`, `collection.actions`, `collection.sidebar`, `collection.after`.
 
-**Hooks**: `item.loaded` (ctx, data) — after an item page's data is loaded.
+**Hooks**: `item.loaded` (ctx, data) — after an item page's data is loaded;
+`render.error` ({ error, status, ctx, req, url }) — unexpected page errors (500/503).
+
+More (static files, page scripts, sanitizer, HTML editor, cache invalidation):
+[docs/writing-plugins.md](docs/writing-plugins.md).
 
 ## Themes
 

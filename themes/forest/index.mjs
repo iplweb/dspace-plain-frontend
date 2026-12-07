@@ -3,7 +3,8 @@
 // - "itemCard" is wrapped: cards get a coloured left edge via an extra class.
 // Use it with THEME=./themes/forest/index.mjs
 
-import { html, raw } from '../../src/core/html.mjs';
+import { html } from '../../src/core/html.mjs';
+import { safeHtml } from '../../plugins/common/sanitize.mjs';
 import { metaLang } from '../../src/layout/util.mjs';
 
 export default {
@@ -14,7 +15,7 @@ export default {
     app.component('header', (ctx, chrome, next) => {
       const tagline = metaLang(chrome.site, 'dspace.cms.home-header', ctx.lang);
       return html`${next(ctx, chrome)}${tagline
-        ? html`<div class="forest-tagline"><div class="container">${raw(tagline)}</div></div>` : ''}`;
+        ? html`<div class="forest-tagline"><div class="container">${safeHtml(tagline)}</div></div>` : ''}`;
     });
 
     app.component('itemCard', (ctx, item, next) => html`<div class="forest-card">${next(ctx, item)}</div>`);

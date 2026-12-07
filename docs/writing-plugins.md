@@ -1,0 +1,277 @@
+# Writing plugins (and themes)
+
+Everything in dspace-plain-frontend — core pages, features, themes — is a
+plugin: a module whose default export has `setup(app)`. This guide covers
+plugins for anonymous visitors and themes; pages for logged-in users (forms,
+writes, menus) are in [writing-authenticated-plugins.md](writing-authenticated-plugins.md).
+
+```js
+import { html } from '../../src/core/html.mjs';
+
+export default {
+  name: 'my-plugin',
+  setup(app) {
+    app.route('/hello/:name', async (ctx) => ({ title: 'Hello', body: html`<h1>${ctx.t('hello')} ${ctx.params.name}</h1>` }));
+    app.messages({ en: { hello: 'Hello' }, pl: { hello: 'Cześć' } });
+  },
+};
+```
+
+Enable it with a line in `plugins` of `plain.config.mjs`, or
+`PLUGINS=./plugins/my-plugin/index.mjs` (comma separated). An optional
+feature (all `iplweb-*` plugins) must stay off unless listed, and must work
+against a stock DSpace: when a metadata field or configuration it reads does
+not exist, show nothing.
+
+Rules that keep the site fast: anonymous pages are cached as whole HTML
+(`CACHE_TTL_MS`) and must not get bigger or ask REST more; put data that is
+the same for everybody in the shared REST cache (`ctx.api.get(path,
+ctx.shared)`); add browser JavaScript only where the feature needs it, and big
+scripts only on their own pages (see *Page scripts*). No runtime
+dependencies in `src/`; a plugin that really needs one keeps its own
+`package.json` inside its directory and loads it with `import()` only when
+enabled.
+
+## Pages, slots, components
+
+- `app.route(pattern, handler, options)` — a page. `handler(ctx)` returns
+  `{ title, body, status?, head?, headers?, cacheable?, bodyClass?, scripts?, styles? }`
+  or `{ redirect, status? }`. Later registrations win, so a plugin can replace
+  a core page. Options: `methods: ['POST']`, `cache: false`, `priority`,
+  `scripts`/`styles` (page scripts, below).
+- `app.slot(name, render, { order })` — content in a named place.
+  `render(ctx, ...args)` returns `html` (or `''`).
+- `app.component(name, render)` — define or wrap a component; the previous
+  definition comes as the last argument (`next`). Call components as
+  `ctx.c.name(…)`.
+- `app.hook(name, fn)` — callbacks (see *Hooks*).
+- `app.endpoint(method, path, handler)` — a raw endpoint
+  (`handler(req, res, ctx)`), e.g. JSON or a file; `path` may end with `*`.
+- `app.messages({ en, pl })`, `app.style(file)`, `app.script(file)` — texts,
+  CSS and browser JS of the one bundle every page loads (`{ scope: 'user' }`:
+  only pages of logged-in visitors).
+
+`ctx` (handlers, slots, components): `api` (REST as the visitor),
+`publicApi`, `shared` (shared-cache option), `params`, `query`, `url`, `lang`,
+`t(key, vars)`, `c.<component>`, `slot(name, …)`, `hasSlot(name)`,
+`fail(status)`, `redirect(url)`, `config`, `app`, `req`, `route`,
+`useScript(id)`, `useStyle(id)`; for logged-in visitors also `user`,
+`session`, `can(feature)` and the rest described in the other guide.
+
+`html` escapes everything interpolated; nest `html` templates freely. `raw()`
+is for HTML you produced yourself; **HTML typed by people** (metadata,
+`dspace.cms.*`, news) goes through the sanitizer (below).
+
+Texts of dspace-angular are available as `ng:<key>` after
+`useAngularMessages(app)` (`plugins/common/i18n.mjs`), with dspace-iplweb's
+Polish fixes applied (see *Translations*). Use them when Angular has the
+label; keep your own en + pl texts in your plugin.
+
+### Slots
+
+| Slot | Arguments | Where |
+|---|---|---|
+| `head` | page | inside `<head>` |
+| `body.start` | page | before the header (logged-in pages only) |
+| `header.nav`, `header.tools` | — | header navigation; tools (login/user menu) |
+| `page.top` | page | top of `<main>` (alerts, flash messages) |
+| `footer` | — | footer, above the links |
+| `home.top`, `home.bottom` | — | home page |
+| `item.actions` | data (`data.item`, …) | **title row of item pages** (simple and full view), next to the heading: Share, Cite… buttons |
+| `community.actions`, `collection.actions` | dso | **title row of community / collection pages**: Share, Follow… |
+| `item.sidebar`, `item.main`, `item.after`, `item.full` | data | item pages |
+| `community.sidebar`, `community.after`, `collection.sidebar`, `collection.after` | dso | community / collection pages |
+| `info.<slug>` | — | after the text of an info page |
+| `user.menu` | — | user menu (logged in) |
+
+The `*.actions` slots are drawn by the `titleRow` component: without any
+contribution the page is exactly the heading (anonymous pages do not change);
+with contributions, `<div class="title-row"><h1>…</h1><div class="object-actions">…</div></div>`.
+Render buttons or `<details>` menus there; they wrap below the heading on
+narrow screens. Data your action needs that the page has already loaded is
+in the arguments (do not fetch the object again).
+
+### Components
+
+Core layout: `document`, `header`, `headerSearch`, `footer`, `errorPage`,
+`breadcrumbs`, `pagination`, `thumbnail`, `itemCard`, `dsoCard`,
+`resultList`, `metadataValue`, `field`, `searchForm`, `titleRow`; item plugin:
+`itemPage`, `itemFullPage`; search plugin: `typeBadge`.
+
+- `headerSearch(ctx)` — the search form in the header. A quick-search plugin
+  replaces it: `app.component('headerSearch', (ctx, next) => html`…`)`, and
+  may still call `next(ctx)` for the plain form inside its no-JS fallback.
+- `titleRow(ctx, heading, slotName, ...args)` — a heading plus a slot of
+  actions (see above); use it for your own object pages too.
+
+## Hooks
+
+- `item.loaded` (ctx, data) — after an item page's data is loaded (awaited).
+- `render.error` ({ error, status, ctx, req, url }) — a page or endpoint
+  failed unexpectedly (status 500) or the REST API did not answer (503).
+  Not called for 404/403/redirects. Called **without waiting**, after the
+  error was logged; a failing callback is logged and does not affect the
+  page. For error reporting (Sentry/GlitchTip): scrub `ctx.req.headers.cookie`,
+  the session cookie, `_token` form fields and tokens in URLs before sending.
+
+`app.runHooks(name, …)` awaits callbacks; `app.emit(name, …)` does not.
+
+## Static files
+
+```js
+app.asset('/_plugin/my-theme/fonts', new URL('./fonts/', import.meta.url)); // a directory
+app.asset('/_plugin/my-plugin/logo.svg', new URL('./logo.svg', import.meta.url)); // one file
+// in a page / component:
+html`<link rel="preload" href="${ctx.app.assetUrl('/_plugin/my-theme/fonts/inter.woff2')}" as="font" crossorigin>`
+```
+
+- Use URLs under `/_plugin/<plugin-name>/`. Directories are listed once at
+  startup (dotfiles skipped); only those files are served, so `..` or
+  encoded paths cannot reach anything else. Files added later need a restart.
+- Content type from the extension (css, js, json, xml, csl, svg, png, jpg,
+  webp, avif, ico, woff/woff2/ttf/otf, pdf, txt, html…).
+- Text formats are compressed once (brotli and gzip, on the first request)
+  and kept in memory; fonts and images are sent as they are.
+- `app.assetUrl(path)` adds `?v=<content hash>`; such URLs are cached by
+  browsers for a year (`immutable`), so they change when the file changes.
+  The same path without `?v` is cached for an hour. In CSS of the bundle you
+  cannot call `assetUrl` — use the plain path, or set a custom property from
+  a `head` slot with the versioned URL.
+
+## Page scripts and styles
+
+Big browser code (a designer, an editor) must not go into the bundle every
+page loads. Register it as a page script and ask for it only where needed:
+
+```js
+app.pageScript('my-designer', new URL('./designer.js', import.meta.url));
+app.pageStyle('my-designer', new URL('./designer.css', import.meta.url));
+app.route('/admin/designer', handler, { scripts: ['my-designer'], styles: ['my-designer'] });
+// or in the page result: { title, body, scripts: ['my-designer'] }
+// or while rendering (e.g. inside a component): ctx.useScript('my-designer')
+```
+
+The document adds `<link rel="stylesheet">` in the head and
+`<script src defer>` at the end of the body, from hashed immutable URLs
+(`/_plain/page/<id>.<hash>.js`), precompressed. `ctx.useScript` works for
+anything rendered before the document (page bodies, slots, components called
+by the handler). Scripts are plain browser JS (no modules, no build step);
+the page must work without them.
+
+## HTML from people: the sanitizer
+
+`plugins/common/sanitize.mjs` (allow-list, no dependencies; port of
+dspace-iplweb's `sanitizeNewsHtml`):
+
+```js
+import { safeHtml, sanitizeHtml, sanitizeNewsHtml, htmlToText } from '../common/sanitize.mjs';
+html`<div class="cms">${safeHtml(metaLang(site, 'dspace.cms.footer', ctx.lang))}</div>`
+const clean = sanitizeHtml(form.get('text')); // before saving
+```
+
+Keeps paragraphs, headings, lists, quotes, links, images, tables and inline
+formatting, and `class` attributes (`{ allowClass: false }` drops them);
+drops scripts, styles, frames, forms, event handlers and `style`; links and
+images only `http(s)`, `mailto`/`tel` (links) or paths of this site;
+`target="_blank"` gets `rel="noopener noreferrer"`. The result is well formed,
+so a stray `</div>` in a text cannot break the page. `sanitizeNewsHtml` (or
+`{ news: true }`) also turns `h1` into `h2` and drops classes, like
+dspace-iplweb's news. `htmlToText` gives plain text (descriptions, meta tags).
+Sanitize both when saving and when showing (stored values may come from
+elsewhere). Home, footer, info pages and community/collection descriptions
+already use it.
+
+## HTML editor (admin forms)
+
+`plugins/common/html-editor/`: a textarea with the HTML source and a preview,
+which a page script turns into a visual editor (toolbar: paragraph style,
+bold/italic/underline/strike, lists, link, image, line, clear, undo/redo, and
+an HTML switch). Text with markup the visual editor does not support
+(classes, styles, `<div>`, tables) opens as source. No dependencies; texts are
+dspace-iplweb's `iplweb.editor.*`.
+
+```js
+import { htmlEditor, useHtmlEditor } from '../common/html-editor/index.mjs';
+setup(app) { useHtmlEditor(app); }
+// in a form:
+html`${htmlEditor(ctx, { name: 'text', value: current, label: ctx.t('…'), hint: ctx.t('…') })}`
+// when saving:
+const text = sanitizeHtml(form.get('text'));
+```
+
+The field posts HTML in both modes; it loads its script and style only on
+pages that show it.
+
+## After a write: cache invalidation
+
+Anonymous pages are cached whole, and REST answers that are the same for
+everybody (the Site object, browse indexes, configuration) are shared. After
+saving something that anonymous pages show, call:
+
+```js
+ctx.app.invalidate({ site: true });                  // Site metadata changed (dspace.cms.*, appearance): all pages + shared Site answers
+ctx.app.invalidate({ paths: [`/items/${uuid}`] });   // these pages (any query string, any language)
+ctx.app.invalidate({ rest: [`/api/core/communities/${uuid}`] }); // shared REST answers containing these strings
+ctx.app.invalidate({ all: true });                   // everything
+```
+
+Both caches live in the memory of one process. With several processes
+(cluster, several containers) the others are not told: their shared REST
+entries expire after `SHARED_TTL_MS` (default 5 min), and a cached page is
+re-rendered in the background on the first visit after `CACHE_TTL_MS`
+(default 60 s) — so another process shows the change at the latest about
+`SHARED_TTL_MS + CACHE_TTL_MS` after the write (plus one more visit to a
+rarely seen page). Lower `SHARED_TTL_MS` if edits must show sooner everywhere;
+a broadcast between processes does not exist (yet).
+
+## REST: retry after HTTP 429
+
+When a rate limiter or bot protection in front of REST answers
+`429 Too Many Requests`, reads (`ctx.api.get`) are retried after
+`Retry-After` (seconds or an HTTP date) or 1, 2… s, at most
+`RATE_LIMIT_MAX_RETRIES` (2) times, each wait at most
+`RATE_LIMIT_MAX_WAIT_MS` (2000) and together at most
+`RATE_LIMIT_TOTAL_WAIT_MS` (3000) — a longer `Retry-After` gives up at once.
+Then the answer is the 429 itself (never kept in the shared cache); a
+`DSpaceError` with status 429 thrown by a page becomes the 503 page.
+Writes are never retried. `RATE_LIMIT_RETRY=0` turns it off. Like
+dspace-iplweb's server-side rendering behaviour (dspace-angular#6365).
+
+## Translations
+
+`plugins/common/angular-messages.mjs` is generated from dspace-angular's
+`en.json5`/`pl.json5` with dspace-iplweb's overrides (~640 Polish, ~60
+English fixes, and its own `iplweb.*` and `rate-limit.*` keys):
+
+```sh
+tools/angular-i18n.py ~/Programowanie/dspace-angular/src/assets/i18n \
+  --overrides ~/Programowanie/dspace-iplweb/images/frontend/i18n
+```
+
+Do not edit the generated file; add a key prefix to `PREFIXES` in the tool if
+you need more of Angular's keys.
+
+## Themes
+
+A theme is a plugin loaded last (`THEME=./themes/forest/index.mjs`). The
+simplest only sets CSS custom properties for light and dark
+(`themes/default/theme.css`: `--bg`, `--surface`, `--text`, `--muted`,
+`--link`, `--primary`, `--header-bg`, `--header-text`, `--border`,
+`--radius`, `--shadow`, `--font`, `--font-heading`, `--width`, …). Light is
+`:root`, dark is `html[data-scheme="dark"]` plus the
+`prefers-color-scheme: dark` media query for `auto`.
+
+A theme may also wrap components (`themes/forest`: a band under the header,
+coloured item cards), serve fonts and images with `app.asset`, and add slots.
+Wrap rather than replace where you can (`next(ctx, …)`), so other plugins'
+changes survive. Self-hosted fonts: `app.asset('/_plugin/<theme>/fonts', dir)`
+and an `@font-face` in the theme's CSS pointing to `/_plugin/<theme>/fonts/…`.
+
+## Tests
+
+`node --test test/*.test.mjs`. Use `test/helpers/fake-dspace.mjs` (a fake
+REST API with per-route handlers and a request log) and start a site from
+`createApp` + `createServer` with only the plugins you need —
+`test/wp0.test.mjs` shows static files, page scripts, slots, hooks, cache
+invalidation and the editor; `test/anonymous.test.mjs` runs against a real
+backend (`REST=…`).
