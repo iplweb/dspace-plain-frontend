@@ -103,3 +103,4 @@
   .subm-footer { position: static; }
   .subm-footer-right { width: 100%; }
 }
+html.js .js-hide { display: none; }

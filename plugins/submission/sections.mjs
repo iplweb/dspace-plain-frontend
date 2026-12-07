@@ -145,7 +145,7 @@ const uploadSection = {
     const options = s.config?.accessConditionOptions ?? [];
     return html`<div class="subm-alert info">${raw(t('ng:submission.sections.upload.info'))}</div>
 ${generic.map((e) => html`<div class="subm-alert error" role="alert">${e}</div>`)}
-${s.readOnly ? '' : html`<div class="subm-dropzone" data-dropzone>
+${s.readOnly ? '' : html`<input type="hidden" name="up.${s.id}.shown" value="1"><div class="subm-dropzone" data-dropzone>
 <label for="subm-file">${t('ng:submission.sections.upload.drop-message')}</label>
 <input type="file" name="file" id="subm-file" multiple data-max-bytes="${ctx.limits.fileBytes}" data-too-large="${t('ui.file.too-large', { size: formatBytes(ctx.limits.fileBytes) })}">
 <button type="submit" class="button secondary" name="_action" value="upload" formnovalidate>${t('subm.upload')}</button>
@@ -176,6 +176,9 @@ ${s.readOnly ? '' : html`<button type="submit" class="button small secondary" na
   ops(ctx, env, s, form) {
     if (s.readOnly) {
       return [];
+    }
+    if (form.get(`up.${s.id}.shown`) !== '1') {
+      return []; // not this form (e.g. a confirmation page)
     }
     const checked = form.getAll(`up.${s.id}.primary`);
     const current = s.data?.primary ?? null;

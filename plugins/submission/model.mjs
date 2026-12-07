@@ -314,6 +314,9 @@ export function readField(field, sectionId, form) {
         const cut = v.indexOf('\u001f');
         const authority = cut >= 0 ? v.slice(0, cut) : '';
         const value = cut >= 0 ? v.slice(cut + 1) : v;
+        if (!value) {
+          return; // an entry with an empty value ("N/A") means no value
+        }
         values.push({
           value, language: languages[i] || null, authority: authority || null, confidence: authority ? 600 : -1, metadata: field.metadata[0],
         });
