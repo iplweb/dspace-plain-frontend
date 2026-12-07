@@ -13,15 +13,12 @@
 // Without JavaScript the rows have "move up/down" buttons; bitstreams.js adds
 // drag and drop, which posts the same move.
 
-import { readFileSync } from 'node:fs';
-
 import { list } from '../../src/core/api.mjs';
 import { objectFeatures } from '../../src/core/authz.mjs';
 import { html, raw } from '../../src/core/html.mjs';
 import { formatBytes } from '../../src/ui/index.mjs';
 import { failure, itemEditPage, itemSubPage, loadItem, purgePages } from './common.mjs';
 
-const JS = readFileSync(new URL('./bitstreams.js', import.meta.url), 'utf8');
 const PAGE_SIZE = 10;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -120,8 +117,8 @@ ${bundles.length
     ? bundles.map((bundle, i) => bundleTable(ctx, item, bundle, pages[i], { first: i === 0, replaceable, marked }))
     : html`<p class="ui-alert">${t('ng:item.edit.bitstreams.empty')}</p>`}
 ${buttons}
-</form>
-<script>${raw(JS)}</script>`,
+</form>`,
+    scripts: ['edit-bitstreams'],
   });
 }
 
@@ -254,6 +251,7 @@ ${ctx.c.uiFile({ name: 'file', label: t('edit.upload.file'), required: true, max
 }
 
 export function registerBitstreams(app) {
+  app.pageScript('edit-bitstreams', new URL('./bitstreams.js', import.meta.url));
   app.route('/items/:id/edit/bitstreams', bitstreamsTab, { methods: ['POST'], cache: false });
   app.route('/items/:id/bitstreams/new', uploadPage, { methods: ['POST'], cache: false });
 }

@@ -5,14 +5,11 @@
 // disables their buttons. Works without JavaScript; edit.js moves values up
 // and down and adds rows.
 
-import { readFileSync } from 'node:fs';
-
 import { createApi, list } from '../../src/core/api.mjs';
 import { html, raw } from '../../src/core/html.mjs';
 import { itemEditPage, loadItem, purgePages, sortedMetadata } from './common.mjs';
 import { CONFIDENCES, buildPatch, isVirtual, metadataVersion, parseForm } from './patch.mjs';
 
-const JS = readFileSync(new URL('./edit.js', import.meta.url), 'utf8');
 const REGISTRY_TTL_MS = 10 * 60 * 1000;
 const NEW_ROWS = 3;
 
@@ -143,6 +140,7 @@ ${newRows.map((r, k) => html`<tr>
 
 export function registerMetadata(app) {
   const fieldNames = createRegistry(app.config);
+  app.pageScript('edit-metadata', new URL('./edit.js', import.meta.url));
 
   async function load(ctx) {
     // allLanguages: the default projection hides values in other languages than
@@ -157,8 +155,8 @@ export function registerMetadata(app) {
     return itemEditPage(ctx, item, can, {
       tab: 'metadata',
       status,
-      body: html`${metadataForm(ctx, item, rows, { version: metadataVersion(item.metadata), fieldNames: names, error })}
-<script>${raw(JS)}</script>`,
+      scripts: ['edit-metadata'],
+      body: metadataForm(ctx, item, rows, { version: metadataVersion(item.metadata), fieldNames: names, error }),
     });
   }
 

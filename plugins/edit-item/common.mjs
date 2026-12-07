@@ -98,7 +98,7 @@ ${TABS.map(([path]) => (tabAllowed(can, path)
 
 /**
  * A page of the "Edit item" frame (heading, tabs, content, "Back").
- * o: { tab, title (message key of the tab title), body, status, head }
+ * o: { tab, title (message key of the tab title), body, status, head, scripts }
  */
 export function itemEditPage(ctx, item, can, o) {
   const { t } = ctx;
@@ -107,6 +107,7 @@ export function itemEditPage(ctx, item, can, o) {
     status: o.status,
     bodyClass: 'page-edit-item',
     head: o.head,
+    scripts: o.scripts,
     body: html`${itemCrumbs(ctx, item)}
 <h1 class="edit-head">${t('ng:item.edit.head')}</h1>
 ${itemTabs(ctx, item, can, o.tab)}
@@ -124,6 +125,7 @@ export function itemSubPage(ctx, item, o) {
     status: o.status,
     bodyClass: 'page-edit-item',
     head: o.head,
+    scripts: o.scripts,
     body: html`${itemCrumbs(ctx, item, [{ label: o.crumb ?? o.title }])}
 ${o.body}`,
   };

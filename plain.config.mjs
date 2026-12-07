@@ -62,6 +62,7 @@ export default {
     './plugins/auth/index.mjs',
     './plugins/edit-item/index.mjs',
     './plugins/edit-bitstream/index.mjs',
+    './plugins/resource-policies/index.mjs',
     './plugins/admin-menu/index.mjs',
     './plugins/account/index.mjs',
     './plugins/admin-all/index.mjs',

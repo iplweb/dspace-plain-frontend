@@ -160,22 +160,7 @@ function backHref(ctx, { item }) {
   return item ? `/items/${item.uuid}/edit/bitstreams` : '/';
 }
 
-const SCRIPT = `(() => {
-  const form = document.querySelector('form.edit-bitstream');
-  if (!form) return;
-  const media = form.querySelector('[data-media-type]');
-  const format = form.querySelector('[name="selectedFormat"]');
-  const update = () => {
-    const m = media.value;
-    form.querySelector('[data-media="audio"]').hidden = !(m === 'audio' || m === 'audio+video');
-    form.querySelector('[data-media="video"]').hidden = !(m === 'video' || m === 'audio+video');
-    const box = form.querySelector('[data-new-format]');
-    box.hidden = !format.selectedOptions[0] || !format.selectedOptions[0].hasAttribute('data-unknown');
-  };
-  media.addEventListener('change', update);
-  format.addEventListener('change', update);
-  update();
-})();`;
+
 
 export default {
   name: 'edit-bitstream',
@@ -183,6 +168,7 @@ export default {
     useEditMessages(app);
     app.messages(messages);
     const formats = createFormats(app.config);
+    app.pageScript('edit-bitstream', new URL('./edit-bitstream.js', import.meta.url));
 
     // plugins/bitstreams serves GET /bitstreams/* as a raw endpoint (downloads),
     // and endpoints are matched before pages: let this plugin's pages through.
@@ -206,8 +192,8 @@ export default {
 <h1>${bitstream.name} <span class="muted">(${formatBytes(bitstream.sizeBytes ?? 0)})</span></h1>
 ${relatedAlert(ctx, bitstream)}
 ${item ? html`<p>${t('bitstream.edit.item')}: <a href="${dsoUrl(item)}">${nameOf(item)}</a></p>` : ''}
-${raw(form)}
-<script>${raw(SCRIPT)}</script>`,
+${raw(form)}`,
+        scripts: ['edit-bitstream'],
       };
     }
 
