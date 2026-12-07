@@ -10,6 +10,7 @@
 //   identifiers          GET /api/core/items/<id>/identifiers
 
 import { list } from '../../src/core/api.mjs';
+import { resolveRelationships } from './relationships.mjs';
 import { html } from '../../src/core/html.mjs';
 import { confirmed } from '../../src/ui/forms.mjs';
 import { dsoUrl } from '../../src/layout/util.mjs';
@@ -184,7 +185,7 @@ async function relationshipTypes(ctx, uuid) {
   const r = await ctx.api.get(`/api/core/items/${uuid}/relationships?size=100&embed=relationshipType`
     + '&embed=leftItem&embed=rightItem');
   const byType = new Map();
-  for (const rel of list(r.body, 'relationships')) {
+  for (const rel of await resolveRelationships(ctx, list(r.body, 'relationships'), { types: true })) {
     const type = rel._embedded?.relationshipType;
     if (!type) {
       continue;

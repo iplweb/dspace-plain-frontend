@@ -1,5 +1,9 @@
 export default {
   en: {
+    'edit.relationships.keep': 'Keep the virtual metadata as plain metadata on',
+    'edit.relationships.import': 'Import',
+    'edit.relationships.nocollection': 'No collection you may submit this entity type to.',
+    'edit.relationships.local': 'Local {type}',
     'edit.access.error.unknown': 'Unknown access condition.',
     'edit.access.error.date': 'Enter the date as YYYY-MM-DD.',
     'edit.access.error.max': 'The date may not be later than {max}.',
@@ -48,6 +52,10 @@ export default {
     'edit.error.dspace': 'DSpace did not save the changes ({status}): {message}',
   },
   pl: {
+    'edit.relationships.keep': 'Zachowaj metadane wirtualne jako zwykłe metadane w',
+    'edit.relationships.import': 'Importuj',
+    'edit.relationships.nocollection': 'Brak kolekcji, do której możesz zgłaszać ten typ encji.',
+    'edit.relationships.local': 'Lokalne: {type}',
     'edit.access.error.unknown': 'Nieznany warunek dostępu.',
     'edit.access.error.date': 'Podaj datę w postaci RRRR-MM-DD.',
     'edit.access.error.max': 'Data nie może być późniejsza niż {max}.',
