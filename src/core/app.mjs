@@ -15,6 +15,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { clearSharedCache, purgeSharedCache } from './api.mjs';
+import { createStaticAssets } from './assets.mjs';
 import { html } from './html.mjs';
 
 function compileRoute(pattern) {
@@ -46,6 +48,7 @@ export function createApp(config) {
   const endpoints = [];
   const plugins = [];
   const hooks = new Map();
+  const staticAssets = createStaticAssets();
 
   const app = {
     config,
@@ -80,9 +83,84 @@ export function createApp(config) {
       components.set(name, (ctx, ...args) => render(ctx, ...args, previous));
     },
 
-    /** Registers a callback for a named hook (see app.runHooks). */
+    /**
+     * Registers a callback for a named hook (see app.runHooks, app.emit).
+     * Core hooks: 'render.error' ({ error, status, ctx, req, url }) after a
+     * page or endpoint failed with an unexpected error (status 500) or the
+     * REST API was unreachable (503); called without waiting for it.
+     */
     hook(name, fn) {
       hooks.set(name, [...(hooks.get(name) ?? []), fn]);
+    },
+
+    /**
+     * Serves static files of a plugin: a file or a whole directory (read once
+     * at startup: files added later are not served) under urlPath, e.g.
+     *   app.asset('/_plugin/my-theme/fonts', new URL('./fonts/', import.meta.url))
+     * Text files are compressed (br, gzip) once, on the first request. Use
+     * app.assetUrl(path) in pages: it adds ?v=<content hash>, and such URLs
+     * are cached by browsers for a year (immutable); without it, for an hour.
+     * Only files that exist under the directory are served (no path traversal).
+     */
+    asset(urlPath, fileOrDir, options) {
+      staticAssets.add(urlPath, fileOrDir instanceof URL ? fileURLToPath(fileOrDir) : fileOrDir, options);
+    },
+
+    /** URL of a file served by app.asset, with a content hash (immutable caching). */
+    assetUrl(urlPath) {
+      return staticAssets.url(urlPath);
+    },
+
+    /**
+     * A browser script only some pages load (an editor, a designer), not part
+     * of the one bundle. Pages ask for it with the route option
+     * { scripts: [id] }, page.scripts = [id] or ctx.useScript(id) while
+     * rendering; it is served from a hashed, immutable URL, deferred.
+     */
+    pageScript(id, file) {
+      staticAssets.addPageFile('js', id, file instanceof URL ? fileURLToPath(file) : file);
+    },
+
+    /** A stylesheet only some pages load: { styles: [id] }, page.styles, ctx.useStyle(id). */
+    pageStyle(id, file) {
+      staticAssets.addPageFile('css', id, file instanceof URL ? fileURLToPath(file) : file);
+    },
+
+    /** URL of a page script or style (throws for an unknown id). */
+    pageFileUrl(kind, id) {
+      return staticAssets.pageFileUrl(kind, id);
+    },
+
+    /**
+     * Forgets cached data after a write, so the next visitors see the change:
+     *   site: true   the Site object changed (dspace.cms.* texts, appearance):
+     *                every cached page and the shared REST answers about the Site
+     *   all: true    every cached page and every shared REST answer
+     *   paths: ['/items/<uuid>', …]  cached pages of these paths (any query, any language)
+     *   rest: ['/api/core/communities/<uuid>', …]  shared REST answers whose URL
+     *                contains one of these strings
+     * Both caches live in this process: other processes of the same
+     * installation see the change after CACHE_TTL_MS (pages) / SHARED_TTL_MS
+     * (shared REST data) at the latest.
+     */
+    invalidate({ site = false, all = false, paths = [], rest = [] } = {}) {
+      const pages = app.pageCache;
+      if (site || all) {
+        pages?.clear();
+        if (all) {
+          clearSharedCache();
+        } else {
+          purgeSharedCache((url) => url.includes('/api/core/sites'));
+        }
+      } else if (paths.length && pages) {
+        pages.purge((key) => {
+          const path = key.slice(key.indexOf('|') + 1).split('?')[0].replace(/\/$/, '');
+          return paths.some((p) => p.replace(/\/$/, '') === path);
+        });
+      }
+      if (rest.length) {
+        purgeSharedCache((url) => rest.some((part) => url.includes(part)));
+      }
     },
 
     messages(byLanguage) {
@@ -225,6 +303,21 @@ export function createApp(config) {
         await fn(...args);
       }
     },
+
+    /** Calls a hook's callbacks without waiting; their failures are logged. */
+    emit(name, ...args) {
+      for (const fn of hooks.get(name) ?? []) {
+        Promise.resolve()
+          .then(() => fn(...args))
+          .catch((error) => console.error(`hook ${name} failed:`, error));
+      }
+    },
+
+    hasHook(name) {
+      return (hooks.get(name) ?? []).length > 0;
+    },
+
+    staticAssets,
 
     translator(lang) {
       const own = messages[lang] ?? {};

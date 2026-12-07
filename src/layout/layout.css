@@ -89,3 +89,8 @@ table.meta th, table.meta td { text-align: left; padding: .35rem .5rem; border-b
   .quick-search { order: 5; max-width: none; flex-basis: 100%; }
   .card .thumb { width: 60px; }
 }
+
+/* title row of object pages: heading + actions (slots item.actions, community.actions, collection.actions) */
+.title-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem 1rem; }
+.title-row > h1 { flex: 1 1 20rem; min-width: 0; }
+.object-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-top: .5rem; }

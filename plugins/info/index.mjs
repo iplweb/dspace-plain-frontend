@@ -8,11 +8,12 @@
 //                              nothing to act on here: this frontend shows no
 //                              timed pop-ups. The page offers the colour scheme.
 
-import { html, raw } from '../../src/core/html.mjs';
+import { html } from '../../src/core/html.mjs';
 import { loadChrome } from '../../src/layout/index.mjs';
 import { metaLang } from '../../src/layout/util.mjs';
 import { siteFeature } from '../chrome/index.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
+import { safeHtml } from '../common/sanitize.mjs';
 import { readForm, sendJson, sendPage } from '../common/rest.mjs';
 
 const PAGES = {
@@ -71,7 +72,7 @@ export default {
         const text = metaLang(site, page.field, ctx.lang) || ctx.t(page.text);
         return {
           title: ctx.t(page.title),
-          body: html`${ctx.c.breadcrumbs([{ label: ctx.t(page.title) }])}<h1>${ctx.t(page.title)}</h1><div class="cms info">${raw(text)}</div>
+          body: html`${ctx.c.breadcrumbs([{ label: ctx.t(page.title) }])}<h1>${ctx.t(page.title)}</h1><div class="cms info">${safeHtml(text)}</div>
 ${ctx.slot(`info.${slug}`)}`,
         };
       });

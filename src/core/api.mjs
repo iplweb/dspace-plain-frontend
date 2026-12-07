@@ -21,6 +21,57 @@ export function clearSharedCache() {
   sharedCache.clear();
 }
 
+/** Forgets the process-wide cached REST responses whose URL matches. */
+export function purgeSharedCache(match) {
+  for (const url of [...sharedCache.keys()]) {
+    if (match(url)) {
+      sharedCache.delete(url);
+    }
+  }
+}
+
+/**
+ * Retrying of reads that get HTTP 429 (Too Many Requests) from a rate limiter
+ * or bot protection in front of the REST API, like dspace-iplweb's
+ * RateLimitInterceptor (dspace-angular#6365) does during server-side
+ * rendering: the wait comes from Retry-After (seconds or an HTTP date), else
+ * 1, 2, 4… s, plus a little jitter. A Retry-After longer than maxWaitMs, or
+ * waits over totalWaitMs, give up at once. Every wait delays the page, so
+ * the limits are small. Only GET (reads) are retried, never writes.
+ */
+export const RATE_LIMIT_DEFAULTS = { enabled: true, maxRetries: 2, maxWaitMs: 2000, totalWaitMs: 3000 };
+const RATE_LIMIT_JITTER_MS = 250;
+
+/** Milliseconds a Retry-After header asks to wait, or null (missing or unreadable). */
+export function retryAfterMs(value, now = Date.now()) {
+  const text = (value ?? '').trim();
+  if (/^\d+$/.test(text)) {
+    return Number(text) * 1000;
+  }
+  if (/^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/.test(text)) {
+    const at = Date.parse(text);
+    return Number.isNaN(at) ? null : Math.max(0, at - now);
+  }
+  return null;
+}
+
+/** How long to wait before retry number `attempt` (0-based), or null to give up. */
+export function rateLimitWait(attempt, retryAfter, waited, limits, jitter = Math.random() * RATE_LIMIT_JITTER_MS) {
+  if (!limits.enabled || attempt >= limits.maxRetries) {
+    return null;
+  }
+  const asked = retryAfterMs(retryAfter);
+  if (asked !== null && asked > limits.maxWaitMs) {
+    return null; // the server asks for longer than a page may wait
+  }
+  const base = asked ?? Math.min(1000 * 2 ** attempt, limits.maxWaitMs);
+  const left = limits.totalWaitMs - waited;
+  if (base > left) {
+    return null;
+  }
+  return Math.min(base + jitter, limits.maxWaitMs, left);
+}
+
 /** Error with the HTTP status and message DSpace answered with. */
 export class DSpaceError extends Error {
   /**
@@ -161,10 +212,11 @@ export function encodeBody(opts = {}) {
  * @param {{token: string, cookie: string}} [options.csrf] CSRF holder for writes (the session's);
  *   anonymous clients share one per REST base
  * @param {string} [options.onBehalfOf] EPerson UUID an administrator impersonates (X-On-Behalf-Of)
+ * @param {object} [options.rateLimitRetry] retrying of reads after HTTP 429 (see RATE_LIMIT_DEFAULTS)
  */
 export function createApi({
   rest, publicRest = rest, timeoutMs = 15000, uploadTimeoutMs = 60 * 60 * 1000, headers = {}, token = null,
-  csrf = null, onBehalfOf = null,
+  csrf = null, onBehalfOf = null, rateLimitRetry = RATE_LIMIT_DEFAULTS,
 }) {
   if (token) {
     headers = { ...headers, Authorization: `Bearer ${token}` };
@@ -175,16 +227,32 @@ export function createApi({
   const local = new Map();
   const log = [];
 
-  function fetchJson(url) {
-    const started = performance.now();
-    return fetch(url, {
-      headers: { Accept: 'application/json', ...headers },
-      signal: AbortSignal.timeout(timeoutMs),
-    }).then(async (response) => {
+  const retryLimits = { ...RATE_LIMIT_DEFAULTS, ...rateLimitRetry };
+
+  async function fetchJson(url) {
+    let waited = 0;
+    for (let attempt = 0; ; attempt += 1) {
+      const started = performance.now();
+      // eslint-disable-next-line no-await-in-loop
+      const response = await fetch(url, {
+        headers: { Accept: 'application/json', ...headers },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      // eslint-disable-next-line no-await-in-loop
       const text = await response.text();
       log.push({ url, status: response.status, ms: performance.now() - started });
-      return { status: response.status, ok: response.ok, body: parseJson(text) };
-    });
+      const wait = response.status === 429
+        ? rateLimitWait(attempt, response.headers.get('retry-after'), waited, retryLimits) : null;
+      if (wait === null) {
+        if (response.status === 429) {
+          console.error(`REST answered 429 (Too Many Requests), giving up after ${attempt} retries: ${url}`);
+        }
+        return { status: response.status, ok: response.ok, body: parseJson(text) };
+      }
+      waited += wait;
+      // eslint-disable-next-line no-await-in-loop
+      await new Promise((resolve) => { setTimeout(resolve, wait); });
+    }
   }
 
   /**
@@ -212,7 +280,7 @@ export function createApi({
         sharedCache.set(url, entry);
         // do not keep failures for everybody
         promise.then((r) => {
-          if (r.status >= 500) {
+          if (r.status >= 500 || r.status === 429) {
             sharedCache.delete(url);
           }
         }, () => sharedCache.delete(url));

@@ -7,10 +7,11 @@
 // Both are read once for everybody (shared cache) before a page is drawn.
 
 import { list } from '../../src/core/api.mjs';
-import { html, raw } from '../../src/core/html.mjs';
+import { html } from '../../src/core/html.mjs';
 import { loadChrome } from '../../src/layout/index.mjs';
 import { metaLang } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
+import { safeHtml } from '../common/sanitize.mjs';
 
 /** Site authorization for a feature (shared, cached). */
 export async function siteFeature(ctx, feature) {
@@ -59,7 +60,7 @@ ${a.countdownTo ? countdown(ctx, a.countdownTo) : ''}${a.message}</div>`));
       const year = new Date().getFullYear();
       return html`<footer class="site-footer">
 <div class="container">
-  ${custom ? html`<div class="custom">${raw(custom)}</div>` : ''}
+  ${custom ? html`<div class="custom">${safeHtml(custom)}</div>` : ''}
   ${ctx.slot('footer')}
   <p class="copyright"><a href="https://www.dspace.org/" rel="noopener">${t('ng:footer.link.dspace')}</a>
   ${t('ng:footer.copyright', { year })}

@@ -223,10 +223,13 @@ export function createServer(app) {
         token: session?.jwt,
         csrf: session?.csrf,
         onBehalfOf: impersonating?.uuid,
+        rateLimitRetry: config.rateLimitRetry,
       }),
       /** REST as an anonymous visitor (may use the shared cache), also on logged-in pages. */
       get publicApi() {
-        publicApi ??= session ? createApi({ rest: config.rest, publicRest: config.publicRest }) : ctx.api;
+        publicApi ??= session ? createApi({
+          rest: config.rest, publicRest: config.publicRest, rateLimitRetry: config.rateLimitRetry,
+        }) : ctx.api;
         return publicApi;
       },
       shared: { shared: config.sharedTtlMs },
@@ -376,6 +379,23 @@ export function createServer(app) {
         return messages;
       },
       secureCookies: secureCookies(req),
+      /** The matched route (with its options), or null (endpoints, 404). */
+      route: null,
+      /** Page scripts/styles (app.pageScript/pageStyle ids) this page asked for while rendering. */
+      pageScripts: [],
+      pageStyles: [],
+      /** Loads a page script (app.pageScript id) on this page. */
+      useScript(id) {
+        if (!ctx.pageScripts.includes(id)) {
+          ctx.pageScripts.push(id);
+        }
+      },
+      /** Loads a page stylesheet (app.pageStyle id) on this page. */
+      useStyle(id) {
+        if (!ctx.pageStyles.includes(id)) {
+          ctx.pageStyles.push(id);
+        }
+      },
       slot: (name, ...args) => app.renderSlot(ctx, name, ...args),
       hasSlot: (name) => app.hasSlot(name),
       html,
@@ -398,6 +418,7 @@ export function createServer(app) {
   /** Renders one page into { status, body, headers, cacheable, timing }. */
   async function produce(req, url, lang, match, session = null) {
     const ctx = makeContext(req, url, lang, match ? match.params : {}, session);
+    ctx.route = match?.route ?? null;
     const t0 = performance.now();
     let page;
     try {
@@ -424,11 +445,16 @@ export function createServer(app) {
       if (error instanceof DSpaceError && (error.status === 401 || error.status === 403)) {
         return errorPage(ctx, 403, error);
       }
+      if (error instanceof DSpaceError && error.status === 429) {
+        return errorPage(ctx, 503, error); // REST is rate limited even after the retries
+      }
       if (isBackendDown(error)) {
         console.error(url.pathname, 'backend unavailable:', error.cause ?? error.message);
+        app.emit('render.error', { error, status: 503, ctx, req, url });
         return errorPage(ctx, 503, error);
       }
       console.error(url.pathname, error);
+      app.emit('render.error', { error, status: 500, ctx, req, url });
       return errorPage(ctx, 500, error);
     }
     if (page.redirect) {
@@ -527,6 +553,13 @@ export function createServer(app) {
       sendAsset(req, res, asset);
       return;
     }
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      const file = app.staticAssets.find(url.pathname, url.search);
+      if (file) {
+        app.staticAssets.send(req, res, file, chooseEncoding(req));
+        return;
+      }
+    }
     const lang = pickLanguage(req, config.languages);
     // Logged-in visitors: a session cookie pointing to a live session. Anonymous
     // visitors skip this entirely (one cookie lookup).
@@ -557,6 +590,7 @@ export function createServer(app) {
           await sendPage(req, res, await errorPage(ctx, 403, error), 'off', extraHeaders);
           return;
         }
+        app.emit('render.error', { error, status: 500, ctx, req, url });
         throw error;
       }
       return;

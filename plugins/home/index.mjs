@@ -4,10 +4,11 @@
 // recent submissions and a link to all of them.
 
 import { list, meta } from '../../src/core/api.mjs';
-import { html, raw } from '../../src/core/html.mjs';
+import { html } from '../../src/core/html.mjs';
 import { loadChrome } from '../../src/layout/index.mjs';
 import { metaLang, searchObjects } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
+import { safeHtml } from '../common/sanitize.mjs';
 
 const RECENT = 5;
 const COMMUNITIES = 5;
@@ -37,8 +38,8 @@ export default {
       return {
         title: t('ng:home.title'),
         body: html`
-${header ? html`<div class="home-header cms">${raw(header)}</div>` : ''}
-${news ? html`<section class="home-hero cms">${raw(news)}</section>` : ''}
+${header ? html`<div class="home-header cms">${safeHtml(header)}</div>` : ''}
+${news ? html`<section class="home-hero cms">${safeHtml(news)}</section>` : ''}
 <div class="home-search">${ctx.c.searchForm({ placeholder: t('ng:home.search-form.placeholder') })}</div>
 ${ctx.slot('home.top')}
 <section class="top-communities">

@@ -1,0 +1,18 @@
+/* plugins/common/html-editor: loaded only by pages that show an editor */
+.html-editor { margin: .6rem 0 1rem; }
+.html-editor > label { display: block; font-weight: 600; margin-bottom: .3rem; }
+.html-editor-source { width: 100%; font: .9rem/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: .5rem;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface, var(--bg)); color: var(--text); }
+.html-editor-toolbar { display: flex; flex-wrap: wrap; gap: .25rem; padding: .3rem; border: 1px solid var(--border);
+  border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; background: var(--surface, var(--bg)); }
+.html-editor-toolbar button, .html-editor-toolbar select { min-width: 2rem; padding: .2rem .45rem; font: inherit; font-size: .9rem;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text); cursor: pointer; }
+.html-editor-toolbar .sep { width: 1px; background: var(--border); margin: 0 .2rem; }
+.html-editor-toolbar .mode { margin-left: auto; }
+.html-editor-area { min-height: 12rem; max-height: 70vh; overflow: auto; padding: .6rem .8rem; border: 1px solid var(--border);
+  border-radius: 0 0 var(--radius) var(--radius); background: var(--bg); color: var(--text); }
+.html-editor-area:focus { outline: 2px solid var(--link); outline-offset: -2px; }
+.html-editor.js .html-editor-source { border-radius: 0 0 var(--radius) var(--radius); }
+.html-editor-notice { font-size: .9rem; margin: .3rem 0; }
+.html-editor-preview { margin-top: .5rem; }
+.html-editor-preview > div { padding: .5rem .8rem; border: 1px dashed var(--border); border-radius: var(--radius); }

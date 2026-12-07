@@ -74,6 +74,16 @@ export default {
   // configuration properties) is kept in memory.
   sharedTtlMs: Number(env.SHARED_TTL_MS ?? 300000),
 
+  // Reads that REST answers with HTTP 429 (Too Many Requests, a rate limiter
+  // in front of it) are retried after Retry-After (or 1, 2… s), within these
+  // limits; then the visitor gets the 503 page. RATE_LIMIT_RETRY=0 turns it off.
+  rateLimitRetry: {
+    enabled: (env.RATE_LIMIT_RETRY ?? '1') === '1',
+    maxRetries: Number(env.RATE_LIMIT_MAX_RETRIES ?? 2),
+    maxWaitMs: Number(env.RATE_LIMIT_MAX_WAIT_MS ?? 2000),
+    totalWaitMs: Number(env.RATE_LIMIT_TOTAL_WAIT_MS ?? 3000),
+  },
+
   // Put the stylesheet inside every page (saves one round trip on the first
   // visit; the CSS is small) instead of a separate cached file.
   inlineCss: (env.INLINE_CSS ?? '1') === '1',

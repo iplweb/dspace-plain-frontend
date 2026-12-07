@@ -9,10 +9,11 @@
 // content, the copyright text (dc.rights).
 
 import { list, meta } from '../../src/core/api.mjs';
-import { html, raw } from '../../src/core/html.mjs';
+import { html } from '../../src/core/html.mjs';
 import { isUuid } from '../../src/layout/util.mjs';
 import { browseView } from '../browse/index.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
+import { safeHtml } from '../common/sanitize.mjs';
 import { localContent } from '../common/rest.mjs';
 
 function crumbsFor(parent) {
@@ -26,7 +27,7 @@ function crumbsFor(parent) {
 /** Text fields of a community or collection that hold admin-written HTML. */
 function htmlField(dso, field, title = '') {
   const value = meta(dso, field);
-  return value ? html`<div class="cms">${title ? html`<h2>${title}</h2>` : ''}${raw(value)}</div>` : '';
+  return value ? html`<div class="cms">${title ? html`<h2>${title}</h2>` : ''}${safeHtml(value)}</div>` : '';
 }
 
 function tabLabel(ctx, id) {
@@ -74,7 +75,7 @@ function page(ctx, kind, { dso, browses }, tab, content, extra = {}) {
     body: html`${ctx.c.breadcrumbs([...crumbsFor(e.parentCommunity), { label: dso.name }])}
 <header class="dso-head">
   <div>
-    <h1>${dso.name}</h1>
+    ${ctx.c.titleRow(html`<h1>${dso.name}</h1>`, `${kind}.actions`, dso)}
     ${logo ? html`<img class="logo" src="${localContent(logo)}" alt="${t(`ng:${kind}.logo`)}" loading="lazy">` : ''}
     ${uri ? html`<p class="handle"><span>${t(`ng:${kind}.page.handle`)}</span><br><a href="${uri}">${uri}</a></p>` : ''}
     ${htmlField(dso, 'dc.description.abstract')}

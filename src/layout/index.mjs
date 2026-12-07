@@ -4,6 +4,7 @@
 
 import { isBackendDown, list, meta, metaAll } from '../core/api.mjs';
 import { Html, escape, html, raw } from '../core/html.mjs';
+import { safeHtml } from '../../plugins/common/sanitize.mjs';
 import messages from './messages.mjs';
 import { dsoUrl, itemTitle, metaLang, withQuery } from './util.mjs';
 
@@ -26,6 +27,13 @@ function schemeScript(config) {
   // runs before the first paint, so cached HTML can be shared by all schemes
   return raw('<script>try{var s=localStorage.getItem("plain-scheme");'
     + 'if(s)document.documentElement.dataset.scheme=s}catch(e){}</script>');
+}
+
+/** Page scripts or styles of a page: route option, page result and ctx.useScript/useStyle. */
+function pageFiles(ctx, page, kind) {
+  const ids = [...(ctx.route?.[kind] ?? []), ...(page[kind] ?? []),
+    ...(kind === 'scripts' ? ctx.pageScripts ?? [] : ctx.pageStyles ?? [])];
+  return [...new Set(ids)];
 }
 
 /** Values of a metadata field, made into links where they look like identifiers. */
@@ -99,6 +107,7 @@ export default {
 ${schemeScript(config)}
 ${a.assets.inlineCss ? html`<style>${raw(a.assets.inlineCss)}</style>` : html`<link rel="stylesheet" href="${a.assets.css}">`}
 ${ui && a.assets.userCss ? html`<link rel="stylesheet" href="${a.assets.userCss}">` : ''}
+${pageFiles(ctx, page, 'styles').map((id) => html`<link rel="stylesheet" href="${a.pageFileUrl('css', id)}">`)}
 ${page.head}
 ${ctx.slot('head', page)}
 </head>
@@ -113,6 +122,7 @@ ${page.body}
 ${ctx.c.footer(chrome)}
 ${a.assets.js ? html`<script src="${a.assets.js}" defer></script>` : ''}
 ${ui && a.assets.userJs ? html`<script src="${a.assets.userJs}" defer></script>` : ''}
+${pageFiles(ctx, page, 'scripts').map((id) => html`<script src="${a.pageFileUrl('js', id)}" defer></script>`)}
 </body>
 </html>`;
     });
@@ -134,9 +144,7 @@ ${ui && a.assets.userJs ? html`<script src="${a.assets.userJs}" defer></script>`
     <details class="menu"><summary>${t('nav.browse')}</summary><ul>${browses}</ul></details>
     ${ctx.slot('header.nav')}
   </nav>
-  <form class="quick-search" action="/search" role="search">
-    <input type="search" name="query" placeholder="${t('search.placeholder')}" aria-label="${t('search')}">
-  </form>
+  ${ctx.c.headerSearch()}
   <div class="tools">
     ${languages}
     ${ctx.config.colorScheme === 'auto' ? html`<button type="button" class="scheme" data-scheme-toggle title="${t('scheme')}" aria-label="${t('scheme')}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>` : ''}
@@ -146,11 +154,29 @@ ${ui && a.assets.userJs ? html`<script src="${a.assets.userJs}" defer></script>`
 </header>`;
     });
 
+    /** The search form in the header (a quick-search plugin may replace it). */
+    app.component('headerSearch', (ctx) => html`<form class="quick-search" action="/search" role="search">
+    <input type="search" name="query" placeholder="${ctx.t('search.placeholder')}" aria-label="${ctx.t('search')}">
+  </form>`);
+
+    /**
+     * The title row of an object page: the heading, and the contributions of
+     * the slot `slotName` (Share, Cite, Follow… buttons) next to it. Without
+     * contributions, just the heading.
+     */
+    app.component('titleRow', (ctx, heading, slotName, ...args) => {
+      if (!ctx.hasSlot(slotName)) {
+        return heading;
+      }
+      const actions = ctx.slot(slotName, ...args);
+      return html`<div class="title-row">${heading}<div class="object-actions">${actions}</div></div>`;
+    });
+
     app.component('footer', (ctx, chrome) => {
       const custom = metaLang(chrome.site, 'dspace.cms.footer', ctx.lang);
       return html`<footer class="site-footer">
 <div class="container">
-  ${custom ? html`<div class="custom">${raw(custom)}</div>` : ''}
+  ${custom ? html`<div class="custom">${safeHtml(custom)}</div>` : ''}
   ${ctx.slot('footer')}
   <nav class="footer-links">
     <a href="/info/end-user-agreement">${ctx.t('info.eua')}</a>

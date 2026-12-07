@@ -424,7 +424,7 @@ export default {
       return html`${breadcrumbs(ctx, item, [{ label: type.title(item) }])}
 <article class="item-page${entity ? ` entity-${entity.toLowerCase()}` : ''}">
 ${alerts(ctx, data)}
-${heading(ctx, data)}
+${ctx.c.titleRow(heading(ctx, data), 'item.actions', data)}
 <div class="side-main">
   <aside>
     ${type.side.map((s) => section(ctx, data, s))}
@@ -452,7 +452,7 @@ ${ctx.slot('item.after', data)}
       return html`${breadcrumbs(ctx, item, [{ href: dsoUrl(item), label: type.title(item) }])}
 <article class="item-page full">
 ${alerts(ctx, data)}
-${heading(ctx, data)}
+${ctx.c.titleRow(heading(ctx, data), 'item.actions', data)}
 <p><a class="button secondary" href="${dsoUrl(item)}">${t('ng:item.page.link.simple')}</a></p>
 <table class="meta full-meta"><tbody>${rows}</tbody></table>
 ${item.withdrawn ? '' : bundles.map(([name, files]) => html`<section class="bundle"><h2>${bundleLabel(name)}</h2>
