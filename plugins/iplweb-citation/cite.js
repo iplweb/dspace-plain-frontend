@@ -78,6 +78,12 @@
     return plain();
   }
 
+  /** Opens the menu to the right when the button sits in the left half (title row wrapped). */
+  function place(details, panel) {
+    var box = details.querySelector('summary').getBoundingClientRect();
+    panel.classList.toggle('is-left', box.left + box.width / 2 < window.innerWidth / 2);
+  }
+
   function toast(text) {
     var box = document.createElement('div');
     box.className = 'iplweb-cite-toast';
@@ -180,6 +186,9 @@
       load(select.value);
     });
     panel.addEventListener('toggle', function () {
+      if (panel.open) {
+        place(panel, panel.querySelector('.iplweb-cite-panel'));
+      }
       if (panel.open && !loaded) {
         loaded = true;
         load(select.value);

@@ -42,3 +42,6 @@
 @media (max-width: 40rem) {
   .iplweb-cite-panel { position: fixed; left: 1rem; right: 1rem; top: auto; width: auto; max-height: 80vh; overflow: auto; }
 }
+@media (min-width: 40.01rem) {
+  .iplweb-cite-panel.is-left { right: auto; left: 0; }
+}

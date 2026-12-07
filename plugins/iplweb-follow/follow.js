@@ -24,6 +24,12 @@
     });
   }
 
+  /** Opens the menu to the right when the button sits in the left half (title row wrapped). */
+  function place(details, panel) {
+    var box = details.querySelector('summary').getBoundingClientRect();
+    panel.classList.toggle('is-left', box.left + box.width / 2 < window.innerWidth / 2);
+  }
+
   function toast(text) {
     var box = document.createElement('div');
     box.className = 'iplweb-follow-toast';
@@ -34,6 +40,11 @@
   }
 
   function setup(menu) {
+    menu.addEventListener('toggle', function () {
+      if (menu.open) {
+        place(menu, menu.querySelector('.iplweb-follow-menu'));
+      }
+    });
     var copy = menu.querySelector('[data-follow-copy]');
     if (!copy) {
       return; // no feed (the OpenSearch service is off)

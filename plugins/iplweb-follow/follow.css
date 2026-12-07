@@ -33,3 +33,8 @@
 @media (max-width: 40rem) {
   .iplweb-follow-menu { right: auto; left: 0; }
 }
+/* community/collection header: let the title row take the whole width (the
+   header is a flex row; without this a short description shrinks it and the
+   buttons wrap under the title) */
+.dso-head > div:has(> .title-row) { flex: 1 1 auto; min-width: 0; }
+.iplweb-follow-menu.is-left { right: auto; left: 0; }

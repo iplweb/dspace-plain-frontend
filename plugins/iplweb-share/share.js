@@ -33,6 +33,12 @@
     });
   }
 
+  /** Opens the menu to the right when the button sits in the left half (title row wrapped). */
+  function place(details, panel) {
+    var box = details.querySelector('summary').getBoundingClientRect();
+    panel.classList.toggle('is-left', box.left + box.width / 2 < window.innerWidth / 2);
+  }
+
   function toast(text) {
     var box = document.createElement('div');
     box.className = 'iplweb-share-toast';
@@ -70,7 +76,9 @@
     });
 
     menu.addEventListener('toggle', function () {
-      if (!menu.open) {
+      if (menu.open) {
+        place(menu, menu.querySelector('.iplweb-share-menu'));
+      } else {
         manual.hidden = true;
         status.textContent = '';
       }
