@@ -105,11 +105,11 @@ function range(t, draft, path) {
 </div>`;
 }
 
-function toggle(t, draft, path, disabled = false) {
+function toggle(t, draft, path, disabled = false, label = `appearance.field.${path}`) {
   const id = `apd-t-${path.replace('.', '-')}`;
   return html`<div class="apd-field apd-switch">
 <input type="checkbox" role="switch" id="${id}" name="${path}"${getPath(draft, path) ? raw(' checked') : ''}${disabled ? raw(' disabled') : ''}>
-<label for="${id}">${t(`appearance.field.${path}`)}</label>
+<label for="${id}">${t(label)}</label>
 </div>`;
 }
 
@@ -177,7 +177,7 @@ ${doButton('derive', html`<span aria-hidden="true">✦</span> ${t('appearance.co
 <select id="apd-scheme-default" name="scheme.default">
 ${SCHEME_DEFAULTS.map((v) => html`<option value="${v}"${d.scheme.default === v ? raw(' selected') : ''}>${t(`appearance.scheme.default.${v}`, { mode: t(`appearance.mode.${d.mode}`) })}</option>`)}
 </select>
-${toggle(t, d, 'scheme.toggle')}
+${toggle(t, d, 'scheme.toggle', false, 'appearance.scheme.toggle')}
 <div class="apd-row"><span>${t('appearance.scheme.edit')}</span>
 <span class="apd-group" role="group" aria-label="${t('appearance.scheme.edit')}">
 ${MODES.map((m) => doButton(`preview-mode:${m}`, html`<span aria-hidden="true">${m === 'light' ? '☀' : '☾'}</span> ${t(`appearance.mode.${m}`)}`, { cls: `button secondary${shown === m ? ' active' : ''}` }))}
