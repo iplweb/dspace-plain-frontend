@@ -3,7 +3,14 @@
 plugins/common/angular-messages.mjs, so labels match the Angular UI 1:1.
 
 usage: tools/angular-i18n.py <dspace-angular>/src/assets/i18n [lang ...]
+       [--overrides <dir>]
+
+--overrides <dir>: apply <lang>.overrides.json5 files from <dir> on top of
+the upstream translations (e.g. dspace-iplweb's images/frontend/i18n, ~640
+Polish and ~60 English fixes), the same way dspace-iplweb's merge-i18n.js
+does it at build time.
 """
+import argparse
 import json
 import pathlib
 import re
@@ -33,6 +40,8 @@ PREFIXES = [
     'vocabulary-treeview.load-more', 'menu.section.',
     # logged-in foundation: profile, confirmations, forms, impersonation
     'profile.', 'confirmation-modal.', 'form.', 'admin.access-control.epeople.actions.', 'dso-selector.',
+    # dspace-iplweb's own keys (only present with --overrides): CMS texts, HTML editor, HTTP 429 notice
+    'iplweb.', 'rate-limit.',
 ]
 
 
@@ -48,11 +57,22 @@ def parse(path):
 
 
 def main():
-    root = pathlib.Path(sys.argv[1])
-    langs = sys.argv[2:] or ['en', 'pl']
+    parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    parser.add_argument('root', type=pathlib.Path, help='dspace-angular src/assets/i18n')
+    parser.add_argument('langs', nargs='*', default=['en', 'pl'])
+    parser.add_argument('--overrides', type=pathlib.Path, help='directory with <lang>.overrides.json5')
+    args = parser.parse_args()
     result = {}
-    for lang in langs:
-        all_ = parse(root / f'{lang}.json5')
+    for lang in args.langs:
+        all_ = parse(args.root / f'{lang}.json5')
+        if args.overrides:
+            file = args.overrides / f'{lang}.overrides.json5'
+            if file.exists():
+                overrides = parse(file)
+                unknown = sorted(k for k in overrides if k not in all_)
+                all_.update(overrides)
+                print(f'{file}: {len(overrides)} overrides'
+                      + (f', {len(unknown)} new keys: {", ".join(unknown)}' if unknown else ''), file=sys.stderr)
         result[lang] = {k: v for k, v in sorted(all_.items())
                         if any(k.startswith(p) for p in PREFIXES) or k.endswith('.listelement.badge')}
     target = pathlib.Path(__file__).resolve().parent.parent / 'plugins' / 'common' / 'angular-messages.mjs'
