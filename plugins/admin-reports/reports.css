@@ -1,0 +1,15 @@
+/* Content reports and audit log (plugins/admin-reports). */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.report-panel { border: 1px solid rgb(127 127 127 / .3); border-radius: 4px; padding: .25rem 1rem; margin: .75rem 0; }
+.report-panel-body { padding-bottom: .75rem; }
+.report-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: .75rem 1.5rem; }
+.report-filter-group { border: 0; padding: 0; margin: 0; }
+.report-filter-group legend { font-weight: 600; margin-bottom: .25rem; }
+.report-check { display: block; padding: .1rem 0; }
+.report-multi { width: 100%; max-width: 40rem; }
+.report-predicate { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: .4rem 0; }
+.report-predicate select, .report-predicate input { max-width: 100%; }
+.report-predicate input[type=text] { flex: 1 1 12rem; }
+.report-table th, .report-table td { font-size: .9rem; }
+.audit-details summary { cursor: pointer; }
+.audit-details > div { margin-left: 1rem; overflow-wrap: anywhere; }
