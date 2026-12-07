@@ -1,0 +1,7 @@
+.git
+**/node_modules
+test
+bench
+*.md
+!README.md
+.dev_*

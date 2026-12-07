@@ -1,0 +1,128 @@
+# dspace-plain-frontend next to a DSpace 10 backend (docs/deployment.md).
+#   cp docker-compose.example.yml docker-compose.yml; edit PUBLIC_URL below
+#   docker compose up -d --build
+#   docker compose exec dspace /dspace/bin/dspace create-administrator
+# The backend part follows dspace-angular's docker/docker-compose-rest.yml.
+# Caddy in front: /server to DSpace, everything else to plain; plain is not
+# published itself, so it may trust the proxy's X-Forwarded-* headers.
+name: dspace-plain
+
+x-public-url: &public-url http://localhost:8000
+
+networks:
+  dspacenet:
+    ipam:
+      config: [{subnet: 172.23.0.0/16}]
+
+services:
+  plain:
+    build: .
+    image: dspace-plain-frontend:local
+    environment:
+      REST: http://dspace:8080/server            # what plain calls (inside the network)
+      PUBLIC_REST: http://localhost:8000/server  # = dspace.server.url
+      SITE_NAME: DSpace
+      LANGUAGES: en,pl
+      ANGULAR_URL: ""                            # a dspace-angular UI, if you run one too
+      WORKERS: "2"                               # node:cluster workers (or "auto")
+      TRUST_PROXY: private                       # X-Forwarded-* from the proxy container
+      ACCESS_LOG: json
+      CSP: "on"
+      # SENTRY_DSN: https://<key>@glitchtip.example.org/2
+      # SENTRY_ENVIRONMENT: production
+    depends_on:
+      dspace: {condition: service_healthy}
+    restart: unless-stopped
+    stop_grace_period: 20s
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4400/readyz"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks: [dspacenet]
+
+  proxy:
+    image: docker.io/caddy:2
+    ports: ["8000:80"]
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    depends_on: [plain, dspace]
+    restart: unless-stopped
+    networks: [dspacenet]
+
+  dspace:
+    image: docker.io/dspace/dspace:dspace-10_x
+    environment:
+      dspace__P__server__P__url: http://localhost:8000/server
+      dspace__P__ui__P__url: *public-url
+      dspace__P__name: DSpace
+      db__P__url: jdbc:postgresql://dspacedb:5432/dspace
+      solr__P__server: http://dspacesolr:8983/solr
+      # the proxy and plain are in this network: trust their X-Forwarded-For
+      proxies__P__trusted__P__ipranges: 172.23.0
+      LOGGING_CONFIG: /dspace/config/log4j2-container.xml
+    volumes: [assetstore:/dspace/assetstore]
+    depends_on: [dspacedb, dspacesolr]
+    entrypoint:
+      - /bin/bash
+      - -c
+      - |
+        while (!</dev/tcp/dspacedb/5432) > /dev/null 2>&1; do sleep 1; done;
+        /dspace/bin/dspace database migrate
+        java -jar /dspace/webapps/server-boot.jar
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/server/api >/dev/null"]
+      interval: 15s
+      start_period: 300s
+      retries: 20
+    restart: unless-stopped
+    networks: [dspacenet]
+
+  dspacedb:
+    image: docker.io/postgres:15
+    environment:
+      PGDATA: /pgdata
+      POSTGRES_DB: dspace
+      POSTGRES_USER: dspace
+      POSTGRES_PASSWORD: dspace   # change it (and db.password of dspace)
+    volumes: [pgdata:/pgdata]
+    restart: unless-stopped
+    networks: [dspacenet]
+
+  dspacesolr:
+    image: docker.io/dspace/dspace-solr:dspace-10_x
+    user: root
+    working_dir: /var/solr/data
+    volumes: [solr_data:/var/solr/data]
+    entrypoint:
+      - /bin/bash
+      - -c
+      - |
+        init-var-solr
+        for core in authority oai search statistics qaevent suggestion audit; do
+          precreate-core $$core /opt/solr/server/solr/configsets/$$core
+          cp -r /opt/solr/server/solr/configsets/$$core/* $$core
+        done
+        chown -R solr:solr /var/solr
+        runuser -u solr -- solr-foreground
+    restart: unless-stopped
+    networks: [dspacenet]
+
+configs:
+  caddyfile:
+    content: |
+      :80 {
+        encode zstd gzip
+        handle /server* {
+          reverse_proxy dspace:8080
+        }
+        handle {
+          reverse_proxy plain:4400
+        }
+      }
+
+volumes:
+  assetstore:
+  pgdata:
+  solr_data:
