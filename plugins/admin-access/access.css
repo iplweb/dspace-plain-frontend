@@ -4,3 +4,6 @@
 .bulk-section > legend .ui-field { margin: 0; }
 .bulk-selected .badge { margin-right: .25rem; }
 .sr-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 700px) {
+  .ui-table .col-id { display: none; }
+}

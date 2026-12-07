@@ -54,3 +54,14 @@ export function escapeHtml(value) {
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   })[c]);
 }
+
+/**
+ * A delete button in its own POST form. In tables the visible label is short
+ * ("Delete") and the full one ('Delete "name"', Angular's title) is the
+ * accessible name and tooltip.
+ */
+export function deleteButtonForm(ctx, { action, label, title, confirm, fields, small }) {
+  return html`<form method="post" action="${action}" class="inline-form"><input type="hidden" name="_token" value="${ctx.session.formToken}">
+${Object.entries(fields).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}
+<button type="submit" class="button danger${small ? ' small' : ''}" data-confirm="${confirm}"${title ? html` title="${title}" aria-label="${title}"` : ''}>${label}</button></form>`;
+}

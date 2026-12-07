@@ -7,7 +7,7 @@ import {
   ADMIN, adminHeader, buttonForm, embeddedList, getOrFail, pageOf, uuidParam,
 } from '../admin-common/lib.mjs';
 import {
-  PAGE_SIZE, featuresOf, pageFrom, pager, safeLocal,
+  PAGE_SIZE, deleteButtonForm, featuresOf, pageFrom, pager, safeLocal,
 } from './util.mjs';
 
 const P = 'ng:admin.access-control.epeople';
@@ -69,13 +69,14 @@ export function epersonCreateBody(values) {
 function deleteForm(ctx, eperson, { next, from }) {
   const { t } = ctx;
   const name = epersonName(eperson);
-  return buttonForm(ctx, {
+  const list = from !== 'form';
+  return deleteButtonForm(ctx, {
     action: `${LIST}/${eperson.uuid}/delete`,
-    label: from === 'form' ? t(`${P}.actions.delete`) : t(`${P}.table.edit.buttons.remove`, { name }),
+    label: list ? t('ng:confirmation-modal.delete-eperson.confirm') : t(`${P}.actions.delete`),
+    title: list ? t(`${P}.table.edit.buttons.remove`, { name }) : null,
     confirm: t('ng:confirmation-modal.delete-eperson.info', { dsoName: name }),
-    danger: true,
     fields: { next, from },
-    cls: from === 'form' ? 'button' : 'button small',
+    small: list,
   });
 }
 
@@ -111,7 +112,7 @@ ${ctx.c.uiText({ name: 'query', type: 'search', value: query, placeholder: t(`${
 </form>
 ${ctx.c.uiTable({
     columns: [
-      { key: 'id', label: t(`${P}.table.id`), render: (e) => e.uuid },
+      { key: 'id', label: t(`${P}.table.id`), class: 'col-id', render: (e) => e.uuid },
       { key: 'name', label: t(`${P}.table.name`), render: (e) => epersonName(e) },
       { key: 'email', label: t(`${P}.table.email`), render: (e) => e.email ?? '' },
       {
@@ -160,7 +161,7 @@ async function groupsOf(ctx, eperson) {
   return html`<h2>${t(`${P}.form.groupsEPersonIsMemberOf`)}</h2>
 ${groups.length ? html`${ctx.c.uiTable({
     columns: [
-      { key: 'id', label: t(`${P}.form.table.id`), render: (g) => g.uuid },
+      { key: 'id', label: t(`${P}.form.table.id`), class: 'col-id', render: (g) => g.uuid },
       { key: 'name', label: t(`${P}.form.table.name`), render: (g) => html`<a href="/access-control/groups/${g.uuid}/edit">${g.name}</a>` },
       { key: 'object', label: t(`${P}.form.table.collectionOrCommunity`), render: (g) => g._embedded?.object?.name ?? '' },
     ],

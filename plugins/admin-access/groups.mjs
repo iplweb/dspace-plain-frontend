@@ -5,10 +5,10 @@
 import { html, raw } from '../../src/core/html.mjs';
 import { confirmed, validate } from '../../src/ui/forms.mjs';
 import {
-  ADMIN, adminHeader, buttonForm, embeddedList, getOrFail, pageOf, tokenField, uuidParam,
+  ADMIN, adminHeader, embeddedList, getOrFail, pageOf, tokenField, uuidParam,
 } from '../admin-common/lib.mjs';
 import {
-  PAGE_SIZE, escapeHtml, featuresOf, pageFrom, pager, safeLocal,
+  PAGE_SIZE, deleteButtonForm, escapeHtml, featuresOf, pageFrom, pager, safeLocal,
 } from './util.mjs';
 import { epersonName } from './epeople.mjs';
 
@@ -58,13 +58,14 @@ async function requireGroupManager(ctx, uuid) {
 
 function deleteGroupForm(ctx, group, { next, from }) {
   const { t } = ctx;
-  return buttonForm(ctx, {
+  const list = from !== 'form';
+  return deleteButtonForm(ctx, {
     action: `${LIST}/${group.uuid}/delete`,
-    label: from === 'form' ? t(`${P}.form.actions.delete`) : t(`${P}.table.edit.buttons.remove`, { name: group.name }),
-    confirm: t(from === 'form' ? `${P}.form.delete-group.modal.info` : 'ng:admin.access-control.epeople.table.edit.buttons.remove.modal.info', { dsoName: group.name }),
-    danger: true,
+    label: list ? t(`${P}.form.delete-group.modal.confirm`) : t(`${P}.form.actions.delete`),
+    title: list ? t(`${P}.table.edit.buttons.remove`, { name: group.name }) : null,
+    confirm: t(list ? 'ng:admin.access-control.epeople.table.edit.buttons.remove.modal.info' : `${P}.form.delete-group.modal.info`, { dsoName: group.name }),
     fields: { next, from },
-    cls: from === 'form' ? 'button' : 'button small',
+    small: list,
   });
 }
 
@@ -104,7 +105,7 @@ ${ctx.c.uiText({ name: 'query', type: 'search', value: query, placeholder: t(`${
 </form>
 ${ctx.c.uiTable({
     columns: [
-      { key: 'id', label: t(`${P}.table.id`), render: (row) => row.group.uuid },
+      { key: 'id', label: t(`${P}.table.id`), class: 'col-id', render: (row) => row.group.uuid },
       { key: 'name', label: t(`${P}.table.name`), render: (row) => row.group.name },
       { key: 'object', label: t(`${P}.table.collectionOrCommunity`), render: (row) => row.object?.name ?? '' },
       { key: 'members', label: t(`${P}.table.members`), class: 'num', render: (row) => row.members },
@@ -149,7 +150,7 @@ async function membersSection(ctx, group, here) {
   const members = embeddedList(current.body);
   const candidates = embeddedList(found.body);
   const columns = (op) => [
-    { key: 'id', label: t(`${M}.table.id`), render: (e) => e.uuid },
+    { key: 'id', label: t(`${M}.table.id`), class: 'col-id', render: (e) => e.uuid },
     { key: 'name', label: t(`${M}.table.name`), render: (e) => html`<a href="/access-control/epeople/${e.uuid}/edit">${epersonName(e)}</a>` },
     { key: 'identity', label: t(`${M}.table.identity`), render: (e) => identity(ctx, e) },
     { key: 'edit', label: t(`${M}.table.edit`), render: (e) => (memberAction(ctx, group, { kind: 'members', op, object: e, name: epersonName(e), next: here })) },
@@ -183,7 +184,7 @@ async function subgroupsSection(ctx, group, here) {
   const subgroups = embeddedList(current.body);
   const candidates = embeddedList(found.body);
   const columns = (op) => [
-    { key: 'id', label: t(`${S}.table.id`), render: (g) => g.uuid },
+    { key: 'id', label: t(`${S}.table.id`), class: 'col-id', render: (g) => g.uuid },
     { key: 'name', label: t(`${S}.table.name`), render: (g) => html`<a href="${LIST}/${g.uuid}/edit">${g.name}</a>` },
     { key: 'object', label: t(`${S}.table.collectionOrCommunity`), render: (g) => g._embedded?.object?.name ?? '' },
     { key: 'edit', label: t(`${S}.table.edit`), render: (g) => (memberAction(ctx, group, { kind: 'subgroups', op, object: g, name: g.name, next: here })) },

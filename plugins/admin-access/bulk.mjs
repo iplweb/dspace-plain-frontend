@@ -167,8 +167,7 @@ ${selected.filter((u) => !onPage.has(u)).map((u) => html`<input type="hidden" na
 ${ctx.c.uiTable({
     columns: [
       { key: 'sel', class: 'check', label: html`<span class="sr-label">${t('admin.selected')}</span>`, render: (o) => html`<input type="checkbox" name="sel" value="${o.uuid}" aria-label="${o.name}"${selected.includes(o.uuid) ? html` checked` : ''}>` },
-      { key: 'type', label: '', render: (o) => html`<span class="badge">${typeLabel(o)}</span>` },
-      { key: 'name', label: t('ng:admin.access-control.epeople.table.name'), render: (o) => o.name },
+      { key: 'name', label: t('ng:admin.access-control.epeople.table.name'), render: (o) => html`<span class="badge">${typeLabel(o)}</span> ${o.name}` },
     ],
     rows: objects,
     page: null,
