@@ -1,0 +1,65 @@
+// Home page, as in dspace-angular 10.1: header text (site metadata
+// dspace.cms.home-header), news (dspace.cms.home-news), search box, top-level
+// communities with their descriptions (5 per page, ?tl.page=N), the five most
+// recent submissions and a link to all of them.
+
+import { list, meta } from '../../src/core/api.mjs';
+import { html, raw } from '../../src/core/html.mjs';
+import { loadChrome } from '../../src/layout/index.mjs';
+import { metaLang, searchObjects } from '../../src/layout/util.mjs';
+import { useAngularMessages } from '../common/i18n.mjs';
+
+const RECENT = 5;
+const COMMUNITIES = 5;
+
+export default {
+  name: 'home',
+  setup(app) {
+    useAngularMessages(app);
+    app.style(new URL('./home.css', import.meta.url));
+
+    app.route('/', async (ctx) => {
+      const { t } = ctx;
+      const page = Math.max(1, Number.parseInt(ctx.query.get('tl.page') ?? '1', 10) || 1);
+      const [chrome, communities, recent] = await Promise.all([
+        loadChrome(ctx),
+        ctx.api.get(`/api/core/communities/search/top?page=${page - 1}&size=${COMMUNITIES}&sort=dc.title,ASC`, ctx.shared),
+        ctx.api.get(`/api/discover/search/objects?sort=dc.date.accessioned,DESC&page=0&size=${RECENT}`
+          + '&dsoType=ITEM&embed=thumbnail'),
+      ]);
+      const header = metaLang(chrome.site, 'dspace.cms.home-header', ctx.lang);
+      const news = metaLang(chrome.site, 'dspace.cms.home-news', ctx.lang);
+      const top = list(communities.body, 'communities');
+      const p = communities.body?.page ?? { number: 0, size: COMMUNITIES, totalElements: top.length, totalPages: 1 };
+      const from = p.number * p.size + 1;
+      const to = Math.min(p.totalElements, from + top.length - 1);
+      const pageLink = (n) => (n === 1 ? '/' : `/?tl.page=${n}`);
+      return {
+        title: t('ng:home.title'),
+        body: html`
+${header ? html`<div class="home-header cms">${raw(header)}</div>` : ''}
+${news ? html`<section class="home-hero cms">${raw(news)}</section>` : ''}
+<div class="home-search">${ctx.c.searchForm({ placeholder: t('ng:home.search-form.placeholder') })}</div>
+${ctx.slot('home.top')}
+<section class="top-communities">
+  <h2>${t('ng:home.top-level-communities.head')}</h2>
+  <p class="lead">${t('ng:home.top-level-communities.help')}</p>
+  ${p.totalElements ? html`<p class="showing">${t('ng:pagination.showing.label')}${t('ng:pagination.showing.detail', { range: `${from} - ${to}`, total: p.totalElements })}</p>` : ''}
+  <ul class="plain comcol-list">${top.map((c) => html`<li><a href="/communities/${c.uuid}">${c.name}</a>${meta(c, 'dc.description.abstract') ? html`<br><span class="muted">${meta(c, 'dc.description.abstract')}</span>` : ''}</li>`)}</ul>
+  ${p.totalPages > 1 ? html`<nav class="pagination" aria-label="${t('pagination')}">
+    ${page > 1 ? html`<a class="prev" href="${pageLink(page - 1)}">«</a>` : ''}
+    ${Array.from({ length: p.totalPages }, (_, i) => (i + 1 === page ? html`<span class="current" aria-current="page">${i + 1}</span>` : html`<a href="${pageLink(i + 1)}">${i + 1}</a>`))}
+    ${page < p.totalPages ? html`<a class="next" href="${pageLink(page + 1)}">»</a>` : ''}
+  </nav>` : ''}
+</section>
+<section class="recent">
+  <h2>${t('ng:home.recent-submissions.head')}</h2>
+  ${ctx.c.resultList(searchObjects(recent.body))}
+  <p><a class="button secondary" href="/search?sort=dc.date.accessioned,DESC">${t('ng:vocabulary-treeview.load-more')} …</a></p>
+</section>
+${ctx.slot('home.bottom')}`,
+      };
+    });
+    app.route('/home', async (ctx) => ({ redirect: `/${ctx.url.search}`, status: 301 }));
+  },
+};

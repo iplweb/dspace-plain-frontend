@@ -1,0 +1,18 @@
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #222; }
+.top { display: flex; gap: 2rem; align-items: center; padding: .8rem 2rem; background: #1f3a5f; color: #fff; }
+.top a, .top summary { color: #fff; text-decoration: none; cursor: pointer; }
+.top nav { display: flex; gap: 1.5rem; flex: 1; align-items: center; }
+.top details { position: relative; }
+.top details ul { position: absolute; background: #fff; list-style: none; margin: 0; padding: .5rem 1rem;
+  box-shadow: 0 2px 8px #0003; z-index: 1; }
+.top details a { color: #1f3a5f; }
+.logo { font-weight: 700; font-size: 1.3rem; }
+main { max-width: 1100px; margin: 1.5rem auto; padding: 0 1rem; }
+.crumbs { font-size: .9rem; color: #555; }
+.cols { display: grid; grid-template-columns: 1fr 2fr; gap: 2rem; }
+h3 { margin: 1.2rem 0 .2rem; font-size: 1rem; }
+.recent li { margin: .5rem 0; list-style: none; display: flex; gap: .8rem; align-items: center; }
+.sub { color: #666; font-size: .9rem; }
+.search input { width: 60%; padding: .5rem; } .search button { padding: .5rem 1rem; }
+footer { border-top: 1px solid #ddd; padding: 1rem 2rem; color: #666; font-size: .9rem; }
+@media (max-width: 700px) { .cols { grid-template-columns: 1fr; } }

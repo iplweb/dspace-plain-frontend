@@ -1,0 +1,9 @@
+.system-alert { margin: .8rem 0 0; padding: .6rem .9rem; border-left: 4px solid #e0a800; background: var(--accent-bg); border-radius: var(--radius); font-size: .95rem; }
+.site-footer .copyright { margin: .4rem 0; font-size: .9rem; }
+.stacked-form { display: grid; gap: .9rem; max-width: 36rem; }
+.stacked-form label { display: grid; gap: .25rem; font-weight: 600; }
+.stacked-form label.inline { display: block; font-weight: normal; }
+.stacked-form input:not([type=radio]):not([type=checkbox]), .stacked-form textarea { padding: .45rem .6rem; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
+.stacked-form small { font-weight: normal; }
+.stacked-form fieldset, .a11y-scheme { border: 1px solid var(--border); border-radius: var(--radius); padding: .6rem .9rem; }
+.notice.ok { border-left: 4px solid #198754; }

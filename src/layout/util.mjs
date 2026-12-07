@@ -1,0 +1,86 @@
+// Helpers shared by the layout and plugins.
+
+import { meta } from '../core/api.mjs';
+
+/** URL of a DSpace object's page in this frontend. */
+export function dsoUrl(dso) {
+  if (!dso) {
+    return '/';
+  }
+  switch (dso.type) {
+    case 'community':
+      return `/communities/${dso.uuid}`;
+    case 'collection':
+      return `/collections/${dso.uuid}`;
+    case 'bitstream':
+      return `/bitstreams/${dso.uuid}/download`;
+    default: {
+      const type = dso.entityType || meta(dso, 'dspace.entity.type');
+      return type && type !== 'none'
+        ? `/entities/${encodeURIComponent(type.toLowerCase())}/${dso.uuid}`
+        : `/items/${dso.uuid}`;
+    }
+  }
+}
+
+/** Value of a metadata field in the visitor's language (projection=allLanguages). */
+export function metaLang(dso, field, lang) {
+  const values = dso?.metadata?.[field] ?? [];
+  return (values.find((v) => v.language === lang)
+    ?? values.find((v) => !v.language)
+    ?? values[0])?.value ?? '';
+}
+
+export function formatSize(bytes, lang) {
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${value.toLocaleString(lang, { maximumFractionDigits: unit ? 2 : 0 })} ${units[unit]}`;
+}
+
+/** Builds a URL from the current one with some query parameters changed (null removes). */
+export function withQuery(url, changes) {
+  const next = new URLSearchParams(url.searchParams);
+  for (const [key, value] of Object.entries(changes)) {
+    next.delete(key);
+    for (const v of Array.isArray(value) ? value : [value]) {
+      if (v !== null && v !== undefined && v !== '') {
+        next.append(key, v);
+      }
+    }
+  }
+  const text = next.toString();
+  return `${url.pathname}${text ? `?${text}` : ''}`;
+}
+
+/** Page number (0-based) from ?page=N (1-based in URLs). */
+export function pageParam(query) {
+  const n = Number.parseInt(query.get('page') ?? '1', 10);
+  return Number.isFinite(n) && n > 0 ? n - 1 : 0;
+}
+
+/** First item of a search result list as DSpace objects. */
+export function searchObjects(body) {
+  return (body?._embedded?.searchResult?._embedded?.objects ?? [])
+    .map((o) => ({ ...o._embedded?.indexableObject, hitHighlights: o.hitHighlights }))
+    .filter((o) => o.uuid);
+}
+
+export function searchPage(body) {
+  return body?._embedded?.searchResult?.page ?? { number: 0, totalPages: 0, totalElements: 0 };
+}
+
+/** Is it a UUID? */
+export function isUuid(text) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(text ?? '');
+}
+
+/** Title of an item for lists, whatever its entity type. */
+export function itemTitle(item) {
+  const person = [meta(item, 'person.familyName'), meta(item, 'person.givenName')].filter(Boolean).join(', ');
+  return meta(item, 'dc.title') || meta(item, 'organization.legalName') || person || item?.name || '';
+}

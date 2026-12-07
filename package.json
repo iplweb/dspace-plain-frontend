@@ -1,0 +1,13 @@
+{
+  "name": "dspace-ungular-frontend",
+  "version": "0.1.0",
+  "description": "Fast server-rendered public frontend for DSpace 7+ (anonymous visitors), plain Node, no dependencies",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/main.mjs",
+    "test": "node --test test/*.test.mjs",
+    "parity": "node bench/parity/server.mjs"
+  }
+}

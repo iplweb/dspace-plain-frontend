@@ -1,0 +1,65 @@
+/* Default theme: light and dark colour schemes.
+   Dark applies when the system prefers it, unless the visitor picked light
+   ([data-scheme="light"]), or when the visitor picked dark ([data-scheme="dark"]). */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --text: #1d232b;
+  --muted: #5b6573;
+  --muted-bg: #eef1f4;
+  --border: #dde2e8;
+  --link: #1a5bb5;
+  --link-hover: #0f3f84;
+  --primary: #1f4e8c;
+  --primary-text: #ffffff;
+  --accent-bg: #e4edf9;
+  --accent-text: #1f4e8c;
+  --mark: #fff0a6;
+  --header-bg: #1f3a5f;
+  --header-text: #ffffff;
+  --footer-bg: #1f3a5f;
+  --footer-text: #dbe4f0;
+  --radius: 6px;
+  --shadow: 0 4px 14px rgba(0, 0, 0, .12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-scheme="light"]) {
+    color-scheme: dark;
+    --bg: #12161c;
+    --surface: #1b2129;
+    --text: #e4e8ee;
+    --muted: #9aa5b4;
+    --muted-bg: #252d37;
+    --border: #2f3946;
+    --link: #8ab8ff;
+    --link-hover: #b3d0ff;
+    --primary: #4f86d9;
+    --primary-text: #0b1220;
+    --accent-bg: #203250;
+    --accent-text: #b3d0ff;
+    --mark: #5c4d00;
+    --header-bg: #0c1118;
+    --footer-bg: #0c1118;
+    --footer-text: #aeb9c7;
+  }
+}
+
+:root[data-scheme="dark"] {
+  --bg: #12161c;
+  --surface: #1b2129;
+  --text: #e4e8ee;
+  --muted: #9aa5b4;
+  --muted-bg: #252d37;
+  --border: #2f3946;
+  --link: #8ab8ff;
+  --link-hover: #b3d0ff;
+  --primary: #4f86d9;
+  --primary-text: #0b1220;
+  --accent-bg: #203250;
+  --accent-text: #b3d0ff;
+  --mark: #5c4d00;
+  --header-bg: #0c1118;
+  --footer-bg: #0c1118;
+  --footer-text: #aeb9c7;
+}

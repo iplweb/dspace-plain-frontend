@@ -1,0 +1,10 @@
+.item-page h1 { margin-top: .3rem; }
+.item-page aside .thumb { display: block; margin-bottom: 1rem; }
+.files .file { margin-bottom: .5rem; overflow-wrap: anywhere; }
+.files .file .muted { white-space: nowrap; }
+.related-list { list-style: none; padding: 0; margin: 0; }
+.related-list li { margin-bottom: .3rem; }
+.related-list .badge { font-size: .75rem; }
+.field.long p { margin: 0 0 .6rem; white-space: pre-line; }
+.notice { padding: .6rem .9rem; background: var(--accent-bg); border-radius: var(--radius); }
+.relation { margin-top: 1.5rem; }

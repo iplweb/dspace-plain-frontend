@@ -1,0 +1,30 @@
+.edit-tabs ul { display: flex; flex-wrap: wrap; gap: .2rem; margin: 1rem 0; padding: 0; list-style: none;
+  border-bottom: 1px solid var(--border); }
+.edit-tabs a { display: block; padding: .45rem .9rem; border: 1px solid transparent; border-bottom: 0;
+  border-radius: var(--radius, 6px) var(--radius, 6px) 0 0; text-decoration: none; }
+.edit-tabs a[aria-current] { border-color: var(--border); background: var(--surface); color: var(--text); font-weight: 600;
+  margin-bottom: -1px; }
+.edit-table { width: 100%; border-collapse: collapse; margin: .5rem 0 1rem; }
+.edit-table th, .edit-table td { padding: .35rem .4rem; border-bottom: 1px solid var(--border); vertical-align: top;
+  text-align: left; }
+.edit-table tbody th { font-family: ui-monospace, monospace; font-size: .85rem; font-weight: 600; width: 14rem;
+  word-break: break-all; }
+.edit-table textarea, .edit-table input:not([type=checkbox]) { width: 100%; box-sizing: border-box; padding: .35rem .45rem;
+  border: 1px solid var(--border); border-radius: .3rem; font: inherit; background: var(--surface); color: var(--text); }
+.edit-table textarea { resize: vertical; min-height: 2.2rem; }
+.edit-table td:nth-child(3) input, .edit-table input[size] { width: 4.5rem; }
+.edit-table td.order { white-space: nowrap; width: 8rem; }
+.edit-table td.order input { width: 3.6rem; }
+.edit-table td.order button { margin-left: .2rem; padding: .1rem .4rem; border: 1px solid var(--border);
+  border-radius: .25rem; background: var(--surface); color: var(--text); cursor: pointer; }
+.edit-table tr.removed textarea { text-decoration: line-through; opacity: .6; }
+.edit-table .remove { white-space: nowrap; font-size: .9rem; }
+.new-values td:first-child { width: 16rem; }
+.edit-metadata .actions { position: sticky; bottom: 0; display: flex; gap: .6rem; padding: .8rem 0;
+  background: var(--bg); border-top: 1px solid var(--border); }
+html:not(.js) .js-only { display: none; }
+@media (max-width: 700px) {
+  .edit-table thead { display: none; }
+  .edit-table tr, .edit-table td, .edit-table th { display: block; width: auto; border: 0; }
+  .edit-table tbody tr { border-bottom: 1px solid var(--border); padding: .4rem 0; }
+}

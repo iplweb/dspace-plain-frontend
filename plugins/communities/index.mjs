@@ -1,0 +1,165 @@
+// Communities and collections, as in dspace-angular 10.1:
+//   /community-list
+//   /communities/<id>[/search]          header + scoped search (default tab)
+//   /communities/<id>/subcoms-cols      sub-communities and collections
+//   /communities/<id>/browse/<index>    browse within the community
+//   /collections/<id>[/search], /collections/<id>/browse/<index>
+// The header shows the logo, the permanent URI, the introductory text
+// (dc.description), news (dc.description.tableofcontents) and, under the tab
+// content, the copyright text (dc.rights).
+
+import { list, meta } from '../../src/core/api.mjs';
+import { html, raw } from '../../src/core/html.mjs';
+import { isUuid } from '../../src/layout/util.mjs';
+import { browseView } from '../browse/index.mjs';
+import { useAngularMessages } from '../common/i18n.mjs';
+import { localContent } from '../common/rest.mjs';
+
+function crumbsFor(parent) {
+  const crumbs = [];
+  for (let c = parent; c; c = c._embedded?.parentCommunity) {
+    crumbs.unshift({ href: `/communities/${c.uuid}`, label: c.name });
+  }
+  return crumbs;
+}
+
+/** Text fields of a community or collection that hold admin-written HTML. */
+function htmlField(dso, field, title = '') {
+  const value = meta(dso, field);
+  return value ? html`<div class="cms">${title ? html`<h2>${title}</h2>` : ''}${raw(value)}</div>` : '';
+}
+
+function tabLabel(ctx, id) {
+  const key = `ng:browse.comcol.by.${id}`;
+  return ctx.t(key) === key ? ctx.t(`browse.by.${id}`) : ctx.t(key);
+}
+
+async function loadDso(ctx, kind) {
+  const id = ctx.params.id;
+  if (!isUuid(id)) {
+    ctx.fail(404);
+  }
+  const embeds = kind === 'community'
+    ? 'embed=logo&embed=parentCommunity%2FparentCommunity'
+    : 'embed=logo&embed=parentCommunity%2FparentCommunity%2FparentCommunity';
+  const [found, browses] = await Promise.all([
+    ctx.api.get(`/api/core/${kind === 'community' ? 'communities' : 'collections'}/${id}?${embeds}`),
+    ctx.api.get('/api/discover/browses', ctx.shared),
+  ]);
+  if (found.status === 401 || found.status === 403) {
+    ctx.fail(403);
+  }
+  if (!found.ok) {
+    ctx.fail(404);
+  }
+  return { dso: found.body, browses: list(browses.body, 'browses') };
+}
+
+function page(ctx, kind, { dso, browses }, tab, content, extra = {}) {
+  const { t } = ctx;
+  const e = dso._embedded ?? {};
+  const logo = e.logo?._links?.content?.href;
+  const base = `/${kind === 'community' ? 'communities' : 'collections'}/${dso.uuid}`;
+  const tabs = [
+    { id: 'search', href: base, label: t('ng:collection.page.browse.search.head') },
+    ...(kind === 'community' ? [{ id: 'subcoms-cols', href: `${base}/subcoms-cols`, label: t('ng:community.all-lists.head') }] : []),
+    ...browses.map((b) => ({ id: `browse/${b.id}`, href: `${base}/browse/${b.id}`, label: tabLabel(ctx, b.id) })),
+  ];
+  const uri = meta(dso, 'dc.identifier.uri');
+  return {
+    title: dso.name,
+    dso,
+    bodyClass: `page-${kind}`,
+    head: html`${meta(dso, 'dc.description.abstract') ? html`<meta name="description" content="${meta(dso, 'dc.description.abstract')}">` : ''}${extra.head ?? ''}`,
+    body: html`${ctx.c.breadcrumbs([...crumbsFor(e.parentCommunity), { label: dso.name }])}
+<header class="dso-head">
+  <div>
+    <h1>${dso.name}</h1>
+    ${logo ? html`<img class="logo" src="${localContent(logo)}" alt="${t(`ng:${kind}.logo`)}" loading="lazy">` : ''}
+    ${uri ? html`<p class="handle"><span>${t(`ng:${kind}.page.handle`)}</span><br><a href="${uri}">${uri}</a></p>` : ''}
+    ${htmlField(dso, 'dc.description.abstract')}
+    ${htmlField(dso, 'dc.description')}
+    ${htmlField(dso, 'dc.description.tableofcontents', t(`ng:${kind}.page.news`))}
+  </div>
+</header>
+${ctx.slot(`${kind}.sidebar`, dso)}
+<section class="comcol-browse">
+  <h2 class="comcol-browse-label">${t('ng:browse.comcol.head')}</h2>
+  <nav class="tabs" role="tablist">${tabs.map((x) => html`<a role="tab" href="${x.href}"${x.id === tab ? html` class="active" aria-selected="true"` : ''}>${x.label}</a>`)}</nav>
+  ${content}
+</section>
+${htmlField(dso, 'dc.rights')}
+${ctx.slot(`${kind}.after`, dso)}`,
+  };
+}
+
+async function searchTab(ctx, kind) {
+  const loaded = await loadDso(ctx, kind);
+  const view = await ctx.app.searchView(ctx, {
+    basePath: ctx.url.pathname.replace(/\/$/, ''),
+    scope: loaded.dso.uuid,
+    scopes: false,
+    defaultSort: 'dc.date.accessioned,DESC',
+  });
+  if (view.redirect) {
+    return { redirect: view.redirect, status: 302 };
+  }
+  const content = view.error ? html`<p class="notice">${ctx.t('search.error', { message: view.error })}</p>` : view.body;
+  return page(ctx, kind, loaded, 'search', content, { head: view.head });
+}
+
+async function browseTab(ctx, kind) {
+  const loaded = await loadDso(ctx, kind);
+  const view = await browseView(ctx, ctx.params.index, loaded.dso.uuid);
+  const result = page(ctx, kind, loaded, `browse/${ctx.params.index}`, html`<h2>${view.heading}</h2>${view.content}`);
+  return { ...result, title: `${loaded.dso.name}: ${view.title}` };
+}
+
+async function listsTab(ctx) {
+  const { t } = ctx;
+  const loaded = await loadDso(ctx, 'community');
+  const id = loaded.dso.uuid;
+  const [subs, cols] = await Promise.all([
+    ctx.api.get(`/api/core/communities/${id}/subcommunities?size=100`),
+    ctx.api.get(`/api/core/communities/${id}/collections?size=100`),
+  ]);
+  const item = (dso, kind) => html`<li><a href="/${kind}/${dso.uuid}">${dso.name}</a>${meta(dso, 'dc.description.abstract') ? html`<br><span class="muted">${meta(dso, 'dc.description.abstract')}</span>` : ''}</li>`;
+  const s = list(subs.body, 'subcommunities');
+  const c = list(cols.body, 'collections');
+  const content = html`${s.length ? html`<h3>${t('ng:community.sub-community-list.head')}</h3><ul class="plain comcol-list">${s.map((x) => item(x, 'communities'))}</ul>` : ''}
+${c.length ? html`<h3>${t('ng:community.sub-collection-list.head')}</h3><ul class="plain comcol-list">${c.map((x) => item(x, 'collections'))}</ul>` : ''}`;
+  return page(ctx, 'community', loaded, 'subcoms-cols', content);
+}
+
+export default {
+  name: 'communities',
+  setup(app) {
+    useAngularMessages(app);
+    app.style(new URL('./communities.css', import.meta.url));
+
+    app.route('/community-list', async (ctx) => {
+      const { t } = ctx;
+      const top = await ctx.api.get('/api/core/communities/search/top?size=100&sort=dc.title,ASC'
+        + '&embed=subcommunities&embed=collections&embed.size=subcommunities=100&embed.size=collections=100', ctx.shared);
+      const tree = list(top.body, 'communities').map((c) => {
+        const subs = list(c._embedded?.subcommunities, 'subcommunities');
+        const cols = list(c._embedded?.collections, 'collections');
+        const abstract = meta(c, 'dc.description.abstract');
+        return html`<li><details><summary><a href="/communities/${c.uuid}">${c.name}</a>${abstract ? html`<br><span class="muted">${abstract}</span>` : ''}</summary>
+<ul>${subs.map((s) => html`<li class="sub"><a href="/communities/${s.uuid}">${s.name}</a></li>`)}${cols.map((s) => html`<li class="col"><a href="/collections/${s.uuid}">${s.name}</a></li>`)}</ul></details></li>`;
+      });
+      const title = t('ng:communityList.title');
+      return {
+        title,
+        body: html`${ctx.c.breadcrumbs([{ label: t('ng:communityList.breadcrumbs') }])}<h1>${title}</h1><ul class="community-tree">${tree}</ul>`,
+      };
+    });
+    for (const kind of ['community', 'collection']) {
+      const base = kind === 'community' ? '/communities/:id' : '/collections/:id';
+      app.route(base, (ctx) => searchTab(ctx, kind));
+      app.route(`${base}/search`, (ctx) => searchTab(ctx, kind));
+      app.route(`${base}/browse/:index`, (ctx) => browseTab(ctx, kind));
+    }
+    app.route('/communities/:id/subcoms-cols', (ctx) => listsTab(ctx));
+  },
+};

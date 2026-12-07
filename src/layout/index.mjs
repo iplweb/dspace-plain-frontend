@@ -1,0 +1,268 @@
+// Core layout: the page document, header, footer and the shared building
+// blocks (cards, lists, pagination, metadata fields). Every component can be
+// replaced or wrapped by a theme or plugin with app.component(name, …).
+
+import { isBackendDown, list, meta, metaAll } from '../core/api.mjs';
+import { Html, escape, html, raw } from '../core/html.mjs';
+import messages from './messages.mjs';
+import { dsoUrl, itemTitle, metaLang, withQuery } from './util.mjs';
+
+/** Site object and browse indexes: same for every visitor, kept in memory. */
+export async function loadChrome(ctx) {
+  const [sites, browses] = await Promise.all([
+    ctx.api.get('/api/core/sites?projection=allLanguages', ctx.shared),
+    ctx.api.get('/api/discover/browses', ctx.shared),
+  ]);
+  return {
+    site: list(sites.body, 'sites')[0] ?? null,
+    browses: list(browses.body, 'browses'),
+  };
+}
+
+function schemeScript(config) {
+  if (config.colorScheme !== 'auto') {
+    return '';
+  }
+  // runs before the first paint, so cached HTML can be shared by all schemes
+  return raw('<script>try{var s=localStorage.getItem("ungular-scheme");'
+    + 'if(s)document.documentElement.dataset.scheme=s}catch(e){}</script>');
+}
+
+/** Values of a metadata field, made into links where they look like identifiers. */
+function metadataValue(ctx, field, value) {
+  const text = String(value);
+  if (/^10\.\d{4,9}\//.test(text) || field === 'dc.identifier.doi') {
+    const doi = text.replace(/^https?:\/\/(dx\.)?doi\.org\//, '');
+    return html`<a href="https://doi.org/${doi}" rel="noopener">${text}</a>`;
+  }
+  if (/^https?:\/\/\S+$/.test(text)) {
+    return html`<a href="${text}" rel="noopener">${text}</a>`;
+  }
+  if (/^hdl:|^\d+(\.\d+)*\/\S+$/.test(text) && field.includes('identifier')) {
+    return html`<a href="https://hdl.handle.net/${text.replace(/^hdl:/, '')}" rel="noopener">${text}</a>`;
+  }
+  return text;
+}
+
+export default {
+  name: 'layout',
+  setup(app) {
+    app.messages(messages);
+    app.style(new URL('./layout.css', import.meta.url));
+    app.script(new URL('./client.js', import.meta.url));
+
+    // Language switch: /_ungular/lang?l=pl&next=/items/…
+    app.endpoint('GET', '/_ungular/lang', (req, res, ctx) => {
+      const lang = ctx.query.get('l');
+      let next = ctx.query.get('next') ?? '/';
+      if (!next.startsWith('/') || next.startsWith('//')) {
+        next = '/';
+      }
+      const headers = { Location: next, 'Cache-Control': 'no-store' };
+      if (ctx.config.languages.includes(lang)) {
+        headers['Set-Cookie'] = `ungular_lang=${lang}; Path=/; Max-Age=31536000; SameSite=Lax`;
+      }
+      res.writeHead(303, headers);
+      res.end();
+    });
+
+    app.endpoint('GET', '/robots.txt', (req, res, ctx) => {
+      const sitemap = `${ctx.config.publicRest}/sitemaps/sitemap_index.xml`;
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'max-age=3600' });
+      res.end(`User-agent: *\nDisallow: /search\nDisallow: /_ungular/\nDisallow: /statistics/\n\nSitemap: ${sitemap}\n`);
+    });
+
+    app.component('document', async (ctx, page) => {
+      // the 503 page must render without the REST API
+      const chrome = await loadChrome(ctx).catch((error) => {
+        if (page.status === 503 && isBackendDown(error)) {
+          return { site: null, browses: [] };
+        }
+        throw error;
+      });
+      ctx.chrome = chrome;
+      const { config, app: a } = ctx;
+      const siteName = config.siteName;
+      const title = page.title ? `${page.title} | ${siteName}` : siteName;
+      const forced = config.colorScheme === 'auto' ? null : config.colorScheme;
+      return html`<!doctype html>
+<html lang="${ctx.lang}"${forced ? html` data-scheme="${forced}"` : ''}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title}</title>
+${schemeScript(config)}
+${a.assets.inlineCss ? html`<style>${raw(a.assets.inlineCss)}</style>` : html`<link rel="stylesheet" href="${a.assets.css}">`}
+${page.head}
+${ctx.slot('head', page)}
+</head>
+<body class="${page.bodyClass ?? ''}">
+<a class="skip" href="#main">${ctx.t('skip')}</a>
+${ctx.c.header(chrome)}
+<main id="main" class="container">
+${ctx.slot('page.top', page)}
+${page.body}
+</main>
+${ctx.c.footer(chrome)}
+${a.assets.js ? html`<script src="${a.assets.js}" defer></script>` : ''}
+</body>
+</html>`;
+    });
+
+    app.component('header', (ctx, chrome) => {
+      const { t } = ctx;
+      const here = ctx.url.pathname + ctx.url.search;
+      const languages = ctx.config.languages.length > 1
+        ? html`<nav class="langs" aria-label="${t('language')}">${ctx.config.languages.map((l) => (l === ctx.lang
+          ? html`<strong>${l.toUpperCase()}</strong>`
+          : html`<a href="/_ungular/lang?l=${l}&amp;next=${encodeURIComponent(here)}" hreflang="${l}" rel="nofollow">${l.toUpperCase()}</a>`))}</nav>`
+        : '';
+      const browses = chrome.browses.map((b) => html`<li><a href="/browse/${b.id}">${t(`browse.by.${b.id}`)}</a></li>`);
+      return html`<header class="site-header">
+<div class="container bar">
+  <a class="brand" href="/">${ctx.config.siteName}</a>
+  <nav class="main-nav" aria-label="${t('nav')}">
+    <a href="/community-list">${t('nav.communities')}</a>
+    <details class="menu"><summary>${t('nav.browse')}</summary><ul>${browses}</ul></details>
+    ${ctx.slot('header.nav')}
+  </nav>
+  <form class="quick-search" action="/search" role="search">
+    <input type="search" name="query" placeholder="${t('search.placeholder')}" aria-label="${t('search')}">
+  </form>
+  <div class="tools">
+    ${languages}
+    ${ctx.config.colorScheme === 'auto' ? html`<button type="button" class="scheme" data-scheme-toggle title="${t('scheme')}" aria-label="${t('scheme')}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>` : ''}
+    ${ctx.hasSlot('header.tools') ? ctx.slot('header.tools') : ctx.config.loginUrl ? html`<a class="login" href="${ctx.config.loginUrl}">${t('login')}</a>` : ''}
+  </div>
+</div>
+</header>`;
+    });
+
+    app.component('footer', (ctx, chrome) => {
+      const custom = metaLang(chrome.site, 'dspace.cms.footer', ctx.lang);
+      return html`<footer class="site-footer">
+<div class="container">
+  ${custom ? html`<div class="custom">${raw(custom)}</div>` : ''}
+  ${ctx.slot('footer')}
+  <nav class="footer-links">
+    <a href="/info/end-user-agreement">${ctx.t('info.eua')}</a>
+    <a href="/info/privacy">${ctx.t('info.privacy')}</a>
+    <span>${ctx.t('footer.powered')}</span>
+  </nav>
+</div>
+</footer>`;
+    });
+
+    app.component('errorPage', (ctx, status) => ({
+      title: ctx.t(`error.${status}.title`),
+      body: html`<div class="error-page"><h1>${status} · ${ctx.t(`error.${status}.title`)}</h1>
+<p>${ctx.t(`error.${status}.text`)}</p><p><a href="/">${ctx.t('error.home')}</a></p></div>`,
+    }));
+
+    /** crumbs: [{ href, label }] — the last one is the current page. */
+    app.component('breadcrumbs', (ctx, crumbs) => html`<nav class="breadcrumbs" aria-label="${ctx.t('breadcrumbs')}"><ol>
+<li><a href="/">${ctx.t('home')}</a></li>
+${crumbs.map((c, i) => (i === crumbs.length - 1 || !c.href
+    ? html`<li aria-current="page">${c.label}</li>`
+    : html`<li><a href="${c.href}">${c.label}</a></li>`))}
+</ol></nav>`);
+
+    /** page: 0-based; uses ?page=N (1-based) on the current URL. */
+    app.component('pagination', (ctx, { page, totalPages }) => {
+      if (!totalPages || totalPages < 2) {
+        return '';
+      }
+      const link = (n, label, cls = '') => html`<a class="${cls}" href="${withQuery(ctx.url, { page: n > 0 ? n + 1 : null })}">${label}</a>`;
+      const numbers = [];
+      const from = Math.max(0, page - 2);
+      const to = Math.min(totalPages - 1, page + 2);
+      if (from > 0) {
+        numbers.push(link(0, '1'), from > 1 ? html`<span class="gap">…</span>` : '');
+      }
+      for (let n = from; n <= to; n += 1) {
+        numbers.push(n === page ? html`<span class="current" aria-current="page">${n + 1}</span>` : link(n, String(n + 1)));
+      }
+      if (to < totalPages - 1) {
+        numbers.push(to < totalPages - 2 ? html`<span class="gap">…</span>` : '', link(totalPages - 1, String(totalPages)));
+      }
+      return html`<nav class="pagination" aria-label="${ctx.t('pagination')}">
+${page > 0 ? link(page - 1, ctx.t('prev'), 'prev') : ''}${numbers}${page < totalPages - 1 ? link(page + 1, ctx.t('next'), 'next') : ''}
+</nav>`;
+    });
+
+    /** placeholder: show an empty box when there is no thumbnail (keeps lists aligned). */
+    app.component('thumbnail', (ctx, dso, { width = 90, placeholder = true } = {}) => {
+      const href = dso?._embedded?.thumbnail?._links?.content?.href;
+      if (href) {
+        return html`<img class="thumb" src="${href}" alt="" width="${width}" loading="lazy" decoding="async">`;
+      }
+      return placeholder
+        ? html`<span class="thumb placeholder" style="width:${width}px" aria-hidden="true"></span>` : '';
+    });
+
+    /** Solr highlight: escape everything, then turn <em> back into <mark>. */
+    const highlight = (text) => raw(escape(text).replace(/&lt;em&gt;/g, '<mark>').replace(/&lt;\/em&gt;/g, '</mark>'));
+
+    app.component('itemCard', (ctx, item) => {
+      const hl = item.hitHighlights ?? {};
+      const title = hl['dc.title']?.[0] ? highlight(hl['dc.title'][0]) : itemTitle(item);
+      const authors = [...metaAll(item, 'dc.contributor.author'), ...metaAll(item, 'dc.creator')];
+      const date = meta(item, 'dc.date.issued');
+      const type = item.entityType && item.entityType !== 'Publication' && item.entityType !== 'none'
+        ? html`<span class="badge">${ctx.t(`entity.${item.entityType}`)}</span>` : '';
+      const abstract = hl['dc.description.abstract']?.[0]
+        ? highlight(`…${hl['dc.description.abstract'][0]}…`)
+        : meta(item, 'dc.description.abstract').slice(0, 240);
+      const extra = item.entityType === 'Person'
+        ? [meta(item, 'person.jobTitle'), meta(item, 'person.affiliation.name')].filter(Boolean).join(' · ')
+        : meta(item, 'dc.publisher');
+      const isEntity = item.entityType && !['Publication', 'none'].includes(item.entityType);
+      return html`<article class="card">
+${ctx.c.thumbnail(item, { width: isEntity ? 60 : 90, placeholder: !isEntity })}
+<div class="card-body">
+  ${type}<h3><a href="${dsoUrl(item)}">${title}</a></h3>
+  ${authors.length ? html`<p class="authors">${authors.slice(0, 6).join('; ')}${authors.length > 6 ? ' …' : ''}</p>` : ''}
+  ${date || extra ? html`<p class="sub">${[date, extra].filter(Boolean).join(' · ')}</p>` : ''}
+  ${abstract ? html`<p class="abstract">${abstract}${abstract.length >= 240 ? '…' : ''}</p>` : ''}
+</div>
+</article>`;
+    });
+
+    app.component('dsoCard', (ctx, dso) => {
+      const description = meta(dso, 'dc.description.abstract') || '';
+      return html`<article class="card dso">
+<div class="card-body">
+  <span class="badge">${ctx.t(`type.${dso.type}`)}</span>
+  <h3><a href="${dsoUrl(dso)}">${dso.name}</a></h3>
+  ${description ? html`<p class="abstract">${description.replace(/<[^>]+>/g, '').slice(0, 200)}</p>` : ''}
+</div>
+</article>`;
+    });
+
+    app.component('resultList', (ctx, objects) => (objects.length
+      ? html`<div class="results">${objects.map((o) => (o.type === 'item' ? ctx.c.itemCard(o) : ctx.c.dsoCard(o)))}</div>`
+      : html`<p class="empty">${ctx.t('results.none')}</p>`));
+
+    app.component('metadataValue', metadataValue);
+
+    /** A labelled metadata field; values are strings, or { href, label }. */
+    app.component('field', (ctx, label, values, { field = '', inline = false } = {}) => {
+      const shown = values.filter((v) => v !== '' && v != null);
+      if (!shown.length) {
+        return '';
+      }
+      const one = (v) => (typeof v === 'object' && !(v instanceof Html)
+        ? html`<a href="${v.href}">${v.label}</a>`
+        : ctx.c.metadataValue(field, v));
+      return html`<div class="field"><h3>${label}</h3>${inline
+        ? html`<p>${shown.map((v, i) => html`${i ? '; ' : ''}${one(v)}`)}</p>`
+        : shown.map((v) => html`<div class="value">${one(v)}</div>`)}</div>`;
+    });
+
+    app.component('searchForm', (ctx, { query = '', scope = '', placeholder } = {}) => html`<form class="search-form" action="/search" role="search">
+${scope ? html`<input type="hidden" name="scope" value="${scope}">` : ''}
+<input type="search" name="query" value="${query}" placeholder="${placeholder ?? ctx.t('search.placeholder')}" aria-label="${ctx.t('search')}">
+<button type="submit">${ctx.t('search')}</button>
+</form>`);
+  },
+};

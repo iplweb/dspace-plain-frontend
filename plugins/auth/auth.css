@@ -1,0 +1,25 @@
+.login-menu .dropdown { position: absolute; right: 0; z-index: 6; margin-top: .5rem; padding: 1rem; width: 18rem;
+  background: var(--surface, var(--bg)); color: var(--text); border: 1px solid var(--border); border-radius: .5rem;
+  box-shadow: 0 6px 24px rgb(0 0 0 / .18); }
+.user-menu ul { right: 0; }
+.user-menu form { margin: 0; }
+.linklike { display: block; width: 100%; padding: .35rem 1rem; border: 0; background: none; color: var(--text);
+  font: inherit; text-align: left; cursor: pointer; }
+.linklike:hover { background: var(--muted-bg); }
+.login-form { display: grid; gap: .35rem; }
+.login-form label { font-weight: 600; font-size: .9rem; }
+.login-form input { padding: .5rem .6rem; border: 1px solid var(--border); border-radius: .35rem; font: inherit;
+  background: var(--bg); color: var(--text); }
+.login-form .button { margin-top: .6rem; justify-self: start; }
+.login-page { max-width: 26rem; margin: 1rem auto 3rem; }
+.login-page .links, .login-menu .links { display: grid; gap: .3rem; margin: .8rem 0 0; font-size: .9rem; }
+.form-error { margin: 0 0 .4rem; padding: .5rem .7rem; border-radius: .35rem; background: #fde8e8; color: #8a1c1c; }
+.flash { margin: .8rem 0; padding: .6rem .9rem; border-radius: .4rem; background: var(--muted-bg); }
+.flash-success { background: #e4f5e9; color: #14532d; }
+.flash-error { background: #fde8e8; color: #8a1c1c; }
+[data-scheme="dark"] .flash-success { background: #12341f; color: #c9f0d4; }
+[data-scheme="dark"] .flash-error, [data-scheme="dark"] .form-error { background: #3d1515; color: #ffd4d4; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-scheme="light"]) .flash-success { background: #12341f; color: #c9f0d4; }
+  :root:not([data-scheme="light"]) .flash-error, :root:not([data-scheme="light"]) .form-error { background: #3d1515; color: #ffd4d4; }
+}

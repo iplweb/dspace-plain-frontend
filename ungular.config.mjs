@@ -1,0 +1,71 @@
+// dspace-ungular-frontend configuration. Environment variables override the
+// values below (see README).
+
+const env = process.env;
+
+export default {
+  port: Number(env.PORT ?? 4400),
+  host: env.HOST ?? '127.0.0.1',
+
+  // REST API the server calls, and the URL the backend knows itself by
+  // (dspace.server.url; used in authorization searches).
+  rest: env.REST ?? 'http://localhost:8080/server',
+  publicRest: env.PUBLIC_REST ?? env.REST ?? 'http://localhost:8080/server',
+
+  // Name shown in the header and page titles.
+  siteName: env.SITE_NAME ?? 'DSpace',
+  // Where "Log in" points (e.g. the Angular UI); empty hides the link.
+  loginUrl: env.LOGIN_URL ?? '',
+  // The dspace-angular UI, for what this frontend does not do yet (other login
+  // methods, profile, MyDSpace, the other edit tabs). Empty hides those links.
+  angularUrl: env.ANGULAR_URL ?? '',
+
+  // Logged-in visitors (plugins/auth): sessions live in server memory.
+  session: { idleMs: Number(env.SESSION_IDLE_MS ?? 8 * 60 * 60 * 1000) },
+  // Mark the session cookie Secure (behind HTTPS; also set automatically when
+  // a proxy sends X-Forwarded-Proto: https).
+  secureCookies: env.SECURE_COOKIES === '1',
+
+  // First language is the default.
+  languages: (env.LANGUAGES ?? 'en,pl').split(','),
+
+  // Theme: a plugin module that sets colours and may override components.
+  theme: env.THEME ?? './themes/default/index.mjs',
+  // Colour scheme offered to visitors: "auto" (follows the system, with a
+  // switch), "light" or "dark".
+  colorScheme: env.COLOR_SCHEME ?? 'auto',
+
+  // Features. Each is a plugin; remove a line to switch a feature off, add your
+  // own modules after them.
+  plugins: [
+    './plugins/home/index.mjs',
+    './plugins/item/index.mjs',
+    './plugins/bitstreams/index.mjs',
+    './plugins/search/index.mjs',
+    './plugins/browse/index.mjs',
+    './plugins/communities/index.mjs',
+    './plugins/entities/index.mjs',
+    './plugins/statistics/index.mjs',
+    './plugins/info/index.mjs',
+    './plugins/chrome/index.mjs',
+    './plugins/auth/index.mjs',
+    './plugins/edit-item/index.mjs',
+    ...(env.PLUGINS ? env.PLUGINS.split(',') : []),
+  ],
+
+  // Cache of rendered pages (anonymous visitors only).
+  cache: {
+    max: Number(env.CACHE_MAX ?? 2000),
+    ttlMs: Number(env.CACHE_TTL_MS ?? 60000),
+    staleMs: Number(env.CACHE_STALE_MS ?? 3600000),
+  },
+  // How long REST data that is the same for everybody (site, browse indexes,
+  // configuration properties) is kept in memory.
+  sharedTtlMs: Number(env.SHARED_TTL_MS ?? 300000),
+
+  // Put the stylesheet inside every page (saves one round trip on the first
+  // visit; the CSS is small) instead of a separate cached file.
+  inlineCss: (env.INLINE_CSS ?? '1') === '1',
+
+  pageSize: 10,
+};

@@ -1,0 +1,5 @@
+/* The "Edit" menu above item pages (logged-in users only, but the CSS is shared). */
+.item-toolbar { display: flex; justify-content: flex-end; margin: .6rem 0 -.4rem; }
+.edit-menu summary { padding: .35rem .9rem; border: 1px solid var(--border); border-radius: var(--radius, 6px);
+  background: var(--surface); }
+.edit-menu ul { right: 0; }

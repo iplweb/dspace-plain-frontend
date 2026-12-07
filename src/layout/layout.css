@@ -1,0 +1,91 @@
+/* Core layout. Colours, fonts and sizes come from the theme's custom properties. */
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: light; }
+html[data-scheme="dark"] { color-scheme: dark; }
+body { margin: 0; font: var(--font-size, 16px)/1.55 var(--font, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+  color: var(--text); background: var(--bg); }
+a { color: var(--link); }
+a:hover { color: var(--link-hover, var(--link)); }
+h1, h2, h3 { line-height: 1.25; font-family: var(--font-heading, inherit); }
+h1 { font-size: 1.75rem; margin: .4rem 0 1rem; }
+h2 { font-size: 1.3rem; margin: 1.6rem 0 .6rem; }
+img { max-width: 100%; height: auto; }
+.container { max-width: var(--width, 1180px); margin: 0 auto; padding: 0 1rem; }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 1rem; top: .5rem; background: var(--bg); padding: .3rem .6rem; z-index: 10; }
+
+/* header */
+.site-header { background: var(--header-bg); color: var(--header-text); }
+.site-header a, .site-header summary { color: var(--header-text); text-decoration: none; }
+.bar { display: flex; flex-wrap: nowrap; align-items: center; gap: .6rem 1.4rem; min-height: 3.6rem; }
+.bar > * { flex: none; }
+.brand { font-weight: 700; font-size: 1.25rem; }
+.main-nav { display: flex; gap: 1.2rem; align-items: center; }
+.menu { position: relative; }
+.menu summary { cursor: pointer; list-style: none; }
+.menu summary::after { content: " ▾"; font-size: .8em; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu ul { position: absolute; z-index: 5; margin: .5rem 0 0; padding: .4rem 0; list-style: none; min-width: 14rem;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.menu ul a { display: block; padding: .35rem 1rem; color: var(--text); }
+.menu ul a:hover { background: var(--muted-bg); }
+.quick-search { flex: 1 1 auto; min-width: 0; max-width: 24rem; margin-left: auto; }
+.quick-search input { width: 100%; padding: .45rem .7rem; border-radius: var(--radius); border: 1px solid transparent;
+  background: var(--header-input-bg, rgba(255,255,255,.15)); color: var(--header-text); }
+.quick-search input::placeholder { color: var(--header-text); opacity: .75; }
+.tools { display: flex; gap: .8rem; align-items: center; }
+.langs { display: flex; gap: .4rem; font-size: .9rem; }
+.scheme { display: inline-flex; align-items: center; justify-content: center; padding: 0; background: none;
+  border: 1px solid currentColor; color: var(--header-text); border-radius: 50%; width: 1.9rem; height: 1.9rem; cursor: pointer; }
+.scheme svg { width: 1.1rem; height: 1.1rem; }
+
+main { padding-top: 1rem; padding-bottom: 2.5rem; min-height: 60vh; }
+
+/* footer */
+.site-footer { background: var(--footer-bg); color: var(--footer-text); padding: 1.5rem 0; font-size: .9rem; }
+.site-footer a { color: var(--footer-text); }
+.footer-links { display: flex; flex-wrap: wrap; gap: 1.2rem; margin-top: .6rem; }
+
+/* building blocks */
+.breadcrumbs ol { list-style: none; display: flex; flex-wrap: wrap; gap: .3rem; padding: 0; margin: 0 0 .5rem; font-size: .9rem; color: var(--muted); }
+.breadcrumbs li + li::before { content: "›"; margin-right: .3rem; }
+.badge { display: inline-block; font-size: .75rem; padding: .05rem .5rem; border-radius: 1rem; background: var(--accent-bg); color: var(--accent-text); }
+.results { display: flex; flex-direction: column; gap: .6rem; }
+.card { display: flex; gap: 1rem; padding: .8rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.card h3 { margin: .15rem 0 .25rem; font-size: 1.05rem; }
+.card h3 a { text-decoration: none; }
+.card p { margin: .15rem 0; }
+.card-body { min-width: 0; }
+.authors { font-size: .92rem; }
+.sub, .muted { color: var(--muted); font-size: .9rem; }
+.abstract { color: var(--muted); font-size: .9rem; }
+mark, em.hl { background: var(--mark); color: inherit; }
+.thumb { flex: none; border: 1px solid var(--border); background: var(--muted-bg); object-fit: contain; align-self: flex-start; }
+.thumb.placeholder { display: inline-block; aspect-ratio: 3 / 4; }
+.pagination { display: flex; flex-wrap: wrap; gap: .3rem; margin: 1.2rem 0; }
+.pagination a, .pagination span { padding: .3rem .65rem; border: 1px solid var(--border); border-radius: var(--radius); text-decoration: none; }
+.pagination .current { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
+.pagination .gap { border: none; }
+.field { margin-bottom: 1rem; }
+.field h3 { font-size: .95rem; margin: 0 0 .2rem; color: var(--muted); }
+.field p, .field .value { margin: 0; overflow-wrap: anywhere; }
+.search-form { display: flex; gap: .5rem; margin: .5rem 0 1rem; }
+.search-form input[type=search] { flex: 1; padding: .55rem .8rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; }
+button, .button { padding: .5rem 1rem; border: 0; border-radius: var(--radius); background: var(--primary); color: var(--primary-text); font: inherit; cursor: pointer; text-decoration: none; display: inline-block; }
+.button.secondary { background: var(--muted-bg); color: var(--text); }
+.empty { color: var(--muted); }
+.error-page { padding: 3rem 0; text-align: center; }
+.two-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 2rem; }
+.side-main { display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 2rem; }
+table.meta { width: 100%; border-collapse: collapse; font-size: .92rem; }
+table.meta th, table.meta td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere; }
+.cms img { max-width: 100%; }
+
+@media (max-width: 800px) {
+  .two-cols, .side-main { grid-template-columns: 1fr; }
+  .bar { flex-wrap: wrap; padding-bottom: .5rem; }
+  .main-nav { order: 4; gap: .9rem; font-size: .95rem; }
+  .tools { margin-left: auto; }
+  .quick-search { order: 5; max-width: none; flex-basis: 100%; }
+  .card .thumb { width: 60px; }
+}

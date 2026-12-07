@@ -1,0 +1,28 @@
+export default {
+  en: {
+    'item.date': 'Date', 'item.authors': 'Authors', 'item.editors': 'Editors', 'item.type': 'Type',
+    'item.publisher': 'Publisher', 'item.ispartof': 'Published in', 'item.issn': 'ISSN', 'item.isbn': 'ISBN',
+    'item.doi': 'DOI', 'item.language': 'Language', 'item.abstract': 'Abstract', 'item.description': 'Description',
+    'item.subjects': 'Keywords', 'item.citation': 'Citation', 'item.uri': 'URI', 'item.rights': 'Rights',
+    'item.rights-uri': 'Licence', 'item.sponsorship': 'Funding', 'item.collections': 'Collections',
+    'item.files': 'Files', 'item.full': 'Show full item record', 'item.simple': 'Show simple item record',
+    'item.field': 'Field', 'item.value': 'Value', 'item.lang': 'Language', 'item.bundle': 'Bundle',
+    'item.withdrawn': 'This item has been withdrawn.', 'item.show-all': 'Show all {n}',
+    'item.and-more': 'and {n} more',
+    'access.embargo': 'Embargo until', 'access.restricted': 'Restricted access', 'access.metadata.only': 'Metadata only',
+    'access.open.access': 'Open access',
+  },
+  pl: {
+    'item.date': 'Data', 'item.authors': 'Autorzy', 'item.editors': 'Redaktorzy', 'item.type': 'Typ',
+    'item.publisher': 'Wydawca', 'item.ispartof': 'Opublikowano w', 'item.issn': 'ISSN', 'item.isbn': 'ISBN',
+    'item.doi': 'DOI', 'item.language': 'Język', 'item.abstract': 'Streszczenie', 'item.description': 'Opis',
+    'item.subjects': 'Słowa kluczowe', 'item.citation': 'Cytowanie', 'item.uri': 'URI', 'item.rights': 'Prawa',
+    'item.rights-uri': 'Licencja', 'item.sponsorship': 'Finansowanie', 'item.collections': 'Kolekcje',
+    'item.files': 'Pliki', 'item.full': 'Pokaż pełny rekord', 'item.simple': 'Pokaż skrócony rekord',
+    'item.field': 'Pole', 'item.value': 'Wartość', 'item.lang': 'Język', 'item.bundle': 'Pakiet',
+    'item.withdrawn': 'Ta pozycja została wycofana.', 'item.show-all': 'Pokaż wszystkie ({n})',
+    'item.and-more': 'i {n} więcej',
+    'access.embargo': 'Embargo do', 'access.restricted': 'Dostęp ograniczony', 'access.metadata.only': 'Tylko metadane',
+    'access.open.access': 'Otwarty dostęp',
+  },
+};
