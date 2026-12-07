@@ -48,6 +48,10 @@ override it:
 | `CACHE_STALE_MS` | `3600000` | after this a cached page is not served any more |
 | `SHARED_TTL_MS` | `300000` | REST data that is the same for everybody (site, browse indexes, discovery configuration, top communities) |
 | `INLINE_CSS` | `1` | put the stylesheet in each page (saves a round trip) |
+| `ANGULAR_URL` | empty | dspace-angular, for menu entries and pages not done here yet (marked ↗) |
+| `END_USER_AGREEMENT` | `1` | logged-in users must accept the end user agreement first (as in dspace-angular) |
+| `FORM_LIMIT_BYTES` | `1048576` | largest posted form, and largest field of an upload |
+| `UPLOAD_LIMIT_BYTES` | `536870912` | largest uploaded file (streamed to DSpace) |
 
 ## Pages
 
@@ -111,7 +115,9 @@ Add it to `plugins` in the configuration (or `PLUGINS=./plugins/my-plugin/index.
 `plugins/example-banner` is a complete small example. Everything in
 `plugins/` is built the same way — remove a feature by removing its line.
 
-**`ctx`** (handlers, slots, components): `api` (REST client; `get(path, { shared: ms })`),
+**`ctx`** (handlers, slots, components): `api` (REST client of the visitor; `get(path, { shared: ms })`,
+writes: `post`/`put`/`patch`/`del`/`uriList`/`upload`), `publicApi`, `user`, `readForm()`, `readMultipart()`,
+`requireLogin()`, `requireFeature(…)`, `can(feature)`, `flash()`, `redirect()`,
 `params`, `query` (URLSearchParams), `url`, `lang`, `t(key, vars)`, `c.<component>(…)`,
 `slot(name, …)`, `fail(status)`, `config`, `app`, `req`.
 
@@ -128,7 +134,7 @@ CSRF, streaming proxy, `localContent`, `findByUuid`, `sendPage`),
 `searchView` (plugins/search, also `app.searchView`, `app.relatedSearch`) and
 `browseView` (plugins/browse).
 
-**Slots**: `head`, `header.nav`, `page.top`, `footer`, `home.top`, `home.bottom`,
+**Slots**: `head`, `body.start`, `header.nav`, `page.top`, `user.menu`, `info.<slug>`, `footer`, `home.top`, `home.bottom`,
 `item.sidebar`, `item.main`, `item.after`, `item.full`, `community.sidebar`,
 `community.after`, `collection.sidebar`, `collection.after`.
 
@@ -181,6 +187,13 @@ REST=http://localhost:8080/server npm test # plus smoke tests of every page type
 `plugins/auth` adds password login (header menu and `/login`), logout and the
 "forgotten password"/"register" requests; `plugins/edit-item` adds the item
 "Edit" menu and dspace-angular's metadata tab (`/items/<uuid>/edit/metadata`).
-Logged-in pages are never cached. Details: [docs/authentication.md](docs/authentication.md);
+`src/ui` is the forms kit, `plugins/admin-menu` the admin sidebar (entries by
+authorization, Angular links where nothing is done here yet), and
+`plugins/account` adds the profile, the pages behind the e-mail links
+(`/forgot/<token>`, `/register/<token>`), the end user agreement, impersonation
+and subscriptions. Logged-in pages are never cached, and their CSS/JS is a
+separate bundle that anonymous pages never load. Writing such plugins:
+[docs/writing-authenticated-plugins.md](docs/writing-authenticated-plugins.md)
+(example: `plugins/example-admin-page`). Details: [docs/authentication.md](docs/authentication.md);
 what else dspace-angular offers after login, with effort estimates:
 [docs/parity-authenticated.md](docs/parity-authenticated.md).

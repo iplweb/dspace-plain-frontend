@@ -10,12 +10,12 @@ person who knows DSpace REST). ✅ done, ◐ partly, ↗ links to dspace-angular
 | Password login (page and header menu), logout, token refresh | S | ✅ |
 | Other login methods: Shibboleth, ORCID, OIDC, SAML (redirect flows, cookie on the backend domain) | M | ↗ listed on /login |
 | Forgotten password / registration: request the e-mail | S | ✅ |
-| Forgotten password / registration: page from the e-mail link (`/forgot/<token>`, `/register/<token>`: set name and password) | S | — (the link goes to `dspace.ui.url`) |
-| Profile: name, language, password, security questions | M | ↗ |
+| Forgotten password / registration: page from the e-mail link (`/forgot/<token>`, `/register/<token>`: set name and password) | S | ✅ (`plugins/account`) |
+| Profile: name, phone, language, password change with the current password | M | ✅ (`/profile`) |
 | Researcher profile, ORCID linking and synchronisation queue | M | ↗ |
-| Subscriptions (e-mail updates for communities/collections/items) | M | — |
-| End user agreement acceptance on first login | S | — |
-| Impersonate a user (admins) | S | — |
+| Subscriptions: list, change frequency, delete | M | ✅ (`/subscriptions`); subscribing from a community/collection/item page: — |
+| End user agreement acceptance on first login | S | ✅ |
+| Impersonate a user (admins) | S | ✅ (endpoint, banner, `impersonateButton`; the button goes on the e-people page) |
 
 ## MyDSpace
 
@@ -69,7 +69,7 @@ person who knows DSpace REST). ✅ done, ◐ partly, ↗ links to dspace-angular
 
 | Feature | Effort | State |
 |---|---|---|
-| Admin sidebar/menu (by features administratorOf, isCommunityAdmin…) | S | — |
+| Admin sidebar/menu (by features administratorOf, isCommunityAdmin…) | S | ✅ (`plugins/admin-menu`; entries ↗ until done) |
 | Registries: metadata schemas and fields, bitstream formats | M | — |
 | Access control: e-people (search, create, edit, delete, reset password), groups (members, subgroups) | M | — |
 | Processes: list, start a script with parameters, logs, output files, delete | L | — |
@@ -83,8 +83,10 @@ person who knows DSpace REST). ✅ done, ◐ partly, ↗ links to dspace-angular
 
 ## Summary
 
-Done: the login/logout foundation (sessions, refresh, CSRF, cache safety) and
-the metadata tab — about **S+M** of a total of roughly **10 L + 30 M + 15 S**.
+Done: the login/logout foundation (sessions, refresh, CSRF, cache safety),
+the foundation for logged-in plugins (REST writes, uploads, forms kit, menus
+by authorization; [writing-authenticated-plugins.md](writing-authenticated-plugins.md)),
+the account pages and the metadata tab — about **S+M** of a total of roughly **10 L + 30 M + 15 S**.
 The largest single piece is the submission form (L+L), then processes, the
 bitstreams tab and Quality Assurance. Everything that is not done can, in the
 meantime, link to dspace-angular (`ANGULAR_URL`), as the user menu and the edit
