@@ -19,6 +19,7 @@ statistics — rendered on the server from the standard DSpace REST API.
 ## Documentation
 
 - [docs/writing-plugins.md](docs/writing-plugins.md) — writing plugins and themes: pages, slots
+- [docs/deployment.md](docs/deployment.md) — production deployment (Docker, cluster, CSP, health checks)
   (incl. `item.actions`, `community.actions`, `collection.actions`), components (`headerSearch`,
   `titleRow`), hooks (`render.error`), static files (`app.asset`), page scripts, the HTML sanitizer,
   the HTML editor, cache invalidation (`app.invalidate`), retry after HTTP 429, translations
