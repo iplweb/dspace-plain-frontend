@@ -86,3 +86,4 @@ pages). No font requests to other hosts.
 - The end user agreement gate: the e2e scripts accept it when asked and
   remove the acceptance again.
 - Other processes see a newly published theme after `SHARED_TTL_MS`.
+- Works under the ops plugin's CSP (inline theme script and font styles are hashed with the page; the frame is same-origin); `look_designer.py` checks that nothing is refused.

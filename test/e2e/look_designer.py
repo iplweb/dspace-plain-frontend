@@ -176,7 +176,7 @@ def with_js(page, rest, original):
     print("published", target, "history:", len(history))
 
     # anonymous visitors see it
-    anonymous = page.context.browser.new_page()
+    anonymous = page.context.browser.new_page(bypass_csp=True)
     anonymous.goto(f"{PLAIN}/")
     assert anonymous.evaluate("document.documentElement.getAttribute('data-ap')") == target
     assert anonymous.locator(".top-communities").evaluate("e => getComputedStyle(e).display") == "none"
@@ -210,7 +210,7 @@ def with_js(page, rest, original):
 
 
 def without_js(browser):
-    context = browser.new_context(java_script_enabled=False, viewport={"width": 1280, "height": 900})
+    context = browser.new_context(java_script_enabled=False, viewport={"width": 1280, "height": 900}, bypass_csp=True)
     page = context.new_page()
     log_in(page)
     page.goto(f"{PLAIN}/admin/appearance?step=layout")
@@ -229,6 +229,24 @@ def without_js(browser):
     context.close()
 
 
+def csp_check(browser):
+    """With the Content-Security-Policy in force: the designer, its frame and a change work, nothing is refused."""
+    page = browser.new_page(viewport={"width": 1440, "height": 900})
+    refused = []
+    page.on("console", lambda m: refused.append(m.text) if "Content Security Policy" in m.text else None)
+    log_in(page)
+    page.wait_for_load_state("networkidle")
+    page.locator("button[value='preset:night']").click()
+    expect(page.locator(".apd-badge-draft")).to_be_visible()
+    expect(page.frame_locator("iframe[name=apd-frame]").locator("html[data-ap='night']")).to_have_count(1)
+    page.locator("button[value='discard']").click()
+    expect(page.locator(".apd-badge-live")).to_be_visible()
+    page.goto(f"{PLAIN}/")
+    page.wait_for_load_state("networkidle")
+    assert not refused, refused
+    page.close()
+
+
 def main():
     rest = Rest()
     had_agreement = (rest.eperson().get(AGREEMENT) or [{}])[0].get("value") == "true" \
@@ -239,7 +257,9 @@ def main():
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch()
-            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            csp_check(browser)
+            # the checks below evaluate strings in the page, which the CSP rightly forbids
+            page = browser.new_page(viewport={"width": 1440, "height": 900}, bypass_csp=True)
             log_in(page)
             with_js(page, rest, original)
             without_js(browser)
