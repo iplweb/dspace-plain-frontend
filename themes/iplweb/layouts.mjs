@@ -59,6 +59,9 @@ html[data-ap] :focus-visible { outline: 3px solid var(--ap-focus); outline-offse
 html[data-ap] :is(input, select, textarea):not([type=checkbox], [type=radio], [type=range], [type=color], .quick-search input) {
   background-color: var(--ap-input-bg); color: var(--text); }
 html[data-ap] ::placeholder { color: var(--muted); opacity: 1; }
+/* larger fonts must not push the search button out of a phone screen */
+html[data-ap] .search-form > :is(input[type=search], select) { min-width: 0; }
+@media (max-width: 479.98px) { html[data-ap] .search-form.with-scope { flex-wrap: wrap; } html[data-ap] .search-form.with-scope select { flex: 1 1 100%; max-width: none; } }
 html[data-ap] :is(input[type=checkbox], input[type=radio], input[type=range], progress) { accent-color: var(--ap-primary); }
 html[data-ap] :is(button, .button):not(.secondary, .scheme, .link, [class*="ap-"]):hover { background: var(--ap-primary-hover); color: var(--ap-primary-hover-text); }
 html[data-ap] :is(button, .button):not(.secondary, .scheme, .link, [class*="ap-"]):active { background: var(--ap-primary-active); color: var(--ap-primary-active-text); }
