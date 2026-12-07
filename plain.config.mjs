@@ -61,6 +61,7 @@ export default {
     './plugins/chrome/index.mjs',
     './plugins/auth/index.mjs',
     './plugins/edit-item/index.mjs',
+    './plugins/edit-bitstream/index.mjs',
     './plugins/admin-menu/index.mjs',
     './plugins/account/index.mjs',
     './plugins/admin-all/index.mjs',
