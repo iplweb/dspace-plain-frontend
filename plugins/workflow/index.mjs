@@ -429,6 +429,12 @@ ${renderDiscover(ctx, data, {
         body: html`${ctx.c.breadcrumbs([{ href: '/admin/workflow', label: t('ng:admin.workflow.breadcrumbs') }, { label: itemName(ctx, item) }, { label: title }])}
 <h1>${title}</h1>
 <p><strong>${itemName(ctx, item)}</strong></p>
+<form class="search-form" method="get" role="search">
+${values.type ? html`<input type="hidden" name="type" value="${values.type}">` : ''}
+${values.group ? html`<input type="hidden" name="group" value="${values.group}">` : ''}
+${ctx.query.get('next') ? html`<input type="hidden" name="next" value="${ctx.query.get('next')}">` : ''}
+<input type="search" name="query" value="${query}" aria-label="${t('ng:admin.access-control.groups.search.head')}" placeholder="${t('ng:admin.access-control.groups.search.head')}">
+<button type="submit">${t('search')}</button></form>
 ${ctx.c.uiForm({
     action: keep({}),
     error,
@@ -439,31 +445,23 @@ ${ctx.c.uiForm({
       name: 'type', label: t('ng:supervision-group-selector.select.type-of-order.label'), value: values.type, error: errors.type, required: true, empty: '',
       options: [['EDITOR', t('ng:supervision-group-selector.select.type-of-order.option.editor')], ['OBSERVER', t('ng:supervision-group-selector.select.type-of-order.option.observer')]],
     })}
-<input type="hidden" name="group" value="${values.group}">
-${ctx.c.uiText({ name: 'group-name', id: 'f-group', label: t('ng:supervision-group-selector.select.group.label'), value: selected?.body?.name ?? '', readonly: true, error: errors.group })}`,
-  })}
-<h2>${t('wf.supervision.choose-group')}</h2>
-<form class="search-form" method="get" role="search">
-${values.type ? html`<input type="hidden" name="type" value="${values.type}">` : ''}
-${values.group ? html`<input type="hidden" name="group" value="${values.group}">` : ''}
-${ctx.query.get('next') ? html`<input type="hidden" name="next" value="${ctx.query.get('next')}">` : ''}
-<input type="search" name="query" value="${query}" aria-label="${t('ng:admin.access-control.groups.search.head')}" placeholder="${t('ng:admin.access-control.groups.search.head')}">
-<button type="submit">${t('search')}</button></form>
+<fieldset class="ui-field${errors.group ? ' has-error' : ''}" id="f-group"><legend>${t('ng:supervision-group-selector.select.group.label')} <span class="ui-req" aria-hidden="true">*</span></legend>
+${errors.group ? html`<div class="ui-note"><span class="ui-error">${errors.group}</span></div>` : ''}
 ${ctx.c.uiTable({
     columns: [
-      { key: 'id', label: t('ng:resource-policies.form.eperson-group-list.table.headers.id'), render: (g) => g.uuid },
-      { key: 'name', label: t('ng:resource-policies.form.eperson-group-list.table.headers.name'), render: (g) => g.name },
       {
-        key: 'select', label: t('ng:resource-policies.form.eperson-group-list.table.headers.action'), class: 'actions',
-        render: (g) => (g.uuid === values.group
-          ? html`<strong>${t('wf.supervision.selected')}</strong>`
-          : html`<a class="button small secondary" href="${keep({ group: g.uuid })}">${t('ng:resource-policies.form.eperson-group-list.select.btn')}</a>`),
+        key: 'select', label: t('ng:resource-policies.form.eperson-group-list.table.headers.action'),
+        render: (g) => html`<input type="radio" name="group" value="${g.uuid}" id="g-${g.uuid}" required${g.uuid === values.group ? raw(' checked') : ''}>`,
       },
+      { key: 'name', label: t('ng:resource-policies.form.eperson-group-list.table.headers.name'), render: (g) => html`<label for="g-${g.uuid}">${g.name}</label>` },
+      { key: 'id', label: t('ng:resource-policies.form.eperson-group-list.table.headers.id'), render: (g) => g.uuid },
     ],
-    rows: groupList,
+    // the chosen group stays in the list when it is not on this page
+    rows: selected?.ok && !groupList.some((g) => g.uuid === values.group) ? [selected.body, ...groupList] : groupList,
     empty: t('wf.supervision.none'),
   })}
-${ctx.c.pagination({ page: pageInfo.number, totalPages: pageInfo.totalPages })}`,
+${ctx.c.pagination({ page: pageInfo.number, totalPages: pageInfo.totalPages })}</fieldset>`,
+  })}`,
       };
     }, { methods: ['POST'], cache: false });
 

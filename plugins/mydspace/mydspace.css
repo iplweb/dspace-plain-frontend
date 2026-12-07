@@ -43,3 +43,6 @@
 @media (max-width: 800px) { .mds-actions { padding-left: 0; } }
 .mds-actions .button, .mds-actions button, .mds-actions summary.button { padding: .25rem .7rem; font-size: .88rem; }
 .wf-admin-result { margin-bottom: 1rem; } .wf-admin-result .mds-actions { padding-left: 0; margin-top: .3rem; }
+#reviewer-query { padding: .35rem .5rem; border: 1px solid var(--border); border-radius: var(--radius, 6px); background: var(--surface); color: var(--text); font: inherit; min-width: 16rem; }
+.wf-overview th:last-child { width: 6rem; }
+#f-group .ui-table-wrap { margin: .3rem 0; }
