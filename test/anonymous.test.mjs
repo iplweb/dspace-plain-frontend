@@ -55,7 +55,15 @@ test('files go through this server: download, thumbnail, DSpace 6 URLs', { skip 
   assert.equal(ranged.status, 206);
   await ranged.arrayBuffer();
   await get('/bitstreams/00000000-0000-0000-0000-000000000000/download', 404);
-  const html = await (await get(`/items/${item.uuid}`)).text();
+  // As in Angular (ItemPageResolver), an entity item answers 301 to /entities/<type>/<uuid>: follow it.
+  let page = await fetch(`${base}/items/${item.uuid}`, { redirect: 'manual', headers: { 'Accept-Language': 'en' } });
+  if (page.status === 301) {
+    const location = page.headers.get('location');
+    assert.match(location, new RegExp(`^/entities/[^/]+/${item.uuid}$`));
+    page = await get(location);
+  }
+  assert.equal(page.status, 200);
+  const html = await page.text();
   assert.doesNotMatch(html, new RegExp(`${REST}/api/core/bitstreams/[^"]*/content`), 'no backend content URLs in the page');
   const legacy = await get(`/bitstream/handle/${item.handle}/${encodeURIComponent(file.name)}?sequence=${file.sequenceId}`, 301);
   assert.equal(legacy.headers.get('location'), `/bitstreams/${file.uuid}/download`);
