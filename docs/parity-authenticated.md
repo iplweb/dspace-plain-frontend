@@ -60,7 +60,7 @@ unless marked opt-in. Details per package: [status/](status/).
 | Access control (bulk policies for item and its files), resource policies, embargo | M | ✅ (`plugins/edit-item`, `plugins/resource-policies`) |
 | Item template of a collection | M | ✅ (`/collections/:id/itemtemplate`) |
 | Claim an item for a researcher profile | S | ✅ (`/items/:id/claim`) |
-| Status tab: "Unlink ORCID" for administrators | S | — (Angular 10.1 links to `…/unlink-orcid`, a route it does not have; the ORCID page disconnects) |
+| Status tab: "Unlink ORCID" for administrators | S | — (Angular 10.1 links to `…/unlink-orcid`, a route it does not have, reported as [dspace-angular#6648](https://github.com/DSpace/dspace-angular/issues/6648); the ORCID page disconnects) |
 | Request-a-copy: approve/deny the request from the e-mail link | S | ✅ (`/request-a-copy/:token`; unit tests only) |
 
 ## Communities and collections
