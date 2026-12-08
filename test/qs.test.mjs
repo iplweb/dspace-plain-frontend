@@ -371,3 +371,15 @@ test('S3: HOME_RECENT sets the recent submissions on the home page, 0 hides them
     }
   }
 });
+
+test('while it searches: dspace-iplweb\'s small spinner at the end of the field, the results dimmed', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../contrib/plugins/iplweb-quick-search/qs.css', import.meta.url), 'utf8');
+  const js = readFileSync(new URL('../contrib/plugins/iplweb-quick-search/qs.js', import.meta.url), 'utf8');
+  assert.match(css, /\.qs-busy \.qs-spinner \{ display: block; animation: qs-spinner \.75s linear infinite; \}/);
+  assert.match(css, /\.qs-spinner \{[^}]*width: 1rem; height: 1rem;[^}]*border: \.25em solid currentColor; border-right-color: transparent; border-radius: 50%;/);
+  assert.match(css, /\.qs-busy \.qs-panel > \* \{ opacity: \.75; \}/);
+  assert.doesNotMatch(css, /linear-gradient/, 'no shimmer over the field');
+  assert.match(js, /el\('span', 'qs-spinner'\)/);
+  assert.match(js, /spinner\.setAttribute\('aria-hidden', 'true'\)/);
+});

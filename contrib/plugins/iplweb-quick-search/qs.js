@@ -46,9 +46,12 @@
     const P = form === config ? '' : `qs${count += 1}-`;
     const panel = el('div', 'qs-panel');
     const live = el('div', 'qs-live');
+    // dspace-iplweb's dialog: a small Bootstrap spinner at the end of the field while it searches
+    const spinner = el('span', 'qs-spinner');
+    spinner.setAttribute('aria-hidden', 'true');
     panel.hidden = true;
     live.setAttribute('role', 'status');
-    form.append(panel, live);
+    form.append(panel, live, spinner);
     form.classList.add('qs-on');
     for (const [k, v] of Object.entries({
       role: 'combobox', 'aria-autocomplete': 'list', 'aria-haspopup': 'listbox', 'aria-expanded': 'false',
@@ -133,6 +136,8 @@
       if (ctrl) ctrl.abort();
       const mine = new AbortController();
       ctrl = mine;
+      const f = form.getBoundingClientRect(); const r = input.getBoundingClientRect();
+      spinner.style.right = `${f.right - r.right + 10}px`; spinner.style.top = `${r.top - f.top + r.height / 2}px`;
       form.classList.add('qs-busy');
       live.textContent = d.qsLoading;
       const s = scope();
