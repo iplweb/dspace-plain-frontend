@@ -61,6 +61,9 @@ export default {
   rest: setting('REST'),
   publicRest: env.PUBLIC_REST || setting('REST'),
 
+  // Public address of this site, for absolute links (ORCID return address,
+  // Scholar tags); empty: taken from the request.
+  publicUrl: env.PUBLIC_URL ?? '',
   // Name shown in the header and page titles.
   siteName: setting('SITE_NAME'),
   // An external login page: only for the "Log in" button of restricted files

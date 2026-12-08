@@ -84,3 +84,18 @@ export function itemTitle(item) {
   const person = [meta(item, 'person.familyName'), meta(item, 'person.givenName')].filter(Boolean).join(', ');
   return meta(item, 'dc.title') || meta(item, 'organization.legalName') || person || item?.name || '';
 }
+
+/**
+ * Absolute address of this frontend as the visitor sees it: config.publicUrl,
+ * else the request (X-Forwarded-Proto/-Host from a proxy, then Host).
+ */
+export function siteOrigin(ctx) {
+  if (ctx.config.publicUrl) {
+    return String(ctx.config.publicUrl).replace(/\/+$/, '');
+  }
+  const headers = ctx.req?.headers ?? {};
+  const proto = String(headers['x-forwarded-proto'] ?? '').split(',')[0].trim()
+    || (ctx.config.secureCookies ? 'https' : 'http');
+  const host = String(headers['x-forwarded-host'] ?? '').split(',')[0].trim() || headers.host || 'localhost';
+  return `${proto === 'https' ? 'https' : 'http'}://${host}`;
+}

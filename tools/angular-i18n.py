@@ -40,6 +40,8 @@ PREFIXES = [
     'vocabulary-treeview.load-more', 'menu.section.',
     # logged-in foundation: profile, confirmations, forms, impersonation
     'profile.', 'confirmation-modal.', 'form.', 'admin.access-control.epeople.actions.', 'dso-selector.',
+    # researcher profile and ORCID (plugins/account/researcher.mjs, plugins/edit-item/orcid.mjs)
+    'researcher.profile.', 'researcherprofile.', 'person.orcid.', 'item.orcid.',
     # dspace-iplweb's own keys (only present with --overrides): CMS texts, HTML editor, HTTP 429 notice
     'iplweb.', 'rate-limit.',
 ]

@@ -14,7 +14,7 @@ import { dsoUrl, isUuid, itemTitle } from '../../src/layout/util.mjs';
 export const ITEM_FEATURES = [
   'canEditMetadata', 'canEditItem', 'canCreateVersion', 'canManageVersions', 'canManageBitstreamBundles',
   'canManageRelationships', 'canManageMappings', 'canManagePolicies', 'canMove', 'canDelete', 'withdrawItem',
-  'reinstateItem', 'canMakePrivate', 'canRegisterDOI', 'canClaimItem', 'administratorOf',
+  'reinstateItem', 'canMakePrivate', 'canRegisterDOI', 'canClaimItem', 'canSynchronizeWithORCID', 'administratorOf',
 ];
 
 /** The features of the status tab guard: any of them opens it (item-page-status.guard.ts). */

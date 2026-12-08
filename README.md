@@ -92,7 +92,7 @@ export default {
 |---|---|---|
 | `REST` | `http://localhost:8080/server` | REST API as this server reaches it |
 | `PUBLIC_REST` | = `REST` | REST API as browsers reach it; must equal DSpace's `dspace.server.url` (authorization searches, download links) |
-| `PUBLIC_URL` | — | public address of this site; DSpace's `dspace.ui.url` must be the same (e-mail links). Used by `make configure` and error reporting |
+| `PUBLIC_URL` | — | public address of this site; DSpace's `dspace.ui.url` must be the same (e-mail links). Absolute links (ORCID return address, Scholar tags); without it they follow the request (`Host`, `X-Forwarded-Proto`/`-Host`). Used by `make configure` and error reporting |
 | `SITE_NAME` | `DSpace` | shown in the header and titles |
 | `LANGUAGES` | `en,pl` | offered languages (`en`, `pl`); the first is the default |
 | `THEME` | `default` | theme: a name from `local/themes`, `contrib/themes` or `themes`, a path, or an npm package |
@@ -205,13 +205,14 @@ Around every page (plugins/chrome): the system-wide alert, the Angular footer.
 
 - `plugins/auth`: password login (header menu and `/login`), logout, the
   "forgotten password" and "register" requests.
-- `plugins/account`: the profile, the pages behind
-  the e-mail links (`/forgot/<token>`, `/register/<token>`), the end user
-  agreement, impersonation, subscriptions.
+- `plugins/account`: the profile with the researcher profile card, the pages
+  behind the e-mail links (`/forgot/<token>`, `/register/<token>`), the end
+  user agreement, impersonation, subscriptions.
 - `plugins/mydspace`, `plugins/submission`, `plugins/workflow`: MyDSpace,
   the submission form, workflow tasks.
 - `plugins/edit-item`, `edit-bitstream`, `edit-community`, `edit-collection`,
-  `resource-policies`: every edit tab of dspace-angular.
+  `resource-policies`: every edit tab of dspace-angular; on a researcher
+  profile item also "Claim" and the ORCID page (`/items/<uuid>/orcid`).
 - `plugins/admin-all`: the whole admin sidebar (registries, access control,
   processes, batch import/export, curation, reports, notifications, LDN,
   site texts); `plugins/admin-menu` is the sidebar itself, `src/ui` the forms kit.

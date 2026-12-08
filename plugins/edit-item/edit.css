@@ -97,3 +97,9 @@
 .ui-radios label { display: block; margin: .25rem 0; }
 .ui-dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; }
 .ui-dl dd { margin: 0; }
+
+/* ORCID page (orcid.mjs) */
+.orcid-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; margin: 1rem 0; }
+.orcid-cards .ui-card { margin: 0; }
+.orcid-choices { border: 0; padding: 0; margin: 0; display: grid; gap: .35rem; }
+.orcid-auth, .orcid-settings, .orcid-queue { margin-bottom: 2rem; }

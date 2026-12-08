@@ -23,7 +23,7 @@
 
 import { list, meta, metaAll } from '../../src/core/api.mjs';
 import { html, raw } from '../../src/core/html.mjs';
-import { dsoUrl, formatSize, isUuid, itemTitle, searchObjects } from '../../src/layout/util.mjs';
+import { dsoUrl, formatSize, isUuid, itemTitle, searchObjects, siteOrigin } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { findByUuid, localContent } from '../common/rest.mjs';
 import messages from './messages.mjs';
@@ -73,11 +73,6 @@ export const DEFAULT_TYPE = {
   tabs: [],
 };
 
-/** Absolute URL of this frontend (config.publicUrl, else the Host the visitor used). */
-export function publicOrigin(ctx) {
-  return ctx.config.publicUrl || `http://${ctx.req.headers.host ?? 'localhost'}`;
-}
-
 /** Google Scholar meta tags (https://scholar.google.com/intl/en/scholar/inclusion.html). */
 function citationTags(ctx, item, files) {
   const tags = [];
@@ -88,7 +83,7 @@ function citationTags(ctx, item, files) {
       }
     }
   };
-  const origin = publicOrigin(ctx);
+  const origin = siteOrigin(ctx);
   add('citation_title', [meta(item, 'dc.title')]);
   add('citation_author', [...metaAll(item, 'dc.contributor.author'), ...metaAll(item, 'dc.creator')]);
   add('citation_publication_date', [meta(item, 'dc.date.issued')]);

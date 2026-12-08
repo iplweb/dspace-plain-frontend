@@ -25,6 +25,7 @@
 // dspace.cms.news field nothing is shown; saving reports the missing field.
 
 import { html } from '../../../src/core/html.mjs';
+import { siteOrigin } from '../../../src/layout/util.mjs';
 import { loadChrome } from '../../../src/layout/index.mjs';
 import { confirmed } from '../../../src/ui/forms.mjs';
 import { htmlEditor, useHtmlEditor } from '../../../plugins/common/html-editor/index.mjs';
@@ -53,18 +54,9 @@ export function homeNewsCount(value) {
   return Number.isInteger(n) && n >= 0 ? Math.min(n, 50) : DEFAULT_HOME_NEWS;
 }
 
-/** Absolute origin of this site for og:url (config.publicUrl, else the Host the visitor used). */
-function publicOrigin(ctx) {
-  if (ctx.config.publicUrl) {
-    return ctx.config.publicUrl.replace(/\/$/, '');
-  }
-  const proto = String(ctx.req.headers['x-forwarded-proto'] ?? '').split(',')[0].trim() === 'https' ? 'https' : 'http';
-  return `${proto}://${ctx.req.headers.host ?? 'localhost'}`;
-}
-
 /** <meta> description and OpenGraph tags of a news page (dspace-iplweb news-head.service.ts). */
 function headTags(ctx, { title, description, type, published, image }) {
-  const url = publicOrigin(ctx) + ctx.url.pathname + ctx.url.search;
+  const url = siteOrigin(ctx) + ctx.url.pathname + ctx.url.search;
   return html`<meta name="description" content="${description}">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
@@ -347,7 +339,7 @@ ${ctx.c.pagination({ page: page.page - 1, totalPages: page.pages })}`}
         }),
         body: html`${ctx.c.breadcrumbs([{ href: '/news', label: t('iplweb.news.breadcrumbs') }, { label: item.title }])}
 <article class="news-page news-article" data-test="iplweb-news-item">
-${ctx.c.titleRow(heading, 'news.actions', { item, url: publicOrigin(ctx) + ctx.url.pathname })}
+${ctx.c.titleRow(heading, 'news.actions', { item, url: siteOrigin(ctx) + ctx.url.pathname })}
 <div class="news-meta"><time datetime="${item.date}">${formatNewsDate(item.date, ctx.lang)}</time>${item.pinned ? html` <span class="news-badge">${pinIcon}${t('iplweb.news.pinned')}</span>` : ''}</div>
 ${item.hidden ? html`<p class="news-hidden-notice" role="status">${t('iplweb.news.hidden-notice')}</p>` : ''}
 <div class="news-body cms">${safeHtml(body, { news: true })}</div>

@@ -3,6 +3,8 @@
 //
 //   /profile             name, phone, language; password change with the
 //                        current password (profile-page); groups
+//   researcher profile   the /profile card: create (or claim an existing person
+//                        item), public/private, view, delete (researcher.mjs)
 //   /subscriptions       e-mail subscriptions: list, change frequency, delete
 //   /forgot/<token>      set a new password ("forgot password" e-mail), then log in
 //   /register/<token>    create the account (registration e-mail), then log in
@@ -26,6 +28,7 @@ import { dsoUrl } from '../../src/layout/util.mjs';
 import { confirmed, validate } from '../../src/ui/forms.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import messages from './messages.mjs';
+import { findProfile, registerResearcher, researcherCard } from './researcher.mjs';
 import {
   agreementOperations, passwordOperations, passwordProblem, profileOperations,
 } from './profile.mjs';
@@ -143,6 +146,8 @@ ${ctx.c.uiCheckbox({ name: 'accept', label: t('ng:info.end-user-agreement.accept
         ctx.api.get('/api/authn/status/specialGroups'),
         ctx.publicApi.get('/api/config/properties/researcher-profile.entity-type', ctx.shared),
       ]);
+      const researcherEnabled = researcher.ok && researcher.body?.values?.length > 0;
+      const profile = researcherEnabled ? await findProfile(ctx) : null;
       if (!person.ok) {
         ctx.fail(person.status === 404 ? 404 : 403);
       }
@@ -155,11 +160,9 @@ ${ctx.c.uiCheckbox({ name: 'accept', label: t('ng:info.end-user-agreement.accept
       };
       const groupList = list(groups.body, 'groups');
       const specialList = list(special.body, 'specialGroups');
-      const angularProfile = ctx.config.angularUrl ? `${ctx.config.angularUrl.replace(/\/$/, '')}/profile` : null;
       const body = html`${ctx.c.breadcrumbs([{ label: t('ng:profile.breadcrumbs') }])}
 <h1>${t('ng:profile.title')}</h1>
-${researcher.ok && researcher.body?.values?.length && angularProfile
-    ? card(t('ng:profile.card.researcher'), html`<p><a href="${angularProfile}">${t('ng:profile.card.researcher')} ↗</a></p>`) : ''}
+${researcherEnabled ? card(t('ng:profile.card.researcher'), researcherCard(ctx, profile)) : ''}
 ${ctx.c.uiForm({
     class: 'profile-form',
     error,
@@ -179,6 +182,8 @@ ${ctx.c.pagination({ page: groups.body?.page?.number ?? 0, totalPages: groups.bo
 ${specialList.length ? html`<h2>${t('ng:profile.special.groups.head')}</h2><ul class="plain-list">${specialList.map((g) => html`<li>${g.name}</li>`)}</ul>` : ''}`;
       return { title: t('ng:profile.title'), status, body, person: p, canChange };
     }
+
+    registerResearcher(app);
 
     app.route('/profile', async (ctx) => {
       ctx.requireLogin();

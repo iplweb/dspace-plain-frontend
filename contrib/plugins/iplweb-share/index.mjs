@@ -21,6 +21,7 @@
 
 import { metaAll } from '../../../src/core/api.mjs';
 import { html } from '../../../src/core/html.mjs';
+import { siteOrigin } from '../../../src/layout/util.mjs';
 import { mailtoHref, shareEnabled, shareTarget } from './model.mjs';
 
 const messages = {
@@ -47,18 +48,6 @@ const messages = {
 const ICON_SHARE = html`<svg class="iplweb-share-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
 const ICON_LINK = html`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;
 const ICON_MAIL = html`<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="m3 7 9 6 9-6" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
-
-/** Address of this frontend as the visitor sees it (config.publicUrl, else the request). */
-export function siteOrigin(ctx) {
-  if (ctx.config.publicUrl) {
-    return String(ctx.config.publicUrl).replace(/\/+$/, '');
-  }
-  const headers = ctx.req?.headers ?? {};
-  const proto = String(headers['x-forwarded-proto'] ?? '').split(',')[0].trim()
-    || (ctx.config.secureCookies ? 'https' : 'http');
-  const host = String(headers['x-forwarded-host'] ?? '').split(',')[0].trim() || headers.host || 'localhost';
-  return `${proto === 'https' ? 'https' : 'http'}://${host}`;
-}
 
 export default {
   name: 'iplweb-share',

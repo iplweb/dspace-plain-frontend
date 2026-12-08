@@ -25,7 +25,7 @@
 
 import { meta } from '../../../src/core/api.mjs';
 import { html, raw } from '../../../src/core/html.mjs';
-import { dsoUrl, isUuid } from '../../../src/layout/util.mjs';
+import { dsoUrl, isUuid, siteOrigin } from '../../../src/layout/util.mjs';
 import { sanitizeHtml } from '../../../plugins/common/sanitize.mjs';
 import messages from './messages.mjs';
 import {
@@ -34,18 +34,6 @@ import {
 import { renderCitation } from './render.mjs';
 
 const ICON_QUOTE = html`<svg class="iplweb-cite-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M14 6h6v6c0 3.5-2 6-5 6.5v-2.2c1.6-.5 2.6-1.9 2.6-4.3H14zM4 6h6v6c0 3.5-2 6-5 6.5v-2.2C6.6 15.8 7.6 14.4 7.6 12H4z"/></svg>`;
-
-/** Absolute address of this frontend (config.publicUrl, else the request). */
-function siteOrigin(ctx) {
-  if (ctx.config.publicUrl) {
-    return String(ctx.config.publicUrl).replace(/\/+$/, '');
-  }
-  const headers = ctx.req?.headers ?? {};
-  const proto = String(headers['x-forwarded-proto'] ?? '').split(',')[0].trim()
-    || (ctx.config.secureCookies ? 'https' : 'http');
-  const host = String(headers['x-forwarded-host'] ?? '').split(',')[0].trim() || headers.host || 'localhost';
-  return `${proto === 'https' ? 'https' : 'http'}://${host}`;
-}
 
 const label = (ctx, style) => (style.label.startsWith('iplweb.') ? ctx.t(style.label) : style.label);
 

@@ -240,6 +240,16 @@ community), `edit-collection` (new and edit collection), `submission`
   password. The operations are the ones Angular sends: metadata via the same
   JSON Patch as its DSOChangeAnalyzer, and the password as
   `{op:'add', path:'/password', value:{new_password, current_password}}`.
+- Researcher profile (`researcher.mjs`): a card on `/profile` when the
+  backend exposes `researcher-profile.entity-type`. "Create new" first looks
+  for person items to claim (discovery configuration `eperson_claims`,
+  `person.email:<email>`) and lists them on `/profile/researcher/claim`;
+  otherwise `POST /api/eperson/profiles`. Public/private is
+  `PATCH /visible`, delete asks for a confirmation. The ORCID page of the
+  profile item is in `plugins/edit-item/orcid.mjs` (`/items/<uuid>/orcid`):
+  ORCID sends the user back there with `?code=…`, so the redirect URI
+  registered at ORCID must allow this site (`PUBLIC_URL`, or the Host and
+  `X-Forwarded-Proto`/`-Host` of the request).
 - `/forgot/<token>` and `/register/<token>`: the pages behind the e-mail links
   (`dspace.ui.url` must point here). They log the user in afterwards.
 - End user agreement: a logged-in user who has not accepted it is redirected

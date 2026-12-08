@@ -14,7 +14,8 @@ unless marked opt-in. Details per package: [status/](status/).
 | Forgotten password / registration: request the e-mail | S | ✅ (`plugins/auth`) |
 | Forgotten password / registration: page from the e-mail link (`/forgot/<token>`, `/register/<token>`: set name and password) | S | ✅ (`plugins/account`) |
 | Profile: name, phone, language, password change with the current password | M | ✅ (`/profile`) |
-| Researcher profile, ORCID linking and synchronisation queue | M | ↗ (a link on `/profile` when `researcher-profile.entity-type` is set and `ANGULAR_URL` is given) |
+| Researcher profile: create (or claim a suggested person item first), public/private, view, delete | M | ✅ (card on `/profile` when `researcher-profile.entity-type` is set; `/profile/researcher/claim`) |
+| ORCID: connect (OAuth `?code=` back to the page), authorizations, disconnect, synchronisation settings, queue (send, discard) | M | ✅ (`/items/:id/orcid`, "ORCID" in the item menu, feature `canSynchronizeWithORCID`; unit tests only) |
 | Subscriptions: list, change frequency, delete | M | ✅ (`/subscriptions`) |
 | Subscribing from a community/collection page | S | ✅ opt-in: `contrib/plugins/iplweb-follow` (`/communities/:id/follow`, `/collections/:id/follow`) |
 | End user agreement acceptance on first login | S | ✅ |
@@ -59,6 +60,7 @@ unless marked opt-in. Details per package: [status/](status/).
 | Access control (bulk policies for item and its files), resource policies, embargo | M | ✅ (`plugins/edit-item`, `plugins/resource-policies`) |
 | Item template of a collection | M | ✅ (`/collections/:id/itemtemplate`) |
 | Claim an item for a researcher profile | S | ✅ (`/items/:id/claim`) |
+| Status tab: "Unlink ORCID" for administrators | S | — (Angular 10.1 links to `…/unlink-orcid`, a route it does not have; the ORCID page disconnects) |
 | Request-a-copy: approve/deny the request from the e-mail link | S | ✅ (`/request-a-copy/:token`; unit tests only) |
 
 ## Communities and collections
@@ -97,7 +99,6 @@ workflow, submission, all item, bitstream, community and collection editing
 tabs, and the whole admin sidebar. What is left:
 
 - Other login methods (Shibboleth, ORCID, OIDC, SAML): ↗, **M**.
-- Researcher profile page, ORCID linking and the synchronisation queue: ↗, **M**.
 - Submission: `group` / `inline-group` fields (read-only now), choosing a
   local match when importing into a relation, autosave: **M** together.
 - Metadata security level: **S**.
@@ -106,6 +107,6 @@ tabs, and the whole admin sidebar. What is left:
 
 Several parts are only unit-tested, because the test backend does not have
 them configured: advanced workflow, most submission sections, request-a-copy,
-DOI registration, claim (see [status/](status/)). Links to dspace-angular
+DOI registration, claim, ORCID (see [status/](status/)). Links to dspace-angular
 (`ANGULAR_URL`) remain for the ↗ rows and for pages whose plugin is switched
 off.

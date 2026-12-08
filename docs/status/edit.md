@@ -34,6 +34,7 @@ logged-in users).
 | Access control tab (bulk, item + bitstreams) | `/items/:id/edit/access-control`, comcol `/edit/access-control` | script `bulk-access-control` with `data.json` |
 | Authorizations: list (item, bundles, bitstreams), create, edit, delete, ePerson/group picker | `/{items,communities,collections}/:id/edit/authorizations[/create,/edit]`, `/bitstreams/:id/authorizations` | `authz/resourcepolicies` (`search/resource?uuid=`), PATCH ops, PUT `eperson`/`group` |
 | Claim item for a researcher profile | `/items/:id/claim` | POST `eperson/profiles` (uri-list) |
+| ORCID page of a researcher profile | `/items/:id/orcid` | PATCH `eperson/profiles/<id>` (`/orcid`, `/orcid/*`), GET `eperson/orcidqueues/search/findByProfileItem`, POST `eperson/orcidhistories` (uri-list), DELETE `eperson/orcidqueues/<id>` |
 | Request-a-copy grant / deny from the e-mail link | `/request-a-copy/:token[/grant,/deny]` | GET/PUT `tools/itemrequests/:token` |
 | Item page "Edit" menu | `page.top` slot | one authorization request |
 | Community/collection create (also New → Community/Collection selectors) | `/communities/create[?parent=]`, `/collections/create?parent=` | POST `communities[?parent=]`, `collections?parent=`, then logo |
@@ -63,7 +64,9 @@ logged-in users).
 - Not tested against the backend: request-a-copy (the backend's SMTP is not
   configured, so item requests cannot be created; unit tests only), DOI
   registration (DOI provider not configured), claim (no unclaimed Person
-  item for the test account).
+  item for the test account), the ORCID page and the researcher profile
+  card (the test backend has no `researcher-profile.entity-type` and no
+  ORCID application).
 - Content source: DSpace checks the OAI URL from the backend container on
   save, so e2e uses `http://localhost:8080/server/oai/request`; "Import now"
   and "Reset and reimport" are not run in e2e (they would harvest the whole

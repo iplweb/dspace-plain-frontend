@@ -1,14 +1,15 @@
 // Editing items, for logged-in users with the rights to do it — dspace-angular
 // 10.1's "Edit item" pages (item-page/edit-item-page) with the same REST calls:
 //
-//   - item pages: the context menu (Edit, New version, Claim) by the item's
+//   - item pages: the context menu (Edit, New version, Claim, ORCID) by the item's
 //     authorization features, fetched in one request;
 //   - /items/<id>/edit/<tab>: Status, Bitstreams, Metadata, Curate,
 //     Relationships, Version history, Access control, Collection mapper;
 //   - the pages the status tab opens (withdraw, reinstate, private, public,
 //     move, delete, register DOI, authorizations), uploading a bitstream,
-//     creating a version, claiming a researcher profile, and the
-//     request-a-copy answer page behind the e-mail link.
+//     creating a version, claiming a researcher profile, the ORCID page of
+//     a researcher profile (orcid.mjs), and the request-a-copy answer page
+//     behind the e-mail link.
 //
 // Pages work without JavaScript; small page scripts add Angular's
 // conveniences (moving rows, drag and drop). Neither the scripts nor the CSS
@@ -24,6 +25,7 @@ import { useEditMessages } from './i18n.mjs';
 import { registerMapper } from './mapper.mjs';
 import messages from './messages.mjs';
 import { registerMetadata } from './metadata.mjs';
+import { registerOrcid } from './orcid.mjs';
 import { registerRelationships } from './relationships.mjs';
 import { registerRequestCopy } from './request-copy.mjs';
 import { registerStatus } from './status.mjs';
@@ -75,6 +77,10 @@ export default {
       if (can.has('canClaimItem') && String(entityType).toLowerCase() === 'person') {
         entries.push({ id: 'claim-dso', href: `/items/${item.uuid}/claim`, label: t('ng:item.page.claim.button') });
       }
+      // item-orcid.menu.ts
+      if (can.has('canSynchronizeWithORCID') && String(entityType).toLowerCase() === 'person') {
+        entries.push({ id: 'orcid-dso', href: `/items/${item.uuid}/orcid`, label: t('ng:item.page.orcid.tooltip') });
+      }
       return contextMenu(ctx, entries);
     }, { order: 10 });
 
@@ -91,6 +97,7 @@ export default {
     registerCurate(app);
     registerAccessControl(app);
     registerClaim(app);
+    registerOrcid(app);
     registerRequestCopy(app);
   },
 };
