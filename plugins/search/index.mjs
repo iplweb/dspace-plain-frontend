@@ -218,10 +218,10 @@ function facetBlock(ctx, data, facet) {
     const href = new URL(v._links.search.href);
     let next = new URLSearchParams(base);
     let selected = false;
-    for (const [key, value] of href.searchParams.entries()) {
-      if (key !== `f.${facet.name}`) {
-        continue;
-      }
+    // DSpace's link repeats the filters already applied and appends this
+    // value's own filter last: only that one says what this value is.
+    const own = href.searchParams.getAll(`f.${facet.name}`).at(-1);
+    for (const [key, value] of own === undefined ? [] : [[`f.${facet.name}`, own]]) {
       const range = RANGE.exec(value);
       if (range) {
         selected = params.get(`${key}.min`) === range[1] && params.get(`${key}.max`) === range[2];
