@@ -349,10 +349,13 @@ test('cluster: 2 workers, a logged-in session works on every connection, SIGTERM
       }
       await new Promise((r) => setTimeout(r, 100));
     }
+    // /healthz odpowiada, gdy słucha pierwszy worker; drugi może jeszcze startować
+    // (na wolnych maszynach CI), więc pytamy aż do 10 s, dopóki nie odpowiedzą oba.
     const pids = new Set();
-    for (let i = 0; i < 12; i += 1) {
+    for (let i = 0; i < 200 && pids.size < 2; i += 1) {
       const r = await fetch(`${base}/healthz`, { headers: { Connection: 'close' } });
       pids.add((await r.json()).pid);
+      if (pids.size < 2) await new Promise((r2) => setTimeout(r2, 50));
     }
     assert.equal(pids.size, 2, 'two workers answer');
 
