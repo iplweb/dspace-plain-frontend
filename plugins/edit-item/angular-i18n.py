@@ -27,6 +27,7 @@ PREFIXES = [
     'collection.edit.template.', 'itemtemplate.', 'menu.section.icon', 'context-menu.', 'confidence.',
     'item-access-control', 'community-access-control', 'collection-access-control', 'audit.detail.metadata.',
     'item.edit.item-mapper', 'collection.edit.item-mapper', 'mapper.', 'nav.', 'search.filters.', 'admin.reports.',
+    'metadata.security.',
 ]
 
 

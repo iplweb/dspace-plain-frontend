@@ -37,8 +37,8 @@ unless marked opt-in. Details per package: [status/](status/).
 | Feature | Effort | State |
 |---|---|---|
 | New submission: choose collection (and entity type) | S | ✅ (`/submit`, `/submit/select`, `/mydspace/new-submission`) |
-| Submission form from `submissionforms` config: input types (onebox, textarea, date, dropdown, list, name, lookup, tag, series, qualdrop, relation), repeatable fields, type-bind, required/validation | L | ◐ (`plugins/submission`: 13 of 15 input types; `group` / `inline-group` fields are read-only) |
-| Authority/vocabulary lookups (controlled vocabularies, ORCID, SHERPA, external sources, live import from PubMed/arXiv/CrossRef…) | L | ✅ (`…/edit/vocabulary`, `…/edit/lookup`, `/import-external`; importing into a relation always creates a new entity) |
+| Submission form from `submissionforms` config: input types (onebox, textarea, date, dropdown, list, name, lookup, tag, series, qualdrop, relation), repeatable fields, type-bind, required/validation | L | ✅ (`plugins/submission`: 15 of 15 input types; `group` and `inline-group` both edited as rows in place, see [status/subm.md](status/subm.md)) |
+| Authority/vocabulary lookups (controlled vocabularies, ORCID, SHERPA, external sources, live import from PubMed/arXiv/CrossRef…) | L | ✅ (`…/edit/vocabulary`, `…/edit/lookup`, `/import-external`; importing into a relation offers the local matches or a new entity, as Angular's import modal) |
 | Upload step: upload, file metadata, access conditions/embargo, primary file | M | ✅ (`…/edit/files/<uuid>`) |
 | License, Creative Commons, SHERPA/RoMEO, identifiers, COAR notify, access (item-level) steps | M | ✅ (all 12 section types; only license checked against a backend, the others unit-tested) |
 | Save, discard, deposit; duplicate detection | M | ✅ (no autosave; duplicates are displayed, as in Angular) |
@@ -50,7 +50,7 @@ unless marked opt-in. Details per package: [status/](status/).
 | Edit menu on the item page by authorization features | S | ✅ |
 | **Metadata tab**: change/add/remove/reorder values, language | M | ✅ |
 | Metadata tab: authority/confidence editing, virtual (relationship) values shown read-only | S | ✅ |
-| Metadata tab: security level | S | — |
+| Metadata tab: security level | S | ✅ (the level switch from `core/securitysettings/<entityType>`; also in the submission form) |
 | Status tab: withdraw/reinstate, make private/public, move to another collection, delete, register DOI, identifiers | M | ✅ (`plugins/edit-item`) |
 | Bitstreams tab: bundles, upload, reorder, delete, edit bitstream (name, description, format, primary, embargo) | L | ✅ (`plugins/edit-item`, `plugins/edit-bitstream`) |
 | Relationships tab (entities): add/remove relationships with lookups | M | ✅ |
@@ -100,9 +100,8 @@ tabs, and the whole admin sidebar. What is left:
 
 - ORCID registration of users without an account (`/external-login/<token>`,
   `/review-account/<token>`, `/email-confirmation`): ↗, **M**.
-- Submission: `group` / `inline-group` fields (read-only now), choosing a
-  local match when importing into a relation, autosave: **M** together.
-- Metadata security level: **S**.
+- Submission: autosave (every button saves; the script warns about unsaved
+  changes): **S**.
 
 Several parts are only unit-tested, because the test backend does not have
 them configured: advanced workflow, most submission sections, request-a-copy,

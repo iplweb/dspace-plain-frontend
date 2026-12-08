@@ -7,6 +7,8 @@
 
 import { html, raw } from '../../src/core/html.mjs';
 import { fieldId } from '../../src/ui/index.mjs';
+import { hasSecurityChoice, initialSecurityLevel, securitySelect } from '../common/metadata-security.mjs';
+import { ROW_PART, hasVirtualValues, storedRows } from './group.mjs';
 import {
   fieldValues, inputName, isVirtual, splitDate, splitParts, typeBound, virtualId,
 } from './model.mjs';
@@ -38,6 +40,18 @@ function languageSelect(ctx, field, name, v, id) {
 <option value=""></option>
 ${field.languageCodes.map((l) => html`<option value="${l.code}"${l.code === v.language ? raw(' selected') : ''}>${l.display}</option>`)}
 </select>`;
+}
+
+/**
+ * The security level of a value: the switch when the field allows a choice
+ * (ds-edit-metadata-security), else a hidden input that keeps the level.
+ */
+export function securityControl(ctx, name, field, v) {
+  const level = initialSecurityLevel(field.securityLevels, v);
+  if (hasSecurityChoice(field.securityLevels)) {
+    return securitySelect(ctx, name('s'), field.securityLevels, level, { label: ctx.t('subm.security'), readOnly: field.readOnly });
+  }
+  return html`<input type="hidden" name="${name('s')}" value="${level ?? ''}">`;
 }
 
 /** The controls of one row (one value) of a field. */
@@ -150,7 +164,9 @@ export function renderField(ctx, sectionId, field, opts = {}) {
   }
   const head = html`<span class="subm-label" id="${id}-label">${labelOf(field)}${req}</span>`;
   let body;
-  if (field.kind === 'relation') {
+  if (field.group) {
+    body = html`${virtualValues(ctx, sectionId, field, virtuals, field.readOnly)}${groupBody(ctx, sectionId, field, opts)}`;
+  } else if (field.kind === 'relation') {
     body = html`${virtualValues(ctx, sectionId, field, virtuals, field.readOnly)}${virtuals.length ? '' : html`<p class="muted subm-empty">${t('subm.relation.none')}</p>`}`;
   } else if (field.kind === 'list') {
     body = listControls(ctx, sectionId, field, plain, opts.entries ?? []);
@@ -160,7 +176,8 @@ export function renderField(ctx, sectionId, field, opts = {}) {
     if (!rows.length || (repeatable && !field.readOnly)) {
       rows.push({ value: '' });
     }
-    const row = (v, i) => html`<div class="ui-row subm-row" data-repeat-row>${rowControls(ctx, sectionId, field, v, i, opts)}${repeatable && !field.readOnly ? html`<button type="button" class="ui-remove js-only" data-repeat-remove aria-label="${t('ng:form.remove')}" title="${t('ng:form.remove')}">×</button>` : ''}</div>`;
+    const name = (part) => inputName(sectionId, field.key, part);
+    const row = (v, i) => html`<div class="ui-row subm-row" data-repeat-row>${rowControls(ctx, sectionId, field, v, i, opts)}${securityControl(ctx, name, field, v)}${repeatable && !field.readOnly ? html`<button type="button" class="ui-remove js-only" data-repeat-remove aria-label="${t('ng:form.remove')}" title="${t('ng:form.remove')}">×</button>` : ''}</div>`;
     body = html`${virtualValues(ctx, sectionId, field, virtuals, field.readOnly)}
 ${rows.map(row)}
 ${repeatable && !field.readOnly ? html`<template data-repeat-template>${row({ value: '' }, 'N')}</template>
@@ -175,6 +192,57 @@ ${note}
 }
 
 /**
+ * The rows of a group / inline-group field: one row per value of the group's
+ * mandatory metadata with the related values beside it (Angular: chips and a
+ * modal for "group", rows in place for "inline-group"; here both are rows in
+ * place). Buttons move and remove rows (they post the form, so they work
+ * without JavaScript); a repeatable group has one empty row more for a new
+ * value, and with JavaScript "Add" adds more.
+ */
+function groupBody(ctx, sectionId, field, opts) {
+  const { t } = ctx;
+  const data = opts.data ?? {};
+  const readOnly = field.readOnly || hasVirtualValues(field, data);
+  const rows = storedRows(field, data);
+  const repeatable = field.repeatable && !readOnly;
+  if (!rows.length || repeatable) {
+    rows.push({ id: '', cells: {} });
+  }
+  const main = field.group.find((f) => f.metadata[0] === field.mandatoryField);
+  const cell = (inner, row, index) => {
+    const v = row.cells[inner.metadata[0]] ?? { value: '' };
+    const control = { ...inner, readOnly: inner.readOnly || readOnly };
+    const name = (part) => inputName(sectionId, inner.key, part);
+    // the mandatory value carries the row's language and security level (getRowValue)
+    const isMain = inner === main;
+    const shown = isMain ? control : { ...control, languageCodes: [] };
+    const security = isMain ? securityControl(ctx, name, control, v) : '';
+    return html`<div class="subm-group-cell" data-vocab-cell><span class="subm-group-label">${inner.label || inner.metadata[0]}${inner.mandatory ? html` <span class="ui-req" aria-hidden="true">*</span>` : ''}</span>
+${rowControls(ctx, sectionId, shown, v, index, { entries: opts.entriesByField?.get(inner.key) ?? [], pattern: inner.regex ? patternAttr(inner.regex) : null })}${security}</div>`;
+  };
+  const buttons = (row, i, count) => {
+    if (readOnly || !row.id) {
+      return '';
+    }
+    const action = (op) => `grp:${sectionId}:${field.key}:${op}:${row.id}`;
+    return html`<div class="subm-group-buttons">
+${i > 0 ? html`<button type="submit" class="button small secondary" name="_action" value="${action('up')}" formnovalidate title="${t('subm.group.up')}" aria-label="${t('subm.group.up')}">↑</button>` : ''}
+${i < count - 1 ? html`<button type="submit" class="button small secondary" name="_action" value="${action('down')}" formnovalidate title="${t('subm.group.down')}" aria-label="${t('subm.group.down')}">↓</button>` : ''}
+<button type="submit" class="button small secondary" name="_action" value="${action('remove')}" formnovalidate title="${t('ng:form.remove')}" aria-label="${t('ng:form.remove')}">×</button>
+</div>`;
+  };
+  const stored = rows.filter((r) => r.id).length;
+  const row = (r, i) => html`<div class="ui-row subm-group-row" data-repeat-row>
+<input type="hidden" name="${inputName(sectionId, field.key, ROW_PART)}" value="${r.id}">
+${field.group.map((inner) => cell(inner, r, i))}
+${buttons(r, i, stored)}${!r.id && repeatable ? html`<button type="button" class="ui-remove js-only" data-repeat-remove aria-label="${t('ng:form.remove')}" title="${t('ng:form.remove')}">×</button>` : ''}
+</div>`;
+  return html`${rows.map(row)}
+${repeatable ? html`<template data-repeat-template>${row({ id: '', cells: {} }, 'N')}</template>
+<button type="button" class="button small secondary js-only" data-repeat-add>${t('ng:form.group.add')}</button>` : ''}`;
+}
+
+/**
  * A submission-form section: rows of fields (Angular puts the fields of a row
  * side by side). opts as renderField plus errorsByField (key -> [texts]),
  * entriesByField (key -> entries), hierarchicalByField (key -> boolean).
@@ -182,6 +250,8 @@ ${note}
 export function renderFormFields(ctx, sectionId, parsed, data, opts = {}) {
   return html`${parsed.rows.map((row) => html`<div class="subm-form-row${row.length > 1 ? ' subm-cols' : ''}">${row.map((field) => renderField(ctx, sectionId, field, {
     values: fieldValues(field, data),
+    data,
+    entriesByField: opts.entriesByField,
     errors: opts.errorsByField?.get(field.key) ?? [],
     entries: opts.entriesByField?.get(field.key),
     hierarchical: opts.hierarchicalByField?.get(field.key),

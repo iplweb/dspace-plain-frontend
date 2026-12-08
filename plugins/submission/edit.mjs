@@ -12,6 +12,7 @@
 
 import { html, raw } from '../../src/core/html.mjs';
 import { confirmed } from '../../src/ui/forms.mjs';
+import { securitySettings } from '../common/metadata-security.mjs';
 import {
   SCOPE, isHidden, sectionVisibility, typeValuesFrom,
 } from './model.mjs';
@@ -78,14 +79,20 @@ export async function loadEnv(ctx, kind, id, { query = ctx.query } = {}) {
   const submission = r.body;
   const scope = KINDS[kind].scope;
   const data = submission.sections ?? {};
-  const defs = await definitionSections(ctx.api, submission);
+  const collection = submission._embedded?.collection ?? null;
+  // SubmissionEditComponent: the metadata security configuration of the collection's entity type
+  const [defs, security] = await Promise.all([
+    definitionSections(ctx.api, submission),
+    securitySettings(ctx.api, collection?.metadata?.['dspace.entity.type']?.[0]?.value),
+  ]);
   const added = new Set(query.getAll('add'));
   const env = {
     kind,
     id: String(submission.id),
     submission,
     item: submission._embedded?.item ?? null,
-    collection: submission._embedded?.collection ?? null,
+    collection,
+    security,
     definition: submission._embedded?.submissionDefinition ?? null,
     data,
     scope,
@@ -206,8 +213,17 @@ ${footer}
   };
 }
 
+/** A row button of a group field: "grp:<section>:<field key>:<up|down|remove>:<row id>". */
+export function rowAction(action) {
+  const m = /^grp:([^:]+):([^:]+):(up|down|remove):(\d+)$/.exec(action ?? '');
+  return m ? {
+    section: m[1], key: m[2], op: m[3], row: m[4],
+  } : null;
+}
+
 /** The sections' operations for a posted form (after reading every form section first: type-bind). */
 export function collectOps(ctx, env, form) {
+  env.rowAction = rowAction(form.get('_action'));
   const formSections = env.sections.filter((s) => s.type === 'submission-form' && form.get(`sec.${s.id}.shown`) === '1');
   for (const s of formSections) {
     SECTION_TYPES['submission-form'].read(ctx, env, s, form);
@@ -233,6 +249,9 @@ export function collectOps(ctx, env, form) {
   for (const s of formSections) {
     for (const field of s.invalid ?? []) {
       env.warnings.push(ctx.t('subm.date.invalid', { field: field.label }));
+    }
+    for (const field of s.invalidGroups ?? []) {
+      env.warnings.push(ctx.t('subm.group.invalid', { field: field.label }));
     }
   }
   return ops;
@@ -402,6 +421,10 @@ export async function handleEditPost(ctx, kind, id) {
       ctx.redirect(`${back}?add=${encodeURIComponent(add ?? '')}${anchor(add)}`);
       break;
     }
+    case 'grp':
+      // a row of a group moved or removed: done with the save above
+      ctx.redirect(`${back}?errors=1${anchor(sectionId)}`);
+      break;
     case 'removesection': {
       const r = await patchSubmission(ctx.api, kind, id, [{ op: 'remove', path: `/sections/${sectionId}` }]);
       if (!r.ok) {

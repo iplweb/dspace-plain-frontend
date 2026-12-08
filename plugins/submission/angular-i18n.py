@@ -19,6 +19,7 @@ PREFIXES = [
     'Project', 'Journal', 'JournalVolume', 'JournalIssue', 'DataPackage', 'DataFile', 'Dataset', 'none',
     'coar-notify', 'ldn-', 'item.page.', 'publication.page.', 'collection.select', 'cc.', 'bitstream.edit.',
     'dso.', 'menu.section.new', 'mydspace-', 'search.sidebar.', 'item.listelement.', 'relationship',
+    'metadata.security.',
 ]
 
 

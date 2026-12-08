@@ -16,7 +16,8 @@ fields for access conditions and a note about unsaved changes.
 | `…/edit/files/<uuid>?section=` | SubmissionSectionUploadFileEditComponent (a page here, a modal there) | `PATCH` with `files/<i>/metadata/<md>`, `files/<i>/accessConditions`, `primary` |
 | `…/edit/collection` | SubmissionFormCollectionComponent | `replace /sections/collection` |
 | `…/edit/vocabulary?section=&field=` | VocabularyTreeview modal and authority lookup | `vocabularyEntryDetails/search/top`, `/<id>/children`, `/<id>/parent`; `vocabularies/<name>/entries?filter=` |
-| `…/edit/lookup?section=&field=&tab=` | DsDynamicLookupRelationModalComponent | discover search with the field's `searchConfiguration`; `POST core/relationships?relationshipType=` (uri-list); import of an external entry: `POST core/items?owningCollection=` (uri-list), then the relationship |
+| `…/edit/lookup?section=&field=&tab=` | DsDynamicLookupRelationModalComponent | discover search with the field's `searchConfiguration`; `POST core/relationships?relationshipType=` (uri-list) |
+| `…/edit/lookup?…&tab=<source>&entry=` | ExternalSourceEntryImportModalComponent | local matches: discover search with the entry's value (`size=5`, the field's configuration and filter), related as they are; or a new entity: `POST core/items?owningCollection=` (uri-list), then the relationship |
 | `/import-external?entity=&sourceId=&query=&entry=` | SubmissionImportExternalComponent | `externalsources/search/findByEntityType`, `/<src>/entries`, `/<src>/entryValues/<id>`; `POST workspaceitems?owningCollection=` (uri-list) |
 | `/_subm/files/<uuid>` | the bitstream download link | streamed with the user's token (and `X-On-Behalf-Of` when impersonating) |
 | `/_subm/vocab?name=&filter=` | the typeahead | JSON for `submission.js` |
@@ -33,11 +34,31 @@ fields for access conditions and a note about unsaved changes.
 - Optional sections can be added and removed, as in Angular's "Add more"
   menu (`remove /sections/<id>`).
 
-**Form input types: 13 of 15**
+**Form input types: 15 of 15**
 - Supported: onebox, textarea, date (year / month / day), dropdown,
   list (checkboxes or radio buttons), name, series, lookup, lookup-name,
-  tag, qualdrop, relation (virtual values as chips, plus the lookup page), and
-  onebox with a vocabulary (Browse / Lookup).
+  tag, qualdrop, relation (virtual values as chips, plus the lookup page),
+  onebox with a vocabulary (Browse / Lookup), and **group / inline-group**
+  (nested fields, `plugins/submission/group.mjs`).
+- Group fields: one row per value of the group's own (mandatory) metadata,
+  the related metadata beside it (e.g. author + affiliation). Rows are
+  added (an empty row; "Add" with JavaScript), changed, removed and moved
+  up/down (buttons that post the form, so no JavaScript is needed). A row
+  with related values but no main value is not saved (warning). Saving
+  sends what Angular's `dispatchOperationsFromMap` sends: every metadata of
+  the group again as a whole list (`add /sections/<s>/<metadata>`), with
+  `#PLACEHOLDER_PARENT_METADATA_VALUE#` where a row has no value, so the
+  lists stay aligned by place; `remove` of each metadata when the last row
+  goes. The row's language and security level are the main value's, as in
+  `getRowValue` / `buildChipItem`.
+- **Metadata security** (DSpace 10): with a configuration for the
+  collection's entity type (`GET core/securitysettings/<entityType>`, as
+  SubmissionEditComponent), a field allowing more than one level gets the
+  level switch per value (in a group: on the main value). Values carry
+  `securityLevel` in the patch; a change of the level alone is
+  `replace /sections/<s>/<metadata>/<i>` (`changeSecurityLevel`). New values
+  start at the most restricted level, stored ones without a level at the
+  first (`initSecurityValue`).
 - Across all types: repeatable fields, a language per value,
   type-bind (server side, plus JS live), regex patterns, mandatory messages,
   field visibility (`read-only` / `hidden` per scope), and section visibility
@@ -60,14 +81,21 @@ fields for access conditions and a note about unsaved changes.
 
 ### Missing or different (and why)
 
-- **`group` / `inline-group` fields** (DynamicRelationGroup) are shown
-  read-only. No configured form uses them; they need a nested sub-form
-  editor, which is a separate piece of work.
+- **`group` fields** are edited as rows in place, like `inline-group`
+  (Angular: chips and a modal per value). The values and patches are the
+  same. Inside a group every nested field holds one value per row (a nested
+  `list` is a drop-down, `tag`/`qualdrop` a onebox); the vocabulary
+  Browse/Lookup page is not offered for nested fields (suggestions while
+  typing are). A group whose metadata hold relationship (virtual) values is
+  shown read-only, because rewriting its lists would touch them. The local
+  backend configures no group field: checked with unit tests only.
 - **Name variants** of relationships (`nameVariants=true`) are not offered:
   the local configuration has them off.
-- **Importing from an external source in the relation lookup** always creates
-  a new entity. Angular's "Select a local match" / "import as new local
-  authority" choice is missing.
+- **Importing from an external source in the relation lookup**: the import
+  choice is a page (Angular: a modal). "Import as new local authority" is
+  not offered (Angular has it disabled: `authorityEnabled = false`). The
+  entry's value, display and URI come with the link from the entry list
+  (Angular has the entry object), so no extra REST call is made.
 - **Autosave**: Angular saves on a timer (`submission.autosave.timer`). Here
   every button saves, and the script only warns about unsaved changes before
   leaving the page.

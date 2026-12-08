@@ -3,9 +3,12 @@
 //
 //   local    discover search with the field's searchConfiguration (and filter),
 //            the chosen entities become relationships of the submitted item
-//   <source> one tab per external source of the field (e.g. orcid): its entries
-//            can be imported as a new entity (POST core/items?owningCollection
-//            with the entry's uri-list) and related at once
+//   <source> one tab per external source of the field (e.g. orcid): an entry
+//            opens the import choice (ExternalSourceEntryImportModalComponent):
+//            a local match (discover search with the entry's value, five
+//            results) is related as it is, or the entry is imported as a new
+//            entity (POST core/items?owningCollection with the entry's
+//            uri-list) and related at once
 //   selected the relationships the item already has for this field
 //
 // Relationships are created as Angular's RelationshipEffects.addRelationship:
@@ -121,8 +124,17 @@ export function registerLookup(app) {
         }
         let added = 0;
         const failed = [];
+        // the import choice: a local match (importLocalEntity) is related like a local entity
+        const choice = form.get('choice') ?? '';
+        if (form.get('import') && !choice) {
+          // Angular keeps "Import" disabled until a choice is made
+          ctx.flash(t(`${IMPORT}.select`), 'warning');
+          ctx.redirect(`${base}&tab=${encodeURIComponent(form.get('source') ?? '')}&query=${encodeURIComponent(form.get('query') ?? '')}`);
+        }
+        const local = /^local:([0-9a-f-]{36})$/i.exec(choice)?.[1];
+        const entities = local ? [local] : form.getAll('entity');
         // local entities
-        for (const uuid of form.getAll('entity')) {
+        for (const uuid of entities) {
           if (!/^[0-9a-f-]{36}$/i.test(uuid)) {
             continue;
           }
@@ -136,13 +148,17 @@ export function registerLookup(app) {
           const r = await addRelationship(ctx.api, exact, item, { uuid });
           if (r.ok) {
             added += 1;
+            if (local) {
+              const key = `ng:submission.sections.describe.relationship-lookup.external-source.import-modal.${label}.added.local-entity`;
+              ctx.flash(t(key) !== key ? t(key) : t('subm.relation.imported-local'), 'success');
+            }
           } else {
             failed.push(r.error.formMessage(t));
           }
         }
         // an external entry imported as a new entity, then related
         const entry = form.get('import');
-        if (entry && sources.includes(form.get('source'))) {
+        if (entry && choice === 'new' && sources.includes(form.get('source'))) {
           const collection = form.get('collection') ?? '';
           if (!/^[0-9a-f-]{36}$/i.test(collection)) {
             ctx.flash(t('ng:submission.sections.describe.relationship-lookup.external-source.import-modal.collection'), 'warning');
@@ -178,18 +194,9 @@ export function registerLookup(app) {
       const related = fieldValues(field, s.data).filter(isVirtual);
       const selected = await relatedItems(ctx, item, related);
       let content;
+      const entryId = ctx.query.get('entry');
       if (tab === 'local') {
-        const params = new URLSearchParams({ configuration: rel.searchConfiguration ?? 'default', page: String(page), size: String(PAGE) });
-        if (query) {
-          params.set('query', query);
-        }
-        let path = `/api/discover/search/objects?${params}`;
-        if (rel.filter) {
-          path += `&${rel.filter}`;
-        }
-        const r = await ctx.api.get(path);
-        const result = r.body?._embedded?.searchResult;
-        const objects = (result?._embedded?.objects ?? []).map((o) => o._embedded?.indexableObject).filter((o) => o && o.uuid !== item.uuid);
+        const { result, objects } = await localSearch(ctx, rel, { query, page, size: PAGE, item });
         const already = new Set(selected.map((x) => x.uuid));
         content = html`<form method="post" class="ui-form wide">
 <input type="hidden" name="_token" value="${ctx.session.formToken}">
@@ -202,8 +209,14 @@ ${ctx.c.pagination({ page: result?.page?.number ?? 0, totalPages: result?.page?.
       } else if (tab === 'selected') {
         content = html`${selected.length ? html`<ul class="subm-lookup-list">${selected.map((o) => html`<li>${entityLine(o)}</li>`)}</ul>` : html`<p class="empty">${t('subm.relation.none')}</p>`}
 <p><a class="button" href="${back}">${t('ng:submission.sections.describe.relationship-lookup.close')}</a></p>`;
+      } else if (entryId) {
+        content = await importChoice(ctx, {
+          rel, source: tab, entryId, query, label, otherType, item, base, match,
+        });
       } else {
-        content = await externalTab(ctx, { source: tab, query, page, label, otherType, back });
+        content = await externalTab(ctx, {
+          source: tab, query, page, label, base, back,
+        });
       }
       const tabTitle = (key, fallback, count) => {
         const k = `ng:submission.sections.describe.relationship-lookup.search-tab.tab-title.${key}`;
@@ -233,6 +246,67 @@ ${content}`,
   }
 }
 
+/**
+ * Local entities for the field (LookupRelationService.getLocalResults): discover
+ * search with the field's search configuration and fixed filter.
+ */
+async function localSearch(ctx, rel, {
+  query, page, size, item,
+}) {
+  const params = new URLSearchParams({ configuration: rel.searchConfiguration ?? 'default', page: String(page), size: String(size) });
+  if (query) {
+    params.set('query', query);
+  }
+  let path = `/api/discover/search/objects?${params}`;
+  if (rel.filter) {
+    path += `&${rel.filter}`;
+  }
+  const r = await ctx.api.get(path);
+  const result = r.body?._embedded?.searchResult;
+  const objects = (result?._embedded?.objects ?? []).map((o) => o._embedded?.indexableObject).filter((o) => o && o.uuid !== item.uuid);
+  return { result, objects };
+}
+
+const IMPORT = 'ng:submission.sections.describe.relationship-lookup.external-source.import-modal';
+
+/**
+ * The import choice for an external entry (ExternalSourceEntryImportModalComponent):
+ * the entry, up to five local matches (searched by the entry's value) and
+ * "import as a new local entity" with the collection to import into.
+ * The entry's value, display and uri come with the link from the entry list.
+ */
+async function importChoice(ctx, {
+  rel, source, entryId, query, label, otherType, item, base, match,
+}) {
+  const { t } = ctx;
+  const value = ctx.query.get('value') ?? '';
+  const display = ctx.query.get('display') || value;
+  const uri = ctx.query.get('uri') ?? '';
+  const back = `${base}&tab=${encodeURIComponent(source)}&query=${encodeURIComponent(query)}`;
+  const { objects } = await localSearch(ctx, rel, {
+    query: value, page: 0, size: 5, item,
+  });
+  const collections = otherType ? (await submitCollections(ctx, { entityType: otherType })).collections : [];
+  const k = (key, fallback) => (t(`${IMPORT}.${key}`) !== `${IMPORT}.${key}` ? t(`${IMPORT}.${key}`) : fallback);
+  return html`<section class="subm-import-choice">
+<h2>${k(`${label}.title`, k('import', ''))}</h2>
+<h3>${k(`head.${source}`, source)}</h3>
+<div class="subm-import-entry"><div>${display}</div>${/^https?:\/\//i.test(uri) ? html`<div><a href="${uri}">${uri}</a></div>` : ''}</div>
+<form method="post" class="ui-form wide">
+<input type="hidden" name="_token" value="${ctx.session.formToken}">
+<input type="hidden" name="source" value="${source}"><input type="hidden" name="import" value="${entryId}"><input type="hidden" name="query" value="${query}">
+<fieldset><legend>${k('select', '')}</legend>
+<h4>${k('entities', '')}</h4>
+${objects.length ? html`<ul class="subm-lookup-list">${objects.map((o, i) => html`<li><label for="match-${i}"><input type="radio" name="choice" id="match-${i}" value="local:${o.uuid}"> ${entityLine(o)}</label></li>`)}</ul>` : ''}
+<div><label for="new-entity"><input type="radio" name="choice" id="new-entity" value="new"${objects.length ? '' : raw(' checked')}> ${k('entities.new', '')}</label>
+${collections.length ? html`<label class="visually-hidden" for="import-col">${k('collection', '')}</label>
+<select name="collection" id="import-col">${collections.map((c) => html`<option value="${c.uuid}">${c.name}</option>`)}</select>` : html`<span class="muted">${t('subm.external.no-collection')}</span>`}</div>
+</fieldset>
+<div class="ui-actions"><button type="submit" class="button" name="done" value="1"${match ? '' : raw(' disabled')}>${k('import', 'Import')}</button>
+<a class="button secondary" href="${back}">${k('cancel', 'Cancel')}</a></div>
+</form></section>`;
+}
+
 /** The items related through the field's virtual values (authority virtual::<relationship id>). */
 async function relatedItems(ctx, item, virtuals) {
   const out = await Promise.all(virtuals.map(async (v) => {
@@ -247,15 +321,16 @@ async function relatedItems(ctx, item, virtuals) {
   return out.filter(Boolean);
 }
 
-async function externalTab(ctx, { source, query, page, label, otherType, back }) {
+async function externalTab(ctx, {
+  source, query, page, label, base, back,
+}) {
   const { t } = ctx;
   const params = new URLSearchParams({ query: query || '', page: String(page), size: String(PAGE) });
   const r = query ? await ctx.api.get(`/api/integration/externalsources/${encodeURIComponent(source)}/entries?${params}`) : null;
   const entries = r?.body?._embedded?.externalSourceEntries ?? [];
-  const collections = otherType ? (await submitCollections(ctx, { entityType: otherType })).collections : [];
   const importTitle = (() => {
     const k = `ng:submission.sections.describe.relationship-lookup.external-source.import-button-title.${label}`;
-    return t(k) !== k ? t(k) : t('ng:submission.sections.describe.relationship-lookup.external-source.import-modal.import');
+    return t(k) !== k ? t(k) : t(`${IMPORT}.import`);
   })();
   if (!query) {
     return html`<p class="muted">${t('subm.external.type')}</p>`;
@@ -263,14 +338,14 @@ async function externalTab(ctx, { source, query, page, label, otherType, back })
   if (r && !r.ok) {
     return html`<p class="ui-errors" role="alert">${r.error.formMessage(t)}</p>`;
   }
+  const choiceUrl = (e) => {
+    const q = new URLSearchParams({
+      tab: source, query, entry: e.id, value: e.value ?? '', display: e.display ?? e.value ?? '', uri: meta(e, 'dc.identifier.uri') ?? '',
+    });
+    return `${base}&${q}`;
+  };
   return html`${entries.length ? html`<ul class="subm-lookup-list">${entries.map((e) => html`<li><div>${e.display ?? e.value}</div>
-<form method="post" class="subm-inline">
-<input type="hidden" name="_token" value="${ctx.session.formToken}">
-<input type="hidden" name="source" value="${source}"><input type="hidden" name="import" value="${e.id}"><input type="hidden" name="query" value="${query}">
-${collections.length ? html`<label class="visually-hidden" for="col-${e.id}">${t('ng:submission.sections.describe.relationship-lookup.external-source.import-modal.collection')}</label>
-<select name="collection" id="col-${e.id}">${collections.map((c) => html`<option value="${c.uuid}">${c.name}</option>`)}</select>
-<button type="submit" class="button small">${importTitle}</button>` : html`<span class="muted">${t('subm.external.no-collection')}</span>`}
-</form></li>`)}</ul>` : html`<p class="empty">${t('ng:vocabulary-treeview.search.no-result')}</p>`}
+<a class="button small" href="${choiceUrl(e)}">${importTitle}</a></li>`)}</ul>` : html`<p class="empty">${t('ng:vocabulary-treeview.search.no-result')}</p>`}
 ${ctx.c.pagination({ page: r?.body?.page?.number ?? 0, totalPages: r?.body?.page?.totalPages ?? 0 })}
 <p><a class="button secondary" href="${back}">${t('ng:submission.sections.describe.relationship-lookup.close')}</a></p>`;
 }

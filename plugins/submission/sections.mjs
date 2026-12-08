@@ -13,6 +13,7 @@ import { html, raw } from '../../src/core/html.mjs';
 import { meta } from '../../src/core/api.mjs';
 import { formatBytes } from '../../src/ui/index.mjs';
 import { renderFormFields } from './fields.mjs';
+import { readGroup } from './group.mjs';
 import { fieldValues, parseForm, readField } from './model.mjs';
 import {
   accessConditions, accessConditionsChanged, chosenPrimary, formSectionOps, primaryOps,
@@ -69,10 +70,11 @@ function formFieldErrors(ctx, s) {
 
 const formSection = {
   async load(ctx, env, s) {
-    s.parsed = parseForm(s.config, { scope: env.scope, readOnly: s.readOnly });
+    s.parsed = parseForm(s.config, { scope: env.scope, readOnly: s.readOnly, security: env.security });
     s.entries = new Map();
     s.hierarchical = new Map();
-    await Promise.all(s.parsed.fields.filter((f) => f.vocabulary).map(async (f) => {
+    const all = s.parsed.fields.flatMap((f) => [f, ...(f.group ?? [])]);
+    await Promise.all(all.filter((f) => f.vocabulary).map(async (f) => {
       const voc = await vocabulary(ctx.api, f.vocabulary);
       s.hierarchical.set(f.key, Boolean(voc?.hierarchical));
       if ((f.kind === 'dropdown' || f.kind === 'list') && !voc?.hierarchical) {
@@ -93,8 +95,19 @@ const formSection = {
   read(ctx, env, s, form) {
     const posted = new Map();
     s.invalid = [];
+    s.invalidGroups = [];
     for (const field of s.parsed.fields) {
       if (field.readOnly || field.kind === 'relation') {
+        continue;
+      }
+      if (field.group) {
+        const action = env.rowAction?.section === s.id && env.rowAction.key === field.key ? env.rowAction : null;
+        const { rows, invalid } = readGroup(field, s.id, form, action);
+        if (invalid) {
+          s.invalidGroups.push(field);
+          continue; // a row without its mandatory value (or a bad date): leave the stored values
+        }
+        posted.set(field.key, rows);
         continue;
       }
       const { values, invalid } = readField(field, s.id, form);

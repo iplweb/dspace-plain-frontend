@@ -12,6 +12,10 @@ import {
 import {
   accessConditions, formSectionOps, metadataOps, primaryOps,
 } from '../plugins/submission/patch.mjs';
+import {
+  PLACEHOLDER, groupOps, readGroup, storedRows,
+} from '../plugins/submission/group.mjs';
+import { initialSecurityLevel, securityLevelsFor, switchOptions } from '../plugins/common/metadata-security.mjs';
 import { matchRelationshipType } from '../plugins/submission/lookup.mjs';
 import { clearConfigCache } from '../plugins/submission/rest.mjs';
 import { ANN, PASSWORD, fakeDSpace } from './helpers/fake-dspace.mjs';
@@ -28,6 +32,23 @@ const FORM = {
     { fields: [{ input: { type: 'textarea' }, label: 'Abstract', typeBind: ['Article'], selectableMetadata: [{ metadata: 'dc.description.abstract' }] }] },
     { fields: [{ input: { type: 'onebox' }, label: 'Identifiers', repeatable: true, selectableMetadata: [{ metadata: 'dc.identifier.issn', label: 'ISSN' }, { metadata: 'dc.identifier.isbn', label: 'ISBN' }] }] },
     { fields: [{ input: { type: 'onebox' }, label: 'Internal', visibility: { submission: 'hidden' }, selectableMetadata: [{ metadata: 'dc.note' }] }] },
+  ],
+};
+
+const AUTHOR_GROUP = {
+  input: { type: 'inline-group' }, label: 'Authors', mandatory: true, repeatable: true,
+  selectableMetadata: [{ metadata: 'dc.contributor.author' }],
+  rows: [{
+    fields: [
+      { input: { type: 'onebox' }, label: 'Author', mandatory: true, selectableMetadata: [{ metadata: 'dc.contributor.author' }] },
+      { input: { type: 'onebox' }, label: 'Affiliation', selectableMetadata: [{ metadata: 'oairecerif.author.affiliation' }] },
+    ],
+  }],
+};
+const GROUP_FORM = {
+  rows: [
+    { fields: [AUTHOR_GROUP] },
+    { fields: [{ input: { type: 'onebox' }, label: 'Subject', repeatable: true, selectableMetadata: [{ metadata: 'dc.subject' }] }] },
   ],
 };
 
@@ -100,6 +121,7 @@ let dspace;
 let site;
 let item;
 let patchResponse;
+let security;
 before(async () => {
   dspace = await fakeDSpace();
   const config = {
@@ -123,6 +145,8 @@ before(async () => {
   dspace.on('POST /api/submission/workspaceitems', () => ({ status: 201, json: { id: 8 } }));
   dspace.on('POST /api/workflow/workflowitems', () => ({ status: 201, json: { id: 9 } }));
   dspace.on('GET /api/config/submissionforms/one', () => ({ json: FORM }));
+  dspace.on('GET /api/config/submissionforms/two', () => ({ json: GROUP_FORM }));
+  dspace.on('GET /api/core/securitysettings/Publication', () => (security ? { json: security } : { status: 404, json: {} }));
   dspace.on('GET /api/config/submissionuploads/upload', () => ({ json: UPLOAD_CONFIG }));
   dspace.on(`GET /api/core/collections/${COLLECTION}/license`, () => ({ json: { text: 'THE LICENSE TEXT' } }));
   dspace.on('GET /api/submission/vocabularies/common_types', () => ({ json: { name: 'common_types', hierarchical: false } }));
@@ -137,6 +161,7 @@ after(async () => {
 beforeEach(() => {
   item = workspaceItem();
   patchResponse = null;
+  security = null;
   dspace.state.person = structuredClone(ANN);
   dspace.state.features = new Set(['canSubmit']);
   dspace.state.requests.length = 0;
@@ -429,4 +454,219 @@ test('file edit: metadata, primary and embargo in one PATCH', async () => {
 test('anonymous pages stay as they were: no submission script or style', async () => {
   const page = await (await get('/')).text();
   assert.doesNotMatch(page, /subm-|_subm\//);
+});
+
+// ---- group / inline-group fields and metadata security ----------------------------
+
+/** The workspace item with a second form section "two" holding an author group. */
+function withGroupSection(data) {
+  const out = workspaceItem();
+  out.sections.two = data;
+  out._embedded.collection.metadata = { 'dspace.entity.type': [{ value: 'Publication' }] };
+  out._embedded.submissionDefinition._embedded.sections._embedded.sections.splice(2, 0, {
+    id: 'two', header: 'submit.progressbar.describe.steptwo', mandatory: true, sectionType: 'submission-form',
+    _links: { config: link('/api/config/submissionforms/two') },
+  });
+  return out;
+}
+
+const mv = (value, place, extra = {}) => ({ value, language: null, authority: null, confidence: -1, place, ...extra });
+
+test('group: parsed as Angular\'s RelationGroupFieldParser (mandatory and related metadata)', () => {
+  const { fields } = parseForm(GROUP_FORM);
+  const [group] = fields;
+  assert.equal(group.kind, 'inline-group');
+  assert.equal(group.mandatoryField, 'dc.contributor.author');
+  assert.deepEqual(group.relationFields, ['oairecerif.author.affiliation']);
+  assert.deepEqual(group.metadata, ['dc.contributor.author', 'oairecerif.author.affiliation']);
+  assert.deepEqual(group.group.map((f) => f.key), ['dc.contributor.author/dc.contributor.author', 'dc.contributor.author/oairecerif.author.affiliation']);
+  assert.equal(group.readOnly, false);
+  // without nested rows Angular refuses the configuration: read-only here
+  assert.equal(parseForm({ rows: [{ fields: [{ ...AUTHOR_GROUP, rows: [] }] }] }).fields[0].kind, 'disabled');
+});
+
+test('group: rows aligned by place, placeholders for missing related values', () => {
+  const [group] = parseForm(GROUP_FORM).fields;
+  const data = {
+    'dc.contributor.author': [mv('Lee, Ann', 0), mv('Roe, Bob', 1)],
+    'oairecerif.author.affiliation': [mv(PLACEHOLDER, 0), mv('Uni', 1)],
+  };
+  const rows = storedRows(group, data);
+  assert.deepEqual(rows.map((r) => [r.cells['dc.contributor.author'].value, r.cells['oairecerif.author.affiliation']?.value ?? null]),
+    [['Lee, Ann', null], ['Roe, Bob', 'Uni']]);
+
+  const k = (m, part) => `m.two.dc.contributor.author/${m}.${part}`;
+  const post = (ids, authors, affs) => new URLSearchParams([
+    ...ids.map((id) => ['m.two.dc.contributor.author.row', id]),
+    ...authors.map((a) => [k('dc.contributor.author', 'v'), a]),
+    ...affs.map((a) => [k('oairecerif.author.affiliation', 'v'), a]),
+  ]);
+  // unchanged: nothing to send
+  assert.deepEqual(groupOps('two', group, data, readGroup(group, 'two', post(['0', '1', ''], ['Lee, Ann', 'Roe, Bob', ''], ['', 'Uni', ''])).rows), []);
+
+  // a new row and an affiliation for the first: both lists again, placeholder where a row has none
+  const changed = readGroup(group, 'two', post(['0', '1', ''], ['Lee, Ann', 'Roe, Bob', 'Doe, Cy'], ['Lab', 'Uni', '']));
+  assert.equal(changed.invalid, false);
+  const ops = groupOps('two', group, data, changed.rows);
+  assert.deepEqual(ops.map((o) => [o.op, o.path, o.value.map((v) => v.value)]), [
+    ['add', '/sections/two/dc.contributor.author', ['Lee, Ann', 'Roe, Bob', 'Doe, Cy']],
+    ['add', '/sections/two/oairecerif.author.affiliation', ['Lab', 'Uni', PLACEHOLDER]],
+  ]);
+  assert.deepEqual(ops[1].value[2], {
+    value: PLACEHOLDER, language: null, authority: null, display: PLACEHOLDER, confidence: -1, place: 2, otherInformation: null,
+  });
+
+  // move the second row up / remove the first: the rows move together
+  const up = readGroup(group, 'two', post(['0', '1', ''], ['Lee, Ann', 'Roe, Bob', ''], ['', 'Uni', '']), { op: 'up', row: '1' });
+  assert.deepEqual(groupOps('two', group, data, up.rows).map((o) => o.value.map((v) => v.value)),
+    [['Roe, Bob', 'Lee, Ann'], ['Uni', PLACEHOLDER]]);
+  const removed = readGroup(group, 'two', post(['0', '1', ''], ['Lee, Ann', 'Roe, Bob', ''], ['', 'Uni', '']), { op: 'remove', row: '0' });
+  assert.deepEqual(groupOps('two', group, data, removed.rows).map((o) => o.value.map((v) => v.value)), [['Roe, Bob'], ['Uni']]);
+
+  // all rows emptied: every metadata of the group removed
+  assert.deepEqual(groupOps('two', group, data, readGroup(group, 'two', post(['0', '1'], ['', ''], ['', ''])).rows), [
+    { op: 'remove', path: '/sections/two/dc.contributor.author' },
+    { op: 'remove', path: '/sections/two/oairecerif.author.affiliation' },
+  ]);
+  // an affiliation without its author is not saved
+  assert.equal(readGroup(group, 'two', post(['0'], [''], ['Lab'])).invalid, true);
+});
+
+test('metadata security: levels per field, initial level, security-only changes replace the value', () => {
+  const settings = { metadataSecurityDefault: [0, 1], metadataCustomSecurity: { 'dc.subject': [1, 2] } };
+  assert.deepEqual(securityLevelsFor(settings, 'dc.title'), [0, 1]);
+  assert.deepEqual(securityLevelsFor(settings, 'dc.subject'), [1, 2]);
+  assert.deepEqual(securityLevelsFor(null, 'dc.title'), []);
+  // the first level of the environment is always offered (filterSecurityLevelsMap)
+  assert.deepEqual(switchOptions([1, 2]).map((l) => l.value), [0, 1, 2]);
+  assert.deepEqual(switchOptions([0, 1]).map((l) => l.value), [0, 1]);
+  // a value gets the first level, an empty field the most restricted (initSecurityValue)
+  assert.equal(initialSecurityLevel([1, 2], { value: 'x' }), 1);
+  assert.equal(initialSecurityLevel([1, 2], { value: '' }), 2);
+  assert.equal(initialSecurityLevel([1, 2], { value: 'x', securityLevel: 2 }), 2);
+
+  const stored = [mv('A', 0, { securityLevel: 0 }), mv('B', 1, { securityLevel: 0 })];
+  assert.deepEqual(metadataOps('one', 'dc.subject', stored, [{ value: 'A', securityLevel: 0 }, { value: 'B', securityLevel: 1 }]), [{
+    op: 'replace', path: '/sections/one/dc.subject/1',
+    value: { value: 'B', language: null, authority: null, display: 'B', confidence: -1, place: 1, otherInformation: null, securityLevel: 1 },
+  }]);
+  // with other changes the whole list goes, each value with its level
+  const [op] = metadataOps('one', 'dc.subject', stored, [{ value: 'A', securityLevel: 1 }]);
+  assert.equal(op.op, 'add');
+  assert.deepEqual(op.value.map((v) => v.securityLevel), [1]);
+});
+
+test('edit page: an inline group is edited in rows; one PATCH keeps the lists aligned', async () => {
+  item = withGroupSection({
+    'dc.contributor.author': [mv('Lee, Ann', 0)],
+    'oairecerif.author.affiliation': [mv(PLACEHOLDER, 0)],
+  });
+  const cookie = await login();
+  const page = await (await get('/workspaceitems/7/edit', cookie)).text();
+  assert.match(page, /name="m\.two\.dc\.contributor\.author\/dc\.contributor\.author\.v"[^>]*value="Lee, Ann"/);
+  assert.doesNotMatch(page, /value="#PLACEHOLDER/, 'the placeholder is never shown');
+  assert.match(page, /data-repeat-template/);
+
+  const r = await postEdit(cookie, {
+    'm.two.dc.contributor.author.row': ['0', ''],
+    'm.two.dc.contributor.author/dc.contributor.author.v': ['Lee, Ann', 'Roe, Bob'],
+    'm.two.dc.contributor.author/oairecerif.author.affiliation.v': ['', 'Uni'],
+  });
+  assert.equal(r.status, 303);
+  const ops = JSON.parse(requests('PATCH', '/api/submission/workspaceitems/7')[0].text);
+  const two = ops.filter((o) => o.path.startsWith('/sections/two/'));
+  assert.deepEqual(two.map((o) => [o.op, o.path, o.value.map((v) => v.value)]), [
+    ['add', '/sections/two/dc.contributor.author', ['Lee, Ann', 'Roe, Bob']],
+    ['add', '/sections/two/oairecerif.author.affiliation', [PLACEHOLDER, 'Uni']],
+  ]);
+});
+
+test('edit page: a row button moves the row (no JavaScript needed)', async () => {
+  item = withGroupSection({
+    'dc.contributor.author': [mv('Lee, Ann', 0), mv('Roe, Bob', 1)],
+    'oairecerif.author.affiliation': [mv('Lab', 0), mv(PLACEHOLDER, 1)],
+  });
+  const cookie = await login();
+  const page = await (await get('/workspaceitems/7/edit', cookie)).text();
+  assert.match(page, /value="grp:two:dc\.contributor\.author:down:0"/);
+  const r = await postEdit(cookie, {}, { action: 'grp:two:dc.contributor.author:down:0' });
+  assert.equal(r.status, 303);
+  assert.match(r.headers.get('location'), /#section_two$/);
+  const ops = JSON.parse(requests('PATCH', '/api/submission/workspaceitems/7')[0].text).filter((o) => o.path.startsWith('/sections/two/'));
+  assert.deepEqual(ops.map((o) => o.value.map((v) => v.value)), [['Roe, Bob', 'Lee, Ann'], [PLACEHOLDER, 'Lab']]);
+});
+
+test('edit page: metadata security switch from /api/core/securitysettings/<entity type>', async () => {
+  security = { metadataSecurityDefault: [0], metadataCustomSecurity: { 'dc.subject': [0, 1, 2] } };
+  item = withGroupSection({ 'dc.subject': [mv('Cats', 0, { securityLevel: 0 })] });
+  const cookie = await login();
+  const page = await (await get('/workspaceitems/7/edit', cookie)).text();
+  assert.equal(requests('GET', '/api/core/securitysettings/Publication').length, 1);
+  assert.match(page, /<select name="m\.two\.dc\.subject\.s" class="md-security"/);
+  assert.doesNotMatch(page, /<select name="m\.one\.dc\.title\.s"/, 'one level only: no switch');
+  const r = await postEdit(cookie, { 'm.two.dc.subject.s': ['2', '2'] });
+  assert.equal(r.status, 303);
+  const ops = JSON.parse(requests('PATCH', '/api/submission/workspaceitems/7')[0].text);
+  const subject = ops.filter((o) => o.path.startsWith('/sections/two/dc.subject'));
+  assert.deepEqual(subject.map((o) => [o.op, o.path, o.value.value, o.value.securityLevel]), [['replace', '/sections/two/dc.subject/0', 'Cats', 2]]);
+  // values without a level are not touched only because the form shows the default one
+  assert.equal(ops.filter((o) => o.path === '/sections/one/dc.title').length, 0);
+});
+
+test('relation lookup: an external entry can be related to a local match instead of a new entity', async () => {
+  const PERSON = '55555555-5555-5555-5555-555555555555';
+  const REL_FORM = {
+    rows: [{ fields: [{ label: 'Author', selectableRelationship: { relationshipType: 'isAuthorOfPublication', searchConfiguration: 'person', externalSources: ['orcid'] } }] }],
+  };
+  dspace.on('GET /api/config/submissionforms/two', () => ({ json: REL_FORM }));
+  try {
+    item = withGroupSection({});
+    item._embedded.item.metadata['dspace.entity.type'] = [{ value: 'Publication' }];
+    dspace.on('GET /api/core/relationshiptypes', () => ({
+      json: {
+        _embedded: {
+          relationshiptypes: [{
+            id: 5, leftwardType: 'isAuthorOfPublication', rightwardType: 'isPublicationOfAuthor',
+            _links: { leftType: link('/api/core/entitytypes/1'), rightType: link('/api/core/entitytypes/2') },
+          }],
+        },
+      },
+    }));
+    dspace.on('GET /api/core/entitytypes/1', () => ({ json: { id: 1, label: 'Publication' } }));
+    dspace.on('GET /api/core/entitytypes/2', () => ({ json: { id: 2, label: 'Person' } }));
+    dspace.on('GET /api/integration/externalsources/orcid/entries', () => ({
+      json: { _embedded: { externalSourceEntries: [{ id: 'o-1', value: 'Lee, Ann', display: 'Lee, Ann', metadata: { 'dc.identifier.uri': [{ value: 'https://orcid.org/0000-0001' }] } }] }, page: { number: 0, totalPages: 1 } },
+    }));
+    dspace.on('GET /api/discover/search/objects', () => ({
+      json: { _embedded: { searchResult: { _embedded: { objects: [{ _embedded: { indexableObject: { uuid: PERSON, name: 'Lee, Ann', metadata: { 'dc.title': [{ value: 'Lee, Ann' }] } } } }] }, page: { number: 0, totalPages: 1 } } } },
+    }));
+    dspace.on('GET /api/core/collections/search/findSubmitAuthorizedByEntityType', () => ({ json: { _embedded: { collections: [{ uuid: COLLECTION, name: 'People' }] } } }));
+    dspace.on(`GET /api/core/items/${PERSON}`, () => ({ json: { uuid: PERSON, metadata: { 'dspace.entity.type': [{ value: 'Person' }] } } }));
+    dspace.on('POST /api/core/relationships', () => ({ status: 201, json: { id: 99 } }));
+    const cookie = await login();
+    const base = '/workspaceitems/7/edit/lookup?section=two&field=relation.isAuthorOfPublication';
+    const list = await (await get(`${base}&tab=orcid&query=Lee`, cookie)).text();
+    const href = /href="([^"]*entry=o-1[^"]*)"/.exec(list)[1].replace(/&amp;/g, '&');
+    const choice = await (await get(href, cookie)).text();
+    const search = requests('GET', '/api/discover/search/objects').at(-1);
+    assert.equal(search.query.get('query'), 'Lee, Ann', 'local matches are searched by the entry value');
+    assert.equal(search.query.get('size'), '5');
+    assert.equal(search.query.get('configuration'), 'person');
+    assert.match(choice, new RegExp(`value="local:${PERSON}"`));
+    assert.match(choice, /value="new"/);
+    assert.match(choice, /https:\/\/orcid\.org\/0000-0001/);
+    const r = await fetch(`${site.base}${href}`, {
+      method: 'POST', redirect: 'manual', headers: { Origin: site.base, Cookie: cookie },
+      body: new URLSearchParams({
+        _token: tokenOf(choice), source: 'orcid', import: 'o-1', query: 'Lee', choice: `local:${PERSON}`, collection: COLLECTION, done: '1',
+      }),
+    });
+    assert.equal(r.status, 303);
+    assert.equal(requests('POST', '/api/core/items').length, 0, 'no new entity');
+    const [rel] = requests('POST', '/api/core/relationships');
+    assert.equal(rel.query.get('relationshipType'), '5');
+    assert.match(rel.text, new RegExp(`items/${PERSON}`));
+  } finally {
+    dspace.on('GET /api/config/submissionforms/two', () => ({ json: GROUP_FORM }));
+  }
 });

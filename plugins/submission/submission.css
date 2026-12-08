@@ -110,3 +110,12 @@ html.js .js-hide { display: none; }
 .subm-import-search { flex-wrap: wrap; }
 .subm-import-search select { max-width: 100%; }
 @media (max-width: 40rem) { .subm-import-search select { flex-basis: 100%; } .subm-import-search input[type=search] { min-width: 0; } }
+
+/* group / inline-group fields: one row per value of the group, related values beside it */
+.subm-group-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-end; padding: .4rem 0; border-bottom: 1px solid var(--border, #ddd); }
+.subm-group-cell { flex: 1 1 12rem; min-width: 0; display: flex; flex-direction: column; gap: .2rem; }
+.subm-group-cell > input[type=text], .subm-group-cell > select, .subm-group-cell > textarea { width: 100%; }
+.subm-group-label { font-size: .85em; color: var(--muted, #555); }
+.subm-group-buttons { display: flex; gap: .25rem; }
+/* metadata security level (ds-edit-metadata-security) */
+.md-security { flex: 0 0 auto; max-width: 12rem; }

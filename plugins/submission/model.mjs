@@ -9,7 +9,13 @@
 // kind (Angular's parser for the input type):
 //   onebox | qualdrop (onebox with several metadata) | textarea | date | dropdown | list
 //   | name | series | lookup | lookup-name | tag | relation (selectableRelationship
-//   without input type) | disabled (unknown input type)
+//   without input type) | group | inline-group (nested fields, see group.mjs)
+//   | disabled (unknown input type)
+// A group field also has: group (its parsed inner fields), mandatoryField and
+// relationFields (Angular's DynamicRelationGroupModel); its metadata are all of them.
+// securityLevels: the metadata security levels the field allows (common/metadata-security.mjs).
+
+import { postedSecurityLevel, securityLevelsFor } from '../common/metadata-security.mjs';
 
 /** Angular's SubmissionScopeType values. */
 export const SCOPE = { workspace: 'submission', workflow: 'workflow' };
@@ -65,7 +71,10 @@ export function fieldKind(config) {
   if (['onebox', 'textarea', 'date', 'dropdown', 'list', 'name', 'series', 'lookup', 'lookup-name', 'tag'].includes(type)) {
     return type;
   }
-  return 'disabled'; // group / inline-group / unknown: shown read-only
+  if ((type === 'group' || type === 'inline-group') && config.rows?.length && selectable.length) {
+    return type; // Angular's RelationGroupFieldParser (a group without rows is invalid there)
+  }
+  return 'disabled'; // unknown: shown read-only
 }
 
 /**
@@ -73,7 +82,7 @@ export function fieldKind(config) {
  * (fields hidden in this scope are dropped).
  * @returns {{ rows: object[][], fields: object[] }}
  */
-export function parseForm(formConfig, { scope = SCOPE.workspace, readOnly = false } = {}) {
+export function parseForm(formConfig, { scope = SCOPE.workspace, readOnly = false, security = null } = {}) {
   const rows = [];
   const fields = [];
   const used = new Map();
@@ -115,7 +124,11 @@ export function parseForm(formConfig, { scope = SCOPE.workspace, readOnly = fals
         visibility: config.visibility ?? null,
         style: config.style ?? null,
         readOnly: readOnly || isReadOnly(config.visibility, scope) || kind === 'disabled',
+        securityLevels: securityLevelsFor(security, selectable[0]?.metadata),
       };
+      if (kind === 'group' || kind === 'inline-group') {
+        groupModel(field, config, { scope, readOnly: field.readOnly });
+      }
       out.push(field);
       fields.push(field);
     }
@@ -124,6 +137,36 @@ export function parseForm(formConfig, { scope = SCOPE.workspace, readOnly = fals
     }
   }
   return { rows, fields };
+}
+
+/**
+ * The nested fields of a group (RelationGroupFieldParser): the field of the
+ * group's own metadata is the mandatory one, the others are related to it by
+ * position. Inside a group every field holds one value per row.
+ */
+function groupModel(field, config, { scope, readOnly }) {
+  const inner = parseForm({ rows: config.rows }, { scope, readOnly });
+  field.mandatoryField = field.metadata[0];
+  field.group = inner.fields.filter((f) => f.metadata.length && f.kind !== 'relation').map((f) => ({
+    ...f,
+    key: `${field.key}/${f.key}`,
+    // one value per row: lists become drop-downs, nothing repeats
+    kind: f.kind === 'list' ? 'dropdown' : f.kind === 'tag' || f.kind === 'qualdrop' ? 'onebox' : f.kind,
+    metadata: [f.metadata[0]],
+    repeatable: false,
+    mandatory: f.metadata[0] === field.mandatoryField || f.mandatory,
+    // the group's levels; only the mandatory value has the switch, the others follow it
+    securityLevels: f.metadata[0] === field.mandatoryField ? field.securityLevels : [],
+  }));
+  if (!field.group.some((f) => f.metadata[0] === field.mandatoryField)) {
+    // Angular throws ("Configuration not valid"); keep it read-only here
+    field.kind = 'disabled';
+    field.readOnly = true;
+    return;
+  }
+  field.relationFields = field.group.map((f) => f.metadata[0]).filter((m) => m !== field.mandatoryField);
+  field.metadata = [field.mandatoryField, ...field.relationFields];
+  field.repeatable = field.kind === 'group' || field.repeatable;
 }
 
 /** Angular's REGEX_FIELD_VALIDATOR: "/pattern/flags" or a bare pattern. */
@@ -247,11 +290,12 @@ export function splitParts(kind, value) {
 }
 
 /**
- * The values of one field as posted: [{ value, language, authority, confidence, metadata }].
+ * The values of one field as posted: [{ value, language, authority, confidence, metadata, securityLevel }].
  * Rows repeat the same input names, so the parts line up by position.
  * Returns { values, invalid } (invalid: a date that is not a date).
+ * positional: one entry per posted row, null for an empty one (rows of a group).
  */
-export function readField(field, sectionId, form) {
+export function readField(field, sectionId, form, { positional = false } = {}) {
   const get = (part) => form.getAll(inputName(sectionId, field.key, part));
   const values = [];
   let invalid = false;
@@ -259,9 +303,18 @@ export function readField(field, sectionId, form) {
   const originals = get('o');
   const confidences = get('c');
   const languages = get('l');
+  const levels = get('s');
+  const security = (i) => postedSecurityLevel(field.securityLevels, levels[i])
+    ?? (field.securityLevels?.length === 1 ? field.securityLevels[0] : null);
+  const empty = () => {
+    if (positional) {
+      values.push(null);
+    }
+  };
   const push = (value, i, metadata = field.metadata[0]) => {
     const text = String(value ?? '').trim();
     if (!text) {
+      empty();
       return;
     }
     // an authority stays only with the value it was chosen for
@@ -272,6 +325,20 @@ export function readField(field, sectionId, form) {
       authority: keep ? authorities[i] : null,
       confidence: keep ? Number(confidences[i] ?? 600) : -1,
       metadata,
+      securityLevel: security(i),
+    });
+  };
+  const entry = (v, i) => {
+    // option values carry the authority: "<authority>\u001f<value>"
+    const cut = v.indexOf('\u001f');
+    const authority = cut >= 0 ? v.slice(0, cut) : '';
+    const value = cut >= 0 ? v.slice(cut + 1) : v;
+    if (!value) {
+      empty(); // an entry with an empty value ("N/A") means no value
+      return;
+    }
+    values.push({
+      value, language: languages[i] || null, authority: authority || null, confidence: authority ? 600 : -1, metadata: field.metadata[0], securityLevel: security(i),
     });
   };
   switch (field.kind) {
@@ -283,6 +350,7 @@ export function readField(field, sectionId, form) {
         const joined = joinDate(y, ms[i], ds[i]);
         if (joined === null) {
           invalid = true;
+          empty();
           return;
         }
         push(joined, i);
@@ -305,38 +373,13 @@ export function readField(field, sectionId, form) {
       });
       break;
     }
-    case 'dropdown': {
-      // option values carry the authority: "<authority>\u001f<value>"
-      get('v').forEach((v, i) => {
-        if (!v) {
-          return;
-        }
-        const cut = v.indexOf('\u001f');
-        const authority = cut >= 0 ? v.slice(0, cut) : '';
-        const value = cut >= 0 ? v.slice(cut + 1) : v;
-        if (!value) {
-          return; // an entry with an empty value ("N/A") means no value
-        }
-        values.push({
-          value, language: languages[i] || null, authority: authority || null, confidence: authority ? 600 : -1, metadata: field.metadata[0],
-        });
-      });
+    case 'dropdown':
+      get('v').forEach(entry);
       break;
-    }
-    case 'list': {
+    case 'list':
       // checkboxes (repeatable) or radio buttons: the chosen vocabulary entries
-      const chosen = get('sel');
-      chosen.forEach((v) => {
-        const [authority, ...rest] = v.split('\u001f');
-        const value = rest.join('\u001f');
-        if (value) {
-          values.push({
-            value, language: null, authority: authority || null, confidence: authority ? 600 : -1, metadata: field.metadata[0],
-          });
-        }
-      });
+      get('sel').forEach((v) => entry(v, -1));
       break;
-    }
     default:
       get('v').forEach((v, i) => push(v, i));
   }
@@ -351,5 +394,6 @@ export function sameValues(stored, posted) {
   return stored.every((s, i) => s.value === posted[i].value
     && (s.language ?? null) === (posted[i].language ?? null)
     && (s.authority ?? null) === (posted[i].authority ?? null)
-    && (s.metadata ?? null) === (posted[i].metadata ?? null));
+    && (s.metadata ?? null) === (posted[i].metadata ?? null)
+    && (s.securityLevel ?? null) === (posted[i].securityLevel ?? null));
 }

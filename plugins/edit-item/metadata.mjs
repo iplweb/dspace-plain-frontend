@@ -3,10 +3,16 @@
 // with the same JSON Patch (see patch.mjs). Values DSpace derives from
 // relationships (authority "virtual::<id>") are shown read-only, as Angular
 // disables their buttons. Works without JavaScript; edit.js moves values up
-// and down and adds rows.
+// and down and adds rows. With metadata security configured for the item's
+// entity type (GET /api/core/securitysettings/<entityType>, as
+// DsoEditMetadataComponent.getSecuritySettings), a field allowing more than
+// one level gets the level switch (ds-edit-metadata-security).
 
 import { createApi, list } from '../../src/core/api.mjs';
 import { html, raw } from '../../src/core/html.mjs';
+import {
+  hasSecurityChoice, securityLevelsFor, securitySelect, securitySettings,
+} from '../common/metadata-security.mjs';
 import { itemEditPage, loadItem, purgePages, sortedMetadata } from './common.mjs';
 import { CONFIDENCES, buildPatch, isVirtual, metadataVersion, parseForm } from './patch.mjs';
 
@@ -59,6 +65,7 @@ export function rowsFromItem(item) {
       order: place,
       remove: false,
       virtual: isVirtual(v),
+      securityLevel: v.securityLevel ?? null,
     }));
   }
   return { existing, added: [] };
@@ -70,8 +77,27 @@ function confidenceSelect(ctx, name, value, label) {
 ${CONFIDENCES.map((c) => html`<option value="${c}"${c === current ? raw(' selected') : ''}>${CONFIDENCE_NAMES[c]}</option>`)}</select>`;
 }
 
-export function metadataForm(ctx, item, rows, { version, fieldNames, error }) {
+/**
+ * The level switch of a value, when its field allows a choice. The switch
+ * starts at the value's level, else the first allowed one; for a new value
+ * at the most restricted one (EditMetadataSecurityComponent, isNewMdField).
+ */
+function securityCell(ctx, name, levels, current, isNew) {
+  if (!hasSecurityChoice(levels)) {
+    return '';
+  }
+  const posted = current === undefined || current === null || current === '' ? null : Number(current);
+  const level = posted ?? (isNew ? levels[levels.length - 1] : levels[0]);
+  return securitySelect(ctx, name, levels, level, { label: ctx.t('edit.security') });
+}
+
+export function metadataForm(ctx, item, rows, { version, fieldNames, error, security = null }) {
   const { t } = ctx;
+  const levelsOf = (field) => securityLevelsFor(security, field);
+  // the column is there when some field may get a switch (the default levels or a field's own)
+  const anySecurity = security && (hasSecurityChoice(security.metadataSecurityDefault)
+    || Object.values(security.metadataCustomSecurity ?? {}).some(hasSecurityChoice));
+  const newLevels = security?.metadataSecurityDefault ?? [];
   const byField = new Map();
   for (const row of rows.existing) {
     byField.set(row.field, [...(byField.get(row.field) ?? []), row]);
@@ -91,7 +117,7 @@ ${sorted.map((r, i) => {
   <td>${r.language ?? ''}</td>
   <td class="authority" colspan="2"><code>${r.authority}</code></td>
   <td class="order"><input type="hidden" name="${base}.order" value="${r.order}" disabled></td>
-  <td></td>
+  ${anySecurity ? html`<td></td>` : ''}<td></td>
 </tr>`;
     }
     const lines = Math.min(8, Math.max(1, Math.ceil(String(r.value).length / 70)));
@@ -103,6 +129,7 @@ ${sorted.map((r, i) => {
   <td class="confidence">${confidenceSelect(ctx, `${base}.confidence`, r.confidence, t('ng:audit.detail.metadata.confidence'))}</td>
   <td class="order"><input type="number" name="${base}.order" value="${r.order}" min="0" aria-label="${t('edit.order')}">
     <span class="js-only"><button type="button" data-move="-1" title="${t('edit.up')}" aria-label="${t('edit.up')}">↑</button><button type="button" data-move="1" title="${t('edit.down')}" aria-label="${t('edit.down')}">↓</button></span></td>
+  ${anySecurity ? html`<td class="security">${securityCell(ctx, `${base}.security`, levelsOf(field), r.security ?? r.securityLevel, false)}</td>` : ''}
   <td><label class="remove"><input type="checkbox" name="${base}.remove"${r.remove ? raw(' checked') : ''}> ${t('ng:item.edit.metadata.edit.buttons.remove')}</label></td>
 </tr>`;
   })}</tbody>`;
@@ -115,18 +142,19 @@ ${sorted.map((r, i) => {
 ${error ? html`<div class="form-error ui-errors" role="alert">${error}</div>` : ''}
 ${groups.length ? '' : html`<p class="empty">${t('ng:item.edit.metadata.empty')}</p>`}
 <table class="edit-table">
-<thead><tr><th>${t('ng:item.edit.metadata.headers.field')}</th><th>${t('ng:item.edit.metadata.headers.value')}</th><th>${t('ng:item.edit.metadata.headers.language')}</th><th>${t('ng:item.edit.metadata.headers.authority')}</th><th>${t('edit.confidence')}</th><th>${t('edit.order')}</th><th></th></tr></thead>
+<thead><tr><th>${t('ng:item.edit.metadata.headers.field')}</th><th>${t('ng:item.edit.metadata.headers.value')}</th><th>${t('ng:item.edit.metadata.headers.language')}</th><th>${t('ng:item.edit.metadata.headers.authority')}</th><th>${t('edit.confidence')}</th><th>${t('edit.order')}</th>${anySecurity ? html`<th>${t('edit.security')}</th>` : ''}<th></th></tr></thead>
 ${groups}
 </table>
 <h2>${t('edit.add')}</h2>
 <table class="edit-table new-values">
-<thead><tr><th>${t('ng:item.edit.metadata.headers.field')}</th><th>${t('ng:item.edit.metadata.headers.value')}</th><th>${t('ng:item.edit.metadata.headers.language')}</th><th>${t('ng:item.edit.metadata.headers.authority')}</th></tr></thead>
+<thead><tr><th>${t('ng:item.edit.metadata.headers.field')}</th><th>${t('ng:item.edit.metadata.headers.value')}</th><th>${t('ng:item.edit.metadata.headers.language')}</th><th>${t('ng:item.edit.metadata.headers.authority')}</th>${hasSecurityChoice(newLevels) ? html`<th>${t('edit.security')}</th>` : ''}</tr></thead>
 <tbody data-new-rows>
 ${newRows.map((r, k) => html`<tr>
   <td><input name="n.${k}.field" value="${r.field}" list="metadata-fields" placeholder="dc.subject" aria-label="${t('ng:item.edit.metadata.metadatafield')}" autocomplete="off"></td>
   <td><textarea name="n.${k}.value" rows="1" aria-label="${t('ng:item.edit.metadata.edit.value')}">${r.value}</textarea></td>
   <td><input name="n.${k}.language" value="${r.language ?? ''}" size="5" aria-label="${t('ng:item.edit.metadata.edit.language')}"></td>
   <td><input name="n.${k}.authority" value="${r.authority ?? ''}" aria-label="${t('ng:item.edit.metadata.edit.authority.key')}"></td>
+  ${hasSecurityChoice(newLevels) ? html`<td class="security">${securityCell(ctx, `n.${k}.security`, newLevels, r.security, true)}</td>` : ''}
 </tr>`)}
 </tbody></table>
 <p class="js-only"><button type="button" class="button secondary" data-add-row>${t('edit.add.row')}</button></p>
@@ -147,34 +175,38 @@ export function registerMetadata(app) {
     // the request's, and patch indexes count every value of a field
     const { item, can } = await loadItem(ctx, { need: ['canEditMetadata'] });
     item.metadata = sortedMetadata(item.metadata);
-    return { item, can };
+    // DsoEditMetadataComponent.getSecuritySettings: by the item's entity type
+    const security = await securitySettings(ctx.api, item.entityType);
+    return { item, can, security };
   }
 
-  async function page(ctx, item, can, rows, { error, status } = {}) {
+  async function page(ctx, item, can, rows, { error, status, security } = {}) {
     const names = await fieldNames();
     return itemEditPage(ctx, item, can, {
       tab: 'metadata',
       status,
       scripts: ['edit-metadata'],
-      body: metadataForm(ctx, item, rows, { version: metadataVersion(item.metadata), fieldNames: names, error }),
+      body: metadataForm(ctx, item, rows, {
+        version: metadataVersion(item.metadata), fieldNames: names, error, security,
+      }),
     });
   }
 
   app.route('/items/:id/edit/metadata', async (ctx) => {
-    const { item, can } = await load(ctx);
+    const { item, can, security } = await load(ctx);
     if (ctx.req.method !== 'POST') {
-      return page(ctx, item, can, rowsFromItem(item));
+      return page(ctx, item, can, rowsFromItem(item), { security });
     }
     const { t } = ctx;
     const form = await ctx.readForm();
     if (form.get('version') !== metadataVersion(item.metadata)) {
-      return page(ctx, item, can, rowsFromItem(item), { error: t('edit.error.conflict'), status: 409 });
+      return page(ctx, item, can, rowsFromItem(item), { error: t('edit.error.conflict'), status: 409, security });
     }
     const rows = parseForm(form);
-    const { operations, errors } = buildPatch(item.metadata, rows);
+    const { operations, errors } = buildPatch(item.metadata, rows, { security });
     if (errors.length) {
       const text = errors.map((e) => t(`edit.error.${e.message}`, { field: e.field })).join(' ');
-      return page(ctx, item, can, { ...rows, existing: mergeVirtual(item, rows.existing) }, { error: text, status: 422 });
+      return page(ctx, item, can, { ...rows, existing: mergeVirtual(item, rows.existing) }, { error: text, status: 422, security });
     }
     if (!operations.length) {
       ctx.flash(t('edit.nochanges'));
@@ -186,6 +218,7 @@ export function registerMetadata(app) {
       return page(ctx, item, can, { ...rows, existing: mergeVirtual(item, rows.existing) }, {
         error: t('edit.error.dspace', { status: error.status, message: error.formMessage(t) }),
         status: error.status >= 400 && error.status < 500 ? error.status : 502,
+        security,
       });
     }
     purgePages(ctx, item.uuid);

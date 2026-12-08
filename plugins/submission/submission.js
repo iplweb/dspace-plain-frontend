@@ -146,7 +146,7 @@
   }
   function choose(input, entry) {
     input.value = entry.value;
-    const row = input.closest('[data-repeat-row]') ?? input.parentElement;
+    const row = input.closest('[data-vocab-cell], [data-repeat-row]') ?? input.parentElement;
     const authority = row.querySelector('input[name$=".a"]');
     const original = row.querySelector('input[name$=".o"]');
     const confidence = row.querySelector('input[name$=".c"]');

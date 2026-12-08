@@ -9,7 +9,12 @@
 //   stored values, changed           add    /sections/<s>/<metadata>       [values]  (DSpace replaces the list)
 //   relationship (virtual) values among them: the plain values are removed by
 //   index and added with /- , so the relationships are left alone.
+//   only security levels changed (same values otherwise)
+//                                    replace /sections/<s>/<metadata>/<i>  value   (changeSecurityLevel)
+// group / inline-group fields: see group.mjs.
 
+import { initialSecurityLevel } from '../common/metadata-security.mjs';
+import { groupOps, hasVirtualValues } from './group.mjs';
 import { fieldValues, isVirtual, sameValues, typeBound } from './model.mjs';
 
 /** A metadata value as Angular's FormFieldMetadataValueObject serializes it. */
@@ -23,7 +28,24 @@ export function metadataValue(v, place = 0) {
     confidence: authority ? (v.confidence > 0 ? v.confidence : 600) : -1,
     place,
     otherInformation: v.otherInformation ?? null,
+    // FormFieldMetadataValueObject.securityLevel (sent when there is one)
+    ...(Number.isInteger(v.securityLevel) ? { securityLevel: v.securityLevel } : {}),
   };
+}
+
+/**
+ * Indexes of values that differ only in their security level, or null when
+ * anything else differs (then the list is sent again).
+ */
+export function securityOnlyChanges(stored, posted) {
+  if (stored.length !== posted.length) {
+    return null;
+  }
+  const strip = (list) => list.map((v) => ({ ...v, securityLevel: null }));
+  if (!sameValues(strip(stored), strip(posted))) {
+    return null;
+  }
+  return stored.map((v, i) => ((v.securityLevel ?? null) === (posted[i].securityLevel ?? null) ? -1 : i)).filter((i) => i >= 0);
 }
 
 /**
@@ -51,6 +73,11 @@ export function metadataOps(sectionId, metadata, stored, posted) {
   if (!posted.length) {
     return [{ op: 'remove', path }];
   }
+  const security = securityOnlyChanges(comparable, posted.map((v) => ({ ...v, metadata })));
+  if (security) {
+    // SectionFormOperationsService.changeSecurityLevel: replace the value at its index
+    return security.map((i) => ({ op: 'replace', path: `${path}/${i}`, value: metadataValue(posted[i], i) }));
+  }
   return [{ op: 'add', path, value: posted.map((v, i) => metadataValue(v, i)) }];
 }
 
@@ -68,13 +95,20 @@ export function formSectionOps(sectionId, fields, data, postedByField, typeValue
     if (field.readOnly || (field.kind === 'relation' && !field.metadata.length)) {
       continue;
     }
-    const stored = fieldValues(field, data);
     let posted = postedByField.get(field.key);
     if (!typeBound(field, typeValues)) {
       posted = []; // hidden by type-bind: its values go, as in Angular
     } else if (!posted) {
       continue; // not in the form (e.g. a section shown read-only)
     }
+    if (field.group) {
+      if (!hasVirtualValues(field, data)) {
+        ops.push(...groupOps(sectionId, field, data, posted));
+      }
+      continue;
+    }
+    // a stored value without a level counts as having the one the form starts with (initSecurityValue)
+    const stored = fieldValues(field, data).map((v) => ({ ...v, securityLevel: initialSecurityLevel(field.securityLevels, v) }));
     for (const metadata of field.metadata) {
       const before = stored.filter((v) => v.metadata === metadata);
       const after = posted.filter((v) => (v.metadata ?? field.metadata[0]) === metadata);

@@ -13,6 +13,7 @@ import { harvesterBody, setId } from '../plugins/edit-collection/source.mjs';
 import { firstValueOperations, isIiif } from '../plugins/edit-bitstream/index.mjs';
 import { moveOperation, removeOperations } from '../plugins/edit-item/bitstreams.mjs';
 import { excludeQuery } from '../plugins/edit-item/mapper.mjs';
+import { buildPatch, parseForm as parseMetadataForm } from '../plugins/edit-item/patch.mjs';
 import { copyVirtualMetadata } from '../plugins/edit-item/relationships.mjs';
 import { bulkAccessFile } from '../plugins/edit-item/tasks.mjs';
 import { epersonName, policyOperations } from '../plugins/resource-policies/index.mjs';
@@ -344,4 +345,47 @@ test('item bitstreams: removing sends one PATCH on /bitstreams', async () => {
   const r = await post(`/items/${ITEM}/edit/bitstreams`, cookie, { remove: bs, op: 'save' });
   assert.equal(r.status, 303);
   assert.deepEqual(JSON.parse(sent('PATCH', '/api/core/bitstreams')[0].text), [{ op: 'remove', path: `/bitstreams/${bs}` }]);
+});
+
+test('item metadata: security level changes are one more replace, as dso-edit-metadata-form', () => {
+  const security = { metadataSecurityDefault: [0], metadataCustomSecurity: { 'dc.subject': [0, 1, 2] } };
+  const metadata = {
+    'dc.subject': [{ value: 'a', securityLevel: 0 }, { value: 'b', securityLevel: 1 }],
+    'dc.title': [{ value: 'T' }],
+  };
+  const form = new URLSearchParams([
+    ['m.dc.subject.0.value', 'a'], ['m.dc.subject.0.security', '2'],
+    ['m.dc.subject.1.value', 'b2'], ['m.dc.subject.1.security', '1'],
+    ['m.dc.title.0.value', 'T'], ['m.dc.title.0.security', '2'], // no switch for dc.title: ignored
+    ['n.0.field', 'dc.subject'], ['n.0.value', 'c'], ['n.0.security', '1'],
+  ]);
+  const { operations, errors } = buildPatch(metadata, parseMetadataForm(form), { security });
+  assert.deepEqual(errors, []);
+  assert.deepEqual(operations, [
+    { op: 'replace', path: '/metadata/dc.subject/0', value: { securityLevel: 2, value: 'a', language: null, authority: null, confidence: -1 } },
+    { op: 'replace', path: '/metadata/dc.subject/1', value: { value: 'b2', language: null, authority: null, confidence: -1, securityLevel: 1 } },
+    { op: 'add', path: '/metadata/dc.subject/-', value: { value: 'c', language: null, authority: null, confidence: -1, securityLevel: 1 } },
+  ]);
+});
+
+test('item metadata tab: the switch for fields with levels, from /api/core/securitysettings/<entity type>', async () => {
+  dspace.state.features = new Set(['canEditMetadata', 'canEditItem']);
+  dspace.on(`GET /api/core/items/${ITEM}`, () => ({
+    json: item({ entityType: 'Person', metadata: { 'dc.title': [{ value: 'Paper' }], 'person.birthDate': [{ value: '1990', securityLevel: null }] } }),
+  }));
+  dspace.on('GET /api/core/securitysettings/Person', () => ({ json: { metadataSecurityDefault: [], metadataCustomSecurity: { 'person.birthDate': [0, 1] } } }));
+  dspace.on(`PATCH /api/core/items/${ITEM}`, () => ({ json: item() }));
+  const cookie = await login();
+  const page = await (await get(`/items/${ITEM}/edit/metadata`, cookie)).text();
+  assert.match(page, /<select name="m\.person\.birthDate\.0\.security" class="md-security"/);
+  assert.doesNotMatch(page, /name="m\.dc\.title\.0\.security"/);
+  const path = `/items/${ITEM}/edit/metadata`;
+  const version = /name="version" value="([^"]+)"/.exec(page)[1];
+  const r = await post(path, cookie, {
+    version, 'm.dc.title.0.value': 'Paper', 'm.person.birthDate.0.value': '1990', 'm.person.birthDate.0.security': '1',
+  });
+  assert.equal(r.status, 303);
+  assert.deepEqual(JSON.parse(sent('PATCH', `/api/core/items/${ITEM}`)[0].text), [{
+    op: 'replace', path: '/metadata/person.birthDate/0', value: { securityLevel: 1, value: '1990', language: null, authority: null, confidence: -1 },
+  }]);
 });
