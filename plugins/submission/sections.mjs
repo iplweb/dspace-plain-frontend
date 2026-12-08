@@ -12,6 +12,7 @@
 import { html, raw } from '../../src/core/html.mjs';
 import { meta } from '../../src/core/api.mjs';
 import { formatBytes } from '../../src/ui/index.mjs';
+import { autosaveSettings, fieldTriggers } from './autosave.mjs';
 import { renderFormFields } from './fields.mjs';
 import { readGroup } from './group.mjs';
 import { fieldValues, parseForm, readField } from './model.mjs';
@@ -85,6 +86,7 @@ const formSection = {
   render(ctx, env, s) {
     return renderFormFields(ctx, s.id, s.parsed, s.data, {
       errorsByField: env.showErrors ? formFieldErrors(ctx, s) : new Map(),
+      autosaveByField: fieldTriggers(autosaveSettings(ctx.config), s, env.showErrors),
       entriesByField: s.entries,
       hierarchicalByField: s.hierarchical,
       typeValues: env.typeValues,
@@ -588,6 +590,11 @@ ${redirected.length ? html`<p><strong>${t('ng:submission.sections.custom-url.lab
       if (stored) {
         ops.push({ op: 'add', path: `/sections/${s.id}/redirected-urls`, value: stored });
       }
+    }
+    if (env.background) {
+      // removals go by index, and the page keeps the old indexes after an
+      // autosave: they are left to a save with a button (which reloads the page)
+      return ops;
     }
     form.getAll(`url.${s.id}.remove`).map(Number).sort((a, b) => b - a)
       .forEach((i) => ops.push({ op: 'remove', path: `/sections/${s.id}/redirected-urls/${i}` }));

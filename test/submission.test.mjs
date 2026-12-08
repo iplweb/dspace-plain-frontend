@@ -18,6 +18,8 @@ import {
 import { initialSecurityLevel, securityLevelsFor, switchOptions } from '../plugins/common/metadata-security.mjs';
 import { matchRelationshipType } from '../plugins/submission/lookup.mjs';
 import { clearConfigCache } from '../plugins/submission/rest.mjs';
+import { autosaveSettings, isCustomError } from '../plugins/submission/autosave.mjs';
+import { SECTION_TYPES } from '../plugins/submission/sections.mjs';
 import { ANN, PASSWORD, fakeDSpace } from './helpers/fake-dspace.mjs';
 
 const COLLECTION = '22222222-2222-2222-2222-222222222222';
@@ -121,6 +123,7 @@ let dspace;
 let site;
 let item;
 let patchResponse;
+let patchFailure;
 let security;
 before(async () => {
   dspace = await fakeDSpace();
@@ -139,7 +142,7 @@ before(async () => {
   site = { app, server, base: `http://127.0.0.1:${server.address().port}` };
 
   dspace.on('GET /api/submission/workspaceitems/7', () => ({ json: item }));
-  dspace.on('PATCH /api/submission/workspaceitems/7', () => ({ json: patchResponse ?? item }));
+  dspace.on('PATCH /api/submission/workspaceitems/7', () => patchFailure ?? { json: patchResponse ?? item });
   dspace.on('DELETE /api/submission/workspaceitems/7', () => ({ status: 204 }));
   dspace.on('POST /api/submission/workspaceitems/7', () => ({ status: 201, json: item }));
   dspace.on('POST /api/submission/workspaceitems', () => ({ status: 201, json: { id: 8 } }));
@@ -161,6 +164,8 @@ after(async () => {
 beforeEach(() => {
   item = workspaceItem();
   patchResponse = null;
+  patchFailure = null;
+  site.app.config.submission = undefined;
   security = null;
   dspace.state.person = structuredClone(ANN);
   dspace.state.features = new Set(['canSubmit']);
@@ -215,7 +220,8 @@ function formFields(page) {
   return out;
 }
 
-async function postEdit(cookie, change = {}, { action = 'save', file = null, confirm = false } = {}) {
+/** The edit form as the browser posts it, with some fields changed. */
+async function editForm(cookie, change = {}) {
   const page = await (await get('/workspaceitems/7/edit', cookie)).text();
   const fields = formFields(page).filter(([k]) => !(k in change));
   const body = new FormData();
@@ -230,6 +236,11 @@ async function postEdit(cookie, change = {}, { action = 'save', file = null, con
       body.append(k, x);
     }
   }
+  return body;
+}
+
+async function postEdit(cookie, change = {}, { action = 'save', file = null, confirm = false } = {}) {
+  const body = await editForm(cookie, change);
   body.append('_action', action);
   if (confirm) {
     body.append('_confirm', '1');
@@ -681,4 +692,112 @@ test('relation lookup: an external entry can be related to a local match instead
   } finally {
     dspace.on('GET /api/config/submissionforms/two', () => ({ json: GROUP_FORM }));
   }
+});
+
+// ---- autosave ----------------------------------------------------------------
+
+const autosave = (body, cookie, headers = {}) => fetch(`${site.base}/_subm/save/workspaceitems/7`, {
+  method: 'POST', redirect: 'manual', headers: { Origin: site.base, ...(cookie ? { Cookie: cookie } : {}), ...headers }, body,
+});
+
+test('autosave settings: Angular defaults (off), custom server errors', () => {
+  assert.deepEqual(autosaveSettings({}), { metadata: [], timer: 0 });
+  assert.deepEqual(autosaveSettings({ submission: { autosave: { metadata: ['dc.title'], timer: 300000 } } }),
+    { metadata: ['dc.title'], timer: 300000 });
+  assert.equal(autosaveSettings({ submission: { autosave: { timer: -5 } } }).timer, 0);
+  assert.equal(isCustomError('error.validation.required'), false);
+  assert.equal(isCustomError('error.validation.regex'), false);
+  assert.equal(isCustomError('error.validation.license.notgranted'), true);
+});
+
+test('autosave: the edit page carries the settings and marks the fields that save on change', async () => {
+  const cookie = await login();
+  let page = await (await get('/workspaceitems/7/edit', cookie)).text();
+  assert.match(page, /data-autosave-url="\/_subm\/save\/workspaceitems\/7"/);
+  assert.match(page, /data-autosave-timer="0"/);
+  assert.match(page, /data-autosave-error="There was an issue when saving the item/);
+  assert.match(page, /data-autosave-notice/);
+  assert.doesNotMatch(page, /data-autosave="/, 'Angular default: no field saves on change');
+
+  site.app.config.submission = { autosave: { metadata: ['dc.title', 'dc.identifier.isbn'], timer: 60000 } };
+  item.errors.push({ message: 'error.validation.custom', paths: ['/sections/one/dc.contributor.author'] });
+  page = await (await get('/workspaceitems/7/edit', cookie)).text();
+  assert.match(page, /data-autosave-timer="60000"/);
+  assert.match(page, /data-field="dc\.title"[^>]*data-autosave="value"/);
+  assert.match(page, /data-field="dc\.identifier"[^>]*data-autosave="value"/, 'a qualdrop field with one of the metadata');
+  assert.match(page, /data-field="dc\.contributor\.author"[^>]*data-autosave="always"/, 'a custom server error');
+  assert.doesNotMatch(page, /data-field="dc\.date\.issued"[^>]*data-autosave/, 'a required error is checked in the browser');
+  // before the first save Angular shows no errors, so none triggers
+  const fresh = await (await get('/workspaceitems/7/edit?new=1', cookie)).text();
+  assert.doesNotMatch(fresh, /data-autosave="always"/);
+});
+
+test('autosave: the form saved in the background, answered with JSON', async () => {
+  const cookie = await login();
+  const body = await editForm(cookie, { 'm.one.dc.title.v': 'Autosaved title' });
+  body.append('_action', 'deposit'); // a button is never part of the post; ignored if it were
+  body.append('file', new Blob(['x'], { type: 'text/plain' }), 'x.txt');
+  const r = await autosave(body, cookie);
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-type'), /application\/json/);
+  assert.deepEqual(await r.json(), { saved: true, warnings: [] });
+  const patches = requests('PATCH', '/api/submission/workspaceitems/7').map((p) => JSON.parse(p.text));
+  assert.equal(patches.length, 1);
+  assert.ok(patches[0].some((o) => o.op === 'add' && o.path === '/sections/one/dc.title' && o.value[0].value === 'Autosaved title'));
+  assert.equal(requests('POST', '/api/submission/workspaceitems/7').length, 0, 'no file uploaded');
+  assert.equal(requests('POST', '/api/workflow/workflowitems').length, 0, 'not deposited');
+  // the same form again against the saved state: nothing to send
+  item.sections.one['dc.title'] = [{ value: 'Autosaved title', place: 0 }];
+  dspace.state.requests.length = 0;
+  const again = await editForm(cookie, { 'm.one.dc.title.v': 'Autosaved title' });
+  const r2 = await autosave(again, cookie);
+  assert.equal((await r2.json()).saved, true, 'the rest of the form still differs from the fixture');
+  const second = requests('PATCH', '/api/submission/workspaceitems/7').map((p) => JSON.parse(p.text))[0] ?? [];
+  assert.ok(!second.some((o) => o.path === '/sections/one/dc.title'), 'the saved title is not sent again');
+});
+
+test('autosave: warnings for values that were not saved', async () => {
+  const cookie = await login();
+  const body = await editForm(cookie, { 'm.one.dc.date.issued.y': '2026', 'm.one.dc.date.issued.mo': '13' });
+  const answer = await (await autosave(body, cookie)).json();
+  assert.equal(answer.warnings.length, 1);
+  assert.match(answer.warnings[0], /Date of Issue/);
+});
+
+test('autosave: a failed PATCH answers with Angular\'s texts', async () => {
+  const cookie = await login();
+  patchFailure = { status: 422, json: { errors: [{ message: 'error.validation.required', paths: ['/sections/one/dc.title'] }] } };
+  let r = await autosave(await editForm(cookie, { 'm.one.dc.title.v': 'X' }), cookie);
+  assert.equal(r.status, 422);
+  let answer = await r.json();
+  assert.equal(answer.level, 'warning');
+  assert.match(answer.error, /Cannot save current changes/);
+  patchFailure = { status: 500, json: { message: 'boom' } };
+  r = await autosave(await editForm(cookie, { 'm.one.dc.title.v': 'Y' }), cookie);
+  assert.equal(r.status, 502);
+  answer = await r.json();
+  assert.equal(answer.level, 'error');
+  assert.match(answer.error, /There was an issue when saving the item/);
+});
+
+test('autosave: login and form token required, only submission objects', async () => {
+  const cookie = await login();
+  const body = await editForm(cookie, { 'm.one.dc.title.v': 'Z' });
+  const anon = await autosave(new FormData(), null);
+  assert.equal(anon.status, 403);
+  assert.match((await anon.json()).error, /There was an issue/);
+  body.set('_token', 'forged');
+  assert.equal((await autosave(body, cookie)).status, 403);
+  assert.equal((await autosave(await editForm(cookie), cookie, { Origin: 'http://evil.example' })).status, 403);
+  const other = await fetch(`${site.base}/_subm/save/items/7`, { method: 'POST', headers: { Origin: site.base, Cookie: cookie }, body: new FormData() });
+  assert.equal(other.status, 404);
+  assert.equal(requests('PATCH', '/api/submission/workspaceitems/7').length, 0);
+});
+
+test('autosave: removals of previous custom URLs (by index) wait for a button', () => {
+  const s = { id: 'url', readOnly: false, data: { url: 'new', 'redirected-urls': ['a', 'b'] } };
+  const form = new URLSearchParams([['url.url.shown', '1'], ['url.url.url', 'new'], ['url.url.remove', '1']]);
+  const ops = (background) => SECTION_TYPES['custom-url'].ops({}, { background }, s, form);
+  assert.deepEqual(ops(false), [{ op: 'remove', path: '/sections/url/redirected-urls/1' }]);
+  assert.deepEqual(ops(true), []);
 });

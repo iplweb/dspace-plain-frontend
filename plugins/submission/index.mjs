@@ -14,10 +14,11 @@
 //   /import-external                          import metadata from an external source
 //   /_subm/files/<uuid>                       download an uploaded file (as the user)
 //   /_subm/vocab                              suggestions while typing (JSON, for the script)
+//   POST /_subm/save/<kind>/<id>              autosave: the form saved in the background (JSON, autosave.js)
 //
 // REST calls are dspace-angular's (see rest.mjs). Pages work without
-// JavaScript; submission.js adds type-bind, suggestions, the unsaved-changes
-// note and drag-and-drop upload.
+// JavaScript; submission.js adds type-bind, suggestions and drag-and-drop
+// upload, autosave.js the unsaved-changes note and autosave (autosave.mjs).
 
 import { objectFeatures } from '../../src/core/authz.mjs';
 import { html } from '../../src/core/html.mjs';
@@ -25,7 +26,9 @@ import { useAngularMessages } from '../common/i18n.mjs';
 import { proxy } from '../common/rest.mjs';
 import angular from './angular-messages.mjs';
 import messages from './messages.mjs';
-import { editPage, handleEditPost, loadEnv } from './edit.mjs';
+import {
+  AUTOSAVE_PATH, KINDS_PATTERN, editPage, handleAutosavePost, handleEditPost, loadEnv,
+} from './edit.mjs';
 import { fileEditPage, fileEditPost } from './file-edit.mjs';
 import { registerStart } from './start.mjs';
 import { registerVocabulary } from './vocabulary.mjs';
@@ -40,6 +43,7 @@ export default {
     app.messages(messages);
     app.style(new URL('./submission.css', import.meta.url), { scope: 'user' });
     app.script(new URL('./submission.js', import.meta.url), { scope: 'user' });
+    app.script(new URL('./autosave.js', import.meta.url), { scope: 'user' });
     app.siteFeatures('canSubmit');
 
     // "New → Item" of the admin sidebar opens the submission (Angular: /submit?collection=…)
@@ -65,6 +69,16 @@ export default {
         ? fileEditPost(ctx, kind)
         : fileEditPage(ctx, kind)), { methods: ['POST'], cache: false });
     }
+
+    // autosave: /_subm/save/<workspaceitems|workflowitems>/<id>
+    app.endpoint('POST', `${AUTOSAVE_PATH}*`, async (req, res, ctx) => {
+      const m = KINDS_PATTERN.exec(ctx.url.pathname.slice(AUTOSAVE_PATH.length));
+      if (!m) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Not found');
+        return;
+      }
+      await handleAutosavePost(ctx, res, m[1], m[2]);
+    });
 
     // a collection page: "New submission" into this collection, for those who
     // may submit there (the feature is asked before the page renders: slots are synchronous)

@@ -139,7 +139,8 @@ function virtualValues(ctx, sectionId, field, virtuals, readOnly) {
 /**
  * One field of a submission form.
  * opts: { values (stored), errors: [text], entries (vocabulary entries for
- *   dropdown/list), typeValues, hierarchical (vocabulary is a tree), pattern }
+ *   dropdown/list), typeValues, hierarchical (vocabulary is a tree), pattern,
+ *   autosave (data-autosave trigger: "always" | "value") }
  */
 export function renderField(ctx, sectionId, field, opts = {}) {
   const { t } = ctx;
@@ -183,7 +184,8 @@ ${rows.map(row)}
 ${repeatable && !field.readOnly ? html`<template data-repeat-template>${row({ value: '' }, 'N')}</template>
 <button type="button" class="button small secondary js-only" data-repeat-add>${t('ng:form.add')}</button>` : ''}`;
   }
-  return html`<div class="${cls}" data-repeat data-field="${field.key}"${bind}${typeField}${visible ? '' : raw(' hidden')} role="group" aria-labelledby="${id}-label"${errors.length || field.hints ? html` aria-describedby="${id}-note"` : ''}>
+  const autosave = opts.autosave ? html` data-autosave="${opts.autosave}"` : '';
+  return html`<div class="${cls}" data-repeat data-field="${field.key}"${bind}${typeField}${autosave}${visible ? '' : raw(' hidden')} role="group" aria-labelledby="${id}-label"${errors.length || field.hints ? html` aria-describedby="${id}-note"` : ''}>
 ${head}
 ${body}
 ${buttons.length ? html`<div class="subm-buttons">${buttons}</div>` : ''}
@@ -245,6 +247,7 @@ ${repeatable ? html`<template data-repeat-template>${row({ id: '', cells: {} }, 
 /**
  * A submission-form section: rows of fields (Angular puts the fields of a row
  * side by side). opts as renderField plus errorsByField (key -> [texts]),
+ * autosaveByField (key -> trigger, autosave.mjs fieldTriggers),
  * entriesByField (key -> entries), hierarchicalByField (key -> boolean).
  */
 export function renderFormFields(ctx, sectionId, parsed, data, opts = {}) {
@@ -253,6 +256,7 @@ export function renderFormFields(ctx, sectionId, parsed, data, opts = {}) {
     data,
     entriesByField: opts.entriesByField,
     errors: opts.errorsByField?.get(field.key) ?? [],
+    autosave: opts.autosaveByField?.get(field.key),
     entries: opts.entriesByField?.get(field.key),
     hierarchical: opts.hierarchicalByField?.get(field.key),
     typeValues: opts.typeValues,

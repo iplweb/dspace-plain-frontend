@@ -129,6 +129,17 @@ export default {
   // visit; the CSS is small) instead of a separate cached file.
   inlineCss: (env.INLINE_CSS ?? '1') === '1',
 
+  // Submission autosave (dspace-angular's submission.autosave): the metadata
+  // fields whose change saves the submission at once (comma-separated, e.g.
+  // "dc.title,dc.identifier.doi"), and the interval of the timed save in
+  // milliseconds (0: off). Angular's defaults: no fields, 0, i.e. no autosave.
+  submission: {
+    autosave: {
+      metadata: splitList(env.SUBMISSION_AUTOSAVE_METADATA),
+      timer: Math.max(0, Number.parseInt(env.SUBMISSION_AUTOSAVE_TIMER_MS ?? '0', 10) || 0),
+    },
+  },
+
   // Results per page of search and browse pages (dspace-iplweb search.pageSize,
   // DSPACE_SEARCH_PAGESIZE), 1–100.
   pageSize: Math.min(100, Math.max(1, Number.parseInt(env.PAGE_SIZE ?? '10', 10) || 10)),

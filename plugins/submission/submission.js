@@ -1,7 +1,8 @@
 // Submission form, progressive enhancement (every page works without it):
 // type-bind fields follow the type, file drag and drop, suggestions from
-// controlled vocabularies, access-condition date fields, the unsaved-changes
-// note, and auto-submitting choices (Creative Commons questions).
+// controlled vocabularies, access-condition date fields, and auto-submitting
+// choices (Creative Commons questions). The unsaved-changes note and autosave:
+// autosave.js.
 (() => {
   const forms = document.querySelectorAll('form[data-submission]');
   if (!forms.length) {
@@ -63,22 +64,7 @@
   forms.forEach((form) => {
     applyTypeBind(form);
     form.querySelectorAll('[data-access-row]').forEach(applyAccessRow);
-    const state = form.querySelector('[data-state]');
-    let dirty = false;
-    let submitting = false;
-    const markDirty = () => {
-      if (!dirty && state) {
-        dirty = true;
-        state.classList.add('pending');
-        const text = state.querySelector('[data-state-text]');
-        if (text) {
-          text.textContent = `● ${state.dataset.pending}`;
-        }
-      }
-    };
-    form.addEventListener('input', markDirty);
     form.addEventListener('change', (event) => {
-      markDirty();
       const el = event.target;
       if (el.closest('[data-type-field]')) {
         applyTypeBind(form);
@@ -103,12 +89,6 @@
         } else {
           form.requestSubmit();
         }
-      }
-    });
-    form.addEventListener('submit', () => { submitting = true; });
-    window.addEventListener('beforeunload', (event) => {
-      if (dirty && !submitting) {
-        event.preventDefault();
       }
     });
 

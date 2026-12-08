@@ -3,8 +3,9 @@
 The submission flow of dspace-angular 10.1 for logged-in users, rendered
 on the server. Every page works without JavaScript. `submission.js`
 (scope `user`, so it is never sent to anonymous visitors) adds type-bind
-toggling, vocabulary suggestions, drag and drop, automatic upload, date
-fields for access conditions and a note about unsaved changes.
+toggling, vocabulary suggestions, drag and drop, automatic upload and date
+fields for access conditions; `autosave.js` (same scope) the note about
+unsaved changes and autosave.
 
 ## Routes
 
@@ -21,6 +22,7 @@ fields for access conditions and a note about unsaved changes.
 | `/import-external?entity=&sourceId=&query=&entry=` | SubmissionImportExternalComponent | `externalsources/search/findByEntityType`, `/<src>/entries`, `/<src>/entryValues/<id>`; `POST workspaceitems?owningCollection=` (uri-list) |
 | `/_subm/files/<uuid>` | the bitstream download link | streamed with the user's token (and `X-On-Behalf-Of` when impersonating) |
 | `/_subm/vocab?name=&filter=` | the typeahead | JSON for `submission.js` |
+| `POST /_subm/save/<workspaceitems\|workflowitems>/<id>` | autosave: SubmissionService.startAutoSave (timer) and dispatchSave from SectionFormComponent.onChange | the same `PATCH …/<id>` as a save (every section's operations, none when nothing changed); JSON for `autosave.js` |
 
 ### Done (counts against dspace-angular 10.1)
 
@@ -96,9 +98,26 @@ fields for access conditions and a note about unsaved changes.
   not offered (Angular has it disabled: `authorityEnabled = false`). The
   entry's value, display and URI come with the link from the entry list
   (Angular has the entry object), so no extra REST call is made.
-- **Autosave**: Angular saves on a timer (`submission.autosave.timer`). Here
-  every button saves, and the script only warns about unsaved changes before
-  leaving the page.
+- **Autosave** (`SUBMISSION_AUTOSAVE_METADATA`, `SUBMISSION_AUTOSAVE_TIMER_MS`
+  = Angular's `submission.autosave.metadata` / `.timer`; defaults as in
+  Angular: none and 0, so only a field with a custom server error saves on
+  change). With JavaScript, `autosave.js` posts the form in the background
+  (no files, no button) to `/_subm/save/…`; the server builds the JSON Patch
+  as for a save (`saveForm` in edit.mjs) and answers with JSON. Differences:
+  - Angular PATCHes its queue on every tick; here a tick without changes
+    on the page sends nothing (Angular sends no request for an empty queue
+    either, but plain cannot know without posting).
+  - A field triggers when any of its metadata is configured (for a qualdrop
+    Angular looks at the chosen qualifier); text inputs trigger on `change`
+    (when leaving the field).
+  - After an autosave the page is not rendered again: section status icons
+    and error messages change at the next save with a button. Removing
+    previous custom URLs (by index) waits for a button save too.
+  - Like Angular, a successful autosave shows no notification; failures
+    show `save_error_notice` / `invalid_state_error` in the footer, plain's
+    warnings (an invalid date not saved) as well.
+  - A button pressed while an autosave runs waits for it; after that no
+    autosave is sent and late answers are ignored.
 - **Drag and drop** works on the drop zone, not on the whole page.
 - **The upload section's group list** ("accessible … with the following
   group(s)") shows Angular's text without the group names. That would need

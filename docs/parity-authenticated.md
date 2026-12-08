@@ -41,7 +41,7 @@ unless marked opt-in. Details per package: [status/](status/).
 | Authority/vocabulary lookups (controlled vocabularies, ORCID, SHERPA, external sources, live import from PubMed/arXiv/CrossRef…) | L | ✅ (`…/edit/vocabulary`, `…/edit/lookup`, `/import-external`; importing into a relation offers the local matches or a new entity, as Angular's import modal) |
 | Upload step: upload, file metadata, access conditions/embargo, primary file | M | ✅ (`…/edit/files/<uuid>`) |
 | License, Creative Commons, SHERPA/RoMEO, identifiers, COAR notify, access (item-level) steps | M | ✅ (all 12 section types; only license checked against a backend, the others unit-tested) |
-| Save, discard, deposit; duplicate detection | M | ✅ (no autosave; duplicates are displayed, as in Angular) |
+| Save, discard, deposit; autosave; duplicate detection | M | ✅ (autosave with JavaScript: `SUBMISSION_AUTOSAVE_METADATA`, `SUBMISSION_AUTOSAVE_TIMER_MS`, off by default as in Angular, see [status/subm.md](status/subm.md); duplicates are displayed, as in Angular) |
 
 ## Editing items
 
@@ -100,8 +100,6 @@ tabs, and the whole admin sidebar. What is left:
 
 - ORCID registration of users without an account (`/external-login/<token>`,
   `/review-account/<token>`, `/email-confirmation`): ↗, **M**.
-- Submission: autosave (every button saves; the script warns about unsaved
-  changes): **S**.
 
 Several parts are only unit-tested, because the test backend does not have
 them configured: advanced workflow, most submission sections, request-a-copy,

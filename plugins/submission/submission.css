@@ -72,6 +72,9 @@
 .subm-footer { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: .6rem; justify-content: space-between; align-items: center;
   padding: .7rem 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius, 6px); }
 .subm-footer-right { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.subm-autosave-notice { flex-basis: 100%; }
+.subm-autosave-notice:empty { display: none; }
+.subm-autosave-notice .flash { margin: 0 0 .3rem; }
 .subm-state { color: var(--muted); font-size: .9rem; }
 .subm-state.pending [data-state-text] { color: var(--warn-text); }
 .subm-invalid { color: var(--danger); }

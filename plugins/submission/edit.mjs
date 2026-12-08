@@ -13,6 +13,7 @@
 import { html, raw } from '../../src/core/html.mjs';
 import { confirmed } from '../../src/ui/forms.mjs';
 import { securitySettings } from '../common/metadata-security.mjs';
+import { autosaveSettings } from './autosave.mjs';
 import {
   SCOPE, isHidden, sectionVisibility, typeValuesFrom,
 } from './model.mjs';
@@ -32,6 +33,16 @@ export function mydspaceUrl(ctx) {
 
 export function editUrl(kind, id) {
   return `/${kind}/${id}/edit`;
+}
+
+/** Where the page script posts the form for an autosave (handleAutosavePost). */
+export const AUTOSAVE_PATH = '/_subm/save/';
+
+/** "<kind>/<id>" of an autosave URL. */
+export const KINDS_PATTERN = new RegExp(`^(${Object.keys(KINDS).join('|')})/(\\d+)$`);
+
+export function autosaveUrl(kind, id) {
+  return `${AUTOSAVE_PATH}${kind}/${id}`;
 }
 
 /**
@@ -180,7 +191,9 @@ export function editPage(ctx, env) {
   const anyErrors = (env.submission.errors ?? []).length > 0;
   const collection = env.collection;
   const cs = env.collectionSection;
+  const autosave = autosaveSettings(ctx.config);
   const footer = html`<div class="subm-footer">
+<div class="subm-autosave-notice" data-autosave-notice role="status" aria-live="polite"></div>
 <div class="subm-footer-left">${workspace
     ? html`<button type="submit" class="button danger" name="_action" value="discard" formnovalidate data-confirm="${t('ng:submission.general.discard.confirm.info')}">${t('ng:submission.general.discard.submit')}</button>`
     : html`<a class="button secondary" href="${mydspaceUrl(ctx)}">${t('ng:submission.general.back.submit')}</a>`}</div>
@@ -194,7 +207,8 @@ ${workspace ? html`<button type="submit" class="button success" name="_action" v
     title,
     body: html`${ctx.c.breadcrumbs([{ href: mydspaceUrl(ctx), label: t('ng:mydspace.title') }, { label: title }])}
 <h1 class="visually-hidden">${title}</h1>
-<form class="subm-form" method="post" action="${action}" enctype="multipart/form-data" data-submission novalidate>
+<form class="subm-form" method="post" action="${action}" enctype="multipart/form-data" data-submission novalidate
+ data-autosave-url="${autosaveUrl(env.kind, env.id)}" data-autosave-timer="${autosave.timer}" data-autosave-error="${t('ng:submission.sections.general.save_error_notice')}">
 <input type="hidden" name="_token" value="${ctx.session.formToken}">
 <button type="submit" name="_action" value="save" class="subm-default" tabindex="-1" aria-hidden="true" formnovalidate></button>
 <div class="subm-header">
@@ -257,6 +271,44 @@ export function collectOps(ctx, env, form) {
   return ops;
 }
 
+/**
+ * Saves a posted form: one JSON Patch with the operations of every section
+ * that changed (Angular's pending operations, sent by
+ * SubmissionObjectEffects.saveSubmission$ through
+ * JsonPatchOperationsService.jsonPatchByResourceType). Nothing changed:
+ * no request, as Angular sends none for an empty queue.
+ * background: the autosave post (autosave.mjs).
+ * @returns {Promise<{ env: object, ops: object[], latest: object, failed: object|null }>}
+ *   latest: the submission object after the save; failed: the failed PATCH response
+ */
+export async function saveForm(ctx, kind, id, form, { background = false } = {}) {
+  const env = await loadEnv(ctx, kind, id, { query: new URLSearchParams() });
+  env.background = background;
+  const ops = collectOps(ctx, env, form);
+  if (!ops.length) {
+    return { env, ops, latest: env.submission, failed: null };
+  }
+  // PATCH /api/submission/workspaceitems/<id> (/api/workflow/workflowitems/<id>), body: the operations
+  const r = await patchSubmission(ctx.api, kind, id, ops);
+  if (!r.ok) {
+    return { env, ops, latest: env.submission, failed: r };
+  }
+  return { env, ops, latest: r.body ?? env.submission, failed: null };
+}
+
+/**
+ * What Angular says when a save fails (parseErrorResponse / saveError$): the
+ * submission's validation errors in the answer: invalid_state_error
+ * (warning), else save_error_notice (error) with the REST error as detail.
+ * @returns {{ text: string, level: 'warning'|'error', detail: string|null }}
+ */
+export function saveFailure(t, r) {
+  if ((r.body?.errors ?? []).length) {
+    return { text: t('ng:submission.sections.general.invalid_state_error'), level: 'warning', detail: null };
+  }
+  return { text: t('ng:submission.sections.general.save_error_notice'), level: 'error', detail: r.error ? r.error.formMessage(t) : null };
+}
+
 /** Flash for the result of the uploads (Angular: upload-successful / upload-failed notifications). */
 function flashUploads(ctx, uploads) {
   for (const u of uploads) {
@@ -303,21 +355,14 @@ export async function handleEditPost(ctx, kind, id) {
     ctx.redirect(back);
   }
 
-  const env = await loadEnv(ctx, kind, id, { query: new URLSearchParams() });
-  const ops = collectOps(ctx, env, form);
-  let latest = env.submission;
-  if (ops.length) {
-    const r = await patchSubmission(ctx.api, kind, id, ops);
-    if (!r.ok) {
-      const parsed = r.body?.errors ?? [];
-      ctx.flash(t(parsed.length ? 'ng:submission.sections.general.invalid_state_error'
-        : 'ng:submission.sections.general.save_error_notice'), parsed.length ? 'warning' : 'error');
-      if (!parsed.length && r.error) {
-        ctx.flash(r.error.formMessage(t), 'error');
-      }
-      ctx.redirect(`${back}?errors=1`);
+  const { env, latest, failed } = await saveForm(ctx, kind, id, form);
+  if (failed) {
+    const failure = saveFailure(t, failed);
+    ctx.flash(failure.text, failure.level);
+    if (failure.detail) {
+      ctx.flash(failure.detail, 'error');
     }
-    latest = r.body ?? latest;
+    ctx.redirect(`${back}?errors=1`);
   }
   for (const w of env.warnings) {
     ctx.flash(w, 'warning');
@@ -437,6 +482,38 @@ export async function handleEditPost(ctx, kind, id) {
       ctx.redirect(back);
   }
   return null;
+}
+
+function sendJson(res, status, body) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store' });
+  res.end(JSON.stringify(body));
+}
+
+/**
+ * The autosave post (autosave.js): the same form as the buttons post, saved
+ * the same way (saveForm), answered with JSON instead of a redirect:
+ *   200 { saved: did a PATCH go out, warnings: [texts] (values not saved) }
+ *   422 / 502 { error, level, detail }: the PATCH failed (Angular's notification texts)
+ *   403 { error }: not logged in
+ * Files are not uploaded and no button action is done. Angular shows no
+ * notification after a successful autosave (SaveSubmissionFormSuccessAction
+ * with showNotifications false), so the answer carries no success text.
+ * Other failures (form token, submission not found) answer with the error page.
+ */
+export async function handleAutosavePost(ctx, res, kind, id) {
+  const { t } = ctx;
+  if (!ctx.session) {
+    sendJson(res, 403, { error: t('ng:submission.sections.general.save_error_notice'), level: 'error' });
+    return;
+  }
+  const { form } = await readPost(ctx);
+  const { env, ops, failed } = await saveForm(ctx, kind, id, form, { background: true });
+  if (failed) {
+    const failure = saveFailure(t, failed);
+    sendJson(res, failure.level === 'warning' ? 422 : 502, { error: failure.text, level: failure.level, detail: failure.detail });
+    return;
+  }
+  sendJson(res, 200, { saved: ops.length > 0, warnings: env.warnings });
 }
 
 /** Deletes a file of the upload section (SectionUploadFileComponent.deleteFile). */
