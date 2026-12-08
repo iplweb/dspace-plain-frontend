@@ -126,7 +126,7 @@ export default {
         let out = document;
         if (settings.csp !== 'off') {
           out = String(document);
-          const policy = pagePolicy(settings, inlineHashes(out), { formAction, connectSrc });
+          const policy = pagePolicy(settings, inlineHashes(out), { formAction, connectSrc, extra: ctx.cspSources });
           headers[headerName] = policy;
           if (ctx.req) {
             policies.set(ctx.req, policy);

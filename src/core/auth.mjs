@@ -172,10 +172,13 @@ export function createDSpaceAuth({ rest, timeoutMs = 15000 }) {
 
 /** Metadata field where DSpace keeps a user's acceptance of the end user agreement. */
 export const END_USER_AGREEMENT_FIELD = 'dspace.agreements.end-user';
+/** Metadata field where dspace-angular keeps a user's cookie consent (JSON; plugins/cookies). */
+export const COOKIE_CONSENT_FIELD = 'dspace.agreements.cookies';
 
 /**
  * What the session keeps about a user, from a DSpace EPerson:
- * { uuid, email, name, language, agreed } (agreed: the end user agreement).
+ * { uuid, email, name, language, agreed, consent } (agreed: the end user
+ * agreement; consent: the stored cookie consent JSON or null).
  */
 export function userFromEPerson(person) {
   const first = person.metadata?.['eperson.firstname']?.[0]?.value ?? '';
@@ -186,6 +189,7 @@ export function userFromEPerson(person) {
     name: `${first} ${last}`.trim() || person.email || person.name || '',
     language: person.metadata?.['eperson.language']?.[0]?.value ?? '',
     agreed: person.metadata?.[END_USER_AGREEMENT_FIELD]?.[0]?.value === 'true',
+    consent: person.metadata?.[COOKIE_CONSENT_FIELD]?.[0]?.value ?? null,
   };
 }
 

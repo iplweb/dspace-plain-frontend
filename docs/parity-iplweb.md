@@ -439,7 +439,7 @@ menu. Plain has the slots `item.actions`, `community.actions` and
   - everyone: home header, home text, footer, **bottom footer bar**
     (`dspace.cms.footer-bottom` replaces the copyright + links bar; a list
     renders as one line of links; `{year}` → current year; `#cookie-settings`
-    link), privacy statement, end user agreement; language fallback: reader's
+    link → plain's `/info/cookies`), privacy statement, end user agreement; language fallback: reader's
     language → no language → default UI language → English;
   - admins: *Site texts* page listing each text with where it appears, which
     languages are filled, "View on site", one tab per UI language, visual

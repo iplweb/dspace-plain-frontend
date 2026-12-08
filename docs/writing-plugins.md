@@ -85,6 +85,8 @@ label; keep your own en + pl texts in your plugin.
 | `header.browse` | — | more `<li>` entries of the Browse menu, after the browse indexes (the geospatial map) |
 | `page.top` | page | top of `<main>` (alerts, flash messages) |
 | `footer` | — | footer, above the links |
+| `footer.links` | — | first in the footer's list of links (Cookie settings) |
+| `body.end` | page | after the footer, before the scripts (notices fixed to the window) |
 | `home.top`, `home.bottom` | — | home page |
 | `item.top` | data | above the title row of the simple item page (the IIIF viewer, as Angular's) |
 | `item.actions` | data (`data.item`, …) | **title row of item pages** (simple and full view), next to the heading: Share, Cite… buttons |
@@ -170,6 +172,12 @@ The document adds `<link rel="stylesheet">` in the head and
 anything rendered before the document (page bodies, slots, components called
 by the handler). Scripts are plain browser JS (no modules, no build step);
 the page must work without them.
+
+Sources from other sites (a script, an API) must be allowed in the page's
+Content-Security-Policy: `addCspSources(ctx, { 'script-src': ['https://x.example'] })`
+from `plugins/ops/csp.mjs`, before the document is drawn (in a `document`
+wrapper or the handler); the policy is cached with the page, so add only what
+is the same for every visitor (example: `plugins/cookies`).
 
 ## HTML from people: the sanitizer
 

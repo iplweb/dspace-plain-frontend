@@ -9,8 +9,9 @@
 //   - footer: the top text (dspace.cms.footer, reader's language only, as
 //     upstream), then the bottom bar: dspace.cms.footer-bottom when set
 //     (sanitized; a list is one line of links; {year} → the current year;
-//     links to #cookie-settings are left out, this frontend has no cookie
-//     settings), else the standard bar (copyright line and links);
+//     links to #cookie-settings lead to the cookie settings page of
+//     plugins/cookies, or are left out without it), else the standard bar
+//     (copyright line and links);
 //   - /info/privacy (dspace.cms.privacy-statement) and /info/end-user-agreement
 //     (dc.rights) with dspace-iplweb's language order: reader's language, no
 //     language, default UI language, English; then the site/texts file
@@ -28,7 +29,7 @@
 // lacks (stock DSpace without dspace-iplweb's iplweb-cms-types.xml) are shown
 // as not available and cannot be edited.
 
-import { html } from '../../../src/core/html.mjs';
+import { escape, html } from '../../../src/core/html.mjs';
 import { loadChrome } from '../../../src/layout/index.mjs';
 import { confirmed } from '../../../src/ui/forms.mjs';
 import { htmlEditor, useHtmlEditor } from '../../../plugins/common/html-editor/index.mjs';
@@ -74,10 +75,14 @@ export function siteTextFor(site, key, lang, fallbackLang) {
 
 /**
  * The bottom bar text ready to show: {year} replaced, sanitized, links to
- * #cookie-settings (and list items holding only such a link) removed.
+ * #cookie-settings pointed at `cookieHref` (the cookie settings page), or,
+ * without one, removed (with list items holding only such a link).
  */
-export function footerBottomHtml(text, year = new Date().getFullYear()) {
+export function footerBottomHtml(text, year = new Date().getFullYear(), cookieHref = '') {
   const clean = sanitizeHtml(String(text ?? '').replace(/\{year\}/g, String(year)));
+  if (cookieHref) {
+    return clean.replace(/<a href="#cookie-settings"/g, `<a href="${escape(cookieHref)}"`);
+  }
   return clean
     .replace(/<li>\s*<a href="#cookie-settings"[^>]*>[\s\S]*?<\/a>\s*<\/li>/g, '')
     .replace(/<a href="#cookie-settings"[^>]*>[\s\S]*?<\/a>/g, '');
@@ -209,10 +214,11 @@ export default {
 <div class="container">
   ${top ? html`<div class="custom">${safeHtml(top)}</div>` : ''}
   ${ctx.slot('footer')}
-  ${bottom ? html`<div class="footer-bottom cms">${safeHtml(footerBottomHtml(bottom, year))}</div>` : html`<p class="copyright"><a href="https://www.dspace.org/" rel="noopener">${t('ng:footer.link.dspace')}</a>
+  ${bottom ? html`<div class="footer-bottom cms">${safeHtml(footerBottomHtml(bottom, year, ctx.app.cookieSettingsUrl?.(ctx)))}</div>` : html`<p class="copyright"><a href="https://www.dspace.org/" rel="noopener">${t('ng:footer.link.dspace')}</a>
   ${t('ng:footer.copyright', { year })}
   <a href="https://www.lyrasis.org/" rel="noopener">${t('ng:footer.link.lyrasis')}</a></p>
   <nav class="footer-links">
+    ${ctx.slot('footer.links')}
     ${standardLinks({ feedback: ctx.plainChrome?.feedback }).map(([href, key]) => html`<a href="${href}">${t(`ng:${key}`)}</a>`)}
   </nav>`}
 </div>

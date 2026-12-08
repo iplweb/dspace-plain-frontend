@@ -51,11 +51,24 @@ export function parseDirectives(text) {
 }
 
 /**
+ * Lets a plugin allow more sources on the page being rendered (e.g. the
+ * analytics a visitor may consent to): { 'script-src': [...], ... }. Call it
+ * before the document is rendered; the sources are cached with the page.
+ */
+export function addCspSources(ctx, directives) {
+  ctx.cspSources ??= {};
+  for (const [name, values] of Object.entries(directives)) {
+    ctx.cspSources[name] = [...new Set([...(ctx.cspSources[name] ?? []), ...values])];
+  }
+}
+
+/**
  * The policy of a page: { scripts, styles } hashes, settings.cspExtra added,
  * formAction: extra origins forms may post to (dspace-angular), connectSrc:
- * extra origins scripts may fetch from (the REST API, for external logins).
+ * extra origins scripts may fetch from (the REST API, for external logins),
+ * extra: more sources by directive (addCspSources).
  */
-export function pagePolicy(settings, { scripts = [], styles = [] } = {}, { formAction = [], connectSrc = [] } = {}) {
+export function pagePolicy(settings, { scripts = [], styles = [] } = {}, { formAction = [], connectSrc = [], extra = {} } = {}) {
   const directives = {
     'default-src': ["'self'"],
     'script-src': ["'self'", ...scripts],
@@ -73,13 +86,16 @@ export function pagePolicy(settings, { scripts = [], styles = [] } = {}, { formA
     'form-action': ["'self'", ...formAction],
     'frame-ancestors': settings.frameAncestors.split(/\s+/).filter(Boolean),
   };
-  return policyText(directives, settings.cspExtra);
+  return policyText(directives, settings.cspExtra, extra);
 }
 
-/** { directive: [sources] } plus the extra sources (CSP_EXTRA text) as a policy header value. */
-export function policyText(directives, extra) {
+/**
+ * { directive: [sources] } plus more sources by directive (addCspSources) and
+ * the extra sources (CSP_EXTRA text), as a policy header value.
+ */
+export function policyText(directives, extraText, more = {}) {
   const all = { ...directives };
-  for (const [name, values] of Object.entries(parseDirectives(extra))) {
+  for (const [name, values] of [...Object.entries(more), ...Object.entries(parseDirectives(extraText))]) {
     all[name] = [...new Set([...(all[name] ?? []), ...values])];
   }
   return Object.entries(all).map(([name, values]) => `${name} ${values.join(' ')}`.trim()).join('; ');

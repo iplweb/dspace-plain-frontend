@@ -5,7 +5,8 @@
 //    policy, End User Agreement, Send Feedback (when the site allows anonymous
 //    feedback), and "COAR Notify" (/info/coar-notify-support) when the
 //    backend grants coarNotifyEnabled (DSpace: ldn.enabled). The site's own
-//    footer text (dspace.cms.footer) stays above it.
+//    footer text (dspace.cms.footer) stays above it. Plugins put links first
+//    in the list through the footer.links slot (plugins/cookies: Cookie settings).
 // Both are read once for everybody (shared cache) before a page is drawn;
 // a logged-in user's authorizations are asked with their session.
 
@@ -68,6 +69,7 @@ ${a.countdownTo ? countdown(ctx, a.countdownTo) : ''}${a.message}</div>`));
   ${t('ng:footer.copyright', { year })}
   <a href="https://www.lyrasis.org/" rel="noopener">${t('ng:footer.link.lyrasis')}</a></p>
   <nav class="footer-links">
+    ${ctx.slot('footer.links')}
     <a href="/info/accessibility">${t('ng:footer.link.accessibility')}</a>
     <a href="/info/privacy">${t('ng:footer.link.privacy-policy')}</a>
     <a href="/info/end-user-agreement">${t('ng:footer.link.end-user-agreement')}</a>

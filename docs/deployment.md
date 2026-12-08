@@ -169,6 +169,20 @@ in the manifests, e.g. Cantaloupe behind `iiif.image.server`). `CSP_EXTRA`
 applies to it too: an image server on plain `http:` needs
 `CSP_EXTRA=connect-src http://iiif.example:8182; img-src http://iiif.example:8182`.
 
+Analytics (`plugins/cookies`) add their sources by themselves, only while the
+backend configures them (the scripts still load only after the visitor's
+consent):
+
+| Backend configuration | Added |
+|---|---|
+| `google.analytics.key = G-…` (GA4) | `script-src https://*.googletagmanager.com`; `connect-src https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com` |
+| `google.analytics.key = UA-…` (Universal Analytics) | `script-src` and `connect-src https://www.google-analytics.com` |
+| `matomo.enabled = true` | the origin of the tracker URL (`matomo.tracker.url` or `MATOMO_TRACKER_URL`) in `script-src` and `connect-src`, and in `img-src` when it is `http:` |
+
+`google.analytics.key` must be in the backend's `rest.properties.exposed`
+(it is by default); the `matomo.*` properties are exposed by DSpace's
+`matomo.cfg`.
+
 For plugin authors: inline scripts and styles work as they are (no nonce to
 add). Scripts must not use `onclick=`-style attributes or `eval`; use
 `addEventListener` (in the bundle or a page script). `style=""` attributes

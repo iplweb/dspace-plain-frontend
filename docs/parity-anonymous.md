@@ -20,7 +20,8 @@ does not show it there either.
 | Language switch | ✅ | layout |
 | Log in, register, forgot password | ✅ | plugins/auth, plugins/account |
 | Footer: copyright line, Accessibility settings, Privacy policy, End User Agreement, Send Feedback (when `canSendFeedback`) | ✅ | plugins/chrome |
-| Footer: Cookie settings (Klaro consent) | ≈ | plain sets no tracking cookies, so there is nothing to consent to; returns with an analytics plugin |
+| Footer: Cookie settings (Orejime consent dialog) | ≈ | plugins/cookies: a page, `/info/cookies` (Angular: a dialog); the same apps, texts (`cookies.consent.*`) and storage: the `orejime-anonymous` / `orejime-<uuid>` cookie (JSON, 365 days) and, logged in, the EPerson field `dspace.agreements.cookies` (PATCH as Angular). Apps plain does not have (correlation id, reCAPTCHA, accessibility cookie) are not listed |
+| Consent notice on the first visit | ≈ | plugins/cookies: only when there is something to consent to (Google Analytics or Matomo configured); Angular shows it to everybody, also for the required cookies only. Accept / Decline / Customize; shown by a page script (without JavaScript nothing is tracked, so nothing is asked) |
 | Footer: COAR Notify link (feature `coarNotifyEnabled`, i.e. `ldn.enabled`) | ✅ | plugins/chrome (off on the demo; unit-tested) |
 | Page title "DSpace Repository :: Home" | ≈ | plain: "Home \| <site name>" (layout) |
 
@@ -117,18 +118,19 @@ does not show it there either.
 | `/info/coar-notify-support` | ✅ (404 unless `coarNotifyEnabled`, as Angular's guard; `ldn.enabled=false` on the demo, unit-tested) |
 | Sitemaps `/sitemap*` | ✅ passed to the backend (the demo backend has none generated: 404) |
 | 404 / 403 pages | ✅ |
-| Analytics (Google Analytics, Matomo) | — not implemented; not configured on the demo |
+| Google Analytics (`google.analytics.key`: GA4 `G-…` with gtag.js, else analytics.js) | ✅ plugins/cookies: loaded after consent only, as Angular (not configured on the demo; tested against a fake backend) |
+| Matomo (`matomo.enabled`, `matomo.request.siteid`, `matomo.tracker.url`; `MATOMO_TRACKER_URL` as Angular's `matomo.trackerUrl`) | ≈ plugins/cookies: page view and link tracking, visitor id on downloads (`?trackerId=`, passed to REST for DSpace's Matomo listener). Angular loads matomo.js before consent and only withholds tracking (`forgetConsentGiven`); plain loads nothing before consent (off on the demo; tested against a fake backend) |
+| Download statistics sent by the backend to Google Analytics (`google.analytics.api-secret`) or Matomo (`matomo.enabled`) | ✅ nothing to do in a frontend: DSpace sends the events itself; plain's download proxy passes `User-Agent`, `Referer`, `X-Forwarded-For` |
 
 ## Summary
 
-Done 60, done with a deliberate difference 9, not implemented 1: analytics.
-It is off on the demo backend, so Angular does not show it there either. The
-geospatial maps (browse map, places field, search map view) are done but off
-by default, as in Angular, and the demo has no points: checked with a fake
-backend, in a browser, and against the demo for the empty map. The IIIF viewer
-is done (Mirador, `plugins/iiif`) but off on the demo too: checked against a
-fake backend and a manifest server. COAR Notify (footer link, `/info/coar-notify-support`, inbox links) is
-done, but off on the demo too: checked against a fake backend only.
+Done 62, done with a deliberate difference 11, not implemented 0. Several
+features are off on the demo backend, as they are by default in Angular, and
+were checked against a fake backend: the geospatial maps (browse map, places
+field, search map view; also in a browser and against the demo for the empty
+map), the IIIF viewer (also with a manifest server in Chrome), analytics with
+the cookie consent (plugins/cookies), and COAR Notify (footer link,
+`/info/coar-notify-support`, inbox links).
 
 ## Found along the way (DSpace / Angular)
 

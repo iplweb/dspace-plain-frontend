@@ -21,7 +21,7 @@ Site fields they touch).
 | C2 | `/admin/news`: list with pin/unpin, hide/show, delete (confirmation page without JS), size counter, invalid stored values counted and kept | same |
 | C2 | editor `/admin/news/new`, `/admin/news/:id`: title, date, language, address (follows the title while typing; "make from the title" button works without JS), pinned, hidden, shared HTML editor with size counter; validation as dspace-iplweb (`news.model.ts` port) | `model.mjs`, `admin.js` |
 | C2 | storage identical to dspace-iplweb: `dspace.cms.news`, one JSON value per item, language null, remove + add of the whole field built from a fresh Site, invalid values kept at the end | `plugins/common/site-admin.mjs` |
-| C3 | footer: `dspace.cms.footer` (reader's language only, as upstream) + `dspace.cms.footer-bottom` (reader's → no language → default → en; `{year}`, `#cookie-settings` links removed, list = one line of links), else the standard bar (+ feedback link) | `contrib/plugins/iplweb-site-texts/index.mjs` |
+| C3 | footer: `dspace.cms.footer` (reader's language only, as upstream) + `dspace.cms.footer-bottom` (reader's → no language → default → en; `{year}`, `#cookie-settings` links point at `/info/cookies` (plugins/cookies; removed with `COOKIE_CONSENT=0`), list = one line of links), else the standard bar (+ feedback link) | `contrib/plugins/iplweb-site-texts/index.mjs` |
 | C3 | `/info/privacy`, `/info/end-user-agreement`: Site text (`dspace.cms.privacy-statement`, `dc.rights`, iplweb order) → `site/texts` file → built-in text | same |
 | C3 | editor `/admin/edit-cms-metadata` ("Site texts", menu entry of upstream "Edit CMS metadata"): all 7 iplweb fields, filled-in state per language, a tab per UI language, HTML editor (deposit licence: plain text), "Insert the standard bar", fields missing in the registry shown as not available + clear save error; `/admin/site-texts` → 301 | same |
 | C4 | `SITE_DIR` (default `./site`): `branding/logo.*` (header, size read from the file, `SITE_LOGO_NAME=1` keeps the name), `favicon.svg/ico/png` (+ `/favicon.ico`, apple-touch-icon, web manifest), `banner.*` (home hero), `css/*.css` (name order), `i18n/<lang>.json` (Angular keys, `plain:` for own keys, `{{x}}`), `texts/privacy|end-user-agreement.<lang>.html`, `UI_LANGUAGES` / `UI_DEFAULT_LANGUAGE`, `repository.title` → site name | `contrib/plugins/iplweb-site/index.mjs` |
@@ -38,8 +38,9 @@ Site fields they touch).
   (not owned by this package).
 - `site/ui/config.yml` (Angular runtime config) is ignored: its settings map
   to plain's environment variables, not to a file.
-- No cookie-settings dialog: plain sets no consent-requiring cookies;
-  `#cookie-settings` links are removed from the footer bar.
+- Cookie settings are a page (`/info/cookies`, plugins/cookies), not a
+  dialog: `#cookie-settings` links of the footer bar lead there (removed when
+  `COOKIE_CONSENT=0`).
 - The end user agreement editor (`/admin/edit-user-agreement`) belongs to
   the admin-registries package; this one only renders `dc.rights`.
 - The site-text editor saves one language tab at a time and returns to the

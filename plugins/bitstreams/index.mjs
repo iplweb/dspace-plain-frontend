@@ -148,7 +148,11 @@ export default {
         });
         return;
       }
-      await proxy(req, res, target, {
+      // Matomo's visitor id, added to download links by plugins/cookies once the
+      // visitor accepted Matomo; passed on as Angular's bitstream download page
+      // does, so DSpace's Matomo listener (trackerId) links the download to the visit
+      const trackerId = ctx.query.get('trackerId');
+      await proxy(req, res, /^[0-9a-f]{16}$/.test(trackerId ?? '') ? `${target}?trackerId=${trackerId}` : target, {
         intercept: [401, 403, 404],
         onError: (status) => (status === 404
           ? sendPage(ctx, res, 404, ctx.c.errorPage(404))

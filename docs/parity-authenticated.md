@@ -19,6 +19,7 @@ unless marked opt-in. Details per package: [status/](status/).
 | Subscriptions: list, change frequency, delete | M | ✅ (`/subscriptions`) |
 | Subscribing from a community/collection page | S | ✅ opt-in: `contrib/plugins/iplweb-follow` (`/communities/:id/follow`, `/collections/:id/follow`) |
 | End user agreement acceptance on first login | S | ✅ |
+| Cookie consent kept with the account (EPerson `dspace.agreements.cookies`: read at login, PATCHed on change; the anonymous choice copied on the first page when there is none) | S | ✅ (`plugins/cookies`; not stored while impersonating) |
 | Impersonate a user (admins) | S | ✅ (button on the e-person page, banner with "Stop impersonating") |
 
 ## MyDSpace

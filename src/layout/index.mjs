@@ -120,6 +120,7 @@ ${ctx.slot('page.top', page)}
 ${page.body}
 </main>
 ${ctx.c.footer(chrome)}
+${ctx.slot('body.end', page)}
 ${a.assets.js ? html`<script src="${a.assets.js}" defer></script>` : ''}
 ${ui && a.assets.userJs ? html`<script src="${a.assets.userJs}" defer></script>` : ''}
 ${pageFiles(ctx, page, 'scripts').map((id) => html`<script src="${a.pageFileUrl('js', id)}" defer></script>`)}

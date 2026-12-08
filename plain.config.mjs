@@ -38,6 +38,9 @@ export const DEFAULT_PLUGINS = [
   'statistics',
   'info',
   'chrome',
+  // cookie consent ("Cookie settings"), Google Analytics and Matomo when the
+  // backend configures them (docs/parity-anonymous.md)
+  'cookies',
   'auth',
   'edit-item',
   'edit-bitstream',
@@ -86,6 +89,13 @@ export default {
   // Send logged-in users who have not accepted the end user agreement to it
   // first (dspace-angular's info.enableEndUserAgreement, on by default there).
   endUserAgreement: (env.END_USER_AGREEMENT ?? '1') === '1',
+  // "Cookie settings" and the consent notice (dspace-angular's
+  // info.enableCookieConsentPopup, on by default there). Off: no analytics
+  // either, as nobody can consent (plugins/cookies).
+  cookieConsent: (env.COOKIE_CONSENT ?? '1') === '1',
+  // Matomo tracker URL instead of the backend's matomo.tracker.url
+  // (dspace-angular's matomo.trackerUrl).
+  matomoTrackerUrl: env.MATOMO_TRACKER_URL ?? '',
   // Request body limits: urlencoded/multipart form fields, and one uploaded
   // file (streamed to DSpace, never held in memory).
   limits: {

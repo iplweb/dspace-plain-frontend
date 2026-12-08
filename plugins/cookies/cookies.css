@@ -1,0 +1,10 @@
+/* plugins/cookies: the consent notice at the bottom of the window, the settings page */
+.cookie-consent { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; padding: .6rem 0; font-size: .95rem;
+  background: var(--surface); color: var(--text); border-top: 1px solid var(--border); box-shadow: var(--shadow); }
+.cookie-consent[hidden], .cookie-consent [hidden] { display: none; }
+.cookie-consent p { margin: .3rem 0; }
+.cookie-actions { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; }
+.cookie-settings { max-width: 44rem; }
+.cookie-settings fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: .6rem .9rem; margin: 0 0 1rem; }
+.cookie-apps { list-style: none; margin: 0; padding: 0; }
+.cookie-app p { margin: .1rem 0 .6rem 1.6rem; }
