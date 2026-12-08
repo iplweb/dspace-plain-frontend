@@ -173,7 +173,11 @@ For plugin authors: inline scripts and styles work as they are (no nonce to
 add). Scripts must not use `onclick=`-style attributes or `eval`; use
 `addEventListener` (in the bundle or a page script). `style=""` attributes
 are allowed. Images may come from any `https:` site; for other sources (an
-embedded video, a CDN) use `CSP_EXTRA`. To roll out a stricter policy, try
+embedded video, a CDN) use `CSP_EXTRA`. Map tiles (plugins/geospatial,
+`GEO_TILE_URL`) are images too: an `https:` tile server needs nothing, an
+`http:` one `CSP_EXTRA="img-src http://tiles.example"`; Leaflet itself is
+served by plain, and draws with `style` properties set from script, which the
+policy allows. To roll out a stricter policy, try
 `CSP=report-only` first and watch the browser console.
 
 ## Error reporting

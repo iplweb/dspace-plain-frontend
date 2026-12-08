@@ -141,7 +141,7 @@ ${pageFiles(ctx, page, 'scripts').map((id) => html`<script src="${a.pageFileUrl(
   <a class="brand" href="/">${ctx.config.siteName}</a>
   <nav class="main-nav" aria-label="${t('nav')}">
     <a href="/community-list">${t('nav.communities')}</a>
-    <details class="menu"><summary>${t('nav.browse')}</summary><ul>${browses}</ul></details>
+    <details class="menu"><summary>${t('nav.browse')}</summary><ul>${browses}${ctx.slot('header.browse')}</ul></details>
     ${ctx.slot('header.nav')}
   </nav>
   ${ctx.c.headerSearch()}

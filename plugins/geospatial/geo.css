@@ -1,0 +1,11 @@
+/* Maps of plugins/geospatial (sizes as dspace-angular's geospatial-map.component.scss) */
+.geo-map { margin: .5rem 0 1rem; }
+.geo-map-canvas { height: 400px; width: 100%; max-width: 700px; border: 2px solid var(--border); margin-bottom: .6rem; }
+.geo-map-browse .geo-map-canvas { height: min(800px, 75vh); max-width: none; }
+.geo-map-search .geo-map-canvas { max-width: none; }
+.geo-map-canvas img { max-width: none; max-height: none; }
+.geo-map-failed { padding: .6rem .9rem; background: var(--accent-bg); border-radius: var(--radius); }
+.geo-map-empty { font-size: 1.1rem; }
+.geo-places { list-style: none; padding: 0; columns: 2 22rem; }
+.geo-places li { padding: .25rem 0; break-inside: avoid; display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--border); }
+.geo-places .count { color: var(--muted); }

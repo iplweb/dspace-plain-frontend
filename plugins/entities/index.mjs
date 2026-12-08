@@ -8,7 +8,7 @@
 // tabbed-related-entities-search); plugins/search renders it.
 
 import { meta } from '../../src/core/api.mjs';
-import { DEFAULT_TYPE } from '../item/index.mjs';
+import { DEFAULT_TYPE, PLACES } from '../item/index.mjs';
 
 const f = (label, fields, extra = {}) => ({ label, fields, ...extra });
 const rel = (label, relation) => ({ kind: 'related', label, relation });
@@ -29,7 +29,10 @@ export default {
         rel('ng:item.page.projects', 'isProjectOfPublication'),
         rel('ng:item.page.org-units', 'isOrgUnitOfPublication'),
         rel('ng:item.page.journal-issue', 'isJournalIssueOfPublication'),
-        ...DEFAULT_TYPE.main,
+        // the untyped page, but "Related places" after the licence (Angular's publication template)
+        ...DEFAULT_TYPE.main.filter((s) => s !== PLACES && s.kind !== 'full-link'),
+        PLACES,
+        { kind: 'full-link' },
       ],
     });
 

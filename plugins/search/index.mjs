@@ -350,8 +350,10 @@ function render(ctx, data, o) {
     <div class="search-head">
       <p class="showing">${page.totalElements ? showing : ''}</p>
       ${data.feed ? html`<a class="rss" href="${feedUrl(data)}" title="${t('ng:feed.description')}" rel="nofollow">RSS</a>` : ''}
+      ${ctx.slot('search.head', data)}
     </div>
     ${appliedChips(ctx, data)}
+    ${ctx.slot('search.results', data)}
     ${data.objects.length ? ctx.c.resultList(data.objects) : html`<p class="empty">${t('ng:search.results.empty')}</p>`}
     ${ctx.c.pagination({ page: page.number, totalPages: page.totalPages })}
   </section>

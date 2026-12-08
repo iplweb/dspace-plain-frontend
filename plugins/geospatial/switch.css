@@ -1,0 +1,3 @@
+/* List / map switch of search results (plugins/geospatial, GEO_SEARCH_VIEW=1) */
+.view-switch { display: inline-flex; gap: .25rem; }
+.view-switch a[aria-current="true"] { background: var(--primary); color: var(--primary-text); }

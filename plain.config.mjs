@@ -5,6 +5,7 @@
 // local/, contrib/ or the core plugins/ and themes/ (src/core/catalog.mjs).
 
 import { splitList } from './src/core/catalog.mjs';
+import { geospatialFromEnv } from './plugins/geospatial/settings.mjs';
 
 const env = process.env;
 
@@ -31,6 +32,9 @@ export const DEFAULT_PLUGINS = [
   'browse',
   'communities',
   'entities',
+  // maps (dspace-angular's geospatialMapViewer): /browse/map; item page and
+  // search maps only with GEO_ITEM_PAGE=1 / GEO_SEARCH_VIEW=1 (README, "Maps")
+  'geospatial',
   'statistics',
   'info',
   'chrome',
@@ -154,4 +158,10 @@ export default {
   // Recent submissions on the home page (homePage.recentSubmissions.pageSize),
   // 0–100; 0 hides the section.
   homeRecent: Math.min(100, Math.max(0, Number.parseInt(env.HOME_RECENT, 10) >= 0 ? Number.parseInt(env.HOME_RECENT, 10) : 5)),
+
+  // Maps (plugins/geospatial; dspace-angular's geospatialMapViewer): GEO_BROWSE_MAP,
+  // GEO_ITEM_PAGE, GEO_SEARCH_VIEW (0/1, off as in Angular), GEO_FIELDS,
+  // GEO_DISCOVERY_CONFIGURATION, GEO_POINT_FILTER, GEO_TILE_URL,
+  // GEO_TILE_ATTRIBUTION, GEO_CENTRE ("lat,lng"); defaults in plugins/geospatial/settings.mjs.
+  geospatial: geospatialFromEnv(env),
 };

@@ -17,7 +17,8 @@
 //
 // Section kinds: field (default; label + fields, link: 'author'|'subject'|'date'|fn,
 // long: paragraphs), thumbnail, files, date, authors, related (relation, label),
-// collections, uri (fields shown as links), license, orcid, full-link.
+// collections, uri (fields shown as links), license, orcid, full-link,
+// slot (ctx.slot(name, data): a place other plugins fill, e.g. item.places).
 //
 // Related items are read from the item's relation.<name> metadata and fetched
 // with one search request for all relations of the page.
@@ -43,6 +44,9 @@ export const LINKS = {
   date: (v) => `/browse/dateissued?startsWith=${encodeURIComponent(v)}`,
 };
 
+/** Angular's geospatial "Related places" field (plugins/geospatial; empty unless it is on). */
+export const PLACES = { kind: 'slot', name: 'item.places' };
+
 /** dspace-angular's untyped item page (also used for Publication, with its relations). */
 export const DEFAULT_TYPE = {
   prefix: null,
@@ -63,6 +67,7 @@ export const DEFAULT_TYPE = {
     { label: 'ng:item.page.description', fields: ['dc.description'], long: true },
     { label: 'ng:item.page.subject', fields: ['dc.subject'], link: 'subject' },
     { label: 'ng:item.page.citation', fields: ['dc.identifier.citation'] },
+    PLACES,
     { kind: 'uri', label: 'ng:item.page.uri', fields: ['dc.identifier.uri'] },
     { kind: 'collections' },
     { kind: 'uri', label: 'ng:item.page.endorsement', fields: ['coar.notify.endorsedBy'] },
@@ -340,6 +345,8 @@ function section(ctx, data, s) {
         ? ctx.c.field(t('ng:person.page.orcid'), [{ href: `https://orcid.org/${orcid.replace(/^https?:\/\/orcid\.org\//, '')}`, label: orcid }])
         : '';
     }
+    case 'slot':
+      return ctx.slot(s.name, data);
     case 'full-link':
       return html`<p><a class="button secondary" href="${dsoUrl(item)}/full">${t('ng:item.page.link.full')}</a></p>`;
     default: {
