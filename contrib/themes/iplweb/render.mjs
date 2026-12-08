@@ -2,7 +2,7 @@
 // and <html> attributes. The plain counterpart of dspace-iplweb's
 // engine/render.ts: the same theme document and the same derived colours
 // (engine/*.mjs are ported verbatim), painted onto plain's markup and its
-// custom properties (--bg, --surface, --text, … of themes/default/theme.css)
+// custom properties (--bg, --surface, --text, … of themes/plain/theme.css)
 // instead of Bootstrap's and dspace-angular's.
 //
 // Pure functions (no I/O): index.mjs caches the result per theme version.
@@ -12,7 +12,7 @@
 // brings back plain's default look. Colours of the mode shown first are on
 // html[data-ap]:root; the other mode (when rendered) on
 // html[data-ap][data-scheme="<mode>"]:root, plus a prefers-color-scheme media
-// query when the theme follows the device. Both beat themes/default's
+// query when the theme follows the device. Both beat themes/plain's
 // :root[data-scheme] rules, which stay underneath as the fallback look.
 
 import { adminColors, adminContrastPairs } from './engine/admin.mjs';
@@ -177,7 +177,7 @@ function modeVars(theme, c, mode) {
   const [, [, hoverText, hoverBg], [, activeText, activeBg]] = buttonStates(d.fill);
   return {
     'color-scheme': mode,
-    // plain (themes/default/theme.css)
+    // plain (themes/plain/theme.css)
     '--bg': c.background,
     '--surface': d.cardBg,
     '--text': c.text,

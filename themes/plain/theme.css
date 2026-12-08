@@ -1,4 +1,4 @@
-/* Default theme: light and dark colour schemes.
+/* plain theme: light and dark colour schemes.
    Dark applies when the system prefers it, unless the visitor picked light
    ([data-scheme="light"]), or when the visitor picked dark ([data-scheme="dark"]). */
 :root {

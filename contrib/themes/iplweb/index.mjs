@@ -146,7 +146,7 @@ export default {
     const seedFile = path.resolve(ROOT, process.env.APPEARANCE_SEED_FILE ?? path.join(siteDir, 'appearance/theme.json'));
 
     // plain's default look underneath (no theme published, ?appearance=safe)
-    app.style(new URL('../../../themes/default/theme.css', import.meta.url));
+    app.style(new URL('../../../themes/plain/theme.css', import.meta.url));
     app.style(new URL('./iplweb.css', import.meta.url));
     app.script(new URL('./scheme.js', import.meta.url));
 

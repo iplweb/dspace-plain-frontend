@@ -32,6 +32,8 @@ export const LOCATIONS = {
 };
 
 const NAME = /^[A-Za-z0-9_-]+$/;
+// Names that changed: THEME=default (the default theme until 2026-12) is now "plain".
+const RENAMED = { theme: { default: 'plain' } };
 // "./plugins/<rest>" or "./themes/<rest>": what moved to contrib/ in 2026-12 is found there.
 const OLD_PATH = /^\.\/(plugins|themes)\/(.+)$/;
 export const DEFAULT_ENV_FILE = 'local/plain.env';
@@ -50,6 +52,10 @@ export function resolveModule(ref, kind = 'plugin', root = ROOT) {
     return ref;
   }
   if (NAME.test(ref)) {
+    const renamed = RENAMED[kind]?.[ref];
+    if (renamed && !LOCATIONS[kind].some(({ dir }) => existsSync(path.join(root, dir, ref, 'index.mjs')))) {
+      return resolveModule(renamed, kind, root);
+    }
     for (const { dir } of LOCATIONS[kind]) {
       const file = path.join(root, dir, ref, 'index.mjs');
       if (existsSync(file)) {
