@@ -129,11 +129,11 @@ export default {
     });
 
     // ngb-pagination as Angular shows it: « 1 2 … 10 … 52 », the current page dark
-    app.component('pagination', (ctx, { page, totalPages }) => {
+    app.component('pagination', (ctx, { page, totalPages, param = 'page' }) => {
       if (!totalPages || totalPages < 2) {
         return '';
       }
-      const link = (n, label, aria) => html`<a href="${withQuery(ctx.url, { page: n > 0 ? n + 1 : null })}"${aria ? html` aria-label="${aria}"` : ''}>${label}</a>`;
+      const link = (n, label, aria) => html`<a href="${withQuery(ctx.url, { [param]: n > 0 ? n + 1 : null })}"${aria ? html` aria-label="${aria}"` : ''}>${label}</a>`;
       const edge = (n, label, aria, enabled) => (enabled ? link(n, label, aria) : html`<span class="disabled" aria-hidden="true">${label}</span>`);
       const size = 10;
       let from = Math.max(0, page - Math.floor(size / 2));

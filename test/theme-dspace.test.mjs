@@ -39,7 +39,7 @@ before(async () => {
   await app.use(new URL('../themes/dspace/index.mjs', import.meta.url).href);
   app.route('/t', (ctx) => ({
     title: 't',
-    body: html`${ctx.c.resultList([item])}${ctx.c.pagination({ page: 0, totalPages: 52 })}
+    body: html`${ctx.c.resultList([item])}${ctx.c.pagination({ page: 0, totalPages: 52 })}${ctx.c.pagination({ page: 0, totalPages: 3, param: 'efs.page' })}
 ${ctx.c.field('Keywords', [{ href: '/a', label: 'a' }, { href: '/b', label: 'b' }], { field: 'dc.subject' })}
 ${ctx.c.field('Authors', ['x', 'y'])}`,
   }));
@@ -73,6 +73,7 @@ test('lists, pagination and keywords as in Angular', async () => {
   assert.match(page, /<span class="disabled" aria-hidden="true">«<\/span><span class="current" aria-current="page">1<\/span>/);
   assert.match(page, />10<\/a><span class="gap">…<\/span><a href="\/t\?page=52">52<\/a>/);
   assert.match(page, /aria-label="Next ›">»<\/a>/);
+  assert.match(page, /href="\/t\?efs\.page=2"/, 'a pagination with its own parameter (the Dataset file section)');
   assert.match(page, /<a href="\/a">a<\/a>, <a href="\/b">b<\/a>/);
   assert.match(page, /<div class="value">x<\/div><div class="value">y<\/div>/);
 });
