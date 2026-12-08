@@ -32,7 +32,7 @@ export function parseForm(form) {
   const existing = new Map();
   const added = new Map();
   for (const [name, value] of form) {
-    let m = name.match(/^m\.(.+)\.(\d+)\.(value|language|authority|confidence|order|remove|security)$/);
+    let m = name.match(/^m\.(.+)\.(\d+)\.(value|language|authority|confidence|order|remove|security|security0)$/);
     if (m) {
       const key = `${m[1]}\u0000${m[2]}`;
       const row = existing.get(key) ?? { field: m[1], place: Number(m[2]) };
@@ -40,7 +40,7 @@ export function parseForm(form) {
       existing.set(key, row);
       continue;
     }
-    m = name.match(/^n\.(\d+)\.(field|value|language|authority|confidence|security)$/);
+    m = name.match(/^n\.(\d+)\.(field|value|language|authority|confidence|security|security0)$/);
     if (m) {
       const row = added.get(m[1]) ?? { key: Number(m[1]) };
       row[m[2]] = value;
@@ -59,6 +59,7 @@ export function parseForm(form) {
       order: r.order === undefined || r.order === '' ? r.place : Number(r.order),
       remove: r.remove === 'on' || r.remove === '1' || r.remove === 'true',
       security: r.security,
+      security0: r.security0,
     })),
     added: [...added.values()]
       .sort((a, b) => a.key - b.key)
@@ -69,6 +70,7 @@ export function parseForm(form) {
         authority: (r.authority ?? '').trim() || null,
         confidence: confidenceOf(r.confidence),
         security: r.security,
+        security0: r.security0,
       }))
       .filter((r) => r.field || r.value.trim()),
   };
@@ -105,15 +107,26 @@ export function moves(from, to) {
 }
 
 /**
- * The level a posted row asks for, or undefined when there is no switch for
- * the field (EditMetadataSecurityComponent is shown for more than one level).
+ * The level a posted row asks for, or undefined when the user did not change
+ * it: no switch for the field (EditMetadataSecurityComponent is shown for more
+ * than one level), or the switch still at the level it was shown with (the
+ * hidden "security0"; without it, at `fallback`). Angular sets the level only
+ * on the switch's changeSecurityLevel event.
  */
-function chosenLevel(settings, field, text) {
+function chosenLevel(settings, field, row, fallback) {
   const levels = securityLevelsFor(settings, field);
   if (levels.length < 2) {
     return undefined;
   }
-  return postedSecurityLevel(levels, text) ?? undefined;
+  const level = postedSecurityLevel(levels, row.security);
+  const shown = postedSecurityLevel(levels, row.security0) ?? fallback;
+  return level === null || level === shown ? undefined : level;
+}
+
+/** The level of a new value: only when changed from the shown most restricted one. */
+function newLevel(settings, field, row) {
+  const levels = securityLevelsFor(settings, field);
+  return chosenLevel(settings, field, row, levels[levels.length - 1]);
 }
 
 /**
@@ -144,9 +157,9 @@ export function buildPatch(metadata, { existing, added }, { security = null } = 
       const authority = row.authority === undefined ? original.authority ?? null : row.authority;
       const confidence = row.confidence === undefined ? original.confidence ?? -1 : row.confidence;
       // the switch starts at the stored level, or the first allowed one (EditMetadataSecurityComponent)
-      const level = chosenLevel(security, field, row.security);
-      const shownLevel = original.securityLevel ?? securityLevelsFor(security, field)[0];
-      const securityChanged = level !== undefined && level !== shownLevel;
+      // the switch starts at the stored level, or the first allowed one
+      const level = chosenLevel(security, field, row, original.securityLevel ?? securityLevelsFor(security, field)[0]);
+      const securityChanged = level !== undefined;
       if (row.remove) {
         removes.push(row.place);
         continue;
@@ -204,7 +217,9 @@ export function buildPatch(metadata, { existing, added }, { security = null } = 
           language: row.language,
           authority: row.authority ?? null,
           confidence: row.confidence ?? (row.authority ? 600 : -1),
-          ...(chosenLevel(security, field, row.security) !== undefined ? { securityLevel: chosenLevel(security, field, row.security) } : {}),
+          // a new value shows the most restricted level (isNewMdField) but Angular
+          // sends securityLevel only when the user changed the switch
+          ...(newLevel(security, field, row) !== undefined ? { securityLevel: newLevel(security, field, row) } : {}),
         },
       });
     }

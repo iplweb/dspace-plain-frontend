@@ -11,7 +11,7 @@
 import { createApi, list } from '../../src/core/api.mjs';
 import { html, raw } from '../../src/core/html.mjs';
 import {
-  hasSecurityChoice, securityLevelsFor, securitySelect, securitySettings,
+  hasSecurityChoice, securityLevelsFor, securitySelect, securitySettings, switchOptions,
 } from '../common/metadata-security.mjs';
 import { itemEditPage, loadItem, purgePages, sortedMetadata } from './common.mjs';
 import { CONFIDENCES, buildPatch, isVirtual, metadataVersion, parseForm } from './patch.mjs';
@@ -81,14 +81,22 @@ ${CONFIDENCES.map((c) => html`<option value="${c}"${c === current ? raw(' select
  * The level switch of a value, when its field allows a choice. The switch
  * starts at the value's level, else the first allowed one; for a new value
  * at the most restricted one (EditMetadataSecurityComponent, isNewMdField).
+ * Angular only shows that start: the level is sent when the user changes the
+ * switch (changeSecurityLevel). The hidden "<name>0" carries the level shown
+ * first, so the server can tell a change without JavaScript.
  */
-function securityCell(ctx, name, levels, current, isNew) {
+function securityCell(ctx, name, levels, { stored = null, posted, initial, isNew = false } = {}) {
   if (!hasSecurityChoice(levels)) {
     return '';
   }
-  const posted = current === undefined || current === null || current === '' ? null : Number(current);
-  const level = posted ?? (isNew ? levels[levels.length - 1] : levels[0]);
-  return securitySelect(ctx, name, levels, level, { label: ctx.t('edit.security') });
+  const options = switchOptions(levels).map((l) => l.value);
+  const number = (text) => (text === undefined || text === null || text === '' ? null : Number(text));
+  let first = number(initial) ?? (isNew ? levels[levels.length - 1] : stored ?? levels[0]);
+  if (!options.includes(first)) {
+    first = options[0]; // what the browser selects for a level the switch does not offer
+  }
+  const level = number(posted) ?? first;
+  return html`${securitySelect(ctx, name, levels, level, { label: ctx.t('edit.security') })}<input type="hidden" name="${name}0" value="${first}">`;
 }
 
 export function metadataForm(ctx, item, rows, { version, fieldNames, error, security = null }) {
@@ -129,7 +137,7 @@ ${sorted.map((r, i) => {
   <td class="confidence">${confidenceSelect(ctx, `${base}.confidence`, r.confidence, t('ng:audit.detail.metadata.confidence'))}</td>
   <td class="order"><input type="number" name="${base}.order" value="${r.order}" min="0" aria-label="${t('edit.order')}">
     <span class="js-only"><button type="button" data-move="-1" title="${t('edit.up')}" aria-label="${t('edit.up')}">↑</button><button type="button" data-move="1" title="${t('edit.down')}" aria-label="${t('edit.down')}">↓</button></span></td>
-  ${anySecurity ? html`<td class="security">${securityCell(ctx, `${base}.security`, levelsOf(field), r.security ?? r.securityLevel, false)}</td>` : ''}
+  ${anySecurity ? html`<td class="security">${securityCell(ctx, `${base}.security`, levelsOf(field), { stored: r.securityLevel ?? null, posted: r.security, initial: r.security0 })}</td>` : ''}
   <td><label class="remove"><input type="checkbox" name="${base}.remove"${r.remove ? raw(' checked') : ''}> ${t('ng:item.edit.metadata.edit.buttons.remove')}</label></td>
 </tr>`;
   })}</tbody>`;
@@ -154,7 +162,7 @@ ${newRows.map((r, k) => html`<tr>
   <td><textarea name="n.${k}.value" rows="1" aria-label="${t('ng:item.edit.metadata.edit.value')}">${r.value}</textarea></td>
   <td><input name="n.${k}.language" value="${r.language ?? ''}" size="5" aria-label="${t('ng:item.edit.metadata.edit.language')}"></td>
   <td><input name="n.${k}.authority" value="${r.authority ?? ''}" aria-label="${t('ng:item.edit.metadata.edit.authority.key')}"></td>
-  ${hasSecurityChoice(newLevels) ? html`<td class="security">${securityCell(ctx, `n.${k}.security`, newLevels, r.security, true)}</td>` : ''}
+  ${hasSecurityChoice(newLevels) ? html`<td class="security">${securityCell(ctx, `n.${k}.security`, newLevels, { posted: r.security, initial: r.security0, isNew: true })}</td>` : ''}
 </tr>`)}
 </tbody></table>
 <p class="js-only"><button type="button" class="button secondary" data-add-row>${t('edit.add.row')}</button></p>

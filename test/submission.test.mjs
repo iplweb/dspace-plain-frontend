@@ -528,6 +528,11 @@ test('group: rows aligned by place, placeholders for missing related values', ()
     { op: 'remove', path: '/sections/two/dc.contributor.author' },
     { op: 'remove', path: '/sections/two/oairecerif.author.affiliation' },
   ]);
+  // also a related metadata without stored values (DSpace clears a missing field without error)
+  assert.deepEqual(groupOps('two', group, { 'dc.contributor.author': [mv('Lee, Ann', 0)] }, []), [
+    { op: 'remove', path: '/sections/two/dc.contributor.author' },
+    { op: 'remove', path: '/sections/two/oairecerif.author.affiliation' },
+  ]);
   // an affiliation without its author is not saved
   assert.equal(readGroup(group, 'two', post(['0'], [''], ['Lab'])).invalid, true);
 });
@@ -611,6 +616,13 @@ test('edit page: metadata security switch from /api/core/securitysettings/<entit
   assert.deepEqual(subject.map((o) => [o.op, o.path, o.value.value, o.value.securityLevel]), [['replace', '/sections/two/dc.subject/0', 'Cats', 2]]);
   // values without a level are not touched only because the form shows the default one
   assert.equal(ops.filter((o) => o.path === '/sections/one/dc.title').length, 0);
+  // nor a stored value without a level whose switch was left as shown
+  security = { metadataSecurityDefault: [0], metadataCustomSecurity: { 'dc.subject': [0, 1] } };
+  item = withGroupSection({ 'dc.subject': [mv('Cats', 0)] });
+  dspace.state.requests.length = 0;
+  await postEdit(cookie, {});
+  const again = requests('PATCH', '/api/submission/workspaceitems/7').map((x) => JSON.parse(x.text)).flat();
+  assert.equal(again.filter((o) => o.path.startsWith('/sections/two/') || o.path === '/sections/one/dc.title').length, 0);
 });
 
 test('relation lookup: an external entry can be related to a local match instead of a new entity', async () => {

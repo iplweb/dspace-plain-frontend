@@ -162,9 +162,9 @@ export function groupOps(sectionId, field, data, posted) {
     return [];
   }
   if (!posted.length) {
-    // the last row removed: Angular removes every metadata of the group
-    return field.metadata.filter((m) => (data?.[m] ?? []).length)
-      .map((m) => ({ op: 'remove', path: `/sections/${sectionId}/${m}` }));
+    // the last row removed: Angular removes every metadata of the group (DSpace's
+    // MetadataValueRemovePatchOperation clears the field, a no-op when it has no values)
+    return field.metadata.map((m) => ({ op: 'remove', path: `/sections/${sectionId}/${m}` }));
   }
   return field.metadata.map((m) => ({
     op: 'add',

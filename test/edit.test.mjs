@@ -366,6 +366,15 @@ test('item metadata: security level changes are one more replace, as dso-edit-me
     { op: 'replace', path: '/metadata/dc.subject/1', value: { value: 'b2', language: null, authority: null, confidence: -1, securityLevel: 1 } },
     { op: 'add', path: '/metadata/dc.subject/-', value: { value: 'c', language: null, authority: null, confidence: -1, securityLevel: 1 } },
   ]);
+  // a switch left at the level it was shown with sends nothing (Angular: no changeSecurityLevel event):
+  // a stored value without a level, and a new value at the most restricted level
+  const untouched = buildPatch({ 'dc.subject': [{ value: 'a', securityLevel: null }] }, parseMetadataForm(new URLSearchParams([
+    ['m.dc.subject.0.value', 'a'], ['m.dc.subject.0.security', '0'], ['m.dc.subject.0.security0', '0'],
+    ['n.0.field', 'dc.subject'], ['n.0.value', 'c'], ['n.0.security', '2'], ['n.0.security0', '2'],
+  ])), { security });
+  assert.deepEqual(untouched.operations, [
+    { op: 'add', path: '/metadata/dc.subject/-', value: { value: 'c', language: null, authority: null, confidence: -1 } },
+  ]);
 });
 
 test('item metadata tab: the switch for fields with levels, from /api/core/securitysettings/<entity type>', async () => {
@@ -378,11 +387,12 @@ test('item metadata tab: the switch for fields with levels, from /api/core/secur
   const cookie = await login();
   const page = await (await get(`/items/${ITEM}/edit/metadata`, cookie)).text();
   assert.match(page, /<select name="m\.person\.birthDate\.0\.security" class="md-security"/);
+  assert.match(page, /<input type="hidden" name="m\.person\.birthDate\.0\.security0" value="0">/);
   assert.doesNotMatch(page, /name="m\.dc\.title\.0\.security"/);
   const path = `/items/${ITEM}/edit/metadata`;
   const version = /name="version" value="([^"]+)"/.exec(page)[1];
   const r = await post(path, cookie, {
-    version, 'm.dc.title.0.value': 'Paper', 'm.person.birthDate.0.value': '1990', 'm.person.birthDate.0.security': '1',
+    version, 'm.dc.title.0.value': 'Paper', 'm.person.birthDate.0.value': '1990', 'm.person.birthDate.0.security': '1', 'm.person.birthDate.0.security0': '0',
   });
   assert.equal(r.status, 303);
   assert.deepEqual(JSON.parse(sent('PATCH', `/api/core/items/${ITEM}`)[0].text), [{

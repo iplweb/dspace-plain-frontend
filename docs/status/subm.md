@@ -48,8 +48,8 @@ fields for access conditions and a note about unsaved changes.
   sends what Angular's `dispatchOperationsFromMap` sends: every metadata of
   the group again as a whole list (`add /sections/<s>/<metadata>`), with
   `#PLACEHOLDER_PARENT_METADATA_VALUE#` where a row has no value, so the
-  lists stay aligned by place; `remove` of each metadata when the last row
-  goes. The row's language and security level are the main value's, as in
+  lists stay aligned by place; `remove` of every metadata of the group when
+  the last row goes (DSpace clears a field without values without error). The row's language and security level are the main value's, as in
   `getRowValue` / `buildChipItem`.
 - **Metadata security** (DSpace 10): with a configuration for the
   collection's entity type (`GET core/securitysettings/<entityType>`, as
