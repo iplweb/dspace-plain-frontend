@@ -265,7 +265,8 @@ export function siteTextEditor(ctx, { name, id, label, value, rows, preview = fa
 
 /** Angular's "… supports Markdown" notice; only true (so shown) when markdown.enabled. */
 function markdownNotice(ctx, key) {
-  return markdownEnabled(ctx.config) ? html`<div class="admin-alert info">${ctx.raw(ctx.t(key))}</div>` : '';
+  // shown always, as Angular 10.1 does, even when markdown.enabled is off
+  return html`<div class="admin-alert info">${ctx.raw(ctx.t(key))}</div>`;
 }
 
 function agreementForm(ctx, site, texts, previewField = null) {

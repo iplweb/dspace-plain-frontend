@@ -140,7 +140,8 @@ test('CMS metadata: Markdown editor with markdown.enabled, HTML editor without',
   const html = await (await get(sites.html, '/admin/edit-cms-metadata?field=dspace.cms.home-header', cookie2)).text();
   assert.match(html, /<div class="html-editor" data-html-editor/);
   assert.match(html, /<textarea id="f-value-en" name="value.en" rows="10" class="html-editor-source"/);
-  assert.doesNotMatch(html, /data-markdown-editor|text supports/);
+  assert.doesNotMatch(html, /data-markdown-editor/);
+  assert.match(html, /CMS Metadata<\/i> text supports/); // Angular shows the notice whatever markdown.enabled is
   const eua = await (await get(sites.md, '/admin/edit-user-agreement', cookie)).text();
   assert.match(eua, /<textarea id="f-text-en" name="text.en" rows="12" class="markdown-editor-source"[^>]*>1. first\n2. second<\/textarea>/);
   assert.match(await (await get(sites.html, '/admin/edit-user-agreement', cookie2)).text(), /<textarea id="f-text-en" name="text.en" rows="12" class="html-editor-source"/);
