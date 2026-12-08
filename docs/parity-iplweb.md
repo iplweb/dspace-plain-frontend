@@ -270,6 +270,23 @@ plain's admin sidebar (`plugins/admin-menu`).
   (30000, answers for anonymous visitors), `QUICK_SEARCH_CACHE_MAX` (500
   queries); or `quickSearch` in the config
   (`contrib/plugins/iplweb-quick-search/model.mjs`).
+- **Done (plain), beyond dspace-iplweb:** not a dialog but a dropdown under
+  every site search field, each with its own list: the header field (in the
+  dspace theme the magnifier, which opens into a field on focus), the home
+  page box, the search page and community / collection search tabs. The
+  server marks the fields with `data-quick-search` (`="page"` for the search
+  page's own field, `data-quick-search-scope` for a fixed scope); `qs.js`
+  attaches to them by delegated `focusin`. A scoped form (hidden `scope`,
+  the search page's scope selector, a community tab) sends
+  `&scope=<uuid>` to the endpoint, which adds `scope=` to all five discovery
+  requests (search/objects and the facets both take it) and to the "Show all
+  results" and author / subject links. "Show all results" (and Enter with
+  nothing selected) sends the field's own form, so its scope, filters and
+  target stay and its `submit` event bubbles to page scripts. `/` focuses the
+  search page's field when there is one, else the header field; Esc closes
+  the list, a second Esc goes back where `/` came from or leaves the field.
+  The search page's query (the value the page came with) does not open the
+  list by itself.
 - **Depends on:** P1 (a `headerSearch` component or slot to put the
   magnifier/trigger into the header). Anonymous; no write foundation.
 

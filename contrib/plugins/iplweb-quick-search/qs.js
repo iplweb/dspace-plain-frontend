@@ -1,55 +1,76 @@
-// Quick search (contrib/plugins/iplweb-quick-search), loaded by qs-loader.js when the
-// header search field is first focused: results grouped by kind under the
-// field while typing. Without it the field is a plain form to /search. The
-// results come as HTML from this server (GET /_iplweb/quick-search?q=…). Set up
-// again for the header of every page instant navigation swaps in (plain.onPage).
+// Quick search (iplweb-quick-search, see index.mjs), loaded by qs-loader.js: a
+// results dropdown under every input[data-quick-search], set up on its first
+// focus (delegated: swapped-in fields work too). Endpoint and texts: form[data-qs].
 (() => {
-  const onPage = window.plain?.onPage ?? ((fn) => fn(document));
-  onPage((root) => {
-    const form = root.querySelector('form[data-qs]');
-    const input = form && form.querySelector('input[name=query]');
-    if (!input || form.qsReady) return;
-    form.qsReady = true;
-    const d = form.dataset;
-    const KEY = 'dsIplwebQuickSearchRecent';
-    const panel = document.createElement('div');
-    const live = document.createElement('div');
-    panel.className = 'qs-panel';
+  if (window.plainQuickSearch) return;
+  const FIELD = 'input[data-quick-search]';
+  const KEY = 'dsIplwebQuickSearchRecent';
+  const fields = new Set();
+  let count = 0;
+
+  const searchable = (q) => q.length >= 2 && /[^\s+\-&|!(){}[\]^"~*?:\\/]/.test(q);
+  const store = () => {
+    try { return window.localStorage; } catch (e) {
+      if (e instanceof DOMException) return null; // storage blocked: no recent searches
+      throw e;
+    }
+  };
+  const recent = () => {
+    let list = [];
+    try { list = JSON.parse((store() && store().getItem(KEY)) || '[]'); } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e; // damaged value: start again
+    }
+    return Array.isArray(list) ? list.filter((x) => typeof x === 'string' && searchable(x.trim())).slice(0, 5) : [];
+  };
+  const save = (list) => {
+    const s = store();
+    if (!s) return;
+    try { if (list.length) s.setItem(KEY, JSON.stringify(list)); else s.removeItem(KEY); } catch (e) {
+      if (!(e instanceof DOMException)) throw e; // storage full or blocked
+    }
+  };
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    return e;
+  };
+
+  function attach(input) {
+    if (input.qs) return input.qs;
+    const config = document.querySelector('form[data-qs]');
+    const form = input.closest('form');
+    if (!config || !form) return null;
+    const d = config.dataset;
+    // ids unique on the page: the lists of fields other than the header one get a prefix
+    const P = form === config ? '' : `qs${count += 1}-`;
+    const panel = el('div', 'qs-panel');
+    const live = el('div', 'qs-live');
     panel.hidden = true;
-    live.className = 'qs-live';
     live.setAttribute('role', 'status');
     form.append(panel, live);
     form.classList.add('qs-on');
     for (const [k, v] of Object.entries({
-      role: 'combobox', 'aria-autocomplete': 'list', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-controls': 'qs-list',
+      role: 'combobox', 'aria-autocomplete': 'list', 'aria-haspopup': 'listbox', 'aria-expanded': 'false',
+      'aria-controls': `${P}qs-list`, autocomplete: 'off',
     })) input.setAttribute(k, v);
 
     let timer = 0; let ctrl = null; let shown = ''; let active = -1;
     const options = () => [...panel.querySelectorAll('[role=option]')];
-    const searchable = (q) => q.length >= 2 && /[^\s+\-&|!(){}[\]^"~*?:\\/]/.test(q);
-    const store = () => {
-      try { return window.localStorage; } catch (e) {
-        if (e instanceof DOMException) return null; // storage blocked: no recent searches
-        throw e;
-      }
+    // the scope of a scoped form: fixed on the field, or the form's scope field (hidden or a selector)
+    const scope = () => {
+      const s = input.dataset.quickSearchScope || (form.querySelector('[name=scope]') || {}).value || '';
+      return /^[\da-f-]{36}$/i.test(s) ? s : '';
     };
-    const recent = () => {
-      let list = [];
-      try { list = JSON.parse((store() && store().getItem(KEY)) || '[]'); } catch (e) {
-        if (!(e instanceof SyntaxError)) throw e; // damaged value: start again
-      }
-      return Array.isArray(list) ? list.filter((x) => typeof x === 'string' && searchable(x.trim())).slice(0, 5) : [];
-    };
-    const save = (list) => {
-      const s = store();
-      if (!s) return;
-      try { if (list.length) s.setItem(KEY, JSON.stringify(list)); else s.removeItem(KEY); } catch (e) {
-        if (!(e instanceof DOMException)) throw e; // storage full or blocked
-      }
-    };
+    const key = (q) => `${q}|${scope()}`;
     const remember = () => {
       const q = input.value.trim();
       if (searchable(q)) save([q, ...recent().filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 5));
+    };
+    const ids = () => {
+      if (!P) return;
+      for (const e of panel.querySelectorAll('[id]')) e.id = P + e.id;
+      for (const e of panel.querySelectorAll('[aria-labelledby]')) e.setAttribute('aria-labelledby', P + e.getAttribute('aria-labelledby'));
     };
 
     function setActive(i) {
@@ -58,30 +79,33 @@
       list.forEach((o, n) => { o.classList.toggle('active', n === i); o.setAttribute('aria-selected', String(n === i)); });
       if (list[i]) {
         input.setAttribute('aria-activedescendant', list[i].id);
-        list[i].scrollIntoView({ block: 'nearest' });
+        if (list[i].scrollIntoView) list[i].scrollIntoView({ block: 'nearest' });
       } else input.removeAttribute('aria-activedescendant');
     }
+    // under the field: from its left edge, or ending at its right edge when there
+    // is no room on the right (the header field; held by the right edge, which stays
+    // put while the dspace magnifier opens); the width of the screen on phones
+    function place() {
+      const f = form.getBoundingClientRect(); const r = input.getBoundingClientRect(); const s = panel.style;
+      const vw = document.documentElement.clientWidth || innerWidth;
+      const w = vw <= 800 ? vw - 16 : Math.min(Math.max(r.width, 672), vw - 32);
+      let x = r.left;
+      if (x + w > vw - 8) x = Math.max(8, r.right - w);
+      if (x === r.left) { s.left = `${x - f.left}px`; s.right = 'auto'; } else { s.right = `${f.right - x - w}px`; s.left = 'auto'; }
+      s.top = `${r.bottom - f.top + 6}px`; s.width = `${w}px`;
+      s.maxHeight = `${Math.max(160, innerHeight - r.bottom - 18)}px`;
+    }
     function open() {
-      if (!panel.childNodes.length) return;
+      if (!panel.children.length) return;
       panel.hidden = false;
       input.setAttribute('aria-expanded', 'true');
-      // Panel domyślnie wyrównany do prawej krawędzi pola; gdy pole stoi przy lewej
-      // krawędzi ekranu (np. nagłówek „centered”), wyrównaj go do lewej.
-      panel.style.left = panel.style.right = '';
-      if (panel.getBoundingClientRect().left < 8) { panel.style.left = '0'; panel.style.right = 'auto'; }
-      panel.style.maxHeight = `${Math.max(160, innerHeight - panel.getBoundingClientRect().top - 12)}px`;
+      place();
     }
     function close() {
       panel.hidden = true;
       input.setAttribute('aria-expanded', 'false');
       setActive(-1);
     }
-    const el = (tag, cls, text) => {
-      const e = document.createElement(tag);
-      if (cls) e.className = cls;
-      if (text) e.textContent = text;
-      return e;
-    };
     function showRecent() {
       const list = recent();
       panel.textContent = '';
@@ -100,6 +124,7 @@
         }));
         box.append(group);
         panel.append(box);
+        ids();
       }
       shown = ''; active = -1;
       if (document.activeElement === input) open();
@@ -110,13 +135,15 @@
       ctrl = mine;
       form.classList.add('qs-busy');
       live.textContent = d.qsLoading;
+      const s = scope();
       try {
-        const r = await fetch(`${d.qs}?q=${encodeURIComponent(q)}`, { signal: mine.signal, credentials: 'same-origin' });
+        const r = await fetch(`${d.qs}?q=${encodeURIComponent(q)}${s ? `&scope=${s}` : ''}`, { signal: mine.signal, credentials: 'same-origin' });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         const text = await r.text();
-        if (input.value.trim() !== q) return;
+        if (input.value.trim() !== q || scope() !== s) return;
         panel.innerHTML = text;
-        shown = q; active = -1;
+        ids();
+        shown = key(q); active = -1;
         const status = panel.querySelector('[data-qs-status]');
         live.textContent = status ? status.dataset.qsStatus : '';
         input.removeAttribute('aria-activedescendant');
@@ -133,7 +160,7 @@
       if (!searchable(q)) {
         if (ctrl) ctrl.abort();
         showRecent();
-      } else if (q === shown) open();
+      } else if (key(q) === shown) open();
       else timer = setTimeout(search, 200, q);
     }
     // Tab / Shift+Tab: first result of the next / previous group (wrapping around)
@@ -144,6 +171,8 @@
       if (back_) return cur <= 0 ? starts[starts.length - 1] : starts[cur - 1];
       return cur < 0 || cur >= starts.length - 1 ? starts[0] : starts[cur + 1];
     }
+    // "Show all results": the form itself is sent (its scope, filters and target stay;
+    // its submit event bubbles, so a page script may take it); other results are links
     function choose(o) {
       if (o.dataset.q) {
         input.value = o.dataset.q;
@@ -151,20 +180,30 @@
         search(o.dataset.q);
         return;
       }
-      remember();
       close();
-      location.href = o.href;
+      if (o.classList.contains('qs-all')) {
+        if (form.requestSubmit) form.requestSubmit(); else { remember(); form.submit(); }
+      } else {
+        remember();
+        location.href = o.href;
+      }
     }
 
     input.addEventListener('input', update);
-    input.addEventListener('focus', update);
     input.addEventListener('keydown', (e) => {
       if (e.isComposing) return;
       const list = panel.hidden ? [] : options();
       if (e.key === 'Escape') {
-        if (!panel.hidden) { e.preventDefault(); close(); } else if (form.qsBack) { e.preventDefault(); form.qsBack.focus(); form.qsBack = null; }
+        e.preventDefault();
+        if (!panel.hidden) close();
+        else {
+          // a second Escape: back where "/" came from, or out of the field
+          const back = input.qsBack;
+          input.qsBack = null;
+          if (back && back.isConnected) back.focus(); else input.blur();
+        }
       } else if (e.key === 'Enter') {
-        if (list[active]) { e.preventDefault(); choose(list[active]); } else remember(); // the form goes to /search
+        if (list[active]) { e.preventDefault(); choose(list[active]); } // otherwise the form is sent
       } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         if (!list.length) { if (e.key === 'ArrowDown' && panel.hidden) { e.preventDefault(); update(); open(); } return; }
         e.preventDefault();
@@ -185,14 +224,34 @@
       if (e.target.closest('.qs-clear')) { save([]); showRecent(); input.focus(); return; }
       const o = e.target.closest('[role=option]');
       if (!o) return;
-      if (o.dataset.q) { e.preventDefault(); choose(o); } else remember();
+      const plain = !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button);
+      if (o.dataset.q || (plain && o.classList.contains('qs-all'))) { e.preventDefault(); choose(o); } else remember();
     });
     form.addEventListener('submit', remember);
     form.addEventListener('focusout', (e) => { if (!form.contains(e.relatedTarget)) close(); });
-    const outside = (e) => { if (!form.contains(e.target)) close(); };
-    document.addEventListener('pointerdown', outside);
-    // the field had the focus (or text) before this script arrived
-    if (document.activeElement === input) update();
-    return () => document.removeEventListener('pointerdown', outside);
+
+    const me = {
+      input, form, close,
+      // a value the page came with (the search page's query) does not open the list by itself
+      focus: () => { if (!input.value || input.value !== input.defaultValue) update(); },
+    };
+    input.qs = me;
+    fields.add(me);
+    return me;
+  }
+
+  const focused = (t) => {
+    const me = t && t.matches && t.matches(FIELD) && attach(t);
+    if (me) me.focus();
+  };
+  document.addEventListener('focusin', (e) => focused(e.target));
+  document.addEventListener('pointerdown', (e) => {
+    for (const me of fields) {
+      if (!me.input.isConnected) fields.delete(me); // swapped away
+      else if (!me.form.contains(e.target)) me.close();
+    }
   });
+  window.plainQuickSearch = { attach };
+  // the field had the focus (or text) before this script arrived
+  focused(document.activeElement);
 })();

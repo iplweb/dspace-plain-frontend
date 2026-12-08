@@ -127,6 +127,16 @@ replaces `typeBadge`.
 - `headerSearch(ctx)` — the search form in the header. A quick-search plugin
   replaces it: `app.component('headerSearch', (ctx, next) => html`…`)`, and
   may still call `next(ctx)` for the plain form inside its no-JS fallback.
+- Search fields: the query input of `headerSearch`, of `searchForm` (home
+  page box, the search page's error page) and of the search page form
+  (`/search`, `/search/<configuration>`, community and collection search tabs)
+  carries `data-quick-search`: a hook for a script that adds something to every
+  site search field (contrib `iplweb-quick-search`: the results dropdown).
+  `data-quick-search="page"` marks the search page's own field;
+  `data-quick-search-scope="<uuid>"` a fixed scope (community / collection
+  tab). A scoped form otherwise has a `scope` field (hidden, or the search
+  page's selector). Searches with fixed filters (related items) and the admin
+  search (`searchView(ctx, { quickSearch: false })`) have no hook.
 - `brand(ctx)` — the site name (or logo) linking to the home page, at the
   start of the header; keep `<a class="brand" href="/">` (other plugins look for it).
 - `languageSwitch(ctx)` — the language links in the header (nothing with one

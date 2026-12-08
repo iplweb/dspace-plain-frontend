@@ -141,7 +141,9 @@ async function opensearchEnabled(ctx) {
  * Runs a search and renders it.
  * @param {object} o  basePath, configuration, scope (fixed), fixed ([[key, value]]),
  *                    keep (extra URL parameters to keep), form (search box), scopes (scope selector),
- *                    csvExport (Angular's showCsvExport: the CSV export button for administrators)
+ *                    csvExport (Angular's showCsvExport: the CSV export button for administrators),
+ *                    quickSearch (false: the query field without data-quick-search, the hook
+ *                    of a quick-search plugin; fixed-filter searches never have it)
  * @returns {Promise<{redirect?: string, error?: string, body?: any, head?: any, data?: object}>}
  */
 export async function searchView(ctx, o) {
@@ -351,7 +353,7 @@ ${data.communities.map((c) => html`<option value="${c.uuid}"${c.uuid === data.sc
   return html`<form class="search-form with-scope" action="${data.basePath}" role="search">
 ${scopeSelect}
 ${hiddenInputs(data.params, ['query', 'scope', 'page'].concat([...data.params.keys()].filter((k) => k.startsWith('f.'))))}
-<input type="search" name="query" value="${data.params.get('query') ?? ''}" placeholder="${t('ng:search.search-form.placeholder')}" aria-label="${t('ng:search.form.search')}">
+<input type="search" name="query" value="${data.params.get('query') ?? ''}"${o.quickSearch === false || o.fixed ? '' : html` data-quick-search="page"${o.scope ? html` data-quick-search-scope="${o.scope}"` : ''}`} placeholder="${t('ng:search.search-form.placeholder')}" aria-label="${t('ng:search.form.search')}">
 <button type="submit">${t('ng:search.form.search')}</button>
 </form>`;
 }

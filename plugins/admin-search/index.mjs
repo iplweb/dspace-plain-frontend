@@ -95,7 +95,7 @@ ${actions(ctx, o)}</div>`)}</div>`;
       await ctx.requireFeature(ADMIN);
       const { t } = ctx;
       ctx.adminSearch = true;
-      const view = await searchView(ctx, { basePath: '/admin/search', configuration: CONFIGURATION });
+      const view = await searchView(ctx, { basePath: '/admin/search', configuration: CONFIGURATION, quickSearch: false });
       if (view.redirect) {
         ctx.redirect(view.redirect, 302);
       }

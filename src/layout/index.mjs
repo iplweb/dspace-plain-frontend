@@ -168,9 +168,13 @@ ${pageFiles(ctx, page, 'scripts').map((id) => html`<script src="${a.pageFileUrl(
 </header>`;
     });
 
-    /** The search form in the header (a quick-search plugin may replace it). */
+    /**
+     * The search form in the header (a quick-search plugin may replace it).
+     * Search fields carry data-quick-search: a quick-search plugin's script
+     * attaches its results dropdown to every field so marked.
+     */
     app.component('headerSearch', (ctx) => html`<form class="quick-search" action="/search" role="search">
-    <input type="search" name="query" placeholder="${ctx.t('search.placeholder')}" aria-label="${ctx.t('search')}">
+    <input type="search" name="query" data-quick-search placeholder="${ctx.t('search.placeholder')}" aria-label="${ctx.t('search')}">
   </form>`);
 
     /**
@@ -381,7 +385,7 @@ ${thumb}
 
     app.component('searchForm', (ctx, { query = '', scope = '', placeholder } = {}) => html`<form class="search-form" action="/search" role="search">
 ${scope ? html`<input type="hidden" name="scope" value="${scope}">` : ''}
-<input type="search" name="query" value="${query}" placeholder="${placeholder ?? ctx.t('search.placeholder')}" aria-label="${ctx.t('search')}">
+<input type="search" name="query" value="${query}" data-quick-search placeholder="${placeholder ?? ctx.t('search.placeholder')}" aria-label="${ctx.t('search')}">
 <button type="submit">${ctx.t('search')}</button>
 </form>`);
   },

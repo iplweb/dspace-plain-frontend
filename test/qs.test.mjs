@@ -10,7 +10,7 @@ import { createApp } from '../src/core/app.mjs';
 import { createServer } from '../src/core/server.mjs';
 import {
   buildGroups, discoveryQuery, fold, highlight, isSearchable, queryTokens, quickSearchRequests,
-  quickSearchSettings, rankFacetValues,
+  quickSearchSettings, rankFacetValues, readScope,
 } from '../contrib/plugins/iplweb-quick-search/model.mjs';
 import { ANN, PASSWORD, fakeDSpace } from './helpers/fake-dspace.mjs';
 
@@ -44,6 +44,18 @@ test('the five requests, exactly as dspace-iplweb sends them', () => {
   assert.equal(r[2].path, '/api/discover/facets/author?prefix=Arc%20symplec&size=7');
   assert.equal(r[3].path, `/api/discover/search/objects?query=${q}&dsoType=COMMUNITY&dsoType=COLLECTION&size=7`);
   assert.equal(r[4].path, '/api/discover/facets/subject?prefix=Arc%20symplec&size=7');
+});
+
+test('scope: every request also gets scope=<uuid>; anything but a UUID is ignored', () => {
+  const scope = '22222222-2222-2222-2222-222222222222';
+  const r = quickSearchRequests('ab', 5, scope);
+  assert.ok(r.every((x) => x.path.endsWith(`&scope=${scope}`)), 'all five');
+  assert.ok(r[0].fallbackPath.endsWith(`&scope=${scope}`), 'and the fallback');
+  assert.equal(r[2].path, `/api/discover/facets/author?prefix=ab&size=5&scope=${scope}`);
+  assert.equal(readScope(` ${scope.toUpperCase()} `), scope);
+  for (const bad of ['', 'abc', `${scope}&x=1`, '../x', null]) {
+    assert.equal(readScope(bad), '');
+  }
 });
 
 test('settings: defaults, environment, limits', () => {
@@ -207,6 +219,36 @@ test('endpoint: a failed request leaves its group empty and the answer is not ca
   assert.ok(warned.some((w) => w.includes('authorNames failed (HTTP 500)')));
 });
 
+test('endpoint: scope=<uuid> limits the five REST searches and the links; cached apart', async () => {
+  const scope = '22222222-2222-2222-2222-222222222222';
+  const r = await fetch(`${site.base}/_iplweb/quick-search?q=phy&scope=${scope}`);
+  const body = await r.text();
+  assert.equal(r.headers.get('x-quick-search-cache'), 'miss');
+  const sent = searches();
+  assert.equal(sent.length, 5);
+  assert.ok(sent.every((s) => s.query.get('scope') === scope), 'every REST search has the scope');
+  assert.match(body, new RegExp(`id="qs-all" href="/search\\?query=phy&amp;scope=${scope}"`));
+  assert.match(body, new RegExp(`href="/search\\?f.author=Smith%2C\\+Ann%2Cequals&amp;scope=${scope}"`));
+
+  // the same query without a scope is another search
+  const plain = await fetch(`${site.base}/_iplweb/quick-search?q=phy`);
+  await plain.text();
+  assert.equal(plain.headers.get('x-quick-search-cache'), 'miss');
+  assert.equal(searches().length, 10);
+  assert.ok(searches().slice(5).every((s) => !s.query.has('scope')));
+
+  // not a UUID: no scope at all
+  dspace.state.requests.length = 0;
+  site.app.quickSearchCache.clear();
+  const json = await (await fetch(`${site.base}/_iplweb/quick-search?q=phy&scope=x%26y&format=json`)).json();
+  assert.equal(json.scope, null);
+  assert.equal(json.all, '/search?query=phy');
+  assert.ok(searches().every((s) => !s.query.has('scope')));
+  const scoped = await (await fetch(`${site.base}/_iplweb/quick-search?q=phy&scope=${scope}&format=json`)).json();
+  assert.equal(scoped.scope, scope);
+  assert.equal(scoped.all, `/search?query=phy&scope=${scope}`);
+});
+
 test('endpoint: too short or only syntax → the hint, no REST requests; nothing found', async () => {
   for (const q of ['', 'a', '**']) {
     const body = await (await fetch(`${site.base}/_iplweb/quick-search?q=${encodeURIComponent(q)}`)).text();
@@ -270,7 +312,7 @@ test('header: a plain form to /search with the texts the script needs', async ()
   assert.match(form, /action="\/search"/);
   assert.match(form, /data-qs="\/_iplweb\/quick-search"/);
   assert.match(form, /data-qs-recent="Ostatnie wyszukiwania"/);
-  assert.match(form, /<input type="search" name="query" placeholder="Szukaj tytułów, autorów, kolekcji…"/);
+  assert.match(form, /<input type="search" name="query" data-quick-search placeholder="Szukaj tytułów, autorów, kolekcji…"/);
   assert.match(form, /title="Szukaj \(klawisz \/\)"/);
   assert.doesNotMatch(form, /role="combobox"/, 'combobox roles only with the script');
 });
@@ -295,8 +337,8 @@ test('the browser scripts stay small: a loader in the bundle, the rest on first 
   const { gzipSync } = await import('node:zlib');
   const loader = readFileSync(new URL('../contrib/plugins/iplweb-quick-search/qs-loader.js', import.meta.url));
   const js = readFileSync(new URL('../contrib/plugins/iplweb-quick-search/qs.js', import.meta.url));
-  assert.ok(gzipSync(loader).length < 700, `qs-loader.js is ${gzipSync(loader).length} bytes gzipped`);
-  assert.ok(gzipSync(js).length < 3500, `qs.js is ${gzipSync(js).length} bytes gzipped`);
+  assert.ok(gzipSync(loader).length < 800, `qs-loader.js is ${gzipSync(loader).length} bytes gzipped`);
+  assert.ok(gzipSync(js).length < 4200, `qs.js is ${gzipSync(js).length} bytes gzipped`);
   const bundle = site.app.bundle().js;
   assert.ok(bundle.includes('qsScript') && !bundle.includes('dsIplwebQuickSearchRecent'), 'only the loader in the bundle');
   const page = await (await fetch(`${site.base}/no-such-page`)).text();

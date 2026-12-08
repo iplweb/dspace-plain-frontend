@@ -1,18 +1,24 @@
-// Results grouped by kind under the header search field while typing; "/"
-// focuses it.
+// Results grouped by kind under every search field while typing (the header
+// field, the home page box, the search page, community and collection search
+// tabs); "/" focuses the search field.
 //
 // dspace-iplweb quick search (feature S1 of docs/parity-iplweb.md; behaviour,
 // texts and REST requests of dspace-iplweb's docs/quick-search.md).
 //
-// The header search field stays a plain form to /search (works without
-// JavaScript). With JavaScript (qs-loader.js in the bundle, ~0.5 KB gzipped:
-// the "/" shortcut; qs.js, ~3 KB gzipped, a page script loaded when the field
-// is first focused) typing shows the results grouped by kind under the
-// field: Items, Authors (Person entities, then author names), Communities and
-// collections, Subjects, and "Show all results for …". The browser never
-// talks to REST: it asks this server's endpoint GET /_iplweb/quick-search?q=…,
-// which runs dspace-iplweb's five discovery requests in parallel (with the
-// visitor's login when logged in) and answers with an HTML fragment (or JSON with ?format=json).
+// The search fields stay plain forms (they work without JavaScript). The
+// server marks them with data-quick-search (core searchForm component, the
+// search page form, this plugin's header form; data-quick-search="page" for the
+// search page's own field, data-quick-search-scope for a fixed scope). With
+// JavaScript (qs-loader.js in the bundle, ~0.7 KB gzipped: the "/" shortcut;
+// qs.js, ~4 KB gzipped, a page script loaded when a marked field is first
+// focused) typing shows the results grouped by kind under that field: Items,
+// Authors (Person entities, then author names), Communities and collections,
+// Subjects, and "Show all results for …" (which sends the field's own form).
+// The browser never talks to REST: it asks this server's endpoint
+// GET /_iplweb/quick-search?q=… (&scope=<uuid> for a field of a scoped form:
+// the search within that community or collection), which runs dspace-iplweb's
+// five discovery requests in parallel (with the visitor's login when logged
+// in) and answers with an HTML fragment (or JSON with ?format=json).
 // Answers for anonymous visitors are kept a short while (QUICK_SEARCH_CACHE_MS)
 // in a bounded cache, and identical concurrent queries run once.
 //
@@ -28,7 +34,7 @@ import { isBackendDown } from '../../../src/core/api.mjs';
 import { html } from '../../../src/core/html.mjs';
 import messages from './messages.mjs';
 import {
-  MAX_QUERY_LENGTH, buildGroups, isSearchable, quickSearchRequests, quickSearchSettings,
+  MAX_QUERY_LENGTH, buildGroups, isSearchable, quickSearchRequests, quickSearchSettings, readScope,
 } from './model.mjs';
 
 export const ENDPOINT = '/_iplweb/quick-search';
@@ -92,10 +98,10 @@ async function read(api, path) {
  * The five requests of one query, in parallel. A group whose request fails
  * stays empty; `complete` is false then (the answer is not cached).
  */
-export async function runSearch(api, query, size) {
+export async function runSearch(api, query, size, scope = '') {
   const answers = {};
   let complete = true;
-  await Promise.all(quickSearchRequests(query, size).map(async (r) => {
+  await Promise.all(quickSearchRequests(query, size, scope).map(async (r) => {
     let res = await read(api, r.path);
     if (res && !res.ok && r.fallbackPath && UNSUPPORTED.includes(res.status)) {
       res = await read(api, r.fallbackPath);
@@ -111,7 +117,7 @@ export async function runSearch(api, query, size) {
       }
     }
   }));
-  return { groups: buildGroups(answers, query, size), complete };
+  return { groups: buildGroups(answers, query, size, scope), complete };
 }
 
 /** The query of a request: trimmed, at most MAX_QUERY_LENGTH characters. */
@@ -131,16 +137,21 @@ function badgeText(ctx, badge) {
   return text === key ? badge.entity : text;
 }
 
+/** "Show all results": the search page with the query (and the scope). */
+function allHref(query, scope) {
+  return `/search?${new URLSearchParams({ query, ...(scope ? { scope } : {}) })}`;
+}
+
 const segments = (list) => list.map((s) => (s.match ? html`<mark>${s.text}</mark>` : s.text));
 
 /** The HTML fragment qs.js puts under the search field. */
-export function renderFragment(ctx, query, groups) {
+export function renderFragment(ctx, query, groups, scope = '') {
   const { t } = ctx;
   if (!isSearchable(query)) {
     return html`<p class="qs-msg">${t('qs.hint')}</p>`;
   }
   const count = groups.reduce((n, g) => n + g.results.length, 0);
-  const all = `/search?${new URLSearchParams({ query })}`;
+  const all = allHref(query, scope);
   return html`<div id="qs-list" role="listbox" aria-label="${t('qs.results')}">
 ${groups.map((g) => html`<div class="qs-group" role="group" aria-labelledby="qs-g-${g.id}"><div class="qs-group-head"><span class="qs-group-title" id="qs-g-${g.id}">${t(`qs.group.${g.id}`)}</span></div>
 ${g.results.map((r) => {
@@ -155,9 +166,10 @@ ${count ? '' : html`<p class="qs-msg">${t('qs.empty', { query })}</p>`}
 }
 
 /** The same results as JSON (for other clients): groups with labels and links. */
-export function renderJson(ctx, query, groups) {
+export function renderJson(ctx, query, groups, scope = '') {
   return {
     query,
+    scope: scope || null,
     groups: groups.map((g) => ({
       id: g.id,
       label: ctx.t(`qs.group.${g.id}`),
@@ -171,7 +183,7 @@ export function renderJson(ctx, query, groups) {
         href: r.href,
       })),
     })),
-    all: `/search?${new URLSearchParams({ query })}`,
+    all: allHref(query, scope),
   };
 }
 
@@ -201,21 +213,23 @@ export default {
       return; // the plain header form of the core layout
     }
     app.style(new URL('./qs.css', import.meta.url));
-    // the bundle gets only the "/" shortcut and a loader (~0.5 KB gzipped);
-    // the quick search itself is loaded when the field is first focused
+    // the bundle gets only the "/" shortcut and a loader (~0.7 KB gzipped);
+    // the quick search itself is loaded when a search field is first focused
     app.script(new URL('./qs-loader.js', import.meta.url));
     app.pageScript('iplweb-quick-search', new URL('./qs.js', import.meta.url));
     const cache = createSearchCache({ max: settings.cacheMax, ttlMs: settings.cacheMs });
     app.quickSearchCache = cache;
 
-    // The header field: still a plain form to /search; qs.js finds it by data-qs.
+    // The header field: still a plain form to /search. form[data-qs] carries the
+    // endpoint, the script and the texts for every marked field of the page.
     app.component('headerSearch', (ctx) => html`<form class="quick-search qs" action="/search" role="search" data-qs="${ENDPOINT}" data-qs-script="${ctx.app.pageFileUrl('js', 'iplweb-quick-search')}" data-qs-recent="${ctx.t('qs.recent')}" data-qs-clear="${ctx.t('qs.recent.clear')}" data-qs-hint="${ctx.t('qs.hint')}" data-qs-loading="${ctx.t('qs.loading')}" data-qs-results="${ctx.t('qs.results')}">
-    <input type="search" name="query" placeholder="${ctx.t('qs.input.placeholder')}" aria-label="${ctx.t('qs.input.label')}" title="${ctx.t('qs.open.hint')}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" maxlength="${MAX_QUERY_LENGTH}">
+    <input type="search" name="query" data-quick-search placeholder="${ctx.t('qs.input.placeholder')}" aria-label="${ctx.t('qs.input.label')}" title="${ctx.t('qs.open.hint')}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" maxlength="${MAX_QUERY_LENGTH}">
     <kbd class="qs-key" aria-hidden="true">/</kbd>
   </form>`);
 
     app.endpoint('GET', ENDPOINT, async (req, res, ctx) => {
       const query = readQuery(ctx.query);
+      const scope = readScope(ctx.query.get('scope'));
       const json = ctx.query.get('format') === 'json';
       let groups = [];
       let state = 'none';
@@ -223,17 +237,17 @@ export default {
         const size = settings.resultsPerGroup;
         if (ctx.user) {
           // with the visitor's token: may find what only they can see, never shared
-          ({ groups } = await runSearch(ctx.api, query, size));
+          ({ groups } = await runSearch(ctx.api, query, size, scope));
           state = 'private';
         } else {
           let value;
-          ({ value, state } = await cache.get(`${size}|${query}`, () => runSearch(ctx.api, query, size)));
+          ({ value, state } = await cache.get(`${size}|${scope}|${query}`, () => runSearch(ctx.api, query, size, scope)));
           ({ groups } = value);
         }
       }
       const text = json
-        ? JSON.stringify(renderJson(ctx, query, groups))
-        : String(renderFragment(ctx, query, groups));
+        ? JSON.stringify(renderJson(ctx, query, groups, scope))
+        : String(renderFragment(ctx, query, groups, scope));
       const { body, encoding } = await compress(req, Buffer.from(text));
       const headers = {
         'Content-Type': json ? 'application/json; charset=utf-8' : 'text/html; charset=utf-8',

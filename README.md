@@ -219,7 +219,7 @@ nothing, and saving reports the missing field.
 
 | Plugin | What | Settings |
 |---|---|---|
-| `iplweb-quick-search` | results grouped by kind (items, authors, communities…) under the header search field while typing; `/` focuses it | `QUICK_SEARCH=0` off, `QUICK_SEARCH_PER_GROUP` (10, at most 50), `QUICK_SEARCH_CACHE_MS` (30000), `QUICK_SEARCH_CACHE_MAX` (500) |
+| `iplweb-quick-search` | results grouped by kind (items, authors, communities…) under every search field while typing: the header field (the dspace theme's magnifier), the home page box, the search page and community / collection search tabs (scoped to the form's scope); `/` focuses the search page's field, elsewhere the header one | `QUICK_SEARCH=0` off, `QUICK_SEARCH_PER_GROUP` (10, at most 50), `QUICK_SEARCH_CACHE_MS` (30000), `QUICK_SEARCH_CACHE_MAX` (500) |
 | `iplweb-share` | "Share" next to the title of items, communities and collections (e-mail, copy link, system share sheet) | `DSPACE_SHAREBUTTON_ENABLED` |
 | `iplweb-citation` | "Cite": APA, MLA, Chicago, Harvard, IEEE, Vancouver, ISO 690; BibTeX, RIS, CSL-JSON downloads. **Needs `make deps`** | `DSPACE_CITATIONEXPORT_ENABLED`, `…_STYLES`, `…_DEFAULTSTYLE` |
 | `iplweb-follow` | "Follow" on communities and collections: e-mail subscriptions and the RSS feed | `DSPACE_FOLLOW_ENABLED`, `DSPACE_FOLLOW_RSSICON` |

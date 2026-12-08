@@ -10,6 +10,14 @@ export const MIN_QUERY_LENGTH = 2;
 export const MAX_RESULTS_PER_GROUP = 50;
 /** longest query the endpoint accepts (longer ones are cut) */
 export const MAX_QUERY_LENGTH = 200;
+/** a DSpace object UUID: the scope (community or collection) a search may be limited to */
+export const SCOPE_PATTERN = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
+
+/** The scope of a request: a UUID, or '' (anything else is ignored). */
+export function readScope(value) {
+  const scope = String(value ?? '').trim();
+  return SCOPE_PATTERN.test(scope) ? scope.toLowerCase() : '';
+}
 
 /**
  * Settings from the configuration (`quickSearch` in plain.config.mjs) or the
@@ -134,25 +142,28 @@ function restPath(path, params) {
  * The REST requests of one query (run together; each one fills a group):
  * items (without Person entities), Person entities, author names (author
  * facet, by prefix), communities and collections, subjects (subject facet,
- * by prefix). Paths below the REST base, exactly as dspace-iplweb sends them.
+ * by prefix). Paths below the REST base, exactly as dspace-iplweb sends them;
+ * with a scope (a community or collection UUID) each one also gets the
+ * discovery parameter `scope=`, which search/objects and the facets both take.
  * @returns {{ id: string, path: string, fallbackPath?: string }[]}
  */
-export function quickSearchRequests(query, size) {
+export function quickSearchRequests(query, size, scope = '') {
   const q = discoveryQuery(query);
   const prefix = String(query ?? '').trim();
   const n = String(size);
   const objects = 'discover/search/objects';
+  const path = (p, params) => restPath(p, scope ? [...params, ['scope', scope]] : params);
   return [
     {
       id: 'items',
-      path: restPath(objects, [['query', q], ['dsoType', 'ITEM'], ['f.entityType', 'Person,notequals'], ['size', n]]),
+      path: path(objects, [['query', q], ['dsoType', 'ITEM'], ['f.entityType', 'Person,notequals'], ['size', n]]),
       // the same search without the entity type filter, when the repository has no such filter (HTTP 400/422)
-      fallbackPath: restPath(objects, [['query', q], ['dsoType', 'ITEM'], ['size', n]]),
+      fallbackPath: path(objects, [['query', q], ['dsoType', 'ITEM'], ['size', n]]),
     },
-    { id: 'persons', path: restPath(objects, [['query', q], ['dsoType', 'ITEM'], ['f.entityType', 'Person,equals'], ['size', n]]) },
-    { id: 'authorNames', path: restPath('discover/facets/author', [['prefix', prefix], ['size', n]]) },
-    { id: 'containers', path: restPath(objects, [['query', q], ['dsoType', 'COMMUNITY'], ['dsoType', 'COLLECTION'], ['size', n]]) },
-    { id: 'subjects', path: restPath('discover/facets/subject', [['prefix', prefix], ['size', n]]) },
+    { id: 'persons', path: path(objects, [['query', q], ['dsoType', 'ITEM'], ['f.entityType', 'Person,equals'], ['size', n]]) },
+    { id: 'authorNames', path: path('discover/facets/author', [['prefix', prefix], ['size', n]]) },
+    { id: 'containers', path: path(objects, [['query', q], ['dsoType', 'COMMUNITY'], ['dsoType', 'COLLECTION'], ['size', n]]) },
+    { id: 'subjects', path: path('discover/facets/subject', [['prefix', prefix], ['size', n]]) },
   ];
 }
 
@@ -206,8 +217,8 @@ function personName(p) {
   return first(p.metadata, 'dc.title') || p.name || '';
 }
 
-function searchHref(filter, value) {
-  return `/search?${new URLSearchParams({ [`f.${filter}`]: `${value},equals` })}`;
+function searchHref(filter, value, scope) {
+  return `/search?${new URLSearchParams({ [`f.${filter}`]: `${value},equals`, ...(scope ? { scope } : {}) })}`;
 }
 
 /**
@@ -249,7 +260,7 @@ export function personResult(p, query, index) {
 }
 
 /** Author name from the author facet: the search filtered to that author. */
-export function authorResult(v, query, index) {
+export function authorResult(v, query, index, scope = '') {
   return {
     id: `qs-authors-${index}`,
     group: 'authors',
@@ -258,7 +269,7 @@ export function authorResult(v, query, index) {
     detail: [],
     badge: null,
     count: v.count,
-    href: searchHref('author', v.label),
+    href: searchHref('author', v.label, scope),
   };
 }
 
@@ -276,7 +287,7 @@ export function containerResult(d, query, index) {
   };
 }
 
-export function subjectResult(v, query, index) {
+export function subjectResult(v, query, index, scope = '') {
   return {
     id: `qs-subjects-${index}`,
     group: 'subjects',
@@ -285,7 +296,7 @@ export function subjectResult(v, query, index) {
     detail: [],
     badge: null,
     count: v.count,
-    href: searchHref('subject', v.label),
+    href: searchHref('subject', v.label, scope),
   };
 }
 
@@ -316,10 +327,11 @@ export function rankFacetValues(values, query) {
 /**
  * The result groups of one query, empty groups left out, in GROUP_ORDER.
  * answers: { items, persons, authorNames, containers, subjects } (REST
- * bodies; undefined = failed or not run).
+ * bodies; undefined = failed or not run). With a scope, the author and
+ * subject links search within it.
  * @returns {{ id: string, results: object[] }[]}
  */
-export function buildGroups(answers, query, size) {
+export function buildGroups(answers, query, size, scope = '') {
   const items = searchObjects(answers.items)
     .filter((d) => first(d.metadata, 'dspace.entity.type') !== 'Person')
     .slice(0, size)
@@ -329,11 +341,11 @@ export function buildGroups(answers, query, size) {
   const seen = new Set(persons.map((p) => fold(p.label)));
   const names = rankFacetValues(facetValues(answers.authorNames), query)
     .filter((v) => !seen.has(fold(v.label)));
-  const authors = [...persons, ...names.map((v, i) => authorResult(v, query, persons.length + i))].slice(0, size);
+  const authors = [...persons, ...names.map((v, i) => authorResult(v, query, persons.length + i, scope))].slice(0, size);
 
   const containers = searchObjects(answers.containers).slice(0, size).map((d, i) => containerResult(d, query, i));
   const subjects = rankFacetValues(facetValues(answers.subjects), query).slice(0, size)
-    .map((v, i) => subjectResult(v, query, i));
+    .map((v, i) => subjectResult(v, query, i, scope));
 
   const groups = { items, authors, containers, subjects };
   return GROUP_ORDER.filter((g) => groups[g].length).map((g) => ({ id: g, results: groups[g] }));

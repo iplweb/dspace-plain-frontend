@@ -194,6 +194,8 @@ main > .system-alert { display: none; }
   width: min(250px, 60vw); cursor: text; padding-left: 2.2rem; background-color: var(--input-bg); background-position: .6rem center; background-size: 16px 16px;
   border-color: var(--border); box-shadow: 0 0 0 .25rem var(--focus); }
 .site-header .quick-search input[type=search]:focus::placeholder { color: var(--muted); }
+/* a quick-search plugin's "/" key hint would cover the magnifier (its title still says it) */
+.site-header .quick-search .qs-key { display: none; }
 /* language: globe button (fa-globe-asia fa-lg) */
 .lang-menu summary { display: flex; align-items: center; justify-content: center; list-style: none; min-width: 27px; height: 38px; }
 .lang-menu summary svg { width: 21px; height: 21px; }
