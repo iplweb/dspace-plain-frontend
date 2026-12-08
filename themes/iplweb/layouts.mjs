@@ -110,8 +110,8 @@ html[data-ap-sticky] .site-header { position: sticky; top: 0; z-index: 19; box-s
   ${H('centered')} .site-header .quick-search { grid-area: search; justify-self: start; margin: 0; width: 100%; max-width: 18rem; }
   ${H('centered')} .site-header .tools { grid-area: tools; justify-self: end; }
   ${H('centered')} .site-header .main-nav { grid-area: nav; justify-content: center; min-height: 3rem; flex-wrap: wrap;
-    background: var(--ap-nav-bg); box-shadow: 0 0 0 100vmax var(--ap-nav-bg); clip-path: inset(0 -100vmax);
-    border-top: 1px solid var(--ap-nav-border); }
+    border-top: 1px solid transparent;
+    border-image: linear-gradient(var(--ap-nav-border) 0 1px, var(--ap-nav-bg) 0) fill 0 / 0 / 0 100vmax; }
   ${H('centered')} .site-header .main-nav :is(a, summary) { color: var(--ap-nav-text); }
   ${H('centered')} .site-header .main-nav :is(> a, .menu > summary):hover { color: var(--ap-nav-text-hover); }
 }`);

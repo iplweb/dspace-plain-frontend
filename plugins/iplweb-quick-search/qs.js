@@ -62,6 +62,10 @@
     if (!panel.childNodes.length) return;
     panel.hidden = false;
     input.setAttribute('aria-expanded', 'true');
+    // Panel domyślnie wyrównany do prawej krawędzi pola; gdy pole stoi przy lewej
+    // krawędzi ekranu (np. nagłówek „centered”), wyrównaj go do lewej.
+    panel.style.left = panel.style.right = '';
+    if (panel.getBoundingClientRect().left < 8) { panel.style.left = '0'; panel.style.right = 'auto'; }
     panel.style.maxHeight = `${Math.max(160, innerHeight - panel.getBoundingClientRect().top - 12)}px`;
   }
   function close() {
