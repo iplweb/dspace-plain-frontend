@@ -10,7 +10,7 @@ import { html } from '../../src/core/html.mjs';
 import { angularHref } from '../../src/core/menu.mjs';
 import { useAdminCommon } from '../admin-common/index.mjs';
 import { ADMIN, adminHeader } from '../admin-common/lib.mjs';
-import { searchView } from '../search/index.mjs';
+import { searchView, useLiveSearch } from '../search/index.mjs';
 
 const CONFIGURATION = 'administrativeView';
 
@@ -68,6 +68,7 @@ function badges(ctx, dso) {
 export default {
   name: 'admin-search',
   setup(app) {
+    useLiveSearch(app);
     useAdminCommon(app);
     app.style(new URL('./search.css', import.meta.url), { scope: 'user' });
 
@@ -105,7 +106,7 @@ ${actions(ctx, o)}</div>`)}</div>`;
         body: html`${adminHeader(ctx, t('ng:admin.search.title'))}
 ${view.error ? html`<div class="ui-errors" role="alert"><p>${view.error}</p></div>` : view.body}`,
       };
-    }, { cache: false });
+    }, { cache: false, varyClient: true });
 
     app.menu('admin', { id: 'admin_search', href: '/admin/search' });
   },

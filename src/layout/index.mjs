@@ -79,6 +79,18 @@ export default {
       res.end();
     });
 
+    // A browser with the plain_js cookie (client.js) whose scripts are off
+    // now: forget the cookie and go back, the page then renders without
+    // placeholders (the search's filters; a <noscript> link points here)
+    app.endpoint('GET', '/_plain/nojs', (req, res, ctx) => {
+      let next = ctx.query.get('next') ?? '/';
+      if (!next.startsWith('/') || next.startsWith('//')) {
+        next = '/';
+      }
+      res.writeHead(303, { Location: next, 'Cache-Control': 'no-store', 'Set-Cookie': 'plain_js=; Path=/; Max-Age=0; SameSite=Lax' });
+      res.end();
+    });
+
     app.endpoint('GET', '/robots.txt', (req, res, ctx) => {
       const sitemap = `${ctx.config.publicRest}/sitemaps/sitemap_index.xml`;
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'max-age=3600' });

@@ -160,8 +160,9 @@ export default {
     });
     for (const kind of ['community', 'collection']) {
       const base = kind === 'community' ? '/communities/:id' : '/collections/:id';
-      app.route(base, (ctx) => searchTab(ctx, kind));
-      app.route(`${base}/search`, (ctx) => searchTab(ctx, kind));
+      // varyClient: the search's filters as placeholders for visitors running JavaScript (plugins/search)
+      app.route(base, (ctx) => searchTab(ctx, kind), { varyClient: true });
+      app.route(`${base}/search`, (ctx) => searchTab(ctx, kind), { varyClient: true });
       app.route(`${base}/browse/:index`, (ctx) => browseTab(ctx, kind));
     }
     app.route('/communities/:id/subcoms-cols', (ctx) => listsTab(ctx));

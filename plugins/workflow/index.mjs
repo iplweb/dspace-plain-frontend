@@ -26,7 +26,7 @@ import { confirmed } from '../../src/ui/forms.mjs';
 import { isUuid } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { loadItem } from '../item/index.mjs';
-import { discover, renderDiscover } from '../mydspace/search.mjs';
+import { discover, renderDiscover, useLiveSearch } from '../mydspace/search.mjs';
 import { pageLink, personName } from '../mydspace/index.mjs';
 import { useWorkflowMessages } from './messages.mjs';
 import {
@@ -61,6 +61,7 @@ function previous(ctx, fallback = '/mydspace') {
 export default {
   name: 'workflow',
   setup(app) {
+    useLiveSearch(app);
     useAngularMessages(app);
     useWorkflowMessages(app);
     app.siteFeatures(ADMIN);

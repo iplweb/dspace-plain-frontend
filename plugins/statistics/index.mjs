@@ -16,6 +16,11 @@
 //    server forwards it to DSpace /api/statistics/viewevents (with the CSRF
 //    token DSpace requires). Only real browsers run the script, cached pages
 //    are counted too.
+//  - Search events: the results of /search carry data-search-event (Angular's
+//    trackSearch); the same script posts it to /_plain/search-event once for
+//    every search shown (page load, live search, back/forward) and once more
+//    with clickedObject when a result is opened; forwarded to DSpace
+//    /api/statistics/searchevents.
 
 import { list } from '../../src/core/api.mjs';
 import { isAuthorized, siteUuid } from '../../src/core/authz.mjs';
@@ -26,6 +31,50 @@ import { readBody, sendJson } from '../common/rest.mjs';
 
 const KINDS = { items: 'item', communities: 'community', collections: 'collection' };
 const MAX_BODY = 2048;
+const MAX_SEARCH_BODY = 16384;
+
+const text = (value, max = 500) => (typeof value === 'string' ? value.slice(0, max) : undefined);
+const count = (value) => (Number.isInteger(value) && value >= 0 ? value : 0);
+
+/**
+ * The search event a page posted (plugins/search: data-search-event), with
+ * only the fields of Angular's StatisticsService.trackSearchEvent, or null
+ * when it is not one.
+ */
+export function searchEventBody(event) {
+  if (!event || typeof event !== 'object' || !event.page || typeof event.page !== 'object'
+    || !event.sort || typeof event.sort !== 'object') {
+    return null;
+  }
+  const body = {
+    page: {
+      size: count(event.page.size), totalElements: count(event.page.totalElements),
+      totalPages: count(event.page.totalPages), number: count(event.page.number),
+    },
+    sort: { by: text(event.sort.by, 100) ?? 'score', order: text(event.sort.order, 4) === 'asc' ? 'asc' : 'desc' },
+  };
+  if (text(event.query, 1000)) {
+    body.query = text(event.query, 1000);
+  }
+  if (text(event.configuration, 100)) {
+    body.configuration = text(event.configuration, 100);
+  }
+  if (isUuid(event.scope ?? '')) {
+    body.scope = event.scope;
+  }
+  if (Array.isArray(event.appliedFilters) && event.appliedFilters.length) {
+    body.appliedFilters = event.appliedFilters.slice(0, 50).map((f) => ({
+      filter: text(f?.filter, 100), operator: text(f?.operator, 20), value: text(f?.value), label: text(f?.label),
+    }));
+  }
+  if (event.clickedObject !== undefined) {
+    if (!isUuid(String(event.clickedObject))) {
+      return null;
+    }
+    body.clickedObject = event.clickedObject;
+  }
+  return body;
+}
 
 const REST_PATHS = { item: 'items', community: 'communities', collection: 'collections' };
 
@@ -150,6 +199,27 @@ export default {
       const answer = await sendJson(ctx, req, 'POST', '/api/statistics/viewevents', {
         targetId: event.id, targetType: event.type, referrer: String(event.referrer ?? '').slice(0, 500),
       }, { headers: { Referer: String(event.referrer ?? '').slice(0, 500) } });
+      res.writeHead(answer.ok ? 204 : 502, { 'Cache-Control': 'no-store' });
+      res.end();
+    });
+
+    // Search events (Angular's trackSearch): beacon.js posts the event of the
+    // search shown (data-search-event), forwarded to DSpace
+    app.endpoint('POST', '/_plain/search-event', async (req, res, ctx) => {
+      let body;
+      try {
+        body = searchEventBody(JSON.parse(await readBody(req, MAX_SEARCH_BODY)));
+      } catch (error) {
+        if (!(error instanceof SyntaxError || error instanceof RangeError)) {
+          throw error;
+        }
+        body = null;
+      }
+      if (!body) {
+        res.writeHead(400).end();
+        return;
+      }
+      const answer = await sendJson(ctx, req, 'POST', '/api/statistics/searchevents', body);
       res.writeHead(answer.ok ? 204 : 502, { 'Cache-Control': 'no-store' });
       res.end();
     });

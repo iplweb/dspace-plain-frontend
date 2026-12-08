@@ -316,6 +316,7 @@ test('beacon.js: one view event per page shown, none for a partial swap, a prere
   const document = Object.assign(new EventTarget(), {
     referrer: 'http://repo.test/search', prerendering: false,
     querySelector: (selector) => (selector === 'meta[name="plain-view"]' ? { content: `item:${ITEM}` } : null),
+    querySelectorAll: () => [],
   });
   const window = {};
   const context = {
@@ -329,7 +330,7 @@ test('beacon.js: one view event per page shown, none for a partial swap, a prere
   window.plain.referrer = 'http://repo.test/collections/1';
   document.dispatchEvent(new CustomEvent('plain:load', { detail: { roots: [document] } }));
   assert.equal(sent.length, 2, 'a swapped-in page');
-  document.dispatchEvent(new CustomEvent('plain:load', { detail: { roots: [{}] } }));
+  document.dispatchEvent(new CustomEvent('plain:load', { detail: { roots: [{ querySelectorAll: () => [] }] } }));
   assert.equal(sent.length, 2, 'only results changed: the same page');
   return sent[1].blob.text().then((text) => {
     assert.deepEqual(JSON.parse(text), { type: 'item', id: ITEM, referrer: 'http://repo.test/collections/1' });
@@ -629,4 +630,21 @@ test('swap.js: details the visitor opened or closed keep their state in the new 
   const next = [details('facet-author', true), details('facet-subject', false), details('facet-new', false)];
   instant.keepDetails({ querySelectorAll: () => old }, { querySelectorAll: () => next });
   assert.deepEqual(next.map((d) => d.open), [false, true, false]);
+});
+
+test('swap.js: the live search\'s links are not loaded ahead, and its back/forward are left to it', async () => {
+  const b = browser();
+  b.window.plain.liveSearch = {
+    owns: (l) => l.getAttribute('href').startsWith('/search'),
+    handlesPop: (event) => Boolean(event.state && event.state.plainSearch),
+  };
+  b.instant.prefetch(link('/search?page=2'));
+  assert.deepEqual(b.log.fetches, [], 'the live search loads them in place');
+  b.location.href = 'http://repo.test/search?page=3';
+  const pop = new Event('popstate');
+  pop.state = { plainSearch: '/search' };
+  b.window.dispatchEvent(pop);
+  await settle();
+  assert.deepEqual(b.log.fetches, []);
+  assert.equal(b.log.reloads, 0);
 });

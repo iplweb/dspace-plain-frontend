@@ -52,6 +52,15 @@ export const DEFAULT_VIEW_MODES = [
 ];
 export const VIEW_ICONS = ICONS;
 
+/**
+ * The live search (results and filters loaded in place, docs/live-search.md):
+ * a page script of the pages with a search; searchView asks for it. Plugins
+ * that call searchView without this plugin register it too (twice is harmless).
+ */
+export function useLiveSearch(app) {
+  app.pageScript('live-search', new URL('./search.js', import.meta.url));
+}
+
 /** The view mode of the request (?view=…), the first mode when unknown. */
 export function currentViewMode(ctx) {
   const modes = ctx.app.searchViewModes ?? DEFAULT_VIEW_MODES;
@@ -186,6 +195,30 @@ export async function searchView(ctx, o) {
   const facets = (config.body?.filters ?? []).filter((f) => f.hasFacets);
   const sortOptions = config.body?.sortOptions ?? [];
   const more = Number(ctx.query.get(`more.${ctx.query.get('more')}`)) || 0;
+  const facetValues = (f) => {
+    const fp = new URLSearchParams(common);
+    const wanted = FACET_SIZE + (ctx.query.get('more') === f.filter ? Math.max(FACET_STEP, more) : 0);
+    fp.set('size', wanted + 1);
+    return ctx.api.get(`/api/discover/facets/${encodeURIComponent(f.filter)}?${fp}`).then((r) => ({ filter: f, wanted, r }));
+  };
+  const facetData = ({ filter, wanted, r }) => {
+    const values = list(r.body, 'values');
+    return { name: filter.filter, type: filter.type, open: filter.openByDefault, values: values.slice(0, wanted), more: values.length > wanted, wanted };
+  };
+
+  // live search (search.js): one facet alone, one REST request
+  const fragment = ctx.fragment ?? null;
+  if (fragment?.startsWith('facet:')) {
+    const filter = facets.find((f) => f.filter === fragment.slice('facet:'.length));
+    if (!filter) {
+      ctx.fail(404);
+    }
+    const facet = facetData(await facetValues(filter));
+    ctx.sendFragment(facet.values.length ? facetBlock(ctx, { params, basePath }, facet) : '');
+  }
+  // the results alone (fragment "search"), or a page for a visitor running
+  // JavaScript: the filters as placeholders, filled in by search.js
+  const lazy = fragment === 'search' || (fragment === null && ctx.clientJs);
 
   const resultParams = new URLSearchParams(common);
   resultParams.set('page', page - 1);
@@ -198,18 +231,13 @@ export async function searchView(ctx, o) {
   if (sort && sort !== 'score,DESC') {
     resultParams.set('sort', sort);
   }
-  const [results, communities, feed, scopeObject, csv, ...facetValues] = await Promise.all([
+  const [results, communities, feed, scopeObject, csv, ...loaded] = await Promise.all([
     ctx.api.get(`/api/discover/search/objects?${resultParams}`),
     o.scopes === false ? [] : topCommunities(ctx),
     opensearchEnabled(ctx),
     scope && !o.scope ? findByUuid(ctx, scope, ctx.shared) : null,
     o.csvExport && ctx.user ? exportState(ctx) : null,
-    ...facets.map((f) => {
-      const fp = new URLSearchParams(common);
-      const wanted = FACET_SIZE + (ctx.query.get('more') === f.filter ? Math.max(FACET_STEP, more) : 0);
-      fp.set('size', wanted + 1);
-      return ctx.api.get(`/api/discover/facets/${f.filter}?${fp}`).then((r) => ({ filter: f, wanted, r }));
-    }),
+    ...(lazy ? [] : facets.map(facetValues)),
   ]);
   if (results.status === 400 || results.status === 422) {
     return { error: results.body?.message ?? 'Bad query' };
@@ -224,14 +252,47 @@ export async function searchView(ctx, o) {
     csv: csv && { state: csv, configuration: o.configuration || ctx.query.get('configuration') || '', fixed: o.fixed ?? [] },
     objects: searchObjects(results.body),
     page: searchPage(results.body),
-    facets: facetValues.map(({ filter, wanted, r }) => {
-      const values = list(r.body, 'values');
-      return { name: filter.filter, type: filter.type, open: filter.openByDefault, values: values.slice(0, wanted), more: values.length > wanted, wanted };
-    }),
+    lazy,
+    facetConfigs: facets,
+    facets: loaded.map(facetData),
+    searchEvent: o.trackStatistics ? searchEvent(results.body, { params, configuration, scope, sort, page }) : null,
   };
   const head = feed
     ? html`<link rel="alternate" type="application/atom+xml" title="${t('ng:feed.description')}" href="${feedUrl(data)}">` : '';
-  return { data, head, body: render(ctx, data, o) };
+  const body = render(ctx, data, o);
+  ctx.useScript('live-search');
+  if (fragment === 'search') {
+    ctx.sendFragment(body);
+  }
+  return { data, head, body };
+}
+
+/**
+ * The body of Angular's search event (SearchService.trackSearch, posted to
+ * /api/statistics/searchevents by StatisticsService.trackSearchEvent): the
+ * statistics plugin's script posts it once for every search shown.
+ */
+function searchEvent(body, { params, configuration, scope, sort, page }) {
+  const info = searchPage(body);
+  const [by, order] = (sort || 'score,DESC').split(',');
+  const event = {
+    page: { size: info.size, totalElements: info.totalElements, totalPages: info.totalPages, number: page },
+    sort: { by, order: (order || 'DESC').toLowerCase() },
+    configuration,
+  };
+  if (params.get('query')) {
+    event.query = params.get('query');
+  }
+  if (scope) {
+    event.scope = scope;
+  }
+  const applied = (body?.appliedFilters ?? []).map((f) => ({
+    filter: f.filter, operator: f.operator, value: f.value, label: f.label,
+  }));
+  if (applied.length) {
+    event.appliedFilters = applied;
+  }
+  return event;
 }
 
 function feedUrl(data) {
@@ -298,12 +359,34 @@ function facetBlock(ctx, data, facet) {
 <input name="fq.${facet.name}" placeholder="${placeholder.startsWith('ng:') ? facetHead(ctx, facet.name) : placeholder}" aria-label="${facetHead(ctx, facet.name)}">
 <button type="submit" class="small">${t('ng:search.filters.search.submit')}</button></form>`;
   }
-  // Angular: open when the configuration says so (openByDefault) or when a value is applied
-  // (SearchFilterComponent expands it); here also while "Show more" pages through it
-  const selected = applied.length || params.has(`f.${facet.name}.min`) || params.has(`f.${facet.name}.max`);
-  const open = facet.open || selected || ctx.query.get('more') === facet.name;
+  const { selected, open } = facetState(ctx, params, facet.name, facet.open);
   return html`<details class="facet" data-facet="${facet.name}"${selected ? ' data-applied' : ''}${open ? ' open' : ''}><summary>${facetHead(ctx, facet.name)}</summary>
 <ul>${items}</ul>${showMore}${showLess}${extra}</details>`;
+}
+
+/**
+ * Angular: a filter is open when the configuration says so (openByDefault)
+ * or when a value is applied (SearchFilterComponent expands it); here also
+ * while "Show more" pages through it.
+ */
+function facetState(ctx, params, name, openByDefault) {
+  const selected = params.getAll(`f.${name}`).length > 0 || params.has(`f.${name}.min`) || params.has(`f.${name}.max`);
+  return { selected, open: Boolean(openByDefault || selected || ctx.query.get('more') === name) };
+}
+
+/**
+ * A filter whose values search.js loads (fragment "facet:<name>"): its
+ * heading, open or closed as it will be, and Angular's loading message.
+ */
+function facetPlaceholder(ctx, params, filter) {
+  const { selected, open } = facetState(ctx, params, filter.filter, filter.openByDefault);
+  return html`<details class="facet" data-facet="${filter.filter}" data-live-facet="${filter.filter}" aria-busy="true"${selected ? ' data-applied' : ''}${open ? ' open' : ''}><summary>${facetHead(ctx, filter.filter)}</summary>
+<p class="facet-loading">${loadingDots()} ${ctx.t('ng:loading.default')}</p></details>`;
+}
+
+/** Angular's ds-loading animation (three dots). */
+function loadingDots() {
+  return raw('<span class="loading-dots" aria-hidden="true"><span></span><span></span><span></span></span>');
 }
 
 function appliedChips(ctx, data) {
@@ -391,26 +474,33 @@ function render(ctx, data, o) {
     }
   }
   const hasFilters = [...data.params.keys()].some((k) => k.startsWith('f.'));
-  const facets = data.facets.filter((f) => f.values.length);
+  // placeholders: a browser that ran scripts before (plain_js) but has them off now gets a way to the filters
+  const facets = data.lazy
+    ? html`<noscript><p><a href="/_plain/nojs?next=${encodeURIComponent(ctx.url.pathname + ctx.url.search)}" rel="nofollow">${t('search.filters.nojs')}</a></p></noscript>
+${data.facetConfigs.map((f) => facetPlaceholder(ctx, data.params, f))}`
+    : data.facets.filter((f) => f.values.length).map((f) => facetBlock(ctx, data, f));
   const views = viewSwitch(ctx, data);
   // phones (Angular: search-controls above the results, the sidebar off-canvas):
   // the switch and "Search Tools", a link to the sidebar (themes may slide it in)
   const controls = html`<div class="search-controls">${views}
 <a class="button secondary open-sidebar" href="#search-sidebar" aria-controls="search-sidebar" data-search-tools>${raw(ICONS.sliders)} ${t('ng:search.sidebar.open')}</a></div>`;
-  // data-instant-region: instant navigation (plugins/instant, swap mode) replaces only this on the same page
-  return html`<div class="search-view" data-instant-region="search">${o.form === false ? '' : searchBox(ctx, data, o)}
+  // data-instant-region: instant navigation (plugins/instant, swap mode) replaces only this on the same page;
+  // data-live-search: search.js loads other results of this path in place (its fragments "search" and "facet:<name>");
+  // data-search-event: posted to DSpace's search statistics (plugins/statistics/beacon.js)
+  return html`<div class="search-view" data-instant-region="search" data-live-search="${data.basePath}" data-live-facets="${data.facetConfigs.map((f) => f.filter).join(' ')}"${data.searchEvent ? html` data-search-event="${JSON.stringify(data.searchEvent)}"` : ''}>${o.form === false ? '' : searchBox(ctx, data, o)}
 <div class="search-layout">
   <aside class="facets" id="search-sidebar" aria-label="${t('ng:search.filters.head')}">
     <div class="sidebar-options"><small class="results">${page.totalElements} ${t('ng:search.sidebar.results')}</small>
     <button type="button" class="close-sidebar" aria-controls="search-content" data-search-tools-close>${raw(ICONS.back)} ${t('ng:search.sidebar.close')}</button></div>
     <div class="sidebar-view-modes">${views}</div>
     <h2 class="facets-title">${t('ng:search.filters.head')}</h2>
-    ${facets.map((f) => facetBlock(ctx, data, f))}
+    ${facets}
     <p><a class="button secondary small${hasFilters ? '' : ' disabled'}" href="${urlWith(data.basePath, reset)}">${t('ng:search.filters.reset')}</a></p>
     <h2 class="facets-title">${t('ng:search.sidebar.settings.title')}</h2>
     ${settings(ctx, data)}
   </aside>
   <section class="results-section" id="search-content">
+    <p class="live-loading" hidden>${loadingDots()} ${t('ng:loading.search-results')}</p>
     ${controls}
     <h2 class="results-title" data-instant-anchor>${t('ng:search.results.head')}</h2>
     ${data.csv ? exportButton(ctx, {
@@ -442,9 +532,10 @@ export default {
   setup(app) {
     useAngularMessages(app);
     app.style(new URL('./search.css', import.meta.url));
+    useLiveSearch(app);
     app.messages({
-      en: { 'search.remove': 'Remove filter', 'search.error': 'The search could not be run: {message}' },
-      pl: { 'search.remove': 'Usuń filtr', 'search.error': 'Nie udało się wyszukać: {message}' },
+      en: { 'search.remove': 'Remove filter', 'search.error': 'The search could not be run: {message}', 'search.filters.nojs': 'Show the filters' },
+      pl: { 'search.remove': 'Usuń filtr', 'search.error': 'Nie udało się wyszukać: {message}', 'search.filters.nojs': 'Pokaż filtry' },
     });
 
     app.component('typeBadge', (ctx, dso) => html`<span class="badge">${dso.type === 'item' || !dso.type ? badgeFor(ctx, dso) : ctx.t(`ng:${dso.type}.listelement.badge`)}</span>`);
@@ -478,8 +569,8 @@ export default {
 
     const page = async (ctx, configuration) => {
       const { t } = ctx;
-      // Angular shows the CSV export on /search, not on /search/<configuration>
-      const view = await searchView(ctx, { configuration, csvExport: configuration === null });
+      // Angular shows the CSV export, and posts search events (trackStatistics), on /search, not on /search/<configuration>
+      const view = await searchView(ctx, { configuration, csvExport: configuration === null, trackStatistics: configuration === null });
       if (view.redirect) {
         return { redirect: view.redirect, status: 302 };
       }
@@ -497,8 +588,9 @@ export default {
         body: html`<h1 class="visually-hidden">${t('ng:search.title')}</h1>${view.body}`,
       };
     };
-    app.route('/search', (ctx) => page(ctx, null));
-    app.route('/search/:configuration', (ctx) => page(ctx, ctx.params.configuration));
+    // varyClient: visitors running JavaScript get the filters as placeholders (search.js fills them in)
+    app.route('/search', (ctx) => page(ctx, null), { varyClient: true });
+    app.route('/search/:configuration', (ctx) => page(ctx, ctx.params.configuration), { varyClient: true });
 
     app.siteFeatures('administratorOf');
     app.endpoint('POST', '/_plain/search-export', (req, res, ctx) => startExport(ctx));

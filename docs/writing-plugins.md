@@ -46,7 +46,16 @@ enabled.
   [writing-authenticated-plugins.md](writing-authenticated-plugins.md))
   or `{ redirect, status? }`. Later registrations win, so a plugin can replace
   a core page. Options: `methods: ['POST']`, `cache: false`, `priority`,
-  `scripts`/`styles` (page scripts, below).
+  `scripts`/`styles` (page scripts, below), `varyClient: true` (the page
+  renders otherwise for browsers that run JavaScript, `ctx.clientJs`, from
+  the `plain_js` cookie; anonymous pages are cached apart for the two).
+- Parts of a page: a page script may ask for `?_fragment=<name>` with the
+  header `X-Plain-Fragment: <name>` (without it the address redirects to the
+  page). `ctx.fragment` is the name (null for a page; the parameter is not in
+  `ctx.url`); `ctx.sendFragment(html)` answers with that HTML alone, no
+  layout (`X-Robots-Tag: noindex`, cached like pages for anonymous visitors,
+  page scripts it asked for in `X-Plain-Scripts`). The live search uses it:
+  [live-search.md](live-search.md).
 - `app.slot(name, render, { order })` — content in a named place.
   `render(ctx, ...args)` returns `html` (or `''`).
 - `app.component(name, render)` — define or wrap a component; the previous

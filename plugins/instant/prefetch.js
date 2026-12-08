@@ -25,6 +25,9 @@
     if (!link || !link.href || link.matches(SKIP)) {
       return null;
     }
+    if (window.plain && window.plain.liveSearch && window.plain.liveSearch.owns(link)) {
+      return null; // the live search loads these results in place (plugins/search/search.js)
+    }
     var url = new URL(link.href, location.href);
     if (url.origin !== location.origin || excludePath.test(url.pathname) || excludeQuery.test(url.search.slice(1))) {
       return null;

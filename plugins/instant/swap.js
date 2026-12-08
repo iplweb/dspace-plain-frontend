@@ -56,6 +56,15 @@
 
   // ---- which links and forms -----------------------------------------------
 
+  /**
+   * Links of a search the live search (plugins/search/search.js) loads in
+   * place: their clicks it takes itself (defaultPrevented), and they are not
+   * loaded ahead as whole pages.
+   */
+  function liveOwns(link) {
+    return Boolean(plain.liveSearch && plain.liveSearch.owns(link));
+  }
+
   /** Is this address one to swap (and load ahead)? */
   function allowed(url) {
     return url.origin === location.origin && /^https?:$/.test(url.protocol)
@@ -154,7 +163,7 @@
 
   /** Loads a link ahead (hover, touch, press). */
   function prefetch(link) {
-    if (!link || typeof link.href !== 'string' || link.matches(SKIP_PREFETCH)) {
+    if (!link || typeof link.href !== 'string' || link.matches(SKIP_PREFETCH) || liveOwns(link)) {
       return;
     }
     var url = linkTarget(link, null);
@@ -569,6 +578,9 @@
     here = location.href;
     if (samePage(url, was)) {
       return; // only the #hash changed
+    }
+    if (plain.liveSearch && plain.liveSearch.handlesPop(event)) {
+      return; // other results of the search on screen: the live search loads them
     }
     if (!allowed(url)) {
       location.reload();

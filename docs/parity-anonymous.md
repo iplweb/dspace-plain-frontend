@@ -26,7 +26,7 @@ does not show it there either.
 | Footer: COAR Notify link (feature `coarNotifyEnabled`, i.e. `ldn.enabled`) | ✅ | plugins/chrome (off on the demo; unit-tested) |
 | Page title "DSpace Repository :: Home" | ≈ | plain: "Home \| <site name>" (layout) |
 | Desktop: the "All of DSpace" dropdown opens while the pointer is over it (mouseenter / mouseleave) | ✅ | themes/dspace (theme.js; without JavaScript a click opens it) |
-| Animations (src/app/shared/animations, durations as Angular's, linear as Angular's default): dropdown `slide` 200 ms, phone menu `slideMobileNav` 300 ms (over the page, to the bottom of the window), header search `expandSearchInput` 300 ms, search filters `slide` 250 ms, phone search sidebar `pushInOut` 250 ms, `fadeIn` / `fadeInOut` 300 ms of the item, community and collection pages, search and browse results, the grid and recent items | ≈ | themes/dspace, CSS only (`::details-content`, `interpolate-size`); browsers without them open and close at once; all off with `prefers-reduced-motion`. Not copied: `facetLoad` (100 ms fade of facet values loaded in place; plain loads a new page), `focusShadow` of a grid card whose text is expanded (no "Show more" in plain's cards) |
+| Animations (src/app/shared/animations, durations as Angular's, linear as Angular's default): dropdown `slide` 200 ms, phone menu `slideMobileNav` 300 ms (over the page, to the bottom of the window), header search `expandSearchInput` 300 ms, search filters `slide` 250 ms, phone search sidebar `pushInOut` 250 ms, `fadeIn` / `fadeInOut` 300 ms of the item, community and collection pages, search and browse results, the grid and recent items | ≈ | themes/dspace, CSS only (`::details-content`, `interpolate-size`); browsers without them open and close at once; all off with `prefers-reduced-motion`. Not copied: `facetLoad` (100 ms fade of facet values loaded in place; plain's live search puts them in place without it), `focusShadow` of a grid card whose text is expanded (no "Show more" in plain's cards) |
 
 ## Home
 
@@ -61,6 +61,8 @@ does not show it there either.
 | Grid view: cards with the thumbnail (logo for communities and collections), type badge, title, date and authors, abstract (entities: their own lines), "View" button; 1, 2 or 3 columns | ≈ src/layout (`gridCard`, `resultGrid`), styled as Angular's cards by themes/dspace; Angular's columns are stacked independently (masonry), plain's cards sit in rows; no "Show more" in the cards |
 | Phones: "Search Tools" slides the sidebar in, "Back to results" out | ✅ themes/dspace (without JavaScript a link to the filters below the results) |
 | View mode "Show as map" (`enableSearchViewMode`): the results of the page that have `dcterms.spatial` points on a map above the list, a marker opens the item | ✅ plugins/geospatial (`GEO_SEARCH_VIEW=1`): a third button of the switch, `?view=geospatialMap` as Angular (`?view=geospatial-map` too) |
+| Results and filters change in place (a single-page app): a filter value, an applied filter, Reset, a page, sort, page size, the view switch, Show more / Collapse, a filter's search or range and the search box update the address and re-run the search without loading a page; each filter's values are one request of their own (`/api/discover/facets/<name>`), the results another; back / forward restore the earlier results | ✅ plugins/search (live search, [live-search.md](live-search.md)): the server renders the parts (`?_fragment=search`, `?_fragment=facet:<name>`) with the page's own code; the first page shows the results at once and fills the filters in; also on community / collection search tabs, related-items tabs, the admin search and MyDSpace. Without JavaScript a page per click, as before |
+| Search statistics (`trackStatistics` on `/search`): one search event per search shown (`/api/statistics/searchevents`: query, page, sort, configuration, scope, applied filters), one more with `clickedObject` when a result is opened | ✅ plugins/statistics (`beacon.js` posts the `data-search-event` of the results to `/_plain/search-event`): page loads, live updates and back / forward each post once; prefetched pages none. Not on `/search/<configuration>` or scoped searches, as Angular |
 
 ## Browse
 
@@ -131,7 +133,7 @@ does not show it there either.
 
 ## Summary
 
-Done 68, done with a deliberate difference 12, not implemented 0. Several
+Done 70, done with a deliberate difference 12, not implemented 0. Several
 features are off on the demo backend, as they are by default in Angular, and
 were checked against a fake backend: the Dataset item page (no such entity
 type on the demo), the geospatial maps (browse map, places field, search map

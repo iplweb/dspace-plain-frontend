@@ -9,6 +9,15 @@
 // belong outside init (they stay across pages). plain.referrer: the page the
 // visitor came from (document.referrer stays that of the first page).
 window.plain = window.plain || {};
+
+// This browser runs scripts: pages that render otherwise for such visitors
+// (route option varyClient: the search's filters come as placeholders that
+// plugins/search/search.js fills in) may do so. No personal data; a
+// functional cookie ("preferences").
+if (!/(?:^|;\s*)plain_js=1(?:;|$)/.test(document.cookie || '')) {
+  document.cookie = 'plain_js=1; Path=/; Max-Age=31536000; SameSite=Lax';
+}
+
 (function (plain) {
   let cleanups = []; // [{ root, cleanup }]
   plain.referrer = document.referrer;

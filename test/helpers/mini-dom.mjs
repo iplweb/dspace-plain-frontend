@@ -2,7 +2,8 @@
 // attributes, dataset, classList, style, children, events that bubble to the
 // document and window, focus, and querySelector/closest/matches for simple
 // selectors (tag, #id, .class, [attr], [attr=v], [attr^=v], [attr$=v], comma
-// lists; no combinators). Enough for the scripts tested with it, not a browser.
+// lists, the descendant combinator), replaceWith, insertBefore, <details> open. Enough
+// for the scripts tested with it, not a browser.
 
 const camel = (s) => s.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
 const kebab = (s) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
@@ -56,8 +57,26 @@ function compile(selector) {
   return (el) => parts.every((p) => p(el));
 }
 
+/** A compound selector, or a descendant chain of them ("nav.pagination a"). */
+function chain(selector) {
+  const parts = selector.trim().match(/(?:[^\s"'[]|\[[^\]]*\]|"[^"]*"|'[^']*')+/g).map(compile);
+  const last = parts.pop();
+  return (el) => {
+    if (!last(el)) {
+      return false;
+    }
+    let i = parts.length - 1;
+    for (let up = el.parentNode; up instanceof MiniElement && i >= 0; up = up.parentNode) {
+      if (parts[i](up)) {
+        i -= 1;
+      }
+    }
+    return i < 0;
+  };
+}
+
 function matcher(selector) {
-  const tests = selector.split(',').map(compile);
+  const tests = selector.split(',').map(chain);
   return (el) => tests.some((t) => t(el));
 }
 
@@ -202,6 +221,8 @@ export class MiniElement extends Target {
 
   hasAttribute(name) { return this.attributes.has(name); }
 
+  getAttributeNames() { return [...this.attributes.keys()]; }
+
   append(...nodes) {
     for (const node of nodes) {
       node.remove();
@@ -213,6 +234,40 @@ export class MiniElement extends Target {
   appendChild(node) {
     this.append(node);
     return node;
+  }
+
+  /** Puts node in this element's place. */
+  replaceWith(node) {
+    const parent = this.parentNode;
+    if (!parent) {
+      return;
+    }
+    node.remove();
+    const at = parent.children.indexOf(this);
+    parent.children.splice(at, 1, node);
+    node.parentNode = parent;
+    this.parentNode = null;
+  }
+
+  insertBefore(node, ref) {
+    if (!ref) {
+      return this.appendChild(node);
+    }
+    node.remove();
+    this.children.splice(this.children.indexOf(ref), 0, node);
+    node.parentNode = this;
+    return node;
+  }
+
+  /** <details open> */
+  get open() { return this.hasAttribute('open'); }
+
+  set open(v) {
+    if (v) {
+      this.setAttribute('open', '');
+    } else {
+      this.removeAttribute('open');
+    }
   }
 
   remove() {
@@ -277,6 +332,10 @@ export class MiniElement extends Target {
       }
     }
     return !event.defaultPrevented;
+  }
+
+  scrollIntoView() {
+    this.ownerDocument.scrolledInto = this;
   }
 
   focus() {

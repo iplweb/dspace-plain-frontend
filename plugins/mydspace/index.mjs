@@ -38,7 +38,7 @@ import { useWorkflowMessages } from '../workflow/messages.mjs';
 import {
   claimTask, deleteWorkspaceItem, featuresOfMany, returnToPool, submitTask,
 } from '../workflow/rest.mjs';
-import { discover, renderDiscover } from './search.mjs';
+import { discover, renderDiscover, useLiveSearch } from './search.mjs';
 
 export const CONFIGURATIONS = ['workspace', 'supervisedWorkspace', 'workflow', 'otherWorkspace'];
 
@@ -121,6 +121,7 @@ const messages = {
 export default {
   name: 'mydspace',
   setup(app) {
+    useLiveSearch(app);
     useAngularMessages(app);
     useWorkflowMessages(app);
     app.messages(messages);

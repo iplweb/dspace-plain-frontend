@@ -106,12 +106,33 @@ function rethrowMultipart(error) {
   throw error;
 }
 
+/**
+ * Thrown by ctx.sendFragment: the answer is this piece of HTML alone, without
+ * the layout (live search: the results or one facet, see docs/live-search.md).
+ */
+export class FragmentResponse extends Error {
+  constructor(body) {
+    super('Fragment');
+    this.body = body;
+  }
+}
+
+/** The query parameter naming the part of a page asked for (it needs the X-Plain-Fragment header). */
+export const FRAGMENT_PARAM = '_fragment';
+/** The cookie the browser script sets: the visitor runs JavaScript (src/layout/client.js). */
+export const JS_COOKIE = 'plain_js';
+
 /** Thrown by handlers (ctx.fail) to answer with an error page. */
 export class HttpError extends Error {
   constructor(status, message) {
     super(message ?? `HTTP ${status}`);
     this.status = status;
   }
+}
+
+/** Does the request come from a browser that ran plain's script (the plain_js cookie)? */
+export function clientRunsJs(req) {
+  return parseCookies(req.headers.cookie)[JS_COOKIE] === '1';
 }
 
 export function createServer(app) {
@@ -202,8 +223,14 @@ export function createServer(app) {
   };
   const limits = { ...DEFAULT_LIMITS, formBytes: FORM_LIMIT, ...config.limits };
 
-  function makeContext(req, url, lang, params, session = null) {
+  function makeContext(req, requestUrl, lang, params, session = null) {
     const impersonating = session?.impersonating ?? null;
+    // a part of the page asked for by a page script (?_fragment=…): the
+    // parameter goes (from a copy: the cache may render again from the
+    // request's URL), so links rendered from ctx.url do not carry it
+    const fragment = requestUrl.searchParams.get(FRAGMENT_PARAM);
+    const url = fragment === null ? requestUrl : new URL(requestUrl);
+    url.searchParams.delete(FRAGMENT_PARAM);
     let publicApi = null;
     let features = null;
     let menus = null;
@@ -233,6 +260,22 @@ export function createServer(app) {
         return publicApi;
       },
       shared: { shared: config.sharedTtlMs },
+      /**
+       * The part of the page a page script asked for (?_fragment=…, with the
+       * X-Plain-Fragment header), or null for a whole page. A handler that
+       * can render that part alone answers with ctx.sendFragment(html).
+       */
+      fragment,
+      /**
+       * Does the visitor run JavaScript (the plain_js cookie)? Only for routes
+       * with the option { varyClient: true }: their anonymous pages are cached
+       * apart for the two kinds of visitors. False elsewhere.
+       */
+      clientJs: false,
+      /** Answers with this HTML alone (no layout): the part named by ctx.fragment. */
+      sendFragment(body) {
+        throw new FragmentResponse(body);
+      },
       /** The logged-in visitor's session, or null for anonymous visitors. */
       session,
       /**
@@ -424,6 +467,7 @@ export function createServer(app) {
   async function produce(req, url, lang, match, session = null) {
     const ctx = makeContext(req, url, lang, match ? match.params : {}, session);
     ctx.route = match?.route ?? null;
+    ctx.clientJs = Boolean(ctx.route?.varyClient) && clientRunsJs(req);
     const t0 = performance.now();
     let page;
     try {
@@ -436,6 +480,9 @@ export function createServer(app) {
         throw new HttpError(404);
       }
     } catch (error) {
+      if (error instanceof FragmentResponse && ctx.fragment !== null) {
+        return fragmentAnswer(ctx, error.body, performance.now() - t0);
+      }
       if (error instanceof Redirect) {
         return {
           status: error.status, body: '', headers: { Location: error.location, ...error.headers }, cacheable: false,
@@ -480,6 +527,40 @@ export function createServer(app) {
       etag: `W/"${hash(body)}"`,
       restCalls: ctx.api.log.length,
       timing: `rest;dur=${(t1 - t0).toFixed(1)}, render;dur=${(t2 - t1).toFixed(1)}`,
+    };
+  }
+
+  /**
+   * A fragment: the HTML alone, never indexed, never shown as a page (the
+   * browser script checks X-Plain-Fragment). Page scripts and styles the
+   * fragment asked for (ctx.useScript, a map view) are listed in
+   * X-Plain-Scripts / X-Plain-Styles for the script to load.
+   */
+  function fragmentAnswer(ctx, html, ms) {
+    const body = String(html ?? '');
+    const headers = {
+      'X-Plain-Fragment': ctx.fragment,
+      'X-Robots-Tag': 'noindex, nofollow',
+      Vary: 'Accept-Encoding, Accept-Language, Cookie, X-Plain-Fragment',
+      // revalidated each time (ETag); a logged-in visitor's are never stored (handle)
+      'Cache-Control': 'no-cache',
+    };
+    const scripts = ctx.pageScripts.map((id) => app.pageFileUrl('js', id));
+    const styles = ctx.pageStyles.map((id) => app.pageFileUrl('css', id));
+    if (scripts.length) {
+      headers['X-Plain-Scripts'] = scripts.join(' ');
+    }
+    if (styles.length) {
+      headers['X-Plain-Styles'] = styles.join(' ');
+    }
+    return {
+      status: 200,
+      body,
+      headers,
+      cacheable: true,
+      etag: `W/"${hash(body)}"`,
+      restCalls: ctx.api.log.length,
+      timing: `rest;dur=${ms.toFixed(1)}`,
     };
   }
 
@@ -608,6 +689,15 @@ export function createServer(app) {
         return;
       }
     }
+    if (url.searchParams.has(FRAGMENT_PARAM) && !req.headers['x-plain-fragment']) {
+      // a fragment is only for the page script that asks for it: a typed or
+      // followed address with ?_fragment= gets the page itself
+      const page = new URL(url);
+      page.searchParams.delete(FRAGMENT_PARAM);
+      res.writeHead(303, { Location: page.pathname + page.search, 'Cache-Control': 'no-store', ...extraHeaders });
+      res.end();
+      return;
+    }
     const match = app.match(url.pathname);
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       // forms: only routes that declare the method, never cached
@@ -626,7 +716,10 @@ export function createServer(app) {
       await sendPage(req, res, value, 'private', { 'Cache-Control': 'private, no-store', ...extraHeaders });
       return;
     }
-    const key = `${lang}|${url.pathname}${url.search}`;
+    // routes that render otherwise for visitors running JavaScript (the
+    // search: filters filled in by the page script) keep two cached copies
+    const variant = match?.route.varyClient && clientRunsJs(req) ? '+js' : '';
+    const key = `${lang}${variant}|${url.pathname}${url.search}`;
     const { value, state } = match && match.route.cache !== false
       ? await cache.get(key, () => produce(req, url, lang, match))
       : { value: await produce(req, url, lang, match), state: 'off' };

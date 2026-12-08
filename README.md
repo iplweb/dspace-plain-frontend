@@ -14,8 +14,10 @@ submission, workflow, editing and the administration pages.
   (colour-scheme switch, auto-submitting selects, the view-statistics beacon,
   loading the next page ahead where Speculation Rules are missing;
   in the default theme the phone menu and search sidebar, hover menus,
-  remembered filters). Everything works without JavaScript. Search results
-  come as a list or a grid (`?view=list|grid`, Angular's switch); the default
+  remembered filters; the live search). Everything works without JavaScript.
+  Search results and filters change in place, without loading a page
+  ([docs/live-search.md](docs/live-search.md)); they come as a list or a grid
+  (`?view=list|grid`, Angular's switch); the default
   theme copies Angular's animations in CSS (off with `prefers-reduced-motion`).
 - **Talks only to the REST API.** No database access, nothing to install in
   DSpace. Login by password, Shibboleth, ORCID, OIDC or SAML (the external
@@ -34,6 +36,7 @@ submission, workflow, editing and the administration pages.
   `community.actions`, `collection.actions`), components (`headerSearch`, `titleRow`), hooks (`render.error`),
   static files (`app.asset`), page scripts, the HTML sanitizer, the HTML editor, cache invalidation
   (`app.invalidate`), retry after HTTP 429, translations
+- [docs/live-search.md](docs/live-search.md): the search page's results and filters loaded in place (fragments rendered by the server, filters filled in after the results, no-JavaScript pages, caching, search statistics)
 - [docs/instant-navigation.md](docs/instant-navigation.md): `INSTANT_NAV`: pages loaded ahead of the click (default) or swapped in without a full reload; what is excluded, statistics, page scripts that survive a swap
 - [docs/writing-authenticated-plugins.md](docs/writing-authenticated-plugins.md): pages for logged-in users: forms, writes, menus
 - [docs/authentication.md](docs/authentication.md): login, sessions, tokens
@@ -380,8 +383,10 @@ the same cached HTML serves every visitor. More: [docs/writing-plugins.md](docs/
 ## Performance notes
 
 - Each page asks REST only for what it shows (item page: 4 requests, search:
-  1 + one per facet, all in parallel). Data that is the same for everybody is
-  kept in memory for `SHARED_TTL_MS`.
+  1 + one per facet, all in parallel; for browsers running JavaScript the
+  search page needs only the results request, its filters come right after
+  as small fragments, one request each: [docs/live-search.md](docs/live-search.md)).
+  Data that is the same for everybody is kept in memory for `SHARED_TTL_MS`.
 - Related entities (relation lists on Person, OrgUnit, … pages) come from the
   item's `relation.*` metadata and are fetched with **one** search request
   (`search.resourceid:(…)`), not one request per related item.

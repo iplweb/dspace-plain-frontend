@@ -74,6 +74,19 @@ keeps the filters open or closed as the visitor left them
 (`themes/dspace/theme.js`, on `plain:load`); `<details data-instant-key="…">`
 carry their open state across a partial swap in any theme.
 
+**Search pages: the live search.** On a search (`data-live-search`) the
+clicks and forms that only change the results (filter values, chips, Reset,
+pages, sort, page size, the view switch, Show more, the filters' and the
+search box's forms) are taken by the live search before instant navigation
+sees them (`plugins/search/search.js`, [live-search.md](live-search.md)): it
+loads only the results and the filters, as fragments, also when `INSTANT_NAV`
+is `off` or `prefetch`. swap.js leaves those clicks (`defaultPrevented`),
+does not load their links ahead (`plain.liveSearch.owns`), and leaves
+back/forward between two addresses of the same search to it
+(`plain.liveSearch.handlesPop`); prefetch mode excludes page numbers and
+filter links in the speculation rules. A partial swap of the search region
+(a link to the same search from outside it) still works as above.
+
 **Full page load instead** (the URL is simply opened):
 
 - the answer is not a 2xx `text/html` page, is a download
@@ -216,6 +229,11 @@ page scripts from `'self'`; pages with inline body scripts are not swapped
   rel=prefetch>`); swap mode still swaps, with its own hover prefetch.
 
 ## Later: send only the changing part of the page
+
+(Done for the search: the live search asks for `?_fragment=search` and one
+`?_fragment=facet:<name>` per filter, [live-search.md](live-search.md); the
+notes below are about doing it for every page.)
+
 
 Today a swap still downloads the whole page and the browser throws the header
 and footer away. A request with `X-Plain-Instant: 1` could instead get only

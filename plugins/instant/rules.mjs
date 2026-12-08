@@ -37,9 +37,14 @@ export const EXCLUDED_QUERIES = [
   'code=*', '*&code=*', 'token=*', '*&token=*', 'action=*', '*&action=*',
 ];
 
-/** Links never loaded ahead (Speculation Rules selector_matches; the scripts test the same). */
+/**
+ * Links never loaded ahead (Speculation Rules selector_matches; the scripts
+ * test the same). Page numbers, the filters and the sort controls of a search
+ * (data-live-search) are loaded in place by the live search
+ * (plugins/search/search.js; the scripts ask plain.liveSearch.owns).
+ */
 export const EXCLUDED_LINKS = '[download], [target]:not([target="_self"]), [rel~="external"], [rel~="nofollow"], '
-  + '[data-no-instant], [data-no-instant] *';
+  + '[data-no-instant], [data-no-instant] *, [data-live-search] .pagination a, [data-live-search] .facets a';
 
 /** A URL pattern as a regular expression source: `*` is any text, the rest is literal. */
 export function patternSource(pattern) {

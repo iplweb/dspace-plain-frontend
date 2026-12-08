@@ -281,3 +281,20 @@ test('administer workflow and supervision orders are for administrators', async 
   assert.equal(r.status, 303);
   assert.equal(sent('DELETE', '/api/core/supervisionorders/3').length, 1);
 });
+
+test('mydspace: the live search\'s fragment "search" is the search region alone, private', async () => {
+  const cookie = await login();
+  const n = dspace.state.requests.length;
+  const r = await fetch(`${site.base}/mydspace?configuration=workflow&_fragment=search`, {
+    redirect: 'manual', headers: { Cookie: cookie, 'X-Plain-Fragment': 'search' },
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('x-plain-fragment'), 'search');
+  assert.equal(r.headers.get('cache-control'), 'private, no-store');
+  const body = await r.text();
+  assert.match(body, /^<div class="search-view" data-instant-region="search" data-live-search="\/mydspace">/);
+  assert.doesNotMatch(body, /<html|mds-new|_fragment/);
+  // the facets come embedded in the one search request
+  assert.equal(dspace.state.requests.slice(n).filter((q) => q.path === '/api/discover/search/objects').length, 1);
+  assert.equal(dspace.state.requests.slice(n).filter((q) => q.path.startsWith('/api/discover/facets/')).length, 0);
+});

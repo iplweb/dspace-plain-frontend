@@ -18,6 +18,15 @@ import { list } from '../../src/core/api.mjs';
 import { html } from '../../src/core/html.mjs';
 
 export const PAGE_SIZES = [1, 5, 10, 20, 40, 60, 80, 100];
+
+/**
+ * The live search's page script (plugins/search/search.js), registered by
+ * every plugin that renders this search (the same id and file as the search
+ * plugin's: registering it twice is harmless), so it is there without it.
+ */
+export function useLiveSearch(app) {
+  app.pageScript('live-search', new URL('../search/search.js', import.meta.url));
+}
 const FACET_SIZE = 5;
 const FACET_STEP = 5;
 const RANGE = /^\[(\S+) TO (\S+)\],equals$/;
@@ -324,8 +333,10 @@ export function renderDiscover(ctx, data, o) {
   }
   const hasFilters = [...data.params.keys()].some((k) => k.startsWith('f.'));
   const facets = data.facets.filter((f) => f.values.length);
-  // data-instant-region: instant navigation (plugins/instant, swap mode) replaces only this on the same page
-  return html`<div class="search-view" data-instant-region="search"><form class="search-form" action="${data.basePath}" role="search">
+  // data-instant-region: instant navigation (plugins/instant, swap mode) replaces only this on the same page;
+  // data-live-search: plugins/search/search.js loads other results of this path in place
+  // (fragment "search": the facets come embedded in the one REST answer, so no facet fragments)
+  const body = html`<div class="search-view" data-instant-region="search" data-live-search="${data.basePath}"><form class="search-form" action="${data.basePath}" role="search">
 ${hiddenInputs(data.params, ['query', 'page'].concat([...data.params.keys()].filter((k) => k.startsWith('f.'))))}
 <input type="search" name="query" value="${data.params.get('query') ?? ''}" placeholder="${o.placeholder ?? t('ng:mydspace.search-form.placeholder')}" aria-label="${t('ng:search.form.search')}">
 <button type="submit">${t('ng:search.form.search')}</button>
@@ -340,6 +351,7 @@ ${hiddenInputs(data.params, ['query', 'page'].concat([...data.params.keys()].fil
     ${settings(ctx, data)}
   </aside>
   <section class="results-section">
+    <p class="live-loading" hidden><span class="loading-dots" aria-hidden="true"><span></span><span></span><span></span></span> ${t('ng:loading.search-results')}</p>
     <h2 class="results-title" data-instant-anchor>${o.heading ?? t('ng:search.results.head')}</h2>
     <div class="search-head">
       <p class="showing" data-instant-announce>${page.totalElements ? html`${t('ng:pagination.showing.label')}${t('ng:pagination.showing.detail', { range: `${from} - ${to}`, total: page.totalElements })}` : ''}</p>
@@ -349,4 +361,9 @@ ${hiddenInputs(data.params, ['query', 'page'].concat([...data.params.keys()].fil
     ${ctx.c.pagination({ page: page.number, totalPages: page.totalPages })}
   </section>
 </div></div>`;
+  ctx.useScript('live-search'); // plugins/search/search.js
+  if (ctx.fragment === 'search') {
+    ctx.sendFragment(body);
+  }
+  return body;
 }
