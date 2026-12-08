@@ -44,16 +44,29 @@ button.small, .button.small { padding: .2rem .6rem; font-size: .85rem; }
 .search-controls .open-sidebar { display: inline-flex; align-items: center; gap: .3rem; }
 .sidebar-options { display: none; }
 @media (max-width: 800px) { .search-controls { display: flex; } .sidebar-view-modes { display: none; } }
+/* dspace-angular 10.1's ds-loading (plugins/common/loading.mjs; src/app/shared/loading/
+   loading.component.scss): the message, then ten 4 px dots sliding across, 2 s each,
+   started 0.1 s apart; Angular's scss sets .l-9 twice and the second, 0.1 s, wins */
+.ds-loading .form-label { display: inline-block; margin-bottom: .5rem; }
+.ds-loading .loader { margin: 0 25px; }
+.ds-loading .loader span { display: inline-block; width: 4px; height: 4px; margin: 12px 2px; background: #000; border-radius: 100%;
+  animation: ds-loader 2s infinite both cubic-bezier(.030, .615, .995, .415); }
+.ds-loading .l-1 { animation-delay: 1s; }
+.ds-loading .l-2 { animation-delay: .9s; }
+.ds-loading .l-3 { animation-delay: .8s; }
+.ds-loading .l-4 { animation-delay: .7s; }
+.ds-loading .l-5 { animation-delay: .6s; }
+.ds-loading .l-6 { animation-delay: .5s; }
+.ds-loading .l-7 { animation-delay: .4s; }
+.ds-loading .l-8 { animation-delay: .3s; }
+.ds-loading .l-9 { animation-delay: .1s; }
+.ds-loading .l-10 { animation-delay: 0s; }
+@keyframes ds-loader { 0% { transform: translateX(-30px); opacity: 0; } 25% { opacity: 1; } 50% { transform: translateX(30px); opacity: 0; } 100% { opacity: 0; } }
+/* Angular has black dots only (no dark scheme): on a dark background the text colour */
+:root[data-scheme="dark"] .ds-loading .loader span { background: var(--text, #fff); }
+@media (prefers-color-scheme: dark) { :root:not([data-scheme="light"]) .ds-loading .loader span { background: var(--text, #fff); } }
+@media (prefers-reduced-motion: reduce) { .ds-loading .loader span { animation: none; opacity: .6; transform: none; } }
 /* live search (search.js): filters loading, results being replaced */
-.loading-dots { display: inline-flex; gap: .2em; vertical-align: middle; }
-.loading-dots span { width: .45em; height: .45em; border-radius: 50%; background: currentColor; opacity: .3; animation: plain-loading-dot 1.2s infinite ease-in-out; }
-.loading-dots span:nth-child(2) { animation-delay: .15s; }
-.loading-dots span:nth-child(3) { animation-delay: .3s; }
-@keyframes plain-loading-dot { 0%, 80%, 100% { opacity: .3; } 40% { opacity: 1; } }
-.facet-loading { margin: .5rem 0 .2rem; color: var(--muted); font-size: .9rem; }
-.facet[data-live-stale] > :not(summary), .results-section.live-busy > :not(.live-loading) { opacity: .5; transition: opacity .15s .1s; }
-.results-section { position: relative; }
-.live-loading { position: absolute; z-index: 2; top: 0; right: 0; margin: 0; padding: .3rem .7rem; color: var(--text); background: var(--surface, #fff);
-  border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 .2rem .6rem rgb(0 0 0 / .12); }
-.live-loading[hidden] { display: none; }
-@media (prefers-reduced-motion: reduce) { .loading-dots span { animation: none; opacity: .6; } }
+.ds-loading[hidden] { display: none; }
+.facet-loading, .facet-pending { margin: .5rem 0 .2rem; }
+.facet[data-live-stale] > :not(summary, .facet-pending), .results-section.live-busy > :not(.live-loading) { opacity: .5; transition: opacity .15s .1s; }

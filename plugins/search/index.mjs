@@ -23,6 +23,7 @@ import { list } from '../../src/core/api.mjs';
 import { html, raw } from '../../src/core/html.mjs';
 import { searchObjects, searchPage, withQuery } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
+import { dsLoading } from '../common/loading.mjs';
 import { findByUuid } from '../common/rest.mjs';
 import { exportButton, exportState, startExport } from './export-csv.mjs';
 
@@ -381,12 +382,7 @@ function facetState(ctx, params, name, openByDefault) {
 function facetPlaceholder(ctx, params, filter) {
   const { selected, open } = facetState(ctx, params, filter.filter, filter.openByDefault);
   return html`<details class="facet" data-facet="${filter.filter}" data-live-facet="${filter.filter}" aria-busy="true"${selected ? ' data-applied' : ''}${open ? ' open' : ''}><summary>${facetHead(ctx, filter.filter)}</summary>
-<p class="facet-loading">${loadingDots()} ${ctx.t('ng:loading.default')}</p></details>`;
-}
-
-/** Angular's ds-loading animation (three dots). */
-function loadingDots() {
-  return raw('<span class="loading-dots" aria-hidden="true"><span></span><span></span><span></span></span>');
+${dsLoading(ctx.t('ng:loading.default'), { className: 'facet-loading' })}</details>`;
 }
 
 function appliedChips(ctx, data) {
@@ -500,7 +496,6 @@ ${data.facetConfigs.map((f) => facetPlaceholder(ctx, data.params, f))}`
     ${settings(ctx, data)}
   </aside>
   <section class="results-section" id="search-content">
-    <p class="live-loading" hidden>${loadingDots()} ${t('ng:loading.search-results')}</p>
     ${controls}
     <h2 class="results-title" data-instant-anchor>${t('ng:search.results.head')}</h2>
     ${data.csv ? exportButton(ctx, {
@@ -512,6 +507,7 @@ ${data.facetConfigs.map((f) => facetPlaceholder(ctx, data.params, f))}`
       ${ctx.slot('search.head', data)}
     </div>
     ${appliedChips(ctx, data)}
+    ${dsLoading(t('ng:loading.search-results'), { className: 'live-loading', hidden: true })}
     ${ctx.slot('search.results', data)}
     ${data.objects.length ? (data.view.id === 'grid' ? ctx.c.resultGrid(data.objects) : ctx.c.resultList(data.objects))
     : html`<p class="empty">${t('ng:search.results.empty')}</p>`}

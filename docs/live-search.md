@@ -57,10 +57,20 @@ and then:
    a fragment needs and the page does not have yet (switching to the map
    view) come in `X-Plain-Scripts` / `X-Plain-Styles` and are loaded.
 
-While loading: `aria-busy` on the region, the results dimmed (after 100 ms),
-Angular's "Loading search results..." after 150 ms; the filters show
-"Loading..." with Angular's three dots until filled. A newer click aborts the
-requests of the older one (`AbortController`); nothing is debounced.
+While loading: `aria-busy` on the region, the results dimmed (after 100 ms)
+and, after 150 ms, dspace-angular's `ds-loading` where the results go: the
+message "Loading search results..." and its ten sliding dots
+(`plugins/common/loading.mjs`, the CSS in `plugins/search/search.css`; black as
+in Angular, the text colour in a dark scheme). A filter waiting for its new
+values is dimmed and gets the dots without a message after 150 ms; a
+placeholder filter shows `ds-loading` with "Loading..." until filled. A newer
+click aborts the requests of the older one (`AbortController`); nothing is
+debounced.
+
+Angular 10.1 itself shows grey skeleton bars (`ngx-skeleton-loader`) in these
+two places; plain uses Angular's `ds-loading` instead, the indicator Angular
+shows everywhere else something loads in the browser (community tree, browse
+pages, item sections).
 
 "Show more" / "Show less" (only the `more` parameters differ) ask for that
 filter alone.
@@ -72,7 +82,7 @@ page, which shows the error as before.
 ## The first page
 
 The page itself renders the results at once; its filters come as
-placeholders (heading, open as they will be, Angular's "Loading..."), from
+placeholders (heading, open as they will be, Angular's `ds-loading` "Loading..."), from
 the discovery configuration the page reads anyway (shared cache), so the
 order and the layout do not move when they are filled in. The script asks
 for every filter's fragment right away. The first answer needs one DSpace

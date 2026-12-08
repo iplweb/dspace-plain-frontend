@@ -250,7 +250,7 @@
     for (const placeholder of fresh.querySelectorAll('[data-live-facet]')) {
       const loaded = facetIn(region, placeholder.getAttribute('data-live-facet'));
       if (loaded && !loaded.hasAttribute('data-live-facet')) {
-        loaded.setAttribute('data-live-stale', '');
+        markStale(loaded);
         placeholder.replaceWith(loaded);
       }
     }
@@ -320,7 +320,37 @@
       el.remove();
     } else if (el) {
       el.removeAttribute('data-live-stale');
+      const pending = el.querySelector('.facet-pending');
+      if (pending) {
+        pending.remove();
+      }
     }
+  }
+
+  /**
+   * A filter whose new values are on their way: dimmed (search.css), and
+   * Angular's ds-loading dots (without the message) under its values unless
+   * they come within 150 ms. The filter is replaced as a whole when they come.
+   */
+  function markStale(el) {
+    el.setAttribute('data-live-stale', '');
+    setTimeout(() => {
+      if (!el.isConnected || !el.hasAttribute('data-live-stale') || el.querySelector('.facet-pending')) {
+        return;
+      }
+      const loading = document.createElement('div');
+      loading.className = 'ds-loading facet-pending';
+      const dots = document.createElement('div');
+      dots.className = 'loader';
+      dots.setAttribute('aria-hidden', 'true');
+      for (let i = 1; i <= 10; i++) {
+        const dot = document.createElement('span');
+        dot.className = `l-${i}`;
+        dots.append(dot);
+      }
+      loading.append(dots);
+      el.append(loading);
+    }, 150);
   }
 
   /** Loads the filters of this region still shown as placeholders. */
@@ -390,7 +420,8 @@
       if (results) {
         results.classList.add('live-busy');
       }
-      // Angular's "Loading search results...", unless the answer is quick
+      // Angular's ds-loading ("Loading search results..." and the dots) where the
+      // results go, unless the answer is quick
       busyTimer = setTimeout(() => {
         if (indicator) {
           indicator.hidden = false;
@@ -458,7 +489,7 @@
     for (const name of names) {
       const el = facetIn(region, name);
       if (el && !el.hasAttribute('data-live-facet')) {
-        el.setAttribute('data-live-stale', '');
+        markStale(el);
       }
     }
 

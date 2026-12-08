@@ -16,6 +16,7 @@
 
 import { list } from '../../src/core/api.mjs';
 import { html } from '../../src/core/html.mjs';
+import { dsLoading } from '../common/loading.mjs';
 
 export const PAGE_SIZES = [1, 5, 10, 20, 40, 60, 80, 100];
 
@@ -351,12 +352,12 @@ ${hiddenInputs(data.params, ['query', 'page'].concat([...data.params.keys()].fil
     ${settings(ctx, data)}
   </aside>
   <section class="results-section">
-    <p class="live-loading" hidden><span class="loading-dots" aria-hidden="true"><span></span><span></span><span></span></span> ${t('ng:loading.search-results')}</p>
     <h2 class="results-title" data-instant-anchor>${o.heading ?? t('ng:search.results.head')}</h2>
     <div class="search-head">
       <p class="showing" data-instant-announce>${page.totalElements ? html`${t('ng:pagination.showing.label')}${t('ng:pagination.showing.detail', { range: `${from} - ${to}`, total: page.totalElements })}` : ''}</p>
     </div>
     ${appliedChips(ctx, data)}
+    ${dsLoading(t('ng:loading.search-results'), { className: 'live-loading', hidden: true })}
     ${data.results.length ? o.results : html`<p class="empty">${t('ng:mydspace.results.no-results')}</p>`}
     ${ctx.c.pagination({ page: page.number, totalPages: page.totalPages })}
   </section>

@@ -108,7 +108,22 @@ test('live search: without JavaScript the page has the filters filled in; with i
   const placeholders = [...jsPage.matchAll(/<details class="facet" data-facet="(\w+)" data-live-facet="\w+" aria-busy="true"( open)?><summary>/g)]
     .map((m) => [m[1], Boolean(m[2])]);
   assert.deepEqual(placeholders, [['subject', true], ['dateIssued', false], ['empty', false]]);
-  assert.match(jsPage, /Loading\.\.\./);
+  // Angular's ds-loading in each placeholder: the message in a label, then the ten dots
+  const loader = '<div class="loader" aria-hidden="true">' + Array.from({ length: 10 }, (_, i) => `<span class="l-${i + 1}"></span>`).join('') + '</div>';
+  assert.ok(jsPage.includes(`<div class="ds-loading facet-loading"><label class="form-label" aria-live="polite">Loading...</label>${loader}</div></details>`));
+  assert.equal(jsPage.split('class="ds-loading facet-loading"').length - 1, 3);
+  // and, hidden until the script waits for new results, where the results go: "Loading search results..."
+  assert.ok(jsPage.includes(`<div class="ds-loading live-loading" hidden><label class="form-label" aria-live="polite">Loading search results...</label>${loader}</div>`));
+  assert.doesNotMatch(jsPage, /loading-dots/);
+  // the dots' animation is Angular's: 2 s, its cubic-bezier, .l-1 1 s down to .l-10 0 s; black, the text
+  // colour in the dark scheme; still with prefers-reduced-motion
+  const css = /<style>([\s\S]*?)<\/style>/.exec(jsPage)[1];
+  assert.match(css, /\.ds-loading \.loader span \{[^}]*width: 4px; height: 4px; margin: 12px 2px; background: #000;[^}]*animation: ds-loader 2s infinite both cubic-bezier\(\.030, \.615, \.995, \.415\)/);
+  assert.match(css, /\.ds-loading \.l-1 \{ animation-delay: 1s; \}/);
+  assert.match(css, /\.ds-loading \.l-9 \{ animation-delay: \.1s; \}/);
+  assert.match(css, /@keyframes ds-loader \{ 0% \{ transform: translateX\(-30px\); opacity: 0; \} 25% \{ opacity: 1; \} 50% \{ transform: translateX\(30px\); opacity: 0; \} 100% \{ opacity: 0; \} \}/);
+  assert.match(css, /:root\[data-scheme="dark"\] \.ds-loading \.loader span \{ background: var\(--text, #fff\); \}/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.ds-loading \.loader span \{ animation: none;/);
   assert.match(jsPage, /A title/, 'the results are on the page');
   // the live search is a page script of search pages, not part of every page's bundle
   const script = site.app.pageFileUrl('js', 'live-search');

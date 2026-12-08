@@ -294,7 +294,16 @@ test('live search: "Show more" asks for that filter alone', async () => {
   b.log.fetches.length = 0;
   click(b.region().querySelector('details[data-facet="date"] a.more'));
   assert.deepEqual(b.log.fetches.map((f) => f.name), ['facet:date']);
+  // while it waits (setTimeout runs at once here): dimmed, and Angular's ten dots without a message
+  const waiting = b.region().querySelector('details[data-facet="date"]');
+  assert.ok(waiting.hasAttribute('data-live-stale'));
+  const pending = waiting.querySelector('.ds-loading.facet-pending');
+  assert.ok(pending, 'the loader is in the filter');
+  assert.equal(pending.querySelector('label'), null);
+  assert.equal(pending.querySelector('.loader').getAttribute('aria-hidden'), 'true');
+  assert.deepEqual([...pending.querySelector('.loader').children].map((s) => s.className), Array.from({ length: 10 }, (_, i) => `l-${i + 1}`));
   await b.respond();
+  assert.equal(b.region().querySelector('.facet-pending'), null, 'gone with the old values');
   assert.deepEqual(b.log.pushed, ['http://repo.test/search?query=old&view=grid&more=date']);
   assert.equal(b.region().querySelector('details[data-facet="date"]').open, true, 'paging: open');
   assert.deepEqual([...b.live.pagedFacets(new URL('http://x/search?more=a&q=1'), new URL('http://x/search?q=1'))], ['a']);
