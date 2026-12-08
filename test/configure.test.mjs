@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { ROOT, envFilePath, listModules, loadEnvFile, parseEnv, resolveModule, siteDir, splitList } from '../src/core/catalog.mjs';
 import { ProbeError, dspaceNotes, envFileText, nginxSite, probeRest, proxiesRest, quote, systemdUnit } from '../tools/configure/files.mjs';
-import { modeOf, usesGrobid } from '../tools/configure/steps.mjs';
+import { modeOf, nameFieldsCheck, usesGrobid, usesNameSuggest } from '../tools/configure/steps.mjs';
 import { parseKeys } from '../tools/configure/terminal.mjs';
 
 function tree(files) {
@@ -150,6 +150,17 @@ test('GROBID: asked only with iplweb-grobid, written in its own group', () => {
   const text = envFileText({ PLUGINS: 'iplweb-grobid', GROBID_URL: 'http://grobid:8070' }, { GROBID_TIMEOUT_MS: '30000' });
   assert.match(text, /# Metadata from PDFs \(iplweb-grobid, docs\/grobid\.md\)\nGROBID_URL=http:\/\/grobid:8070\n/);
   assert.match(text, /GROBID_TIMEOUT_MS=30000\n$/);
+});
+
+test('name suggestions: asked only with iplweb-name-suggest, fields checked, written in their own group', () => {
+  assert.equal(usesNameSuggest({ PLUGINS: 'iplweb-grobid,iplweb-name-suggest' }), true);
+  assert.equal(usesNameSuggest({ PLUGINS: 'iplweb-grobid' }), false);
+  assert.equal(nameFieldsCheck('dc.contributor.author, dc.creator'), null);
+  assert.equal(nameFieldsCheck(''), null);
+  assert.match(nameFieldsCheck('dc.creator,author'), /author$/);
+  const text = envFileText({ PLUGINS: 'iplweb-name-suggest', NAME_SUGGEST_FIELDS: 'dc.contributor.author,dc.creator' }, { NAME_SUGGEST_LIMIT: '5' });
+  assert.match(text, /# Name suggestions \(iplweb-name-suggest, docs\/name-suggest\.md\)\nNAME_SUGGEST_FIELDS=dc\.contributor\.author,dc\.creator\n/);
+  assert.match(text, /NAME_SUGGEST_LIMIT=5\n$/);
 });
 
 test('nginx site: REST proxied only when PUBLIC_REST shares the domain and REST is another server', () => {

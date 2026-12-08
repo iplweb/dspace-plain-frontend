@@ -410,14 +410,16 @@ export async function handleEditPost(ctx, kind, id) {
     case 'collection':
       ctx.redirect(`/${kind}/${id}/edit/collection`);
       break;
-    case 'open':
-      // a plugin's page of this submission, /<kind>/<id>/edit/<name>, after the save above
-      // (a button of the submission.header slot: name="_action" value="open:<name>")
+    case 'open': {
+      // a plugin's page of this submission, /<kind>/<id>/edit/<name>[?<query>], after the save above
+      // (a button of a plugin: name="_action" value="open:<name>" or "open:<name>:<query string>")
       if (!/^[a-z][a-z0-9-]*$/.test(sectionId ?? '')) {
         ctx.fail(400);
       }
-      ctx.redirect(`${back}/${sectionId}`);
+      const query = new URLSearchParams(action.slice(`open:${sectionId}:`.length)).toString();
+      ctx.redirect(`${back}/${sectionId}${query ? `?${query}` : ''}`);
       break;
+    }
     case 'file':
       ctx.redirect(`/${kind}/${id}/edit/files/${encodeURIComponent(arg)}?section=${encodeURIComponent(sectionId)}`);
       break;

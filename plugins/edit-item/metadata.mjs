@@ -176,6 +176,7 @@ ${newRows.map((r, k) => html`<tr>
 </tbody></table>
 <p class="js-only"><button type="button" class="button secondary" data-add-row>${t('edit.add.row')}</button></p>
 <datalist id="metadata-fields">${fieldNames.map((n) => html`<option value="${n}">`)}</datalist>
+${ctx.slot('item.edit.metadata', item)}
 <div class="actions">
   <button type="submit" class="button">${t('ng:item.edit.metadata.save-button')}</button>
   <a class="button secondary" href="${ctx.url.pathname}">${t('edit.discard')}</a>

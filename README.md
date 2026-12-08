@@ -39,6 +39,7 @@ submission, workflow, editing and the administration pages.
 - [docs/authentication.md](docs/authentication.md): login, sessions, tokens
 - [docs/editors.md](docs/editors.md): which rich-text field gets the HTML editor, the Markdown editor or a textarea, and how pages render them (Markdown as dspace-angular, `MARKDOWN_ENABLED`)
 - [docs/grobid.md](docs/grobid.md): `iplweb-grobid`, new submissions filled from a PDF by your own GROBID (setup, memory, settings, mapping)
+- [docs/name-suggest.md](docs/name-suggest.md): `iplweb-name-suggest`, names already in the repository suggested while typing an author, editor or advisor (sources, settings)
 - [docs/parity-anonymous.md](docs/parity-anonymous.md), [docs/parity-authenticated.md](docs/parity-authenticated.md),
   [docs/parity-iplweb.md](docs/parity-iplweb.md): what is done compared to dspace-angular and dspace-iplweb
 
@@ -226,6 +227,7 @@ nothing, and saving reports the missing field.
 | `iplweb-site` | installation content from `SITE_DIR`: logo, favicon, translation overrides, privacy and end user agreement texts | `SITE_DIR`, `SITE_LOGO_NAME=1`, `UI_LANGUAGES`, `UI_DEFAULT_LANGUAGE` (override `LANGUAGES`) |
 | `iplweb-site-texts` | footer and information texts from the Site object, edited by administrators | — |
 | `iplweb-grobid` | "New submission from a PDF" (MyDSpace) and "Fill from PDF" (submission form): your own GROBID reads title, authors, DOI, journal, abstract, keywords… from the file into the form. An iplweb extra; needs a GROBID container (~4 GB RAM) | `GROBID_URL`, `GROBID_TIMEOUT_MS`, `GROBID_CONSOLIDATE`, `GROBID_MAX_BYTES`, `GROBID_FIELDS` ([docs/grobid.md](docs/grobid.md)) |
+| `iplweb-name-suggest` | submission form and item metadata editor: while an author, editor or advisor is typed, the names already in the repository (with item counts) under the field, and "Add new"; without JavaScript a "Find" button and a page. An iplweb extra for plain name fields (no authority) | `NAME_SUGGEST_FIELDS`, `NAME_SUGGEST_SOURCES`, `NAME_SUGGEST_LIMIT` (10), `NAME_SUGGEST_CACHE_MS` (60000), `NAME_SUGGEST_RATE` (120 a minute) ([docs/name-suggest.md](docs/name-suggest.md)) |
 | `iplweb-error-reporting` | **on by default**; reports errors to Sentry/GlitchTip once `SENTRY_DSN` is set | [docs/deployment.md](docs/deployment.md#error-reporting) |
 | `iplweb-appearance-designer` | loaded by the `iplweb` theme, not on its own | — |
 | `example-banner` | example: an announcement banner and a page | `BANNER_TEXT` |

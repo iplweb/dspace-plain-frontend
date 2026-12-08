@@ -92,6 +92,7 @@ const formSection = {
       hierarchicalByField: s.hierarchical,
       typeValues: env.typeValues,
       typeField: env.typeField,
+      rowSlot: s.readOnly ? null : { kind: env.kind, id: env.id },
     });
   },
   /** Posted values of every field, before the operations (type-bind needs all sections first). */

@@ -99,7 +99,9 @@ label; keep your own en + pl texts in your plugin.
 | `user.menu` | — | user menu (logged in) |
 | `news.actions` | news item | title row of a news page (`iplweb-news`) |
 | `mydspace.new-submission` | — | MyDSpace, after the "New submission", "Import" and "Upload" buttons (`<a class="button secondary">`; iplweb-grobid's "New submission from a PDF") |
-| `submission.header` | env (the submission: `kind`, `id`, `item`, `collection`, `sections`…) | head of the submission form, inside its one big form. A button `name="_action" value="open:<name>" formnovalidate` saves the form, then opens `/<kind>/<id>/edit/<name>` (a page of your plugin; iplweb-grobid's "Fill from PDF") |
+| `submission.header` | env (the submission: `kind`, `id`, `item`, `collection`, `sections`…) | head of the submission form, inside its one big form. A button `name="_action" value="open:<name>" formnovalidate` saves the form, then opens `/<kind>/<id>/edit/<name>` (a page of your plugin; iplweb-grobid's "Fill from PDF"); `value="open:<name>:<query string>"` opens `/<kind>/<id>/edit/<name>?<query string>` |
+| `submission.field.row` | `{ kind, id, sectionId, field, value, index, group }` | in each row of a field of the submission form (not the file editor), after its inputs: `field` as parsed (`key`, `kind`, `metadata`, `readOnly`, `vocabulary`…), `index` the row's position among the field's values (`'N'` in the template of rows added by script), `group` true in a cell of a group row (iplweb-name-suggest's hook and "Find" button) |
+| `item.edit.metadata` | item | inside the form of the item metadata editor, after the tables (iplweb-name-suggest's script settings) |
 
 The `*.actions` slots are drawn by the `titleRow` component: without any
 contribution the page is exactly the heading (anonymous pages do not change);

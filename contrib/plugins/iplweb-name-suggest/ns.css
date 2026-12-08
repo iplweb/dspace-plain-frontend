@@ -1,0 +1,29 @@
+/* Name suggestions (contrib/plugins/iplweb-name-suggest): the list under a name
+   field, drawn like Bootstrap's .dropdown-menu (dspace-angular's ngb-typeahead-window),
+   in the theme's colours. */
+.ns-anchor { position: relative; }
+.ns-panel { position: absolute; z-index: 1000; margin-top: .125rem; min-width: 10rem; max-width: min(36rem, calc(100vw - 2rem));
+  max-height: 20rem; overflow-y: auto; overscroll-behavior: contain; padding: .5rem 0; text-align: left; font-size: 1rem;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius, 6px);
+  box-shadow: var(--shadow, 0 .5rem 1rem rgba(0, 0, 0, .15)); }
+.ns-panel[hidden] { display: none; }
+.ns-list { list-style: none; margin: 0; padding: 0; }
+.ns-opt { display: flex; align-items: center; gap: .75rem; padding: .25rem 1rem; cursor: pointer; white-space: nowrap; color: var(--text);
+  line-height: 1.5; }
+.ns-opt:hover { background: var(--muted-bg); }
+.ns-opt.active { background: var(--primary); color: var(--primary-text, #fff); }
+.ns-name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.ns-count { flex: none; font-size: .75em; font-weight: 700; line-height: 1; padding: .35em .65em; border-radius: var(--radius, 6px);
+  background: var(--muted-bg); color: var(--text); }
+.ns-opt.active .ns-count { background: var(--primary-text, #fff); color: var(--primary); }
+.ns-new { font-style: italic; }
+.ns-list .ns-opt:not(:first-child).ns-new { border-top: 1px solid var(--border); margin-top: .25rem; padding-top: .375rem; }
+.ns-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ns-find { align-self: center; flex: none; }
+/* the page without JavaScript */
+.ns-results { list-style: none; padding: 0; margin: 1rem 0; }
+.ns-results li { display: flex; align-items: center; gap: .75rem; padding: .4rem 0; border-bottom: 1px solid var(--border); }
+.ns-results .ns-name { flex: 1 1 auto; white-space: normal; }
+@media (max-width: 40rem) {
+  .ns-panel { max-width: calc(100vw - 1rem); }
+}

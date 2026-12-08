@@ -84,8 +84,8 @@ The wizard (arrow keys, Space, Enter; Esc goes back) asks for:
 - the theme and the optional plugins (with descriptions);
 - how it runs: choose **"Behind nginx or Caddy on this machine"**, the port
   and the number of worker processes;
-- an optional Sentry/GlitchTip DSN, and the GROBID address when you chose
-  `iplweb-grobid`.
+- an optional Sentry/GlitchTip DSN, the GROBID address when you chose
+  `iplweb-grobid`, and the name fields when you chose `iplweb-name-suggest`.
 
 At the end it shows the file and writes `local/plain.env`, and (ticked by
 default for nginx setups) `local/deploy/dspace-plain-frontend.service` and

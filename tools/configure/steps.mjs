@@ -6,6 +6,7 @@ import os from 'node:os';
 
 import { DEFAULTS, DEFAULT_PLUGINS } from '../../plain.config.mjs';
 import { DEFAULTS as OPS_DEFAULTS } from '../../plugins/ops/settings.mjs';
+import { DEFAULT_FIELDS as NAME_SUGGEST_FIELDS } from '../../contrib/plugins/iplweb-name-suggest/settings.mjs';
 import { splitList } from '../../src/core/catalog.mjs';
 import { DEPLOY, ProbeError, dspaceNotes, envFileText, isUrl, probeRest, proxiesRest, trimSlash } from './files.mjs';
 import { BACK, QUIT, accent, ask, busy, checklist, choose, dim, good, show, warn, wrap } from './terminal.mjs';
@@ -13,6 +14,7 @@ import { BACK, QUIT, accent, ask, busy, checklist, choose, dim, good, show, warn
 export const NEXT = Symbol('next');
 export const DONE = Symbol('done');
 
+const NAME_SUGGEST_DEFAULT = NAME_SUGGEST_FIELDS.join(', ');
 const urlCheck = (text) => (isUrl(text) ? null : 'Not an http(s) URL.');
 const ended = (r) => r === BACK || r === QUIT;
 
@@ -38,6 +40,15 @@ export function modeOf(values) {
 
 /** Whether iplweb-grobid is chosen (it asks for GROBID_URL). */
 export const usesGrobid = (values) => splitList(values.PLUGINS).includes('iplweb-grobid');
+
+/** Whether iplweb-name-suggest is chosen (it asks for NAME_SUGGEST_FIELDS). */
+export const usesNameSuggest = (values) => splitList(values.PLUGINS).includes('iplweb-name-suggest');
+
+/** NAME_SUGGEST_FIELDS as typed: metadata fields, comma separated (empty: the default fields). */
+export function nameFieldsCheck(text) {
+  const bad = splitList(text).filter((f) => !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)?$/.test(f));
+  return bad.length ? `Not a metadata field (schema.element[.qualifier]): ${bad.join(', ')}` : null;
+}
 
 /** Whether the configuration reads SITE_DIR (the iplweb theme, the iplweb-site plugin). */
 export const usesSiteDir = (values) => values.THEME === 'iplweb' || splitList(values.PLUGINS).includes('iplweb-site');
@@ -181,6 +192,12 @@ export function steps(ctx) {
       (term, frame) => ask(term, frame, { value: v.GROBID_URL ?? '', placeholder: '(off)', validate: urlCheck }),
       (answer) => { v.GROBID_URL = answer ? trimSlash(answer) : undefined; },
       { skip: () => !usesGrobid(v) }),
+
+    question('Name suggestions (fields)',
+      `iplweb-name-suggest suggests names already in the repository while an author, editor… is typed in the submission form and the metadata editor (docs/name-suggest.md). The metadata fields, comma separated. Empty: ${NAME_SUGGEST_DEFAULT}.`,
+      (term, frame) => ask(term, frame, { value: v.NAME_SUGGEST_FIELDS ?? '', placeholder: '(default)', validate: nameFieldsCheck }),
+      (answer) => { v.NAME_SUGGEST_FIELDS = splitList(answer).join(',') || undefined; },
+      { skip: () => !usesNameSuggest(v) }),
 
     question('dspace-angular (optional)',
       'If you also run the Angular UI, its URL: other login methods and pages of plugins that are not loaded link there (marked ↗). Empty: no such links.',

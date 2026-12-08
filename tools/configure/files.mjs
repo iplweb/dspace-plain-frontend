@@ -11,6 +11,7 @@ const GROUPS = [
   ['Server', ['HOST', 'PORT', 'WORKERS', 'TRUST_PROXY', 'SECURE_COOKIES', 'ACCESS_LOG']],
   ['Error reporting (Sentry / GlitchTip)', ['SENTRY_DSN', 'SENTRY_ENVIRONMENT']],
   ['Metadata from PDFs (iplweb-grobid, docs/grobid.md)', ['GROBID_URL', 'GROBID_CONSOLIDATE']],
+  ['Name suggestions (iplweb-name-suggest, docs/name-suggest.md)', ['NAME_SUGGEST_FIELDS']],
 ];
 export const MANAGED = new Set(GROUPS.flatMap(([, keys]) => keys));
 

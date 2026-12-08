@@ -125,6 +125,18 @@ ${entries.map((e) => {
   }
 }
 
+/**
+ * Plugin content in a row of a field (slot submission.field.row), only in the
+ * submission form (opts.rowSlot: { kind, id } of the submission; the file
+ * editor passes none). index: the row's position among the field's plain
+ * values ('N' in the template of new rows); group: a cell of a group row.
+ */
+function rowSlot(ctx, opts, sectionId, field, value, index, group = false) {
+  return opts.rowSlot ? ctx.slot('submission.field.row', {
+    ...opts.rowSlot, sectionId, field, value, index, group,
+  }) : '';
+}
+
 /** Checkboxes (repeatable) or radio buttons of a "list" field. */
 function listControls(ctx, sectionId, field, values, entries) {
   const name = inputName(sectionId, field.key, 'sel');
@@ -189,7 +201,7 @@ export function renderField(ctx, sectionId, field, opts = {}) {
       rows.push({ value: '' });
     }
     const name = (part) => inputName(sectionId, field.key, part);
-    const row = (v, i) => html`<div class="ui-row subm-row" data-repeat-row>${rowControls(ctx, sectionId, field, v, i, opts)}${securityControl(ctx, name, field, v)}${repeatable && !field.readOnly ? html`<button type="button" class="ui-remove js-only" data-repeat-remove aria-label="${t('ng:form.remove')}" title="${t('ng:form.remove')}">×</button>` : ''}</div>`;
+    const row = (v, i) => html`<div class="ui-row subm-row" data-repeat-row>${rowControls(ctx, sectionId, field, v, i, opts)}${rowSlot(ctx, opts, sectionId, field, v, i)}${securityControl(ctx, name, field, v)}${repeatable && !field.readOnly ? html`<button type="button" class="ui-remove js-only" data-repeat-remove aria-label="${t('ng:form.remove')}" title="${t('ng:form.remove')}">×</button>` : ''}</div>`;
     body = html`${virtualValues(ctx, sectionId, field, virtuals, field.readOnly)}
 ${rows.map(row)}
 ${repeatable && !field.readOnly ? html`<template data-repeat-template>${row({ value: '' }, 'N')}</template>
@@ -231,7 +243,7 @@ function groupBody(ctx, sectionId, field, opts) {
     const shown = isMain ? control : { ...control, languageCodes: [] };
     const security = isMain ? securityControl(ctx, name, control, v) : '';
     return html`<div class="subm-group-cell" data-vocab-cell><span class="subm-group-label">${inner.label || inner.metadata[0]}${inner.mandatory ? html` <span class="ui-req" aria-hidden="true">*</span>` : ''}</span>
-${rowControls(ctx, sectionId, shown, v, index, { entries: opts.entriesByField?.get(inner.key) ?? [], pattern: inner.regex ? patternAttr(inner.regex) : null })}${security}</div>`;
+${rowControls(ctx, sectionId, shown, v, index, { entries: opts.entriesByField?.get(inner.key) ?? [], pattern: inner.regex ? patternAttr(inner.regex) : null })}${control.readOnly ? '' : rowSlot(ctx, opts, sectionId, control, v, index, true)}${security}</div>`;
   };
   const buttons = (row, i, count) => {
     if (readOnly || !row.id) {
@@ -259,7 +271,8 @@ ${repeatable ? html`<template data-repeat-template>${row({ id: '', cells: {} }, 
  * A submission-form section: rows of fields (Angular puts the fields of a row
  * side by side). opts as renderField plus errorsByField (key -> [texts]),
  * autosaveByField (key -> trigger, autosave.mjs fieldTriggers),
- * entriesByField (key -> entries), hierarchicalByField (key -> boolean).
+ * entriesByField (key -> entries), hierarchicalByField (key -> boolean),
+ * rowSlot ({ kind, id }: rows render the submission.field.row slot).
  */
 export function renderFormFields(ctx, sectionId, parsed, data, opts = {}) {
   return html`${parsed.rows.map((row) => html`<div class="subm-form-row${row.length > 1 ? ' subm-cols' : ''}">${row.map((field) => renderField(ctx, sectionId, field, {
@@ -273,6 +286,7 @@ export function renderFormFields(ctx, sectionId, parsed, data, opts = {}) {
     typeValues: opts.typeValues,
     typeField: opts.typeField,
     pattern: field.regex ? patternAttr(field.regex) : null,
+    rowSlot: opts.rowSlot,
   }))}</div>`)}`;
 }
 
