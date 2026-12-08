@@ -280,6 +280,11 @@ export function createServer(app) {
        * are read too.
        */
       async readForm({ checkToken = true, maxBytes = limits.formBytes } = {}) {
+        // a form is only ever posted: a GET (a prefetch, a crawler, a typed
+        // address) of a handler that reads one must never act
+        if (req.method === 'GET' || req.method === 'HEAD') {
+          throw new HttpError(405, 'Form expected');
+        }
         ctx.checkOrigin();
         const form = await readForm(req, maxBytes).catch(rethrowMultipart);
         if (checkToken && session && form.get('_token') !== session.formToken) {

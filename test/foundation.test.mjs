@@ -251,6 +251,11 @@ test('server: forms and uploads are read with their limits, tokens and origin ch
     assert.equal(await out(r), `_token=${token}&amp;a=1`);
     r = await post('/t/form', new URLSearchParams({ _token: 'wrong', a: '1' }));
     assert.equal(r.status, 403);
+    // a GET of a form handler (prefetch, crawler, typed address) never reads a form
+    r = await fetch(`${site.base}/t/form?_token=${token}&a=1`, { redirect: 'manual', headers: { Cookie: cookie } });
+    assert.equal(r.status, 405);
+    r = await fetch(`${site.base}/t/form`, { redirect: 'manual' });
+    assert.equal(r.status, 405);
     r = await post('/t/form', new URLSearchParams({ _token: token }), { Origin: 'https://evil.example' });
     assert.equal(r.status, 403);
     r = await post('/t/form', new URLSearchParams({ _token: token, a: 'x'.repeat(5000) }));
