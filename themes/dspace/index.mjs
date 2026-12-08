@@ -20,6 +20,7 @@ import { escape, html, raw } from '../../src/core/html.mjs';
 import { languageUrl } from '../../src/layout/index.mjs';
 import { dsoUrl, itemTitle, withQuery } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../../plugins/common/i18n.mjs';
+import { safeHtml } from '../../plugins/common/sanitize.mjs';
 
 const PREFIX = '/_plugin/theme-dspace';
 
@@ -78,7 +79,7 @@ export default {
     // phones the navigation folds under a menu button (theme.js; without
     // JavaScript the button is hidden and the navigation stays open).
     app.component('header', (ctx, chrome, next) => {
-      const alerts = (ctx.plainChrome?.alerts ?? []).map((a) => html`<div class="ds-system-alert" role="alert"><div class="container">${a.message}</div></div>`);
+      const alerts = (ctx.plainChrome?.alerts ?? []).map((a) => html`<div class="ds-system-alert" role="alert"><div class="container">${safeHtml(a.message)}</div></div>`);
       const toggle = html`<button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="main-nav" aria-label="${ctx.t('ng:nav.toggle')}">${raw(ICON.bars)}</button>`;
       const header = String(next(ctx, chrome))
         .replace('<nav class="main-nav"', '<nav class="main-nav" id="main-nav"')

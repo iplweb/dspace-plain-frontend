@@ -12,12 +12,25 @@
 //   curate, access control: plugins/edit-item/tasks.mjs; authorizations: plugins/resource-policies
 //
 // Edit pages need administratorOf on the object (Angular's *PageAdministratorGuard).
+//
+// Text fields: Angular edits them all in plain textareas. The introductory
+// text (dc.description), news (dc.description.tableofcontents) and copyright
+// (dc.rights) are shown on the community/collection page as HTML
+// (ds-comcol-page-content [hasInnerHtml]), so here they get the shared HTML
+// editor; the short description (dc.description.abstract, shown as text in
+// lists) and the collection licence (dc.rights.license, the deposit licence:
+// text with line breaks, also copied into the licence file of every item)
+// stay textareas. Values are saved as posted (trimmed, as Angular): the
+// editor only rewrites a text that was edited in the visual mode, and the
+// pages sanitize what they render.
 
 import { list, meta } from '../../src/core/api.mjs';
 import { objectFeatures } from '../../src/core/authz.mjs';
 import { html, raw } from '../../src/core/html.mjs';
 import { dsoUrl, isUuid } from '../../src/layout/util.mjs';
 import { confirmed } from '../../src/ui/forms.mjs';
+import { fieldId } from '../../src/ui/index.mjs';
+import { htmlEditor, useHtmlEditor } from '../common/html-editor/index.mjs';
 import { failure, groupHref, processHref, runScript } from '../edit-item/common.mjs';
 import { accessForm, curateForm, runAccessControl, runCurate } from '../edit-item/tasks.mjs';
 
@@ -33,6 +46,8 @@ const FIELDS = {
   collection: [['title', 'dc.title'], ['description', 'dc.description'], ['abstract', 'dc.description.abstract'],
     ['rights', 'dc.rights'], ['tableofcontents', 'dc.description.tableofcontents'], ['license', 'dc.rights.license']],
 };
+/** Fields shown as HTML on the community/collection page: the HTML editor. */
+export const HTML_FIELDS = new Set(['dc.description', 'dc.description.tableofcontents', 'dc.rights']);
 const COMCOL_FEATURES = ['administratorOf', 'canEditMetadata', 'canDelete', 'canManagePolicies'];
 
 /** comcol-form onSubmit: a replace operation for each field whose value differs from the first value. */
@@ -50,7 +65,8 @@ export function comcolOperations(dso, values) {
 export function readComcolForm(kind, form, { entityTypes = [], definitions = [], current = null } = {}) {
   const values = {};
   for (const [, field] of FIELDS[kind]) {
-    values[field] = (form.get(field) ?? '').trim();
+    // browsers post line breaks as CRLF; Angular (JSON) sends the textarea's LF
+    values[field] = (form.get(field) ?? '').replace(/\r\n?/g, '\n').trim();
   }
   const errors = {};
   if (!values['dc.title']) {
@@ -173,7 +189,9 @@ ${ctx.c.uiCheckbox({ name: 'dspace.workspace.shared', label: t('ng:collection.fo
     body: html`${!dso || !logo ? html`${ctx.c.uiFile({ name: 'logo', label: t(`ng:${kind}.edit.logo.label`), accept: 'image/*', maxBytes: ctx.limits.fileBytes, hint: t(`ng:${kind}.edit.logo.upload`) })}` : html`<div class="comcol-logo"><span class="ui-label">${t(`ng:${kind}.edit.logo.label`)}</span>
 <img src="/bitstreams/${logo.uuid}/content" alt="${t(`ng:${kind}.logo`)}" height="80">
 <a class="button small danger" href="${ctx.url.pathname.replace(/\/edit\/metadata$/, '')}/edit/logo/delete">${t(`ng:${kind}.edit.logo.delete.title`)}</a></div>`}
-${FIELDS[kind].map(([id, field]) => (textarea(id)
+${FIELDS[kind].map(([id, field]) => (HTML_FIELDS.has(field)
+    ? html`<div class="ui-field">${htmlEditor(ctx, { name: field, id: fieldId(field), label: t(`ng:${kind}.form.${id}`), value: v(field), rows: 6 })}</div>`
+    : textarea(id)
     ? ctx.c.uiTextarea({ name: field, label: t(`ng:${kind}.form.${id}`), value: v(field), rows: id === 'license' ? 6 : 4 })
     : ctx.c.uiText({ name: field, label: t(`ng:${kind}.form.${id}`), value: v(field), required: true, error: e(field) })))}
 ${extra}`,
@@ -485,6 +503,7 @@ export async function accessControlTab(ctx, kind) {
 
 /** Routes every comcol kind shares. */
 export function registerComcol(app, kind) {
+  useHtmlEditor(app);
   const base = `/${KINDS[kind].path}`;
   const opts = { methods: ['POST'], cache: false };
   app.route(`${base}/create`, (ctx) => createPage(ctx, kind), opts);

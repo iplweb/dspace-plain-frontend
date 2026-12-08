@@ -12,7 +12,8 @@ does not show it there either.
 
 | Angular | Plain | Where |
 |---|---|---|
-| System-wide alert above the page, with countdown | ✅ | plugins/chrome |
+| System-wide alert above the page, with countdown | ✅ | plugins/chrome (the message as sanitized HTML, as Angular's `[innerHTML]`; it was escaped text before) |
+| Markdown (`markdown.enabled`, off by default as in Angular): home header and news, footer text, end user agreement and item abstracts rendered with markdown-it (`html`, `linkify`, no fuzzy links) and sanitized; off, the CMS texts and the agreement are sanitized HTML | ✅ | `MARKDOWN_ENABLED=1`; plugins/common/markdown.mjs (markdown-it 14.3.1 vendored, the version Angular locks), [editors.md](editors.md). `markdown.mathjax` is not supported |
 | Menu: Communities & Collections | ✅ | layout |
 | Menu: All of DSpace → browse indexes | ✅ | layout |
 | Menu: Statistics (of the object on the page, else the site) when allowed for that object (`canViewUsageStatistics`) | ✅ | plugins/statistics |
@@ -130,7 +131,7 @@ does not show it there either.
 
 ## Summary
 
-Done 67, done with a deliberate difference 12, not implemented 0. Several
+Done 68, done with a deliberate difference 12, not implemented 0. Several
 features are off on the demo backend, as they are by default in Angular, and
 were checked against a fake backend: the Dataset item page (no such entity
 type on the demo), the geospatial maps (browse map, places field, search map

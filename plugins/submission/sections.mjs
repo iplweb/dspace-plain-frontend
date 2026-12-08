@@ -12,6 +12,7 @@
 import { html, raw } from '../../src/core/html.mjs';
 import { meta } from '../../src/core/api.mjs';
 import { formatBytes } from '../../src/ui/index.mjs';
+import { safeHtml } from '../common/sanitize.mjs';
 import { autosaveSettings, fieldTriggers } from './autosave.mjs';
 import { renderFormFields } from './fields.mjs';
 import { readGroup } from './group.mjs';
@@ -221,7 +222,8 @@ const licenseSection = {
     const granted = Boolean(s.data?.granted);
     const notGranted = env.showErrors && s.errors.generic.length > 0;
     const id = `f-${s.id}-granted`;
-    return html`<div class="subm-license-text">${s.licenseText}</div>
+    // Angular: <span class="preserve-line-breaks" [innerHTML]="licenseText$ | async"> (HTML, line breaks kept)
+    return html`<div class="subm-license-text">${safeHtml(s.licenseText)}</div>
 <div class="ui-field ui-check${notGranted ? ' has-error' : ''}">
 <input type="hidden" name="lic.${s.id}.shown" value="1">
 <input type="checkbox" name="lic.${s.id}.granted" id="${id}" value="true"${granted ? raw(' checked') : ''}${s.readOnly ? raw(' disabled') : ''}>

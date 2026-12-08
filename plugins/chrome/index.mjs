@@ -15,6 +15,7 @@ import { isAuthorized } from '../../src/core/authz.mjs';
 import { html } from '../../src/core/html.mjs';
 import { metaLang } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
+import { markdownViewer } from '../common/markdown.mjs';
 import { safeHtml } from '../common/sanitize.mjs';
 
 /** Site authorization for a feature (anonymous visitors: shared, cached). */
@@ -55,7 +56,7 @@ export default {
     });
 
     app.slot('page.top', (ctx) => (ctx.plainChrome?.alerts ?? []).map((a) => html`<div class="system-alert" role="alert">
-${a.countdownTo ? countdown(ctx, a.countdownTo) : ''}${a.message}</div>`));
+${a.countdownTo ? countdown(ctx, a.countdownTo) : ''}<span class="system-alert-message">${safeHtml(a.message)}</span></div>`));
 
     app.component('footer', (ctx, chrome) => {
       const { t } = ctx;
@@ -63,7 +64,7 @@ ${a.countdownTo ? countdown(ctx, a.countdownTo) : ''}${a.message}</div>`));
       const year = new Date().getFullYear();
       return html`<footer class="site-footer">
 <div class="container">
-  ${custom ? html`<div class="custom">${safeHtml(custom)}</div>` : ''}
+  ${custom ? html`<div class="custom">${markdownViewer(ctx, custom)}</div>` : ''}
   ${ctx.slot('footer')}
   <p class="copyright"><a href="https://www.dspace.org/" rel="noopener">${t('ng:footer.link.dspace')}</a>
   ${t('ng:footer.copyright', { year })}

@@ -178,6 +178,14 @@ export default {
   // 0–100; 0 hides the section.
   homeRecent: Math.min(100, Math.max(0, Number.parseInt(env.HOME_RECENT, 10) >= 0 ? Number.parseInt(env.HOME_RECENT, 10) : 5)),
 
+  // Markdown (dspace-angular's markdown.enabled, off there by default): with
+  // MARKDOWN_ENABLED=1 the CMS texts of the Site (home header, home news,
+  // footer), the end user agreement and item abstracts are rendered as
+  // Markdown (with inline HTML) and edited with the Markdown editor; off,
+  // CMS texts and the agreement are HTML and get the HTML editor
+  // (plugins/common/markdown.mjs). Angular's markdown.mathjax is not supported.
+  markdown: { enabled: env.MARKDOWN_ENABLED === '1' },
+
   // Maps (plugins/geospatial; dspace-angular's geospatialMapViewer): GEO_BROWSE_MAP,
   // GEO_ITEM_PAGE, GEO_SEARCH_VIEW (0/1, off as in Angular), GEO_FIELDS,
   // GEO_DISCOVERY_CONFIGURATION, GEO_POINT_FILTER, GEO_TILE_URL,

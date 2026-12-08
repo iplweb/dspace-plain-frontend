@@ -1,7 +1,11 @@
 // plugins/common/html-editor: turns [data-html-editor] fields into a visual
 // editor (contenteditable + toolbar). The textarea stays the form field and
-// is kept in sync, so the form posts HTML in both modes. The server
-// sanitizes what is posted; this script only edits.
+// is kept in sync, so the form posts HTML in both modes. The textarea is only
+// rewritten after an edit in the visual editor, so opening a page and saving
+// it does not change the stored text (the browser's serialisation would, e.g.
+// "&" -> "&amp;"). This script only edits; pages sanitize what they render.
+// Set up on DOMContentLoaded and again on the "plain:load" document event;
+// fields already set up are skipped.
 (function () {
   'use strict';
 
@@ -41,6 +45,10 @@
   }
 
   function setup(root) {
+    if (root.getAttribute('data-html-editor') === 'ready') {
+      return;
+    }
+    root.setAttribute('data-html-editor', 'ready');
     var source = root.querySelector('textarea');
     var labels = JSON.parse(root.getAttribute('data-labels') || '{}');
     var area = document.createElement('div');
@@ -63,10 +71,11 @@
     notice.className = 'html-editor-notice';
     notice.setAttribute('role', 'status');
     var visual = false;
+    var dirty = false; // edited in the visual editor since it was opened
     var visualOnly = [];
 
     function sync() {
-      if (visual) {
+      if (visual && dirty) {
         source.value = area.innerHTML;
       }
     }
@@ -74,6 +83,7 @@
     function exec(command, value) {
       area.focus();
       document.execCommand(command, false, value);
+      dirty = true;
       sync();
     }
 
@@ -149,6 +159,7 @@
     function showVisual() {
       area.innerHTML = source.value;
       visual = true;
+      dirty = false;
       area.hidden = false;
       source.hidden = true;
       notice.hidden = true;
@@ -166,7 +177,7 @@
       visualOnly.forEach(function (el) { el.hidden = true; });
     }
 
-    area.addEventListener('input', sync);
+    area.addEventListener('input', function () { dirty = true; sync(); });
     area.addEventListener('blur', sync);
     root.classList.add('js');
     source.parentNode.insertBefore(toolbar, source);
@@ -192,6 +203,7 @@
     }
   }
 
+  document.addEventListener('plain:load', init);
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
   } else {

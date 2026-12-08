@@ -5,7 +5,10 @@
 //   setup(app) { useHtmlEditor(app); … }
 //   // in a page handler:
 //   html`<form method="post">${htmlEditor(ctx, { name: 'text', value, label: 'Text' })}…</form>`
-//   // when saving: sanitizeHtml(form.get('text')) from ../sanitize.mjs
+//   // when saving, either as dspace-iplweb (news, site texts):
+//   //   sanitizeHtml(form.get('text')) from ../sanitize.mjs
+//   // or as stock DSpace/Angular (community/collection texts, CMS texts):
+//   //   save the posted text unchanged and sanitize where it is rendered (safeHtml)
 //
 // Without JavaScript it is a <textarea> with the HTML source and a preview of
 // the current (sanitized) value. With JavaScript (a page script loaded only
@@ -14,8 +17,10 @@
 // lists, link, image, line, clear formatting, undo/redo) and an "HTML" switch
 // back to the source. Text with markup the visual editor does not support
 // (classes, styles, <div>, tables…) opens as source. The textarea is the form
-// field in both modes, so the posted value is always the HTML; the server
-// must sanitize it (sanitizeHtml) before saving.
+// field in both modes, so the posted value is always the HTML. The textarea
+// is rewritten only after an edit in the visual editor, so saving an unedited
+// page keeps the stored text byte for byte. Pages always sanitize what they
+// render; sanitizing on save is the page's choice (see above).
 
 import { html } from '../../../src/core/html.mjs';
 import { useAngularMessages } from '../i18n.mjs';

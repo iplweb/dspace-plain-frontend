@@ -7,15 +7,25 @@
 //                                  optionally forcing everybody to accept it again
 //
 // Angular shows the editors as modals and toggles; here they are forms
-// (POST-redirect-GET). Saving the alert or the site texts empties the shared
+// (POST-redirect-GET). The CMS texts and the agreement are what Angular's
+// ds-markdown-viewer renders: Markdown when markdown.enabled (MARKDOWN_ENABLED),
+// else HTML, so they get the Markdown editor or the HTML editor; the alert
+// message is HTML (Angular's banner uses innerHTML): the HTML editor. Texts
+// are saved as posted (Angular does not change them either); pages sanitize
+// what they render. Saving the alert or the site texts empties the shared
 // REST cache and the page cache, so visitors see the change at once.
 
 import { clearSharedCache } from '../../src/core/api.mjs';
 import { html } from '../../src/core/html.mjs';
 import { useAdminCommon } from '../admin-common/index.mjs';
+import { htmlEditor, useHtmlEditor } from '../common/html-editor/index.mjs';
+import { markdownEditor, markdownPreviewOf, useMarkdownEditor } from '../common/markdown-editor/index.mjs';
+import { markdownEnabled } from '../common/markdown.mjs';
+import { fieldId } from '../../src/ui/index.mjs';
 import {
   ADMIN, adminHeader, embeddedList, startScript, tokenField,
 } from '../admin-common/lib.mjs';
+import { safeHtml } from '../common/sanitize.mjs';
 import messages from './messages.mjs';
 
 // CMS fields Angular offers (environment cms.metadataList). Angular hides the
@@ -215,9 +225,10 @@ ${ctx.c.uiForm({
     body: html`${ctx.c.uiCheckbox({
       name: 'active', value: 'true', checked: v.active, label: t('ng:system-wide-alert.form.label.active'),
     })}
-${ctx.c.uiTextarea({
-      name: 'message', label: t('ng:system-wide-alert.form.label.message'), value: v.message, rows: 5, required: true, error: errors.message,
-    })}
+<div class="ui-field${errors.message ? ' has-error' : ''}">${htmlEditor(ctx, {
+      name: 'message', id: fieldId('message'), label: t('ng:system-wide-alert.form.label.message'), value: v.message, rows: 5,
+      preview: false,
+    })}${errors.message ? html`<div class="ui-note"><span class="ui-error">${errors.message}</span></div>` : ''}</div>
 ${ctx.c.uiCheckbox({ name: 'countdown', value: 'true', checked: v.countdown, label: t('ng:system-wide-alert.form.label.countdownTo.enable') })}
 <fieldset class="ui-field alert-countdown"><legend class="visually-hidden">${t('ng:system-wide-alert.form.label.countdownTo.enable')}</legend>
 <div class="admin-search">
@@ -234,23 +245,43 @@ ${ctx.c.uiText({
 </fieldset>`,
   })}
 ${v.message ? html`<section class="alert-preview"><h2>${t('ng:system-wide-alert.form.label.preview')}</h2>
-<div class="system-alert" role="status">${previewTo && countdownText(ctx, previewTo) ? html`<strong>${countdownText(ctx, previewTo)}</strong> ` : ''}${v.message}</div></section>` : ''}
+<div class="system-alert" role="status">${previewTo && countdownText(ctx, previewTo) ? html`<strong>${countdownText(ctx, previewTo)}</strong> ` : ''}<span class="system-alert-message">${safeHtml(v.message)}</span></div></section>` : ''}
 <script>${ctx.raw(TZ_SCRIPT)}</script>`,
   };
 }
 
 // ---- end user agreement -----------------------------------------------------
 
-function agreementForm(ctx, site, texts) {
+/**
+ * The editor of a text Angular shows with ds-markdown-viewer: Markdown when
+ * markdown.enabled, else HTML. preview: show the rendered text under it (the
+ * no-JS "Preview" button of the Markdown editor).
+ */
+export function siteTextEditor(ctx, { name, id, label, value, rows, preview = false }) {
+  return markdownEnabled(ctx.config)
+    ? markdownEditor(ctx, { name, id, label, value, rows, preview })
+    : htmlEditor(ctx, { name, id, label, value, rows });
+}
+
+/** Angular's "… supports Markdown" notice; only true (so shown) when markdown.enabled. */
+function markdownNotice(ctx, key) {
+  return markdownEnabled(ctx.config) ? html`<div class="admin-alert info">${ctx.raw(ctx.t(key))}</div>` : '';
+}
+
+function agreementForm(ctx, site, texts, previewField = null) {
   const { t } = ctx;
   return html`${ctx.c.uiForm({
     action: '/admin/edit-user-agreement',
     submit: t('ng:admin.edit-user-agreement.save-button'),
-    body: ctx.config.languages.map((lang) => ctx.c.uiTextarea({
-      name: `text.${lang}`, id: `f-text-${lang}`, label: languageName(lang), rows: 12, value: texts?.[lang] ?? valueIn(site, USER_AGREEMENT_TEXT, lang),
+    body: ctx.config.languages.map((lang) => siteTextEditor(ctx, {
+      name: `text.${lang}`, id: `f-text-${lang}`, label: languageName(lang), rows: 12,
+      value: texts?.[lang] ?? valueIn(site, USER_AGREEMENT_TEXT, lang), preview: previewField === `text.${lang}`,
     })),
   })}`;
 }
+
+/** Browsers post textarea line breaks as CRLF; Angular (JSON) sends what the textarea holds: LF. */
+const lf = (value) => String(value ?? '').replace(/\r\n?/g, '\n');
 
 /** Angular's operations: replace with the first language, then add every other language. */
 export function agreementOperations(languages, texts) {
@@ -275,10 +306,34 @@ export function cmsOperations(site, field, texts) {
   return ops;
 }
 
+/** The editor of one CMS field: a text per UI language (posted texts and a preview after a no-JS "Preview"). */
+function cmsEditPage(ctx, site, field, { texts = null, previewField = null } = {}) {
+  const { t } = ctx;
+  const title = t('ng:admin.edit-cms-metadata.title');
+  return {
+    title,
+    body: html`${ctx.c.breadcrumbs([{ href: '/admin/edit-cms-metadata', label: title }, { label: field }])}
+<h1>${title} '${field}'</h1>
+${markdownNotice(ctx, 'ng:admin.edit-cms-metadata.markdown')}
+${ctx.c.uiForm({
+    action: '/admin/edit-cms-metadata',
+    actions: html`<div class="ui-actions"><button type="submit" class="button">${t('ng:admin.edit-cms-metadata.save-button')}</button>
+<a class="button secondary" href="/admin/edit-cms-metadata">${t('ng:admin.edit-cms-metadata.back-button')}</a></div>`,
+    body: html`<input type="hidden" name="field" value="${field}">
+${ctx.config.languages.map((lang) => siteTextEditor(ctx, {
+    name: `value.${lang}`, id: `f-value-${lang}`, label: languageName(lang), rows: 10,
+    value: texts ? texts[lang] : valueIn(site, field, lang), preview: previewField === `value.${lang}`,
+  }))}`,
+  })}`,
+  };
+}
+
 export default {
   name: 'admin-site',
   setup(app) {
     useAdminCommon(app);
+    useHtmlEditor(app);
+    useMarkdownEditor(app);
     app.messages(messages);
     app.style(new URL('./site.css', import.meta.url), { scope: 'user' });
     app.menu('admin', { id: 'health', href: '/health' });
@@ -323,7 +378,7 @@ ${healthPage(ctx, healthBody, infoBody, tab)}`,
       const tzRaw = Number.parseInt(form.get('tz') ?? '', 10);
       const tz = Number.isFinite(tzRaw) && Math.abs(tzRaw) <= 14 * 60 ? tzRaw : serverOffset();
       const values = {
-        message: (form.get('message') ?? '').trim() ? form.get('message') : '',
+        message: lf(form.get('message')).trim() ? lf(form.get('message')) : '',
         active: form.get('active') === 'true',
         countdown: form.get('countdown') === 'true',
         date: (form.get('date') ?? '').trim(),
@@ -377,7 +432,12 @@ ${healthPage(ctx, healthBody, infoBody, tab)}`,
         if (!CMS_FIELDS.includes(field)) {
           ctx.fail(400);
         }
-        const texts = Object.fromEntries(languages.map((lang) => [lang, form.get(`value.${lang}`) ?? '']));
+        const texts = Object.fromEntries(languages.map((lang) => [lang, lf(form.get(`value.${lang}`))]));
+        const previewField = markdownPreviewOf(form);
+        if (previewField) {
+          // the Markdown editor's "Preview" without JavaScript: the form again, not saved
+          return cmsEditPage(ctx, site, field, { texts, previewField });
+        }
         const ops = cmsOperations(site, field, texts);
         const r = ops.length ? await ctx.api.patch(`/api/core/sites/${site.uuid}`, ops) : { ok: true };
         if (r.ok) {
@@ -402,21 +462,7 @@ ${ctx.c.uiSelect({
 <div class="ui-actions"><button type="submit" class="button">${t('ng:admin.edit-cms-metadata.edit-button')}</button></div></form>`,
         };
       }
-      return {
-        title,
-        body: html`${ctx.c.breadcrumbs([{ href: '/admin/edit-cms-metadata', label: title }, { label: field }])}
-<h1>${title} '${field}'</h1>
-<div class="admin-alert info">${ctx.raw(t('ng:admin.edit-cms-metadata.markdown'))}</div>
-${ctx.c.uiForm({
-    action: '/admin/edit-cms-metadata',
-    actions: html`<div class="ui-actions"><button type="submit" class="button">${t('ng:admin.edit-cms-metadata.save-button')}</button>
-<a class="button secondary" href="/admin/edit-cms-metadata">${t('ng:admin.edit-cms-metadata.back-button')}</a></div>`,
-    body: html`<input type="hidden" name="field" value="${field}">
-${languages.map((lang) => ctx.c.uiTextarea({
-    name: `value.${lang}`, id: `f-value-${lang}`, label: languageName(lang), rows: 8, value: valueIn(site, field, lang),
-  }))}`,
-  })}`,
-      };
+      return cmsEditPage(ctx, site, field);
     }, { methods: ['POST'], cache: false });
 
     // ---- end user agreement ----
@@ -433,12 +479,23 @@ ${languages.map((lang) => ctx.c.uiTextarea({
           title,
           body: html`${header}
 <h1>${t('ng:admin.edit-user-agreement.header')}</h1>
-<div class="admin-alert info">${ctx.raw(t('ng:admin.edit-user-agreement.markdown'))}</div>
+${markdownNotice(ctx, 'ng:admin.edit-user-agreement.markdown')}
 ${agreementForm(ctx, site)}`,
         };
       }
       const form = await ctx.readForm();
-      const texts = Object.fromEntries(languages.map((lang) => [lang, form.get(`text.${lang}`) ?? '']));
+      const texts = Object.fromEntries(languages.map((lang) => [lang, lf(form.get(`text.${lang}`))]));
+      const previewField = markdownPreviewOf(form);
+      if (previewField) {
+        // the Markdown editor's "Preview" without JavaScript: the form again, not saved
+        return {
+          title,
+          body: html`${header}
+<h1>${t('ng:admin.edit-user-agreement.header')}</h1>
+${markdownNotice(ctx, 'ng:admin.edit-user-agreement.markdown')}
+${agreementForm(ctx, site, texts, previewField)}`,
+        };
+      }
       const choice = form.get('choice');
       if (choice !== 'yes' && choice !== 'no') {
         // Angular asks in a modal: cancel, update only, or update and force acceptance

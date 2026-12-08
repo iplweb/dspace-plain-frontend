@@ -52,6 +52,7 @@ unless marked opt-in. Details per package: [status/](status/).
 | **Metadata tab**: change/add/remove/reorder values, language | M | ✅ |
 | Metadata tab: authority/confidence editing, virtual (relationship) values shown read-only | S | ✅ |
 | Metadata tab: security level | S | ✅ (the level switch from `core/securitysettings/<entityType>`; also in the submission form) |
+| Abstract (`dc.description.abstract`) with `markdown.enabled`: Angular renders it as Markdown on the item page, edits it in a textarea | S | ✅ the Markdown editor (toolbar, shortcuts, Preview tab rendered by the server) in the metadata tab and the submission form, only with `MARKDOWN_ENABLED=1` ([editors.md](editors.md)) |
 | Status tab: withdraw/reinstate, make private/public, move to another collection, delete, register DOI, identifiers | M | ✅ (`plugins/edit-item`) |
 | Bitstreams tab: bundles, upload, reorder, delete, edit bitstream (name, description, format, primary, embargo) | L | ✅ (`plugins/edit-item`, `plugins/edit-bitstream`) |
 | Relationships tab (entities): add/remove relationships with lookups | M | ✅ |
@@ -72,6 +73,7 @@ unless marked opt-in. Details per package: [status/](status/).
 | Roles: administrators, submitters, workflow steps, default read | M | ✅ |
 | Curate, access control, content source (OAI harvesting) | M | ✅ |
 | Collection: item template, entity type, submission definition, item mapper | M | ✅ |
+| Introductory text, copyright, news (Angular: textareas, labelled "(HTML)", shown as HTML) | S | ✅ the shared HTML editor (visual + source); short description and licence stay textareas; saved as posted, as Angular ([editors.md](editors.md)) |
 
 ## Administration
 
@@ -87,7 +89,7 @@ All admin plugins are loaded by `plugins/admin-all`.
 | Export search results as CSV (button on search results) | S | ✅ (`plugins/search/export-csv.mjs`: `/search` and the related-items tabs, administrators with the `metadata-export-search` script; unit tests only) |
 | Workflow administration: search workflow items, delete/send back | M | ✅ (`/admin/workflow`, `plugins/workflow`) |
 | Curation tasks (site-wide) | S | ✅ (`/admin/curation-tasks`) |
-| Health page, system-wide alerts, edit end user agreement / CMS texts (home news, footer) | S | ✅ (`plugins/admin-site`) |
+| Health page, system-wide alerts, edit end user agreement / CMS texts (home news, footer) | S | ✅ (`plugins/admin-site`; CMS texts and the agreement: the Markdown editor with `MARKDOWN_ENABLED=1`, else the HTML editor, as Angular renders them; the alert message: the HTML editor; [editors.md](editors.md)) |
 | Admin search with item actions | S | ✅ (`/admin/search`, `plugins/admin-search`) |
 | Content reports (filtered collections/items), audit log (DSpace 10) | M | ✅ (`plugins/admin-reports`) |
 | Notifications: Quality Assurance events (OpenAIRE), suggestions, LDN/COAR notify services | L | ✅ (`plugins/admin-notifications`, `plugins/admin-ldn`) |

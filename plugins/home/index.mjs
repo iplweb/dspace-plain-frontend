@@ -10,7 +10,7 @@ import { loadChrome } from '../../src/layout/index.mjs';
 import { metaLang, searchObjects } from '../../src/layout/util.mjs';
 import { inboxLinks } from '../common/coar.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
-import { safeHtml } from '../common/sanitize.mjs';
+import { markdownViewer } from '../common/markdown.mjs';
 
 const RECENT = 5; // default of config.homeRecent (HOME_RECENT)
 const COMMUNITIES = 5;
@@ -44,8 +44,8 @@ export default {
         head: inbox.head,
         headers: inbox.header ? { Link: inbox.header } : {},
         body: html`
-${header ? html`<div class="home-header cms">${safeHtml(header)}</div>` : ''}
-${news ? html`<section class="home-hero cms">${safeHtml(news)}</section>` : ''}
+${header ? html`<div class="home-header cms">${markdownViewer(ctx, header)}</div>` : ''}
+${news ? html`<section class="home-hero cms">${markdownViewer(ctx, news)}</section>` : ''}
 <div class="home-search">${ctx.c.searchForm({ placeholder: t('ng:home.search-form.placeholder') })}</div>
 ${ctx.slot('home.top')}
 <section class="top-communities">

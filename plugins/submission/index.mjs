@@ -23,6 +23,7 @@
 import { objectFeatures } from '../../src/core/authz.mjs';
 import { html } from '../../src/core/html.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
+import { useMarkdownEditor } from '../common/markdown-editor/index.mjs';
 import { proxy } from '../common/rest.mjs';
 import angular from './angular-messages.mjs';
 import messages from './messages.mjs';
@@ -39,6 +40,7 @@ export default {
   name: 'submission',
   setup(app) {
     useAngularMessages(app);
+    useMarkdownEditor(app);
     app.messages(angular);
     app.messages(messages);
     app.style(new URL('./submission.css', import.meta.url), { scope: 'user' });

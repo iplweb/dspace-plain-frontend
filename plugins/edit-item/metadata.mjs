@@ -13,6 +13,8 @@ import { html, raw } from '../../src/core/html.mjs';
 import {
   hasSecurityChoice, securityLevelsFor, securitySelect, securitySettings, switchOptions,
 } from '../common/metadata-security.mjs';
+import { markdownEditor, useMarkdownEditor } from '../common/markdown-editor/index.mjs';
+import { markdownEnabled } from '../common/markdown.mjs';
 import { itemEditPage, loadItem, purgePages, sortedMetadata } from './common.mjs';
 import { CONFIDENCES, buildPatch, isVirtual, metadataVersion, parseForm } from './patch.mjs';
 
@@ -129,9 +131,16 @@ ${sorted.map((r, i) => {
 </tr>`;
     }
     const lines = Math.min(8, Math.max(1, Math.ceil(String(r.value).length / 70)));
+    // the item page renders the abstract as Markdown when markdown.enabled: the Markdown editor
+    const value = field === 'dc.description.abstract' && markdownEnabled(ctx.config)
+      ? markdownEditor(ctx, {
+        name: `${base}.value`, id: `md-${field}-${r.place}`.replace(/\./g, '-'), ariaLabel: `${field} ${i + 1}`,
+        value: r.value, rows: Math.max(lines, 4), previewButton: false,
+      })
+      : html`<textarea name="${base}.value" rows="${lines}" aria-label="${field} ${i + 1}">${r.value}</textarea>`;
     return html`<tr class="${r.remove ? 'removed' : ''}">
   ${head}
-  <td><textarea name="${base}.value" rows="${lines}" aria-label="${field} ${i + 1}">${r.value}</textarea></td>
+  <td>${value}</td>
   <td><input name="${base}.language" value="${r.language ?? ''}" size="5" aria-label="${t('ng:item.edit.metadata.edit.language')}"></td>
   <td class="authority"><input name="${base}.authority" value="${r.authority ?? ''}" aria-label="${t('ng:item.edit.metadata.edit.authority.key')}"></td>
   <td class="confidence">${confidenceSelect(ctx, `${base}.confidence`, r.confidence, t('ng:audit.detail.metadata.confidence'))}</td>
@@ -175,6 +184,7 @@ ${newRows.map((r, k) => html`<tr>
 }
 
 export function registerMetadata(app) {
+  useMarkdownEditor(app);
   const fieldNames = createRegistry(app.config);
   app.pageScript('edit-metadata', new URL('./edit.js', import.meta.url));
 

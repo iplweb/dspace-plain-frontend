@@ -6,7 +6,7 @@
 // Use it with THEME=forest
 
 import { html } from '../../../src/core/html.mjs';
-import { safeHtml } from '../../../plugins/common/sanitize.mjs';
+import { markdownViewer } from '../../../plugins/common/markdown.mjs';
 import { metaLang } from '../../../src/layout/util.mjs';
 
 export default {
@@ -17,7 +17,7 @@ export default {
     app.component('header', (ctx, chrome, next) => {
       const tagline = metaLang(chrome.site, 'dspace.cms.home-header', ctx.lang);
       return html`${next(ctx, chrome)}${tagline
-        ? html`<div class="forest-tagline"><div class="container">${safeHtml(tagline)}</div></div>` : ''}`;
+        ? html`<div class="forest-tagline"><div class="container">${markdownViewer(ctx, tagline)}</div></div>` : ''}`;
     });
 
     app.component('itemCard', (ctx, item, next) => html`<div class="forest-card">${next(ctx, item)}</div>`);

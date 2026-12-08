@@ -37,6 +37,7 @@ submission, workflow, editing and the administration pages.
 - [docs/instant-navigation.md](docs/instant-navigation.md): `INSTANT_NAV`: pages loaded ahead of the click (default) or swapped in without a full reload; what is excluded, statistics, page scripts that survive a swap
 - [docs/writing-authenticated-plugins.md](docs/writing-authenticated-plugins.md): pages for logged-in users: forms, writes, menus
 - [docs/authentication.md](docs/authentication.md): login, sessions, tokens
+- [docs/editors.md](docs/editors.md): which rich-text field gets the HTML editor, the Markdown editor or a textarea, and how pages render them (Markdown as dspace-angular, `MARKDOWN_ENABLED`)
 - [docs/grobid.md](docs/grobid.md): `iplweb-grobid`, new submissions filled from a PDF by your own GROBID (setup, memory, settings, mapping)
 - [docs/parity-anonymous.md](docs/parity-anonymous.md), [docs/parity-authenticated.md](docs/parity-authenticated.md),
   [docs/parity-iplweb.md](docs/parity-iplweb.md): what is done compared to dspace-angular and dspace-iplweb
@@ -123,6 +124,7 @@ export default {
 | `SESSION_IDLE_MS` | `28800000` | logged-in sessions end after this long without requests (8 h) |
 | `SECURE_COOKIES` | `0` | `1`: mark the session cookie `Secure` (also automatic when the proxy sends `X-Forwarded-Proto: https`) |
 | `END_USER_AGREEMENT` | `1` | logged-in users must accept the end user agreement first (as in dspace-angular) |
+| `MARKDOWN_ENABLED` | `0` | `1`: home header and news, footer text, end user agreement and item abstracts are Markdown (rendered with markdown-it, as dspace-angular's `markdown.enabled`) and edited with the Markdown editor; `0` (Angular's default): those texts are HTML, edited with the HTML editor. See [docs/editors.md](docs/editors.md) |
 | `COOKIE_CONSENT` | `1` | "Cookie settings" (`/info/cookies`) and the consent notice (dspace-angular's `info.enableCookieConsentPopup`); `0` also turns analytics off, as nobody can consent |
 | `MATOMO_TRACKER_URL` | — | Matomo tracker URL instead of the backend's `matomo.tracker.url` (dspace-angular's `matomo.trackerUrl`) |
 | `FORM_LIMIT_BYTES` | `1048576` | largest posted form, and largest field of an upload |

@@ -28,6 +28,9 @@ export function isFieldName(name) {
  *   m.<field>.<place>.value / .language / .order / .remove   existing values
  *   n.<k>.field / .value / .language                          new values
  */
+/** Browsers post textarea line breaks as CRLF; Angular (JSON) sends what the textarea holds: LF. */
+const lf = (value) => String(value ?? '').replace(/\r\n?/g, '\n');
+
 export function parseForm(form) {
   const existing = new Map();
   const added = new Map();
@@ -51,7 +54,7 @@ export function parseForm(form) {
     existing: [...existing.values()].map((r) => ({
       field: r.field,
       place: r.place,
-      value: r.value ?? '',
+      value: lf(r.value),
       language: (r.language ?? '').trim() || null,
       // absent fields (older forms, virtual values) mean "unchanged"
       authority: r.authority === undefined ? undefined : r.authority.trim() || null,
@@ -65,7 +68,7 @@ export function parseForm(form) {
       .sort((a, b) => a.key - b.key)
       .map((r) => ({
         field: (r.field ?? '').trim(),
-        value: r.value ?? '',
+        value: lf(r.value),
         language: (r.language ?? '').trim() || null,
         authority: (r.authority ?? '').trim() || null,
         confidence: confidenceOf(r.confidence),

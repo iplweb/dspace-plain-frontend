@@ -17,11 +17,12 @@ import { metaLang } from '../../src/layout/util.mjs';
 import { siteFeature } from '../chrome/index.mjs';
 import { coarNotifyEnabled, inboxUrls } from '../common/coar.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
+import { markdownViewer } from '../common/markdown.mjs';
 import { safeHtml } from '../common/sanitize.mjs';
 import { readForm, sendJson, sendPage } from '../common/rest.mjs';
 
 const PAGES = {
-  'end-user-agreement': { title: 'ng:info.end-user-agreement.head', field: 'dc.rights', text: 'info.eua.text' },
+  'end-user-agreement': { title: 'ng:info.end-user-agreement.head', field: 'dc.rights', text: 'info.eua.text', markdown: true },
   privacy: { title: 'ng:info.privacy.head', field: 'dspace.cms.privacy-statement', text: 'info.privacy.text' },
 };
 
@@ -74,9 +75,12 @@ export default {
       app.route(`/info/${slug}`, async (ctx) => {
         const { site } = await loadChrome(ctx);
         const text = metaLang(site, page.field, ctx.lang) || ctx.t(page.text);
+        // the agreement is Angular's ds-markdown-viewer (Markdown when markdown.enabled);
+        // the privacy text is plain's own (Angular's privacy page is static): HTML
+        const body = page.markdown ? markdownViewer(ctx, text) : safeHtml(text);
         return {
           title: ctx.t(page.title),
-          body: html`${ctx.c.breadcrumbs([{ label: ctx.t(page.title) }])}<h1>${ctx.t(page.title)}</h1><div class="cms info">${safeHtml(text)}</div>
+          body: html`${ctx.c.breadcrumbs([{ label: ctx.t(page.title) }])}<h1>${ctx.t(page.title)}</h1><div class="cms info">${body}</div>
 ${ctx.slot(`info.${slug}`)}`,
         };
       });

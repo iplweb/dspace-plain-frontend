@@ -7,6 +7,8 @@
 
 import { html, raw } from '../../src/core/html.mjs';
 import { fieldId } from '../../src/ui/index.mjs';
+import { markdownEditor } from '../common/markdown-editor/index.mjs';
+import { markdownEnabled } from '../common/markdown.mjs';
 import { hasSecurityChoice, initialSecurityLevel, securitySelect } from '../common/metadata-security.mjs';
 import { ROW_PART, hasVirtualValues, storedRows } from './group.mjs';
 import {
@@ -54,6 +56,9 @@ export function securityControl(ctx, name, field, v) {
   return html`<input type="hidden" name="${name('s')}" value="${level ?? ''}">`;
 }
 
+/** The field item pages render as Markdown when markdown.enabled (Angular's ds-item-page-abstract-field). */
+export const MARKDOWN_FIELD = 'dc.description.abstract';
+
 /** The controls of one row (one value) of a field. */
 function rowControls(ctx, sectionId, field, v, index, opts) {
   const name = (part) => inputName(sectionId, field.key, part);
@@ -65,6 +70,12 @@ function rowControls(ctx, sectionId, field, v, index, opts) {
   const vocab = field.vocabulary ? html` data-vocab="${field.vocabulary}" data-section="${sectionId}" data-key="${field.key}" autocomplete="off"` : '';
   switch (field.kind) {
     case 'textarea':
+      if (field.metadata[0] === MARKDOWN_FIELD && markdownEnabled(ctx.config) && !field.readOnly) {
+        // the item page renders the abstract as Markdown (Angular's enableMarkdown): the Markdown editor
+        return html`${markdownEditor(ctx, {
+          name: name('v'), id, ariaLabel: label, value: v.value ?? '', rows: 6, previewButton: false, required: Boolean(required),
+        })}${hiddenAuthority(name, v)}${languageSelect(ctx, field, name, v)}`;
+      }
       return html`<textarea name="${name('v')}" id="${id}" rows="4" aria-label="${label}"${ro}${required}>${v.value ?? ''}</textarea>${hiddenAuthority(name, v)}${languageSelect(ctx, field, name, v)}`;
     case 'date': {
       const d = splitDate(v.value);

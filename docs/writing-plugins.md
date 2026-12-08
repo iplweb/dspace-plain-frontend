@@ -238,9 +238,11 @@ images only `http(s)`, `mailto`/`tel` (links) or paths of this site;
 so a stray `</div>` in a text cannot break the page. `sanitizeNewsHtml` (or
 `{ news: true }`) also turns `h1` into `h2` and drops classes, like
 dspace-iplweb's news. `htmlToText` gives plain text (descriptions, meta tags).
-Sanitize both when saving and when showing (stored values may come from
-elsewhere). Home, footer, info pages and community/collection descriptions
-already use it.
+Always sanitize when showing (stored values may come from elsewhere).
+Sanitizing when saving is a choice: dspace-iplweb's news and site texts do
+it; stock DSpace fields (community/collection texts, CMS texts) are saved as
+posted, as Angular does. Home, footer, info pages and community/collection
+descriptions already use it.
 
 ## HTML editor (admin forms)
 
@@ -256,12 +258,42 @@ import { htmlEditor, useHtmlEditor } from '../common/html-editor/index.mjs';
 setup(app) { useHtmlEditor(app); }
 // in a form:
 html`${htmlEditor(ctx, { name: 'text', value: current, label: ctx.t('…'), hint: ctx.t('…') })}`
-// when saving:
+// when saving (or save as posted and sanitize where it is shown):
 const text = sanitizeHtml(form.get('text'));
 ```
 
-The field posts HTML in both modes; it loads its script and style only on
-pages that show it.
+The field posts HTML in both modes; the textarea is rewritten only after an
+edit in the visual mode, so an unedited text is posted byte for byte. It
+loads its script and style only on pages that show it, and sets itself up
+again on the `plain:load` document event.
+
+## Markdown (rendering and editor)
+
+Texts dspace-angular shows with its Markdown viewer (CMS texts, the end user
+agreement, item abstracts) are Markdown when `markdown.enabled`
+(`MARKDOWN_ENABLED=1`), else HTML. `plugins/common/markdown.mjs` renders them
+as Angular does (vendored markdown-it, then the sanitizer):
+
+```js
+import { markdownViewer, renderMarkdown, markdownEnabled } from '../common/markdown.mjs';
+html`<div class="cms">${markdownViewer(ctx, text)}</div>`  // Markdown when enabled, else sanitized HTML
+```
+
+`plugins/common/markdown-editor/`: a textarea (the form field) with a
+toolbar, Ctrl/⌘+B/I/K and Write / Preview tabs; the preview is rendered by
+the server (`POST /_plain/markdown-preview`, logged-in users, form token).
+Without JavaScript a "Preview" button posts the form; the page renders it
+again with the preview instead of saving:
+
+```js
+import { markdownEditor, markdownPreviewOf, useMarkdownEditor } from '../common/markdown-editor/index.mjs';
+setup(app) { useMarkdownEditor(app); }
+html`${markdownEditor(ctx, { name: 'text', value, label, preview: previewField === 'text' })}`
+// POST: const previewField = markdownPreviewOf(form); if (previewField) { /* show the form again, do not save */ }
+```
+
+Pass `previewButton: false` in forms that cannot handle the preview post.
+Which field gets which editor: [editors.md](editors.md).
 
 ## After a write: cache invalidation
 

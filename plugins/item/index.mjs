@@ -17,7 +17,8 @@
 //   });
 //
 // Section kinds: field (default; label + fields, link: 'author'|'subject'|'date'|fn,
-// long: paragraphs), thumbnail, files, date, authors, related (relation, label),
+// long: paragraphs; markdown: rendered as Markdown when markdown.enabled, as
+// Angular's enableMarkdown), thumbnail, files, date, authors, related (relation, label),
 // collections, uri (fields shown as links), license, orcid, full-link,
 // extended-files (Angular's paginated "Bitstreams" table of the Dataset page),
 // slot (ctx.slot(name, data): a place other plugins fill, e.g. item.places).
@@ -30,6 +31,7 @@ import { html, raw } from '../../src/core/html.mjs';
 import { dsoUrl, formatSize, isUuid, itemTitle, searchObjects, siteOrigin } from '../../src/layout/util.mjs';
 import { inboxLinks, joinLinks } from '../common/coar.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
+import { markdownEnabled, renderMarkdown } from '../common/markdown.mjs';
 import { findByUuid, localContent } from '../common/rest.mjs';
 import messages from './messages.mjs';
 
@@ -70,7 +72,8 @@ export const DEFAULT_TYPE = {
     { label: 'ng:item.page.doi', fields: ['dc.identifier.doi', 'dc.relation.hasversion'] },
   ],
   main: [
-    { label: 'ng:item.page.abstract', fields: ['dc.description.abstract'], long: true },
+    // Angular's ds-item-page-abstract-field: Markdown when markdown.enabled
+    { label: 'ng:item.page.abstract', fields: ['dc.description.abstract'], long: true, markdown: true },
     { label: 'ng:item.page.description', fields: ['dc.description'], long: true },
     { label: 'ng:item.page.subject', fields: ['dc.subject'], link: 'subject' },
     { label: 'ng:item.page.citation', fields: ['dc.identifier.citation'] },
@@ -412,6 +415,9 @@ function section(ctx, data, s) {
       const values = valuesOf(item, s.fields);
       if (!values.length) {
         return '';
+      }
+      if (s.long && s.markdown && markdownEnabled(ctx.config)) {
+        return html`<div class="field long"><h3>${t(s.label)}</h3>${values.map((v) => html`<div class="markdown cms">${raw(renderMarkdown(v))}</div>`)}</div>`;
       }
       if (s.long) {
         return html`<div class="field long"><h3>${t(s.label)}</h3>${values.map((v) => html`<p>${v}</p>`)}</div>`;
