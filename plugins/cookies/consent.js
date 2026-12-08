@@ -15,14 +15,15 @@
 //     cookies removed when not;
 //   - Matomo: downloads carry the visitor id (?trackerId=, as Angular's
 //     bitstream download page), so the backend can link them to the visit.
+//   - instant navigation (plugins/instant, swap mode): the notice of each new
+//     page is set up again (plain.onPage); trackers already running count
+//     the new page as a page view, as Angular's do on a route change.
 (function () {
-  var box = document.getElementById('cookie-consent');
-  if (!box) {
-    return;
-  }
-  var data = box.dataset;
-  var apps = (data.apps || '').split(' ').filter(Boolean);
+  var box = null;
+  var data = {};
+  var apps = [];
   var started = {};
+  var pages = 0;
 
   function readCookie(name) {
     var parts = document.cookie ? document.cookie.split('; ') : [];
@@ -52,7 +53,7 @@
     return value && typeof value === 'object' ? value : null;
   }
 
-  var consent = data.cookie ? parse(readCookie(data.cookie), true) : parse(data.consent, false);
+  var consent = null;
   var allowed = function (name) { return Boolean(consent && consent[name] === true); };
 
   // Orejime's isNoticeVisible: not confirmed (no cookie) or changed (an app without a choice)
@@ -240,10 +241,25 @@
     });
   }
 
+  // a page swapped in by instant navigation: a page view for the trackers running
+  function trackPage() {
+    if (started.matomo && allowed('matomo')) {
+      window._paq.push(['setReferrerUrl', (window.plain && window.plain.referrer) || '']);
+      window._paq.push(['setCustomUrl', location.href]);
+      window._paq.push(['setDocumentTitle', document.title]);
+      window._paq.push(['trackPageView']);
+    }
+    // GA4 (G-…) counts history changes itself (enhanced measurement); Universal Analytics does not
+    if (started.ga && allowed('google-analytics') && data.ga.indexOf('G-') !== 0 && window.ga) {
+      window.ga('set', 'page', location.pathname + location.search);
+      window.ga('send', 'pageview');
+    }
+  }
+
   // "Customize" in the notice and the footer's "Cookie settings" (plain clicks only)
   document.addEventListener('click', function (event) {
     var link = event.target.closest && event.target.closest('a[href]');
-    if (!link || link.pathname !== data.settings || event.defaultPrevented || event.button !== 0
+    if (!box || !link || link.pathname !== data.settings || event.defaultPrevented || event.button !== 0
       || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
       return;
     }
@@ -251,7 +267,24 @@
     openSettings(link.href);
   });
 
-  saveInPlace(box.querySelector('form'), function () {});
-  showNotice();
-  apply();
+  function init(root) {
+    var found = root.getElementById ? root.getElementById('cookie-consent') : root.querySelector('#cookie-consent');
+    if (!found) {
+      return;
+    }
+    box = found;
+    data = box.dataset;
+    apps = (data.apps || '').split(' ').filter(Boolean);
+    consent = data.cookie ? parse(readCookie(data.cookie), true) : parse(data.consent, false);
+    saveInPlace(box.querySelector('form'), function () {});
+    showNotice();
+    apply();
+    pages += 1;
+    if (pages > 1) {
+      trackPage();
+    }
+  }
+
+  var onPage = (window.plain && window.plain.onPage) || function (fn) { fn(document); };
+  onPage(init);
 }());

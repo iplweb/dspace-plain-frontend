@@ -244,8 +244,10 @@ function facetBlock(ctx, data, facet) {
 <input name="fq.${facet.name}" placeholder="${placeholder.startsWith('ng:') ? facetHead(ctx, facet.name) : placeholder}" aria-label="${facetHead(ctx, facet.name)}">
 <button type="submit" class="small">${t('ng:search.filters.search.submit')}</button></form>`;
   }
-  const open = facet.open || applied.length || params.has(`f.${facet.name}.min`) || params.has(`f.${facet.name}.max`) || ctx.query.get('more') === facet.name;
-  return html`<details class="facet"${open ? ' open' : ''}><summary>${facetHead(ctx, facet.name)}</summary>
+  // data-facet, data-applied: as on /search (the dspace theme keeps the filters' open state)
+  const selected = applied.length || params.has(`f.${facet.name}.min`) || params.has(`f.${facet.name}.max`);
+  const open = facet.open || selected || ctx.query.get('more') === facet.name;
+  return html`<details class="facet" data-facet="${facet.name}"${selected ? ' data-applied' : ''}${open ? ' open' : ''}><summary>${facetHead(ctx, facet.name)}</summary>
 <ul>${items}</ul>${showMore}${showLess}${extra}</details>`;
 }
 
@@ -322,7 +324,8 @@ export function renderDiscover(ctx, data, o) {
   }
   const hasFilters = [...data.params.keys()].some((k) => k.startsWith('f.'));
   const facets = data.facets.filter((f) => f.values.length);
-  return html`<form class="search-form" action="${data.basePath}" role="search">
+  // data-instant-region: instant navigation (plugins/instant, swap mode) replaces only this on the same page
+  return html`<div class="search-view" data-instant-region="search"><form class="search-form" action="${data.basePath}" role="search">
 ${hiddenInputs(data.params, ['query', 'page'].concat([...data.params.keys()].filter((k) => k.startsWith('f.'))))}
 <input type="search" name="query" value="${data.params.get('query') ?? ''}" placeholder="${o.placeholder ?? t('ng:mydspace.search-form.placeholder')}" aria-label="${t('ng:search.form.search')}">
 <button type="submit">${t('ng:search.form.search')}</button>
@@ -337,13 +340,13 @@ ${hiddenInputs(data.params, ['query', 'page'].concat([...data.params.keys()].fil
     ${settings(ctx, data)}
   </aside>
   <section class="results-section">
-    <h2 class="results-title">${o.heading ?? t('ng:search.results.head')}</h2>
+    <h2 class="results-title" data-instant-anchor>${o.heading ?? t('ng:search.results.head')}</h2>
     <div class="search-head">
-      <p class="showing">${page.totalElements ? html`${t('ng:pagination.showing.label')}${t('ng:pagination.showing.detail', { range: `${from} - ${to}`, total: page.totalElements })}` : ''}</p>
+      <p class="showing" data-instant-announce>${page.totalElements ? html`${t('ng:pagination.showing.label')}${t('ng:pagination.showing.detail', { range: `${from} - ${to}`, total: page.totalElements })}` : ''}</p>
     </div>
     ${appliedChips(ctx, data)}
     ${data.results.length ? o.results : html`<p class="empty">${t('ng:mydspace.results.no-results')}</p>`}
     ${ctx.c.pagination({ page: page.number, totalPages: page.totalPages })}
   </section>
-</div>`;
+</div></div>`;
 }

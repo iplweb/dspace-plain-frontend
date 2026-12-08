@@ -165,58 +165,61 @@
     return Boolean(key) && Boolean(select.querySelector('option[value="' + key.replace(/"/g, '') + '"]'));
   }
 
-  // item pages: the panel
-  var panels = document.querySelectorAll('details[data-iplweb-cite]');
-  Array.prototype.forEach.call(panels, function (panel) {
-    var uuid = panel.getAttribute('data-iplweb-cite');
-    var select = panel.querySelector('[data-cite-format]');
-    var result = panel.querySelector('[data-cite-result]');
-    var load = loader(uuid, result);
-    var loaded = false;
-    panel.querySelector('[data-cite-show]').hidden = true;
-    if (offered(select, saved())) {
-      select.value = saved();
-    }
-    select.addEventListener('change', function () {
-      save(select.value);
-      load(select.value);
-    });
-    panel.querySelector('form').addEventListener('submit', function (event) {
-      event.preventDefault();
-      load(select.value);
-    });
-    panel.addEventListener('toggle', function () {
-      if (panel.open) {
-        place(panel, panel.querySelector('.iplweb-cite-panel'));
+  var onPage = (window.plain && window.plain.onPage) || function (fn) { fn(document); };
+  onPage(function (root) {
+    // item pages: the panel
+    var panels = root.querySelectorAll('details[data-iplweb-cite]');
+    Array.prototype.forEach.call(panels, function (panel) {
+      var uuid = panel.getAttribute('data-iplweb-cite');
+      var select = panel.querySelector('[data-cite-format]');
+      var result = panel.querySelector('[data-cite-result]');
+      var load = loader(uuid, result);
+      var loaded = false;
+      panel.querySelector('[data-cite-show]').hidden = true;
+      if (offered(select, saved())) {
+        select.value = saved();
       }
-      if (panel.open && !loaded) {
-        loaded = true;
+      select.addEventListener('change', function () {
+        save(select.value);
+        load(select.value);
+      });
+      panel.querySelector('form').addEventListener('submit', function (event) {
+        event.preventDefault();
+        load(select.value);
+      });
+      panel.addEventListener('toggle', function () {
+        if (panel.open) {
+          place(panel, panel.querySelector('.iplweb-cite-panel'));
+        }
+        if (panel.open && !loaded) {
+          loaded = true;
+          load(select.value);
+        }
+      });
+    });
+
+    // the citation page
+    var page = root.querySelector('[data-iplweb-cite-page]');
+    if (page) {
+      var select = page.querySelector('[data-cite-format]');
+      var result = page.querySelector('[data-cite-result]');
+      var load = loader(page.getAttribute('data-iplweb-cite-page'), result);
+      page.querySelector('[data-cite-show]').hidden = true;
+      wireResult(result);
+      select.addEventListener('change', function () {
+        save(select.value);
+        load(select.value);
+        var url = new URL(window.location.href);
+        url.searchParams.set('style', select.value);
+        window.history.replaceState(window.history.state, '', url); // keeps instant navigation's state
+      });
+      // no format in the address: the visitor's last one
+      if (!page.getAttribute('data-style') && offered(select, saved()) && saved() !== select.value) {
+        select.value = saved();
         load(select.value);
       }
-    });
-  });
-
-  // the citation page
-  var page = document.querySelector('[data-iplweb-cite-page]');
-  if (page) {
-    var select = page.querySelector('[data-cite-format]');
-    var result = page.querySelector('[data-cite-result]');
-    var load = loader(page.getAttribute('data-iplweb-cite-page'), result);
-    page.querySelector('[data-cite-show]').hidden = true;
-    wireResult(result);
-    select.addEventListener('change', function () {
-      save(select.value);
-      load(select.value);
-      var url = new URL(window.location.href);
-      url.searchParams.set('style', select.value);
-      window.history.replaceState(null, '', url);
-    });
-    // no format in the address: the visitor's last one
-    if (!page.getAttribute('data-style') && offered(select, saved()) && saved() !== select.value) {
-      select.value = saved();
-      load(select.value);
     }
-  }
+  });
 
   // Escape and a click outside close an open panel.
   document.addEventListener('keydown', function (event) {

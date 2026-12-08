@@ -145,6 +145,15 @@ export function steps(ctx) {
       ], v.COLOR_SCHEME ?? DEFAULTS.COLOR_SCHEME),
       store('COLOR_SCHEME')),
 
+    question('Instant navigation',
+      'How fast moving between pages feels (docs/instant-navigation.md). Everything works without JavaScript in every mode.',
+      (term, frame) => choose(term, frame, [
+        { value: 'prefetch', label: 'Load the next page ahead', hint: 'While the pointer rests on a link (Speculation Rules). Recommended.' },
+        { value: 'swap', label: 'Load ahead and swap pages without a full reload', hint: 'As a single-page app: only the page content changes, search results update in place.' },
+        { value: 'off', label: 'Off', hint: 'Plain links and forms.' },
+      ], v.INSTANT_NAV ?? DEFAULTS.INSTANT_NAV),
+      store('INSTANT_NAV')),
+
     question('Optional plugins',
       'Core features are always on. These come with plain (contrib) or with this installation (local/plugins).',
       (term, frame) => {

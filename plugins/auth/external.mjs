@@ -144,7 +144,7 @@ export function setupExternalLogin(app) {
       cacheable: false,
       body: html`<section class="login-page">
 <h1>${t('auth.external.title')}</h1>
-<form id="external-login" method="post" action="/login/external" data-rest="${ctx.config.publicRest}">
+<form id="external-login" data-instant="reload" method="post" action="/login/external" data-rest="${ctx.config.publicRest}">
 <input type="hidden" name="nonce" value="${pending.nonce}">
 <input type="hidden" name="token" value="">
 <input type="hidden" name="problem" value="">

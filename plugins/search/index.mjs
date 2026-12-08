@@ -395,7 +395,8 @@ function render(ctx, data, o) {
   // the switch and "Search Tools", a link to the sidebar (themes may slide it in)
   const controls = html`<div class="search-controls">${views}
 <a class="button secondary open-sidebar" href="#search-sidebar" aria-controls="search-sidebar" data-search-tools>${raw(ICONS.sliders)} ${t('ng:search.sidebar.open')}</a></div>`;
-  return html`${o.form === false ? '' : searchBox(ctx, data, o)}
+  // data-instant-region: instant navigation (plugins/instant, swap mode) replaces only this on the same page
+  return html`<div class="search-view" data-instant-region="search">${o.form === false ? '' : searchBox(ctx, data, o)}
 <div class="search-layout">
   <aside class="facets" id="search-sidebar" aria-label="${t('ng:search.filters.head')}">
     <div class="sidebar-options"><small class="results">${page.totalElements} ${t('ng:search.sidebar.results')}</small>
@@ -409,12 +410,12 @@ function render(ctx, data, o) {
   </aside>
   <section class="results-section" id="search-content">
     ${controls}
-    <h2 class="results-title">${t('ng:search.results.head')}</h2>
+    <h2 class="results-title" data-instant-anchor>${t('ng:search.results.head')}</h2>
     ${data.csv ? exportButton(ctx, {
     ...data.csv, query: data.params.get('query') ?? '', scope: data.scope, params: data.params, total: data.page.totalElements,
   }) : ''}
     <div class="search-head">
-      <p class="showing">${page.totalElements ? showing : ''}</p>
+      <p class="showing" data-instant-announce>${page.totalElements ? showing : ''}</p>
       ${data.feed ? html`<a class="rss" href="${feedUrl(data)}" title="${t('ng:feed.description')}" rel="nofollow">RSS</a>` : ''}
       ${ctx.slot('search.head', data)}
     </div>
@@ -424,7 +425,7 @@ function render(ctx, data, o) {
     : html`<p class="empty">${t('ng:search.results.empty')}</p>`}
     ${ctx.c.pagination({ page: page.number, totalPages: page.totalPages })}
   </section>
-</div>`;
+</div></div>`;
 }
 
 /** Angular's type badge ("Publication", "Person", "Item", …) on every item in lists. */
@@ -470,7 +471,7 @@ export default {
       const nav = tabs.length > 1
         ? html`<nav class="tabs" role="tablist">${tabs.map((x) => html`<a role="tab" href="${ctx.url.pathname}?tab=${x.filter}"${x === active ? html` aria-selected="true" class="active"` : ''}>${ctx.t(`ng:item.page.relationships.${x.label}`)}</a>`)}</nav>`
         : '';
-      return html`<section class="related-search">${nav}${view.body}</section>`;
+      return html`<section class="related-search" data-instant-region="related-search">${nav}${view.body}</section>`;
     };
 
     const page = async (ctx, configuration) => {

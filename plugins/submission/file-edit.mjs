@@ -75,7 +75,7 @@ export async function fileEditPage(ctx, kind, { accessErrors = [], fieldErrors =
     body: html`${ctx.c.breadcrumbs([{ href: mydspaceUrl(ctx), label: t('ng:mydspace.title') }, { href: back, label: t(kind === 'workspaceitems' ? 'ng:submission.edit.title' : 'ng:workflow-item.edit.title') }, { label: heading }])}
 <h1>${heading}</h1>
 <p class="muted">${title}</p>
-<form class="ui-form wide subm-form subm-file-form" method="post" data-submission>
+<form class="ui-form wide subm-form subm-file-form" method="post" data-submission data-instant="reload">
 <input type="hidden" name="_token" value="${ctx.session.formToken}">
 <div class="ui-field ui-check"><input type="checkbox" name="primary" id="f-primary" value="true"${isPrimary ? raw(' checked') : ''}${s.readOnly ? raw(' disabled') : ''}>
 <label for="f-primary">${t('ng:bitstream.edit.form.primaryBitstream.label')}</label></div>

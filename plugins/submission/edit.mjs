@@ -207,7 +207,7 @@ ${workspace ? html`<button type="submit" class="button success" name="_action" v
     title,
     body: html`${ctx.c.breadcrumbs([{ href: mydspaceUrl(ctx), label: t('ng:mydspace.title') }, { label: title }])}
 <h1 class="visually-hidden">${title}</h1>
-<form class="subm-form" method="post" action="${action}" enctype="multipart/form-data" data-submission novalidate
+<form class="subm-form" method="post" action="${action}" enctype="multipart/form-data" data-submission data-instant="reload" novalidate
  data-autosave-url="${autosaveUrl(env.kind, env.id)}" data-autosave-timer="${autosave.timer}" data-autosave-error="${t('ng:submission.sections.general.save_error_notice')}">
 <input type="hidden" name="_token" value="${ctx.session.formToken}">
 <button type="submit" name="_action" value="save" class="subm-default" tabindex="-1" aria-hidden="true" formnovalidate></button>

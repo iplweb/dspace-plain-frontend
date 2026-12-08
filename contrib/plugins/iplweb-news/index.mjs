@@ -168,7 +168,7 @@ ${ctx.c.uiForm({
     class: 'wide news-editor',
     error: [error, ...generalErrors.map((k) => t(`iplweb.news.error.${k}`))].filter(Boolean).join(' '),
     errors: fieldErrors,
-    attrs: { 'data-news-editor': true, 'data-taken': JSON.stringify(taken), 'data-new': isNew ? '1' : null },
+    attrs: { 'data-news-editor': true, 'data-instant': 'reload', 'data-taken': JSON.stringify(taken), 'data-new': isNew ? '1' : null },
     body: html`<input type="hidden" name="id" value="${item.id}">
 ${ctx.c.uiText({ name: 'title', label: t('iplweb.news.admin.field.title'), value: item.title, required: true, error: errorText('title-required') || errorText('title-too-long'), attrs: { maxlength: NEWS_LIMITS.title, 'data-news-title': true } })}
 <div class="news-editor-row">

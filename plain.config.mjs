@@ -18,6 +18,7 @@ export const DEFAULTS = {
   LANGUAGES: 'en,pl',
   THEME: 'dspace',
   COLOR_SCHEME: 'auto',
+  INSTANT_NAV: 'prefetch',
   UPLOAD_LIMIT_BYTES: String(512 * 1024 * 1024),
 };
 const setting = (key) => env[key] || DEFAULTS[key];
@@ -56,6 +57,9 @@ export const DEFAULT_PLUGINS = [
   // IIIF viewer (Mirador) on item pages with dspace.iiif.enabled; Mirador
   // itself comes with `make deps`, without it a link to the IIIF manifest
   'iiif',
+  // instant navigation (INSTANT_NAV): pages loaded ahead of the click
+  // (prefetch, the default) or swapped in without a full reload (swap)
+  'instant',
   // Sentry/GlitchTip error reporting: does nothing until SENTRY_DSN is set
   'iplweb-error-reporting',
   // /healthz, /readyz, security headers, Content-Security-Policy (docs/deployment.md)
@@ -118,6 +122,10 @@ export default {
   // Colour scheme offered to visitors: "auto" (follows the system, with a
   // switch), "light" or "dark".
   colorScheme: setting('COLOR_SCHEME'),
+  // Instant navigation (plugins/instant, docs/instant-navigation.md): "off",
+  // "prefetch" (default: the next page loads while the pointer rests on a
+  // link) or "swap" (prefetch, and pages are swapped in without a full reload).
+  instantNav: setting('INSTANT_NAV'),
 
   // The default features, then PLUGINS: names from contrib/plugins or
   // local/plugins, paths, or npm packages, comma-separated.

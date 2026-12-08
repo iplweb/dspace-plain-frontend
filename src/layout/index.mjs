@@ -142,7 +142,7 @@ ${pageFiles(ctx, page, 'scripts').map((id) => html`<script src="${a.pageFileUrl(
         return '';
       }
       const here = ctx.url.pathname + ctx.url.search;
-      return html`<nav class="langs" aria-label="${ctx.t('language')}">${ctx.config.languages.map((l) => (l === ctx.lang
+      return html`<nav class="langs" data-instant-region="langs" aria-label="${ctx.t('language')}">${ctx.config.languages.map((l) => (l === ctx.lang
         ? html`<strong>${l.toUpperCase()}</strong>`
         : html`<a href="${languageUrl(l, here)}" hreflang="${l}" rel="nofollow">${l.toUpperCase()}</a>`))}</nav>`;
     });

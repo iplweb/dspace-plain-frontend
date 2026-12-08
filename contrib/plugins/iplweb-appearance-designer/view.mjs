@@ -391,7 +391,7 @@ export function designerPage(ctx, data) {
   const frameSrc = framePath(data.frame, itemPath);
   const shown = shownMode(state);
   const frameData = JSON.stringify({ css: rendered.url, attrs: rendered.attrs, mode: state.previewMode ? shown : null, admin: step.id === 'admin' });
-  return html`<div class="apd" id="apd" data-step="${step.id}">
+  return html`<div class="apd" id="apd" data-instant="reload" data-step="${step.id}">
 <form id="apd-form" class="apd-form" method="post" action="${link({})}">
 <input type="hidden" name="_token" value="${data.token}">
 <input type="hidden" name="_fields" value="${fields.join(',')}">

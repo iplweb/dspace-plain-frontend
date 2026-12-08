@@ -64,7 +64,7 @@ export function htmlEditor(ctx, {
   for (const key of LABELS) {
     labels[key] = ctx.t(`ng:iplweb.editor.${key}`);
   }
-  return html`<div class="html-editor" data-html-editor data-labels="${JSON.stringify(labels)}">
+  return html`<div class="html-editor" data-html-editor data-instant="reload" data-labels="${JSON.stringify(labels)}">
 ${label ? html`<label for="${id}">${label}</label>` : ''}
 ${hint ? html`<p class="hint" id="${id}-hint">${hint}</p>` : ''}
 <textarea id="${id}" name="${name}" rows="${rows}" class="html-editor-source" spellcheck="false"${hint ? html` aria-describedby="${id}-hint"` : ''}${required ? html` required` : ''}>${value}</textarea>

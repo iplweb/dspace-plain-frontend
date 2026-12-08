@@ -121,8 +121,11 @@
     }
   });
 
-  var menus = document.querySelectorAll('details[data-iplweb-share]');
-  for (var i = 0; i < menus.length; i += 1) {
-    setup(menus[i]);
-  }
+  var onPage = (window.plain && window.plain.onPage) || function (fn) { fn(document); };
+  onPage(function (root) {
+    var menus = root.querySelectorAll('details[data-iplweb-share]');
+    for (var i = 0; i < menus.length; i += 1) {
+      setup(menus[i]);
+    }
+  });
 }());

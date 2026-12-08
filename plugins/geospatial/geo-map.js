@@ -15,6 +15,8 @@
   var MAP_OPTIONS = { zoom: 11, worldCopyJump: true, maxBoundsViscosity: 1.0, maxBounds: [[-85, -Infinity], [85, Infinity]] };
   var BOX_STYLE = { color: '#5574BB', weight: 2, fill: false };
 
+  var maps = []; // drawn on this page, removed when instant navigation replaces it
+
   function textElement(lines) {
     var el = document.createElement('span');
     lines.forEach(function (line, i) {
@@ -43,6 +45,7 @@
     container.insertBefore(canvas, container.firstChild);
 
     var map = L.map(canvas, Object.assign({ center: data.centre }, MAP_OPTIONS));
+    maps.push(map);
     L.tileLayer(data.tiles.url, { maxZoom: 18, minZoom: 1, attribution: data.tiles.attribution }).addTo(map);
 
     var icon = markerIcon(data.icons);
@@ -110,5 +113,16 @@
     }
   }
 
-  document.querySelectorAll('[data-geo-map]').forEach(init);
+  var onPage = (window.plain && window.plain.onPage) || function (fn) { fn(document); };
+  onPage(function (root) {
+    var before = maps.length;
+    root.querySelectorAll('[data-geo-map]').forEach(init);
+    var drawn = maps.slice(before);
+    return function () {
+      drawn.forEach(function (map) {
+        map.remove();
+        maps.splice(maps.indexOf(map), 1);
+      });
+    };
+  });
 }());

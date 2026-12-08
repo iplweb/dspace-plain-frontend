@@ -14,6 +14,7 @@ import { meta } from '../../src/core/api.mjs';
 import { html } from '../../src/core/html.mjs';
 import { dsoUrl, isUuid } from '../../src/layout/util.mjs';
 import { localContent, proxy, readForm, sendJson, sendPage } from '../common/rest.mjs';
+import { isPrefetch } from '../instant/rules.mjs';
 
 const MESSAGES = {
   en: {
@@ -134,6 +135,13 @@ export default {
         return;
       }
       const [, id, kind] = m;
+      if (kind && isPrefetch(req)) {
+        // DSpace counts every file it hands out: a download loaded ahead by
+        // the browser (and maybe never opened) must not be one
+        res.writeHead(503, { 'Cache-Control': 'no-store', 'Retry-After': '0' });
+        res.end();
+        return;
+      }
       if (!kind) {
         res.writeHead(301, { Location: `/bitstreams/${id}/download` });
         res.end();
