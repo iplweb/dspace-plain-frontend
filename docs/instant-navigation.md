@@ -16,7 +16,9 @@ Every page works exactly as before without JavaScript, in every mode.
 Each page has a `<script type="speculationrules">` (the Speculation Rules
 API, Chrome and Edge): `prefetch` of same-origin document links, eagerness
 `moderate` (about 200 ms of hover, or pointer down), minus the exclusions
-below. Browsers without the API get a small script in the bundle
+below. Chrome runs these prefetches only in a secure context (https, or
+localhost) and refuses them on plain http (`PrefetchNotEligibleSchemeIsNotHttps`
+in DevTools). Browsers without the API, and every browser on plain http, get a small script in the bundle
 (`plugins/instant/prefetch.js`) that adds `<link rel=prefetch>` after 65 ms of
 hover, on touch or mouse down: at most 30 per page, each address once.
 Safari has neither; it simply navigates.

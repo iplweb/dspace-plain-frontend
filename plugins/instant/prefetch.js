@@ -1,13 +1,16 @@
 // Instant navigation, prefetch mode (plugins/instant): for browsers without
-// the Speculation Rules API (the page's <script type="speculationrules">
-// does the work in the others). A link of this site the pointer rests on
+// the Speculation Rules API, and for pages served over plain http (the page's
+// <script type="speculationrules"> does the work in the others: Chrome runs
+// speculation-rules prefetches only in a secure context, https or localhost,
+// and refuses the rest with PrefetchNotEligibleSchemeIsNotHttps). A link of this site the pointer rests on
 // (65 ms) or that is touched or pressed gets a <link rel=prefetch>, so the
 // click finds the page in the browser's cache. Same exclusions as the rules
 // (<meta name="plain-instant">); at most 30 pages per page view.
 (function () {
   var meta = document.querySelector('meta[name="plain-instant"]');
   var script = window.HTMLScriptElement;
-  if (!meta || (script && script.supports && script.supports('speculationrules'))) {
+  var rules = script && script.supports && script.supports('speculationrules');
+  if (!meta || (rules && window.isSecureContext)) {
     return;
   }
   var probe = document.createElement('link');
