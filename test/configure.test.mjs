@@ -27,7 +27,8 @@ test('plugins and themes by name: local before contrib before core, else a packa
     'plugins/home/index.mjs': '// Core home.\n',
     'contrib/plugins/extra/index.mjs': '// Contrib extra.\n',
     'local/plugins/home/index.mjs': '// My home page.\n',
-    'themes/default/index.mjs': '',
+    'themes/dspace/index.mjs': '',
+    'themes/plain/index.mjs': '',
     'contrib/themes/iplweb/index.mjs': '',
   });
   try {
@@ -35,7 +36,9 @@ test('plugins and themes by name: local before contrib before core, else a packa
     assert.equal(resolveModule('home', 'plugin', root), at('local/plugins/home/index.mjs'));
     assert.equal(resolveModule('extra', 'plugin', root), at('contrib/plugins/extra/index.mjs'));
     assert.equal(resolveModule('iplweb', 'theme', root), at('contrib/themes/iplweb/index.mjs'));
-    assert.equal(resolveModule('default', 'theme', root), at('themes/default/index.mjs'));
+    assert.equal(resolveModule('dspace', 'theme', root), at('themes/dspace/index.mjs'));
+    // "default" was the name of "plain" until 2026-12
+    assert.equal(resolveModule('default', 'theme', root), at('themes/plain/index.mjs'));
     assert.equal(resolveModule('some-package', 'plugin', root), 'some-package');
     assert.equal(resolveModule('@scope/pkg', 'plugin', root), '@scope/pkg');
     assert.equal(resolveModule('./plugins/home/index.mjs', 'plugin', root), at('plugins/home/index.mjs'));
@@ -57,7 +60,18 @@ test('every plugin and theme of the default configuration resolves to a file', a
   for (const ref of config.plugins) {
     assert.ok(resolveModule(ref, 'plugin').startsWith('file:'), ref);
   }
-  assert.ok(resolveModule(config.theme, 'theme').startsWith('file:'));
+  assert.equal(config.theme, 'dspace');
+  assert.equal(fileURLToPath(resolveModule(config.theme, 'theme')), path.join(ROOT, 'themes/dspace/index.mjs'));
+  assert.equal(fileURLToPath(resolveModule('default', 'theme')), path.join(ROOT, 'themes/plain/index.mjs'));
+});
+
+test('a theme of its own named "default" in local/ still wins over the old name', () => {
+  const root = tree({ 'themes/plain/index.mjs': '', 'local/themes/default/index.mjs': '' });
+  try {
+    assert.equal(resolveModule('default', 'theme', root), pathToFileURL(path.join(root, 'local/themes/default/index.mjs')).href);
+  } finally {
+    rmSync(root, { recursive: true });
+  }
 });
 
 test('listModules: one entry per name, where it comes from, first comment line', () => {

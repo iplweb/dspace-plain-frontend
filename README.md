@@ -60,7 +60,7 @@ For a production installation (systemd + nginx, or Docker) follow
 |---|---|
 | `src/` | the core: server, page cache, REST client, layout, forms kit |
 | `plugins/` | core features, all enabled in the default configuration |
-| `themes/` | the core theme (`default`) |
+| `themes/` | the core themes (`dspace`, the default, and `plain`) |
 | `contrib/plugins/`, `contrib/themes/` | optional extras that come with plain: the `iplweb-*` features (dspace-iplweb parity), the `iplweb` and `forest` themes, examples |
 | `local/` | **this installation**: `plain.env` (settings), your own `plugins/` and `themes/`, site content, generated deploy files. Not in git ([local/README.md](local/README.md)) |
 | `tools/` | `configure.mjs` (`make configure`), dependency installer, translation import |
@@ -97,7 +97,7 @@ export default {
 | `PUBLIC_URL` | — | public address of this site; DSpace's `dspace.ui.url` must be the same (e-mail links). Absolute links (ORCID return address, Scholar tags); without it they follow the request (`Host`, `X-Forwarded-Proto`/`-Host`). Used by `make configure` and error reporting |
 | `SITE_NAME` | `DSpace` | shown in the header and titles |
 | `LANGUAGES` | `en,pl` | offered languages (`en`, `pl`); the first is the default |
-| `THEME` | `default` | theme: a name from `local/themes`, `contrib/themes` or `themes`, a path, or an npm package |
+| `THEME` | `dspace` | theme: a name from `local/themes`, `contrib/themes` or `themes`, a path, or an npm package |
 | `COLOR_SCHEME` | `auto` | `auto` (system + switch), `light` or `dark` |
 | `PLUGINS` | empty | more plugins, comma-separated: names, paths or npm packages |
 | `ANGULAR_URL` | empty | dspace-angular, for menu entries and pages not done here (marked ↗), e.g. ORCID registration of new users |
@@ -146,12 +146,13 @@ The core plugins (`plugins/`) are all on. To switch one off, see the
 
 | Theme | Where | What |
 |---|---|---|
-| `default` | `themes/` | plain's look: light and dark colours as CSS custom properties |
+| `dspace` (default) | `themes/` | the look of stock dspace-angular 10.1 (its `dspace` theme): Nunito (self-hosted), the white header with the DSpace logo and the green line, the grey breadcrumb bar, the home banner, Bootstrap 5 sizes, colours and grid; a dark scheme of its own |
+| `plain` | `themes/` | plain's own look: light and dark colours as CSS custom properties only. Was the default (named `default`) until 2026-12; `THEME=default` still selects it |
 | `forest` | `contrib/themes/` | example: other colours, a band under the header, coloured item cards |
 | `iplweb` | `contrib/themes/` | the look published by dspace-iplweb's appearance designer (Site field `dspace.cms.theme`): ready-made sets, layouts, palettes, fonts, logo, banner. Adds the designer for administrators at `/admin/appearance` (`APPEARANCE_DESIGNER=0` turns it off). Logo, favicon and banner from `SITE_DIR` (`branding/`); `APPEARANCE_SEED_FILE` is the look used until one is published (default `<SITE_DIR>/appearance/theme.json`) |
 
 Your own theme: `local/themes/<name>/index.mjs`, then `THEME=<name>`. Start
-from a copy (`cp -r themes/default local/themes/my-look`, change `name` in
+from a copy (`cp -r themes/plain local/themes/my-look`, change `name` in
 its `index.mjs`); see [Writing themes](#writing-themes).
 
 ### Optional plugins (`contrib/plugins/`)
@@ -295,9 +296,10 @@ More (static files, page scripts, sanitizer, HTML editor, cache invalidation):
 
 A theme is a plugin loaded last. The simplest one only sets CSS custom
 properties (`--bg`, `--surface`, `--text`, `--muted`, `--link`, `--primary`,
-`--header-bg`, …, see `themes/default/theme.css`) for light and dark.
+`--header-bg`, …, see `themes/plain/theme.css`) for light and dark.
 `contrib/themes/forest` also wraps two components (a band under the header,
-coloured item cards).
+coloured item cards); `themes/dspace` replaces the logo, the language switch,
+the list elements and the pagination and restyles the rest in CSS.
 
 Dark mode follows the system; the switch in the header stores the choice in
 `localStorage` and a tiny inline script applies it before the first paint, so
