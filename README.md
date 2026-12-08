@@ -1,5 +1,7 @@
 # dspace-plain-frontend
 
+[![CI](https://github.com/iplweb/dspace-plain-frontend/actions/workflows/ci.yml/badge.svg)](https://github.com/iplweb/dspace-plain-frontend/actions/workflows/ci.yml)
+
 A fast public frontend for DSpace 7+ (tested with DSpace 10.1): what an
 anonymous visitor can do in dspace-angular — home page, search with facets,
 browsing, communities and collections, item and entity pages, usage
@@ -194,6 +196,7 @@ measurements can be repeated.
 ## Tests
 
 ```bash
+npm run install-plugin-deps                # once: dependencies of plugins that have them
 npm test                                   # unit tests
 REST=http://localhost:8080/server npm test # plus smoke tests of every page type and
                                            # the anonymous features (test/anonymous.test.mjs)
@@ -214,3 +217,7 @@ separate bundle that anonymous pages never load. Writing such plugins:
 (example: `plugins/example-admin-page`). Details: [docs/authentication.md](docs/authentication.md);
 what else dspace-angular offers after login, with effort estimates:
 [docs/parity-authenticated.md](docs/parity-authenticated.md).
+
+## License
+
+BSD 3-Clause, the same as dspace-angular. See [LICENSE](LICENSE).

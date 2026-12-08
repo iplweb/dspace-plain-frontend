@@ -1,13 +1,17 @@
 {
   "name": "dspace-plain-frontend",
   "version": "0.1.0",
-  "description": "Fast server-rendered public frontend for DSpace 7+ (anonymous visitors), plain Node, no dependencies",
+  "description": "Server-rendered DSpace 10 frontend in plain JavaScript: no framework, plugins and themes; talks to DSpace only through the REST API",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node src/main.mjs",
     "test": "node --test test/*.test.mjs",
-    "parity": "node bench/parity/server.mjs"
-  }
+    "parity": "node bench/parity/server.mjs",
+    "install-plugin-deps": "tools/install-plugin-deps.sh"
+  },
+  "license": "BSD-3-Clause"
 }
