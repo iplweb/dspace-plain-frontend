@@ -159,9 +159,9 @@ export function steps(ctx) {
     question('Instant navigation',
       'How fast moving between pages feels (docs/instant-navigation.md). Everything works without JavaScript in every mode.',
       (term, frame) => choose(term, frame, [
-        { value: 'prefetch', label: 'Load the next page ahead', hint: 'While the pointer rests on a link (Speculation Rules). Recommended.' },
+        { value: 'off', label: 'Off', hint: 'Plain links and forms. Recommended.' },
+        { value: 'prefetch', label: 'Load the next page ahead', hint: 'While the pointer rests on a link (Speculation Rules); browsers or add-ons may refuse it.' },
         { value: 'swap', label: 'Load ahead and swap pages without a full reload', hint: 'As a single-page app: only the page content changes, search results update in place.' },
-        { value: 'off', label: 'Off', hint: 'Plain links and forms.' },
       ], v.INSTANT_NAV ?? DEFAULTS.INSTANT_NAV),
       store('INSTANT_NAV')),
 

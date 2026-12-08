@@ -18,7 +18,7 @@ export const DEFAULTS = {
   LANGUAGES: 'en,pl',
   THEME: 'dspace',
   COLOR_SCHEME: 'auto',
-  INSTANT_NAV: 'prefetch',
+  INSTANT_NAV: 'off',
   UPLOAD_LIMIT_BYTES: String(512 * 1024 * 1024),
 };
 const setting = (key) => env[key] || DEFAULTS[key];

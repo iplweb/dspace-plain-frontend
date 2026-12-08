@@ -567,10 +567,13 @@ table.full-meta td:last-child { white-space: nowrap; width: 1%; }
    Angular gives no easing, which is linear in the Web Animations API ---- */
 :root { interpolate-size: allow-keywords; } /* height: auto can be animated (Chrome; elsewhere it just snaps) */
 /* fadeIn / fadeInOut (300 ms, opacity) when a page's content appears: the item, community and
-   collection pages, search and browse results, the grid, the home page's recent items */
+   collection pages, search and browse results, the grid, the home page's recent items.
+   Angular plays it when its client renders new content, not on the server-rendered first page;
+   so only content a script swapped in (html.ds-motion, set by theme.js on "plain:unload") fades:
+   on every full page load it showed the bare background for a moment, a flicker in dark mode */
 @keyframes ds-fade-in { from { opacity: 0; } to { opacity: 1; } }
-.item-page, .page-community main > :not(.breadcrumbs), .page-collection main > :not(.breadcrumbs),
-.results-section > .results, .results-grid, .page-browse .results, .page-browse .entries, .recent > .results {
+:root.ds-motion :is(.item-page, .page-community main > :not(.breadcrumbs), .page-collection main > :not(.breadcrumbs),
+.results-section > .results, .results-grid, .page-browse .results, .page-browse .entries, .recent > .results) {
   animation: ds-fade-in .3s linear; }
 @supports selector(::details-content) {
   /* search filters: the slide trigger, height 250 ms (ds-search-filter) */

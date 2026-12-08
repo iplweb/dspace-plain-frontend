@@ -37,7 +37,7 @@ submission, workflow, editing and the administration pages.
   static files (`app.asset`), page scripts, the HTML sanitizer, the HTML editor, cache invalidation
   (`app.invalidate`), retry after HTTP 429, translations
 - [docs/live-search.md](docs/live-search.md): the search page's results and filters loaded in place (fragments rendered by the server, filters filled in after the results, no-JavaScript pages, caching, search statistics)
-- [docs/instant-navigation.md](docs/instant-navigation.md): `INSTANT_NAV`: pages loaded ahead of the click (default) or swapped in without a full reload; what is excluded, statistics, page scripts that survive a swap
+- [docs/instant-navigation.md](docs/instant-navigation.md): `INSTANT_NAV`: off by default; pages loaded ahead of the click or swapped in without a full reload; what is excluded, statistics, page scripts that survive a swap
 - [docs/writing-authenticated-plugins.md](docs/writing-authenticated-plugins.md): pages for logged-in users: forms, writes, menus
 - [docs/authentication.md](docs/authentication.md): login, sessions, tokens
 - [docs/editors.md](docs/editors.md): which rich-text field gets the HTML editor, the Markdown editor or a textarea, and how pages render them (Markdown as dspace-angular, `MARKDOWN_ENABLED`)
@@ -110,7 +110,7 @@ export default {
 | `LANGUAGES` | `en,pl` | offered languages (`en`, `pl`); the first is the default |
 | `THEME` | `dspace` | theme: a name from `local/themes`, `contrib/themes` or `themes`, a path, or an npm package |
 | `COLOR_SCHEME` | `auto` | `auto` (system + switch), `light` or `dark` |
-| `INSTANT_NAV` | `prefetch` | instant navigation ([docs/instant-navigation.md](docs/instant-navigation.md)): `prefetch` loads the next page while the pointer rests on a link (Speculation Rules), `swap` also swaps pages in without a full reload (search results and filters update in place), `off` adds nothing |
+| `INSTANT_NAV` | `off` | instant navigation ([docs/instant-navigation.md](docs/instant-navigation.md)): `prefetch` loads the next page while the pointer rests on a link (Speculation Rules), `swap` also swaps pages in without a full reload (search results and filters update in place), `off` adds nothing |
 | `PLUGINS` | empty | more plugins, comma-separated: names, paths or npm packages |
 | `ANGULAR_URL` | empty | dspace-angular, for menu entries and pages not done here (marked ↗) |
 | `LOGIN_URL` | empty | an external login page; used only for the "Log in" button on restricted files when `plugins/auth` is not loaded, and as a fallback for `ANGULAR_URL` |

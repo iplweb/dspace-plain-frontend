@@ -6,7 +6,9 @@
 //    expandable navbar sections, mouseenter / mouseleave);
 //  - search filters stay opened or closed as the visitor left them for the rest of
 //    the visit (Angular keeps them in its store); a filter with a value applied is
-//    always open.
+//    always open;
+//  - content a script swaps in (instant navigation's swap, the live search) fades in
+//    as in Angular: html.ds-motion from the first "plain:unload" on (theme.css).
 // Event handlers are delegated and installed once; the per-page part runs at load
 // and again on `plain:load` (dispatched after a page swap).
 (() => {
@@ -14,6 +16,7 @@
     return;
   }
   window.plainDspaceTheme = true;
+  document.addEventListener('plain:unload', () => document.documentElement.classList.add('ds-motion'));
   const phone = matchMedia('(max-width: 767.98px)');
   const hoverMenus = matchMedia('(min-width: 768px) and (hover: hover)');
   const KEY = 'plain-facets';

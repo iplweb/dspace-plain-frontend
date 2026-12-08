@@ -5,8 +5,8 @@ setting, `INSTANT_NAV` (`config.instantNav`; `make configure` asks for it):
 
 | Value | What it does |
 |---|---|
-| `off` | nothing is added to pages: plain links and forms |
-| `prefetch` (default) | the next page loads while the pointer rests on a link (or the link is pressed or touched), so the click finds it ready |
+| `off` (default) | nothing is added to pages: plain links and forms |
+| `prefetch` | the next page loads while the pointer rests on a link (or the link is pressed or touched), so the click finds it ready |
 | `swap` | prefetch, and pages are swapped in without a full reload ("HTML over the wire", like Hotwire Turbo Drive) |
 
 Every page works exactly as before without JavaScript, in every mode.

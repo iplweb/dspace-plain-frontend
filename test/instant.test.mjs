@@ -73,16 +73,17 @@ const get = (mode, path, headers = {}) => fetch(`${sites[mode].base}${path}`, { 
 const bundleOf = async (mode, page) => (await get(mode, /<script src="(\/_plain\/app\.[^"]+)"/.exec(page)[1])).text();
 const sha256 = (text) => `'sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}'`;
 
-test('instant: the mode from INSTANT_NAV, prefetch by default', () => {
-  assert.equal(instantMode(undefined), 'prefetch');
-  assert.equal(instantMode(''), 'prefetch');
+test('instant: the mode from INSTANT_NAV, off by default', () => {
+  assert.equal(instantMode(undefined), 'off');
+  assert.equal(instantMode(''), 'off');
+  assert.equal(instantMode('prefetch'), 'prefetch');
   assert.equal(instantMode(' SWAP '), 'swap');
   assert.equal(instantMode('off'), 'off');
   const errors = [];
   const original = console.error;
   console.error = (...args) => errors.push(args.join(' '));
   try {
-    assert.equal(instantMode('turbo'), 'prefetch');
+    assert.equal(instantMode('turbo'), 'off');
   } finally {
     console.error = original;
   }

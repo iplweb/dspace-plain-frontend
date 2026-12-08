@@ -200,6 +200,9 @@ test('dspace theme: Angular\'s animations in CSS, all off with prefers-reduced-m
   assert.match(css, /transition:\s*height \.3s linear, min-height \.3s linear/);
   assert.match(css, /\.search-layout > \.facets\s*\{[^}]*transition:\s*transform \.25s linear/);
   assert.match(css, /@keyframes ds-fade-in/);
+  // fadeIn only for content a script swapped in, never on a full page load (a flicker in dark mode)
+  assert.match(css, /:root\.ds-motion :is\([^{]*\.results-section > \.results[^{]*\{\s*animation: ds-fade-in \.3s linear/);
+  assert.doesNotMatch(css.replace(/:root\.ds-motion :is\([^{]*\{[^}]*\}/g, ''), /animation: ds-fade-in/);
   assert.match(css, /interpolate-size:\s*allow-keywords/);
   const reduced = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?\}\s*)\}/g)].map((m) => m[1]).join('\n');
   assert.match(reduced, /animation:\s*none !important;\s*transition:\s*none !important/);
@@ -209,5 +212,6 @@ test('dspace theme: Angular\'s animations in CSS, all off with prefers-reduced-m
   const js = await (await fetch(`${site.base}${src}`)).text();
   assert.match(js, /window\.plainDspaceTheme/);
   assert.match(js, /addEventListener\('plain:load'/);
+  assert.match(js, /addEventListener\('plain:unload', \(\) => document\.documentElement\.classList\.add\('ds-motion'\)\)/);
   assert.match(js, /\[data-search-tools\]/);
 });

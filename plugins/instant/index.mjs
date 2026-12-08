@@ -1,6 +1,6 @@
 // Instant navigation (INSTANT_NAV, config.instantNav):
-//   off       nothing is added to pages;
-//   prefetch  (default) the next page is loaded while the pointer rests on a
+//   off       (default) nothing is added to pages;
+//   prefetch  the next page is loaded while the pointer rests on a
 //             link or presses it: Speculation Rules (`prefetch`, eagerness
 //             "moderate"), and in browsers without them a small script that
 //             adds <link rel=prefetch> on hover;
@@ -21,12 +21,12 @@ import {
 
 export const MODES = ['off', 'prefetch', 'swap'];
 
-/** The mode from the configuration ("prefetch" when unset; an unknown value is reported). */
+/** The mode from the configuration ("off" when unset; an unknown value is reported). */
 export function instantMode(value) {
-  const mode = String(value ?? 'prefetch').trim().toLowerCase() || 'prefetch';
+  const mode = String(value ?? 'off').trim().toLowerCase() || 'off';
   if (!MODES.includes(mode)) {
-    console.error(`INSTANT_NAV=${value}: unknown, using "prefetch" (one of ${MODES.join(', ')})`);
-    return 'prefetch';
+    console.error(`INSTANT_NAV=${value}: unknown, using "off" (one of ${MODES.join(', ')})`);
+    return 'off';
   }
   return mode;
 }
