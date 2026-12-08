@@ -64,6 +64,21 @@ function readPending(req) {
   return { nonce, next: safeNext(Buffer.from(next ?? '', 'base64url').toString('utf8')) };
 }
 
+/**
+ * Set-Cookie that ends a pending external login, or null when there is none.
+ * A failed ORCID login of a user without an account ends on
+ * /external-login/<token> instead of "/" (registration.mjs); without this the
+ * next visit to "/" would be sent to the return page and fail.
+ */
+export function endPendingLogin(ctx) {
+  return readPending(ctx.req) ? pendingCookie(null, ctx.secureCookies) : null;
+}
+
+/** Path that starts the login with an external method and comes back to `next` (Angular's getExternalServerRedirectUrl). */
+export function externalLoginPath(method, next) {
+  return `/login/external/${encodeURIComponent(method)}?next=${encodeURIComponent(next)}`;
+}
+
 /** Links that start an external login (the login page and the header menu). */
 export function externalButtons(ctx, methods, next) {
   const list = externalMethods(methods);
@@ -182,16 +197,4 @@ ${text && text !== `ng:error-page.${code}` ? html`<p>${text}</p>` : ''}
 </section>`,
     };
   });
-
-  // New ORCID users without an e-mail address, and the confirmation e-mails
-  // that follow, go to dspace-angular's pages on dspace.ui.url; this frontend
-  // has none of them yet, so they are passed on to ANGULAR_URL.
-  for (const path of ['/external-login/:token', '/review-account/:token', '/email-confirmation']) {
-    app.route(path, (ctx) => {
-      if (!ctx.config.angularUrl) {
-        ctx.fail(404);
-      }
-      return { redirect: `${ctx.config.angularUrl.replace(/\/$/, '')}${ctx.url.pathname}${ctx.url.search}`, cacheable: false };
-    }, { cache: false });
-  }
 }

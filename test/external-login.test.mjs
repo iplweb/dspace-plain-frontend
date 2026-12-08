@@ -209,8 +209,6 @@ test('/login shows why an external login failed; /error shows Angular\'s ORCID m
   const r = await get('/error?status=401&code=orcid.generic-error');
   assert.equal(r.status, 401);
   assert.match(await r.text(), /An error occurred during login via ORCID/);
-  const angular = await get('/external-login/abc?x=1');
-  assert.equal(angular.headers.get('location'), 'http://ng.example/external-login/abc?x=1');
 });
 
 test('CSP: the REST API may be fetched from (external login page)', () => {

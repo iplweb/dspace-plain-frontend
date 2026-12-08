@@ -100,7 +100,7 @@ export default {
 | `THEME` | `default` | theme: a name from `local/themes`, `contrib/themes` or `themes`, a path, or an npm package |
 | `COLOR_SCHEME` | `auto` | `auto` (system + switch), `light` or `dark` |
 | `PLUGINS` | empty | more plugins, comma-separated: names, paths or npm packages |
-| `ANGULAR_URL` | empty | dspace-angular, for menu entries and pages not done here (marked ↗), e.g. ORCID registration of new users |
+| `ANGULAR_URL` | empty | dspace-angular, for menu entries and pages not done here (marked ↗) |
 | `LOGIN_URL` | empty | an external login page; used only for the "Log in" button on restricted files when `plugins/auth` is not loaded, and as a fallback for `ANGULAR_URL` |
 | `HOST`, `PORT` | `127.0.0.1`, `4400` | where to listen |
 | `PAGE_SIZE` | `10` | results per page of search and browse pages (1–100) |

@@ -10,7 +10,7 @@ unless marked opt-in. Details per package: [status/](status/).
 | Feature | Effort | State |
 |---|---|---|
 | Password login (page and header menu), logout, token refresh | S | ✅ (`plugins/auth`) |
-| Other login methods: Shibboleth, ORCID, OIDC, SAML (redirect flows, cookie on the backend domain) | M | ✅ (`plugins/auth/external.mjs`; the cookie is exchanged for the token in the browser, as in Angular: plain and REST on one site, JavaScript; [authentication.md](authentication.md#external-login-methods-shibboleth-orcid-oidc-saml); not tested against a real provider). ORCID registration of new users (`/external-login/<token>`): ↗ |
+| Other login methods: Shibboleth, ORCID, OIDC, SAML (redirect flows, cookie on the backend domain) | M | ✅ (`plugins/auth/external.mjs`; the cookie is exchanged for the token in the browser, as in Angular: plain and REST on one site, JavaScript; [authentication.md](authentication.md#external-login-methods-shibboleth-orcid-oidc-saml); not tested against a real provider). ORCID registration of users without an account (`/external-login/<token>`, `/email-confirmation`, `/review-account/<token>`): ✅ (`plugins/auth/registration.mjs`; [authentication.md](authentication.md#orcid-users-without-an-account); fake DSpace only) |
 | Forgotten password / registration: request the e-mail | S | ✅ (`plugins/auth`) |
 | Forgotten password / registration: page from the e-mail link (`/forgot/<token>`, `/register/<token>`: set name and password) | S | ✅ (`plugins/account`) |
 | Profile: name, phone, language, password change with the current password | M | ✅ (`/profile`) |
@@ -94,15 +94,14 @@ All admin plugins are loaded by `plugins/admin-all`.
 
 ## Summary
 
-Done: nearly everything dspace-angular offers after login — MyDSpace and
+Done: everything dspace-angular offers after login — MyDSpace and
 workflow, submission, all item, bitstream, community and collection editing
-tabs, and the whole admin sidebar. What is left:
-
-- ORCID registration of users without an account (`/external-login/<token>`,
-  `/review-account/<token>`, `/email-confirmation`): ↗, **M**.
+tabs, and the whole admin sidebar. Nothing from the lists above is left
+undone.
 
 Several parts are only unit-tested, because the test backend does not have
 them configured: advanced workflow, most submission sections, request-a-copy,
-DOI registration, claim, ORCID, the search results CSV export (see [status/](status/)). Links to dspace-angular
-(`ANGULAR_URL`) remain for the ↗ rows and for pages whose plugin is switched
-off.
+DOI registration, claim, ORCID, external login and ORCID registration,
+the search results CSV export, autosave (see [status/](status/)). Links to
+dspace-angular (`ANGULAR_URL`) remain for the ↗ rows and for pages whose
+plugin is switched off.

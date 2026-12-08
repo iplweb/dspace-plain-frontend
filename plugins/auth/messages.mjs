@@ -26,6 +26,7 @@ export default {
     'auth.register.intro': 'Enter your email address. We will send you a link to finish the registration.',
     'auth.register.submit': 'Register',
     'auth.register.sent': 'An email with a link to finish the registration has been sent to {email}.',
+    'auth.registration.same': 'The same as the received value',
   },
   pl: {
     'auth.login': 'Zaloguj się',
@@ -54,5 +55,6 @@ export default {
     'auth.register.intro': 'Podaj adres e-mail. Wyślemy link do dokończenia rejestracji.',
     'auth.register.submit': 'Zarejestruj',
     'auth.register.sent': 'Na adres {email} wysłaliśmy e-mail z linkiem do dokończenia rejestracji.',
+    'auth.registration.same': 'Taka sama jak otrzymana wartość',
   },
 };

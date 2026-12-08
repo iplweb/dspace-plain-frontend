@@ -27,6 +27,7 @@ import { safeNext } from '../../src/core/server.mjs';
 import { dsoUrl } from '../../src/layout/util.mjs';
 import { confirmed, validate } from '../../src/ui/forms.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
+import { findRegistration } from '../common/registration.mjs';
 import messages from './messages.mjs';
 import { findProfile, registerResearcher, researcherCard } from './researcher.mjs';
 import {
@@ -34,7 +35,8 @@ import {
 } from './profile.mjs';
 
 /** Paths a user who has not accepted the end user agreement may still open. */
-const AGREEMENT_FREE = [/^\/info\//, /^\/login$/, /^\/logout$/, /^\/forgot(\/|$)/, /^\/register(\/|$)/, /^\/_plain\//];
+const AGREEMENT_FREE = [/^\/info\//, /^\/login$/, /^\/logout$/, /^\/forgot(\/|$)/, /^\/register(\/|$)/, /^\/_plain\//,
+  /^\/review-account\//];
 
 function languageOptions(ctx, current) {
   const codes = [...new Set([...ctx.config.languages, current].filter(Boolean))];
@@ -63,12 +65,6 @@ function securityFields(ctx, prefix, { current = false, errors = {} } = {}) {
 ${current ? ctx.c.uiText({ name: 'current-password', type: 'password', label: t('ng:profile.security.form.label.current-password'), autocomplete: 'current-password', error: errors['current-password'] }) : ''}
 ${ctx.c.uiText({ name: 'password', type: 'password', label: t(`ng:${prefix}label.password`), autocomplete: 'new-password', error: errors.password })}
 ${ctx.c.uiText({ name: 'passwordrepeat', type: 'password', label: t(`ng:${prefix}label.passwordrepeat`), autocomplete: 'new-password', error: errors.passwordrepeat })}`;
-}
-
-/** Registration data for an e-mail token (GET …/registrations/search/findByToken), or null. */
-async function registration(ctx, token) {
-  const r = await ctx.publicApi.get(`/api/eperson/registrations/search/findByToken?token=${encodeURIComponent(token)}`);
-  return r.ok && r.body ? r.body : null;
 }
 
 export default {
@@ -283,7 +279,7 @@ ${card(forgot ? t('ng:forgot-password.form.card.security') : t('ng:register-page
 
     for (const kind of ['forgot', 'register']) {
       app.route(`/${kind}/:token`, async (ctx) => {
-        const reg = await registration(ctx, ctx.params.token);
+        const reg = await findRegistration(ctx, ctx.params.token);
         if (!reg || (kind === 'forgot' && !reg.user)) {
           ctx.fail(404);
         }

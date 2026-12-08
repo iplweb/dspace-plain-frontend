@@ -27,3 +27,12 @@
 .external-logins .button { text-align: center; }
 .login-divider { margin: 1rem 0; border: 0; border-top: 1px solid var(--border); }
 .page-error { max-width: 40rem; margin: 2rem auto; }
+.external-registration, .review-account { max-width: 48rem; margin: 1rem auto 3rem; }
+.registration-data { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1rem; margin: 1rem 0; }
+.registration-data dt { font-weight: 600; }
+.registration-data dd { margin: 0; }
+.registration-choices { display: grid; gap: 1rem; }
+.registration-or { margin: 0; font-weight: 600; }
+.registration-connect > summary { display: inline-block; cursor: pointer; }
+.registration-connect[open] > summary { margin-bottom: 1rem; }
+.review-same { color: #14532d; font-weight: 700; }

@@ -97,7 +97,14 @@ export function applyForwarded(req, trusted) {
 /** Query values that never go into the access log. */
 const SECRET_PARAM = /token|password|secret|^code$|^state$|e-?mail|signature|key/i;
 
-export function logPath(url) {
+/**
+ * Pages whose next path segment is a one-time token from an e-mail or an
+ * external login, also inside a query value (?next=%2Freview-account%2F…).
+ */
+const TOKEN_PATH = /((?:\/|%2F)(?:forgot|register|external-login|review-account)(?:\/|%2F))[^/?&#%]+/gi;
+
+export function logPath(raw) {
+  const url = raw.replace(TOKEN_PATH, '$1[redacted]');
   const question = url.indexOf('?');
   if (question < 0) {
     return url;

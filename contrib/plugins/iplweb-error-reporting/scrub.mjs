@@ -15,8 +15,8 @@ const SECRET_ASSIGNMENT = new RegExp(`\\b(${SECRET_NAMES})(\\s*=\\s*|:(?=\\S))(?
 const SECRET_JSON = new RegExp(`("(?:${SECRET_NAMES})"\\s*:\\s*)"[^"]*"`, 'gi');
 const SECRET_QUERY_PARAM = new RegExp(
   `^(?:${SECRET_NAMES}|code|state|email|e-mail|mail|user|username|login|auth|.*-token|signature)$`, 'i');
-/** Routes whose next path segment is a one-time token (registration, password reset, request a copy). */
-const TOKEN_PATH = /\/(register|forgot|validate-email|request-a-copy|access-by-token|email-change)\/[^/?#]+/g;
+/** Routes whose next path segment is a one-time token (registration, password reset, request a copy, ORCID registration). */
+const TOKEN_PATH = /\/(register|forgot|validate-email|request-a-copy|access-by-token|email-change|external-login|review-account)\/[^/?#]+/g;
 export const DROPPED_HEADERS = new Set(['authorization', 'proxy-authorization', 'cookie', 'set-cookie',
   'x-forwarded-for', 'x-real-ip', 'forwarded', 'x-xsrf-token', 'dspace-xsrf-token', 'x-correlation-id',
   'x-referrer', 'referer']);

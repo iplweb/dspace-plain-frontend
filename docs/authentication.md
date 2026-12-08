@@ -96,10 +96,64 @@ only to `/server/api/authn`.
    error reported by the script).
 
 A failed ORCID login goes to `dspace.ui.url/error?status=401&code=orcid.generic-error`,
-which plain shows with Angular's text. ORCID users without an account and
-e-mail address are sent by DSpace to Angular's `/external-login/<token>`
-(and then `/review-account/<token>`, `/email-confirmation`); plain does not
-have those pages yet and passes them on to `ANGULAR_URL`.
+which plain shows with Angular's text. ORCID users without an account go
+through the registration below.
+
+### ORCID users without an account
+
+Code: `plugins/auth/registration.mjs`. The pages and REST calls of
+dspace-angular 10.1 (`external-log-in/`, `external-login-page/`,
+`external-login-review-account-info-page/`,
+`external-login-email-confirmation-page/`).
+
+When ORCID knows the person but no EPerson has that ORCID iD, DSpace (with
+`authentication-orcid.can-self-register = true`) stores a registration of
+type `ORCID` (netId = the ORCID iD, first and last name, the e-mail address
+if ORCID gives it) and `OrcidLoginFilter` sends the browser to
+`dspace.ui.url/external-login/<token>` (`orcid.registration-data.url`).
+
+1. **`/external-login/<token>`** (`GET /api/eperson/registrations/search/findByToken?token=…`;
+   404 for an unknown token, logged-in visitors go to `/`) shows what ORCID
+   sent and one form with the e-mail address:
+   - the address ORCID gave, unchanged: the account is created with
+     `POST /api/eperson/epersons?token=…` (email, netid, the registration's
+     metadata, `canLogIn`, `selfRegistered`; no password) and the visitor is
+     sent to `/login/external/orcid?next=/profile`, i.e. logs in with ORCID
+     again, now with an account;
+   - another address, or one when ORCID gave none:
+     `PATCH /api/eperson/registrations/<id>?token=…` with
+     `[{ op: replace|add, path: /email, value: [address] }]`, then
+     `/email-confirmation`. DSpace replaces the registration and e-mails a
+     link: `/external-login/<new token>` when no account has that address,
+     `/review-account/<new token>` (type `VALIDATION_ORCID`) when one has.
+   - **Connect to an existing user**: the login methods without ORCID (the
+     password form, other external methods) coming back to
+     `/review-account/<token>`.
+
+   The page also ends a pending external login (the cookie of step 1 above),
+   which otherwise would send the next visit of `/` to the return page.
+2. **`/review-account/<token>`**: a `VALIDATION_ORCID` token is enough, an
+   `ORCID` token needs a logged-in visitor (Angular's `ReviewAccountGuard`).
+   A table of the received and current values (`overrides` in the
+   registration metadata) with a checkbox for each value that differs. Saving
+   (with Angular's confirmation; without JavaScript a confirmation page)
+   sends `POST /api/eperson/epersons/<uuid>?token=…&override=<field>…` as the
+   visitor, `<uuid>` being the registration's account or the logged-in user.
+   DSpace copies the netId and missing metadata and deletes the token. A
+   validated account then logs in with ORCID (`/login/external/orcid?next=/profile`);
+   a logged-in user goes to `/profile`.
+
+   One difference to Angular: Angular sends one merge request per overridden
+   field, but the first deletes the token, so the next ones fail; plain sends
+   the fields as one list (`override=a&override=b`, which DSpace's
+   `EPersonRegistrationRestController` accepts).
+
+The links in DSpace's e-mails are built from `dspace.ui.url`, so it must be
+plain's address (as for the ORCID return, "forgot password" and
+registration). The tokens appear only in those paths (and in the `next`
+of "connect to an existing user"); the access log and the error reports
+redact them. Not verified against a live ORCID (none in the test set-up);
+tested against a fake DSpace (`test/external-registration.test.mjs`).
 
 ### Deployment requirement
 

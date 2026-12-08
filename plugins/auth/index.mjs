@@ -1,11 +1,12 @@
 // Logging in and out, like dspace-angular's header login menu and /login page:
 // password login through DSpace, external logins (Shibboleth, ORCID, OIDC,
-// SAML; external.mjs), the user menu, logout, "forgot password" and
+// SAML; external.mjs) and the registration of ORCID users without an account
+// (registration.mjs), the user menu, logout, "forgot password" and
 // "register" requests. The rest of a logged-in visitor's work (cache bypass,
 // token refresh, CSRF) is done by the core (src/core/auth.mjs, server.mjs).
 //
-// Config (plain.config.mjs): angularUrl — the dspace-angular UI, for the pages
-// this frontend does not have yet (e.g. completing an ORCID registration).
+// Config (plain.config.mjs): angularUrl — the dspace-angular UI, for the user
+// menu entries whose plugins are not loaded.
 
 import { createApi, list } from '../../src/core/api.mjs';
 import { DSpaceError, sessionCookie } from '../../src/core/auth.mjs';
@@ -14,6 +15,7 @@ import { safeNext } from '../../src/core/server.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { externalButtons, externalMethods, setupExternalLogin } from './external.mjs';
 import messages from './messages.mjs';
+import { setupExternalRegistration } from './registration.mjs';
 
 const FEATURES_TTL_MS = 5 * 60 * 1000;
 
@@ -126,6 +128,18 @@ export default {
     app.style(new URL('./user.css', import.meta.url), { scope: 'user' });
     const info = createSiteInfo(app);
     setupExternalLogin(app);
+    // "Connect to an existing user" on /external-login/<token>: Angular's
+    // ds-log-in without the method of the registration, coming back to `next`
+    setupExternalRegistration(app, {
+      async loginBox(ctx, next, exclude) {
+        const state = await info.refresh(true);
+        const methods = state.methods.filter((m) => m.name !== exclude);
+        if (!methods.some((m) => m.name === 'password' || m.name === 'ldap') && !externalMethods(methods).length) {
+          return '';
+        }
+        return loginMethods(ctx, { ...state, methods }, { next, form: loginForm(ctx, { next, idPrefix: 'connect-login' }) });
+      },
+    });
 
     // Angular's user menu (shared/auth-nav-menu/user-menu). Pages this frontend
     // does not have yet point to dspace-angular; a plugin that adds one
