@@ -95,12 +95,17 @@ current file gives the defaults.
 Without a terminal (automation): copy `local/plain.env.example` to
 `local/plain.env` and edit it.
 
-If you chose `iplweb-citation` (or a plugin of your own with a
-`package.json`):
+Install the dependencies of plugins that have them: Mirador for the IIIF
+viewer of item pages (core `iiif` plugin; `npm pack` downloads its prebuilt
+bundle, ~2.5 MB) and, if you chose it, `iplweb-citation` (or a plugin of
+your own with a `package.json`):
 
 ```bash
 make deps
 ```
+
+Without it everything works, but item pages with `dspace.iiif.enabled` show
+a link to the IIIF manifest instead of the viewer.
 
 Try it in the foreground (Ctrl-C stops):
 
@@ -226,6 +231,8 @@ Settings of plain are under `environment:` of the `plain` service; to use
 | `plain: ./plugins/… has moved to ./contrib/…` in the log | an old path in `PLUGINS`/`THEME`: use the name (`PLUGINS=iplweb-share`) |
 | `Cannot find package 'iplweb-xyz'` at start | a name in `PLUGINS` that is in none of `local/plugins`, `contrib/plugins`, `plugins`: a typo |
 | `Cannot find package '@citation-js/core'` | `make deps` was not run after enabling `iplweb-citation` |
+| IIIF items show "IIIF manifest" links instead of the viewer | `make deps` was not run (Mirador is missing from `plugins/iiif/node_modules`), or `IIIF_VIEWER=links` |
+| The IIIF viewer stays empty, browser console: `Refused to connect` | the IIIF image server is on plain `http:`: add it to `CSP_EXTRA` ([deployment.md](deployment.md)); or the backend's `iiif.cors.allowed-origins` does not include plain's origin |
 | E-mail links open the old interface | `dspace.ui.url` in DSpace's `local.cfg` |
 | ORCID/OIDC/SAML login ends in the old interface | `dspace.ui.url` must point to plain: DSpace sends the browser there after the login |
 | External login fails, log: `no token from the browser: TypeError: Failed to fetch` | CORS or third-party cookies: plain and `PUBLIC_REST` on different sites, plain's origin missing in `rest.cors.allowed-origins`, or REST not on HTTPS |

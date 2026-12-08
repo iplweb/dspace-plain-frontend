@@ -85,6 +85,7 @@ label; keep your own en + pl texts in your plugin.
 | `page.top` | page | top of `<main>` (alerts, flash messages) |
 | `footer` | — | footer, above the links |
 | `home.top`, `home.bottom` | — | home page |
+| `item.top` | data | above the title row of the simple item page (the IIIF viewer, as Angular's) |
 | `item.actions` | data (`data.item`, …) | **title row of item pages** (simple and full view), next to the heading: Share, Cite… buttons |
 | `community.actions`, `collection.actions` | dso | **title row of community / collection pages**: Share, Follow… |
 | `item.sidebar`, `item.main`, `item.after`, `item.full` | data | item pages |

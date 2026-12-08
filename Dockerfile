@@ -4,7 +4,8 @@
 #     -e PUBLIC_REST=https://repo.example.org/server dspace-plain-frontend
 # No build step and no dependencies in the core; plugins and themes (core,
 # contrib/, local/) that bring their own package.json get their dependencies
-# installed into their directory. local/ (plugins, themes, site content) is
+# installed into their directory (e.g. Mirador's prebuilt bundle for the IIIF
+# viewer, plugins/iiif, fetched from the npm registry). local/ (plugins, themes, site content) is
 # copied in; settings are not (local/plain.env: use env_file: or -e).
 FROM node:22-alpine
 

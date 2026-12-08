@@ -90,7 +90,7 @@ does not show it there either.
 | Withdrawn / private notices | ✅ |
 | Version history, "not the latest version" notice, `/items/version/<id>` | ✅ |
 | Geospatial places field | — not implemented; not enabled on the demo |
-| IIIF viewer | — not implemented (the IIIF fields can be edited on the bitstream page); `iiif.enabled=false` on the demo |
+| IIIF viewer: Mirador in an iframe above the title of untyped / Publication / Dataset item pages when the item's `dspace.iiif.enabled` and the backend's `iiif.enabled` are `true`; `/iiif/mirador/index.html?manifest=<REST>/iiif/<uuid>/manifest` with `searchable` (`iiif.search.enabled`), `query` (the search the visitor came from), `multi` (searchable or more than one image among the first 5 files of each IIIF bundle), `notMobile` | ≈ `plugins/iiif`; Mirador 3.4.3's prebuilt bundle comes with `make deps`. Differences: no share and download plugins in the viewer (they need a webpack build); only manifests of this repository's REST API are opened; the image count uses the bundles the item page already has (Angular asks `/bundles` and `/bundles/<id>/bitstreams?size=5&embed=format` again); without Mirador (or JavaScript, or with `IIIF_VIEWER=links`) a link to the manifest and the images instead of nothing. `iiif.enabled=false` on the demo (and `/server/iiif/…` answers 404): checked against a fake backend and a manifest server in Chrome |
 | Google Scholar `citation_*` tags, Signposting | ✅ |
 | COAR Notify LDN inbox (`ldn.notify.inbox`) as `<link rel="http://www.w3.org/ns/ldp#inbox">` and `Link` header on item and home pages, when `coarNotifyEnabled` | ✅ (off on the demo; unit-tested) |
 
@@ -120,11 +120,12 @@ does not show it there either.
 
 ## Summary
 
-Done 59, done with a deliberate difference 7, not implemented 4: geospatial
-browse (`/browse/map`) and the places field, the IIIF viewer, and analytics.
-All four are off on the demo backend, so Angular does not show them there
-either; a repository that turns one on gets nothing for it from this frontend
-yet. COAR Notify (footer link, `/info/coar-notify-support`, inbox links) is
+Done 59, done with a deliberate difference 8, not implemented 3: geospatial
+browse (`/browse/map`) and the places field, and analytics. All three are off
+on the demo backend, so Angular does not show them there either; a repository
+that turns one on gets nothing for it from this frontend yet. The IIIF viewer
+is done (Mirador, `plugins/iiif`) but off on the demo too: checked against a
+fake backend only. COAR Notify (footer link, `/info/coar-notify-support`, inbox links) is
 done, but off on the demo too: checked against a fake backend only.
 
 ## Found along the way (DSpace / Angular)

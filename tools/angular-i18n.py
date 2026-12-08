@@ -33,7 +33,7 @@ PREFIXES = [
     'context-menu.', 'item.truncatable-part.', 'listelement.', 'search.filters.applied.', 'Item', 'Person',
     'OrgUnit', 'Project', 'Journal', 'JournalVolume', 'JournalIssue', 'Publication', 'DataPackage', 'DataFile',
     'none.listelement.', 'item-type.', 'resource-type.', 'notify-info.', 'coar-notify-support',
-    'cris-layout', 'thumbnail.', 'media-viewer.', 'endorsement', 'iiif.', 'feed.', 'rss.', 'opensearch.',
+    'cris-layout', 'thumbnail.', 'media-viewer.', 'endorsement', 'iiif.', 'iiifviewer.', 'feed.', 'rss.', 'opensearch.',
     'end-user-agreement.', 'privacy.', 'accessibility-settings.', 'curation.', 'register-page.', 'forgot-',
     'login.', 'logout.', 'auth.', 'grant-deny-request-copy.', 'request-copy.', 'deny-request-copy.',
     'grant-request-copy.', 'request.', 'withdrawn', 'admin.access-control', 'menu.header.',

@@ -25,7 +25,9 @@ Ready images: every `v*` tag of the repository publishes
 - `node:22-alpine`, runs as the unprivileged `node` user, the code is owned by
   root (read-only for the app). No build step; a plugin or theme with its own
   `package.json` (core, `contrib/`, `local/`) gets its dependencies installed
-  into its directory.
+  into its directory — among them Mirador's prebuilt bundle for the IIIF
+  viewer (`plugins/iiif`, ~2.5 MB, downloaded with `npm pack` during the
+  build, so the build needs the npm registry).
 - `local/` (your plugins, themes, site content) is copied into the image;
   `local/plain.env` is not: pass settings with `-e`, `--env-file
   local/plain.env` or Compose `env_file:`.
@@ -158,6 +160,14 @@ sanitizer, not a replacement for them.
 `connect-src` includes `PUBLIC_REST`'s origin because the last step of a
 Shibboleth, ORCID, OIDC or SAML login fetches the token from the REST API in
 the browser ([authentication.md](authentication.md#external-login-methods-shibboleth-orcid-oidc-saml)).
+
+The Mirador page of the IIIF viewer (`/iiif/mirador/index.html`, framed by
+item pages) has its own policy: Mirador adds `<style>` elements, so
+`style-src` has `'unsafe-inline'` there; `connect-src` and `img-src` allow
+`PUBLIC_REST`'s origin and any `https:` site (the IIIF image server named
+in the manifests, e.g. Cantaloupe behind `iiif.image.server`). `CSP_EXTRA`
+applies to it too: an image server on plain `http:` needs
+`CSP_EXTRA=connect-src http://iiif.example:8182; img-src http://iiif.example:8182`.
 
 For plugin authors: inline scripts and styles work as they are (no nonce to
 add). Scripts must not use `onclick=`-style attributes or `eval`; use

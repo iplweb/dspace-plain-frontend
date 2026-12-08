@@ -1,0 +1,16 @@
+/* The IIIF viewer on item pages (mirador-viewer.component.scss of dspace-angular 10.1). */
+.iiif-viewer { margin: 0 0 1rem; }
+.iiif-viewer iframe {
+  display: block;
+  border: 1px solid var(--border, #dee2e6);
+  height: 660px;
+  width: 100%;
+}
+.iiif-viewer .full-text-op {
+  text-align: right;
+  color: var(--muted, #333);
+  font-size: 0.8em;
+  margin: 0;
+}
+.iiif-viewer .iiif-links h2 { font-size: 1.1rem; margin: 0 0 0.25rem; }
+.iiif-viewer .iiif-links ul { margin: 0.25rem 0 0; padding-left: 1.25rem; }

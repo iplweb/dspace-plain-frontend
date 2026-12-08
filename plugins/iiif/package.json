@@ -1,0 +1,10 @@
+{
+  "name": "plain-iiif",
+  "private": true,
+  "description": "The iiif plugin's viewer: installs Mirador's prebuilt bundle (Apache-2.0) into node_modules/mirador, without the packages it is built from (install-mirador.mjs)",
+  "license": "BSD-3-Clause",
+  "type": "module",
+  "scripts": {
+    "postinstall": "node install-mirador.mjs"
+  }
+}

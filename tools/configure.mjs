@@ -16,7 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { DEFAULTS } from '../plain.config.mjs';
+import { DEFAULTS, DEFAULT_PLUGINS } from '../plain.config.mjs';
 import { DEFAULT_ENV_FILE, ROOT, envFilePath, listModules, parseEnv, resolveModule, splitList } from '../src/core/catalog.mjs';
 import { DEPLOY, MANAGED, dspaceNotes, envFileText, nginxSite, systemdUnit } from './configure/files.mjs';
 import { DONE, steps, usesSiteDir } from './configure/steps.mjs';
@@ -81,9 +81,10 @@ function write(ctx) {
   return written;
 }
 
-/** Plugins and the theme of this configuration that have npm dependencies (`make deps`). */
+/** Plugins (core ones too: iiif's Mirador) and the theme of this configuration that have npm dependencies (`make deps`). */
 function needingDependencies(v) {
-  const refs = [...splitList(v.PLUGINS).map((ref) => [ref, 'plugin']), [v.THEME, 'theme']];
+  const plugins = [...new Set([...DEFAULT_PLUGINS, ...splitList(v.PLUGINS)])];
+  const refs = [...plugins.map((ref) => [ref, 'plugin']), [v.THEME, 'theme']];
   return refs.filter(([ref, kind]) => {
     const href = resolveModule(ref, kind);
     return href.startsWith('file:') && existsSync(path.join(path.dirname(fileURLToPath(href)), 'package.json'));

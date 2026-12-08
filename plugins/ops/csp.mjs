@@ -73,10 +73,16 @@ export function pagePolicy(settings, { scripts = [], styles = [] } = {}, { formA
     'form-action': ["'self'", ...formAction],
     'frame-ancestors': settings.frameAncestors.split(/\s+/).filter(Boolean),
   };
-  for (const [name, values] of Object.entries(parseDirectives(settings.cspExtra))) {
-    directives[name] = [...new Set([...(directives[name] ?? []), ...values])];
+  return policyText(directives, settings.cspExtra);
+}
+
+/** { directive: [sources] } plus the extra sources (CSP_EXTRA text) as a policy header value. */
+export function policyText(directives, extra) {
+  const all = { ...directives };
+  for (const [name, values] of Object.entries(parseDirectives(extra))) {
+    all[name] = [...new Set([...(all[name] ?? []), ...values])];
   }
-  return Object.entries(directives).map(([name, values]) => `${name} ${values.join(' ')}`.trim()).join('; ');
+  return Object.entries(all).map(([name, values]) => `${name} ${values.join(' ')}`.trim()).join('; ');
 }
 
 /** The header name for the CSP mode ("on" / "report-only"). */

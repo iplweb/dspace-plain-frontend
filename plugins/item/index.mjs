@@ -421,6 +421,7 @@ export default {
       return html`${breadcrumbs(ctx, item, [{ label: type.title(item) }])}
 <article class="item-page${entity ? ` entity-${entity.toLowerCase()}` : ''}">
 ${alerts(ctx, data)}
+${ctx.slot('item.top', data)}
 ${ctx.c.titleRow(heading(ctx, data), 'item.actions', data)}
 <div class="side-main">
   <aside>

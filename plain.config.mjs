@@ -46,6 +46,9 @@ export const DEFAULT_PLUGINS = [
   'mydspace',
   'workflow',
   'submission',
+  // IIIF viewer (Mirador) on item pages with dspace.iiif.enabled; Mirador
+  // itself comes with `make deps`, without it a link to the IIIF manifest
+  'iiif',
   // Sentry/GlitchTip error reporting: does nothing until SENTRY_DSN is set
   'iplweb-error-reporting',
   // /healthz, /readyz, security headers, Content-Security-Policy (docs/deployment.md)
@@ -139,6 +142,11 @@ export default {
       timer: Math.max(0, Number.parseInt(env.SUBMISSION_AUTOSAVE_TIMER_MS ?? '0', 10) || 0),
     },
   },
+
+  // IIIF viewer of item pages (plugins/iiif): "mirador" (default, as
+  // dspace-angular; links to the manifest and images while Mirador is not
+  // installed), "links" (only those links) or "off".
+  iiif: { viewer: env.IIIF_VIEWER || 'mirador' },
 
   // Results per page of search and browse pages (dspace-iplweb search.pageSize,
   // DSPACE_SEARCH_PAGESIZE), 1–100.
