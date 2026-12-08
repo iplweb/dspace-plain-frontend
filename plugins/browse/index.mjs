@@ -1,12 +1,14 @@
 // Browsing: /browse/<index>
 //   value lists (author, subject):   ?startsWith=…  then  ?value=… lists the items
 //   flat lists (title, dateissued):  ?startsWith=… (letters or a year), ?sortDirection=ASC|DESC
-//   hierarchical (srsc):             vocabulary tree, ?node=<entry id>; leaves link to search
+//   hierarchical (srsc):             Angular's vocabulary tree view (taxonomy.mjs)
 // ?scope=<community or collection uuid> limits any of them.
 
 import { list } from '../../src/core/api.mjs';
 import { html } from '../../src/core/html.mjs';
 import { pageParam, withQuery } from '../../src/layout/util.mjs';
+import { useAngularMessages } from '../common/i18n.mjs';
+import { taxonomyView } from './taxonomy.mjs';
 
 const LETTERS = '0ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
@@ -33,26 +35,11 @@ function sortToggle(ctx, direction) {
   return html`<a class="button secondary" href="${withQuery(ctx.url, { sortDirection: other, page: null, startsWith: null })}">${ctx.t(`browse.order.${other}`)}</a>`;
 }
 
-async function hierarchical(ctx, def) {
-  const node = ctx.query.get('node');
-  const path = node
-    ? `/api/submission/vocabularyEntryDetails/${encodeURIComponent(node)}/children?size=200`
-    : `/api/submission/vocabularyEntryDetails/search/top?vocabulary=${encodeURIComponent(def.vocabulary)}&size=200`;
-  const [entries, parent] = await Promise.all([
-    ctx.api.get(path, ctx.shared),
-    node ? ctx.api.get(`/api/submission/vocabularyEntryDetails/${encodeURIComponent(node)}`, ctx.shared) : null,
-  ]);
-  const items = list(entries.body, node ? 'children' : 'vocabularyEntryDetails');
-  const field = def.facetType ?? 'subject';
-  return html`${parent?.ok ? html`<p><a href="${withQuery(ctx.url, { node: null })}">↑ ${ctx.t('browse.top')}</a> · <strong>${parent.body.display}</strong></p>` : ''}
-<ul class="tree">${items.map((e) => html`<li>
-${e.otherInformation?.hasChildren === 'true' ? html`<a class="node" href="${withQuery(ctx.url, { node: e.id })}">▸</a> ` : ''}
-<a href="/search?f.${field}=${encodeURIComponent(e.value)},equals">${e.display}</a></li>`)}</ul>`;
-}
-
 /**
  * Renders a browse index (values, items of a value, or a hierarchy) at the
  * current URL; also used by the browse tabs of communities and collections.
+ * Returns { title, heading, content, breadcrumb?, displayTitle? } or
+ * { redirect } (an action of the hierarchical tree view).
  */
 export async function browseView(ctx, id, fixedScope = null) {
   const { t } = ctx;
@@ -61,6 +48,11 @@ export async function browseView(ctx, id, fixedScope = null) {
     ctx.fail(404);
   }
   const def = defResponse.body;
+  if (def.browseType === 'hierarchicalBrowse') {
+    const view = await taxonomyView(ctx, id, def, fixedScope);
+    // Angular's comcol browse tab shows the tree without its heading (displayTitle false)
+    return view.redirect ? view : { ...view, title: view.heading, displayTitle: !fixedScope };
+  }
   const name = t(`browse.by.${id}`);
   const title = t('browse.title', { name: name.toLowerCase() });
   const q = ctx.query;
@@ -77,9 +69,7 @@ export async function browseView(ctx, id, fixedScope = null) {
     common.set('startsWith', q.get('startsWith'));
   }
   let content;
-  if (def.browseType === 'hierarchicalBrowse') {
-    content = await hierarchical(ctx, def);
-  } else if (value || def.browseType === 'flatBrowse') {
+  if (value || def.browseType === 'flatBrowse') {
     const params = new URLSearchParams(common);
     params.set('sort', `default,${direction}`);
     params.set('embed', 'thumbnail');
@@ -112,28 +102,33 @@ ${ctx.c.pagination({ page: entries.body.page.number, totalPages: entries.body.pa
 export default {
   name: 'browse',
   setup(app) {
+    useAngularMessages(app);
     app.style(new URL('./browse.css', import.meta.url));
+    app.pageScript('browse-taxonomy', new URL('./taxonomy.js', import.meta.url));
     app.messages({
       en: {
         'browse.title': 'Browse {name}', 'browse.jump': 'Jump to:', 'browse.starts': 'or type the beginning',
         'browse.year': 'year', 'browse.go': 'Go', 'browse.order.ASC': 'Ascending', 'browse.order.DESC': 'Descending',
-        'browse.items-for': 'Items for “{value}”', 'browse.back': 'Back to the list', 'browse.top': 'Top level',
+        'browse.items-for': 'Items for “{value}”', 'browse.back': 'Back to the list',
         'browse.none': 'No entries.',
       },
       pl: {
         'browse.title': 'Przeglądaj {name}', 'browse.jump': 'Przejdź do:', 'browse.starts': 'albo wpisz początek',
         'browse.year': 'rok', 'browse.go': 'Idź', 'browse.order.ASC': 'Rosnąco', 'browse.order.DESC': 'Malejąco',
-        'browse.items-for': 'Pozycje dla „{value}”', 'browse.back': 'Wróć do listy', 'browse.top': 'Poziom główny',
+        'browse.items-for': 'Pozycje dla „{value}”', 'browse.back': 'Wróć do listy',
         'browse.none': 'Brak pozycji.',
       },
     });
 
     app.route('/browse/:id', async (ctx) => {
       const view = await browseView(ctx, ctx.params.id);
+      if (view.redirect) {
+        return { redirect: view.redirect, status: 303 };
+      }
       return {
         title: view.title,
         bodyClass: 'page-browse',
-        body: html`${ctx.c.breadcrumbs([{ label: view.heading }])}<h1>${view.heading}</h1>${view.content}`,
+        body: html`${ctx.c.breadcrumbs([{ label: view.breadcrumb ?? view.heading }])}<h1>${view.heading}</h1>${view.content}`,
       };
     });
   },

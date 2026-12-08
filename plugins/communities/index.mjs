@@ -111,7 +111,11 @@ async function searchTab(ctx, kind) {
 async function browseTab(ctx, kind) {
   const loaded = await loadDso(ctx, kind);
   const view = await browseView(ctx, ctx.params.index, loaded.dso.uuid);
-  const result = page(ctx, kind, loaded, `browse/${ctx.params.index}`, html`<h2>${view.heading}</h2>${view.content}`);
+  if (view.redirect) {
+    return { redirect: view.redirect, status: 303 };
+  }
+  const heading = view.displayTitle === false ? '' : html`<h2>${view.heading}</h2>`;
+  const result = page(ctx, kind, loaded, `browse/${ctx.params.index}`, html`${heading}${view.content}`);
   return { ...result, title: `${loaded.dso.name}: ${view.title}` };
 }
 

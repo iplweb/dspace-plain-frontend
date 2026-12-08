@@ -62,7 +62,7 @@ does not show it there either.
 |---|---|
 | `/browse/<index>` value lists with `startsWith`, items of a value | ✅ |
 | Flat lists (title, date issued) with `startsWith`, sort direction | ✅ |
-| Hierarchical browse (srsc) | ✅ |
+| Hierarchical browse (srsc): heading `browse.title` with `browse.metadata.<vocabulary>`, the info alert `browse.metadata.<vocabulary>.tree.description`, the vocabulary tree view (filter field with Search / Reset and the always-disabled Add button, as an anonymous visitor sees it with `showAdd=false` and a closed vocabulary), nodes expanded in place with chevrons, "Load more..." per page of children (and of the top level), a checkbox on every node (checked ones green), the "Browse" button to `/search?f.<facetType>=<value>,equals&…` (plus `scope`); tree search (`vocabularies/<name>/entries?filter=…&exact=false`, 20 hits a page, "Show previous / next results") showing the hits with their ancestors; Reset clears the search and the selections; in a community / collection tab without the heading, searching in it | ≈ plugins/browse/taxonomy.mjs; same REST calls (except Angular's extra entry-detail request before the first children page) and the same `/search` URL. Works without JavaScript: the state is in the URL (`f.<facet>`, `expand`, `more`, `q`, `qpage`, `qexpand`), every button submits one GET form and is answered with a redirect, so a click reloads the page (back button works). Note tooltips are `title` attributes. The Search button looks disabled while the field is empty (with JavaScript; without it, it submits). Angular's search tree is assembled asynchronously and sometimes collapses or drops branches; plain shows every hit under its ancestors in hit order |
 | `scope` | ✅ |
 | `/browse/map` (geospatial): the `point` facet of the `geospatial` discovery configuration on a Leaflet map, clustered markers with "label (n items)" tooltips, a click opens `/search?f.point=<value>,equals` (with `scope`); "By Geolocation (Map)" in the browse menu when `enableBrowseMap` | ✅ plugins/geospatial (`GEO_BROWSE_MAP=1`); same REST calls; without JavaScript a list of the points with counts and the same links. Off on the demo (no points), checked with a fake backend and in a browser |
 
@@ -125,7 +125,7 @@ does not show it there either.
 
 ## Summary
 
-Done 65, done with a deliberate difference 9, not implemented 0. Several
+Done 65, done with a deliberate difference 10, not implemented 0. Several
 features are off on the demo backend, as they are by default in Angular, and
 were checked against a fake backend: the Dataset item page (no such entity
 type on the demo), the geospatial maps (browse map, places field, search map
@@ -142,6 +142,12 @@ the cookie consent (plugins/cookies), and COAR Notify (footer link,
 - `/api/core/bitstreams/search/byItemHandle` answers, but the demo backend has
   no sitemaps generated (`/sitemaps/sitemap_index.xml` 404), while robots.txt
   of both UIs points at them.
+
+- Angular's hierarchical browse labels every node toggle "toggle undefined" (it reads `node.name`,
+  which tree nodes do not have); Reset clears the selections (the Browse button
+  goes to plain `/search`) but leaves their checkboxes ticked; the tree of a
+  search is assembled from asynchronous answers, so a hit with children
+  (e.g. "Biology" for "bio") sometimes shows collapsed without its matching children.
 
 ## How it was checked
 

@@ -2023,7 +2023,16 @@ export default {
 "thumbnail.person.placeholder": "No Profile Picture Available",
 "thumbnail.project.alt": "Project Logo",
 "thumbnail.project.placeholder": "Project Placeholder Image",
-"vocabulary-treeview.load-more": "Load more"
+"vocabulary-treeview.header": "Hierarchical tree view",
+"vocabulary-treeview.info": "Select a subject to add as search filter",
+"vocabulary-treeview.load-more": "Load more",
+"vocabulary-treeview.search.form.add": "Add",
+"vocabulary-treeview.search.form.reset": "Reset",
+"vocabulary-treeview.search.form.search": "Search",
+"vocabulary-treeview.search.form.search-placeholder": "Filter results by typing the first few letters",
+"vocabulary-treeview.search.no-result": "There were no items to show",
+"vocabulary-treeview.tree.description.nsi": "The Norwegian Science Index",
+"vocabulary-treeview.tree.description.srsc": "Research Subject Categories"
 },
 "pl": {
 "403.forbidden": "zabroniony",
@@ -2035,6 +2044,7 @@ export default {
 "500.help": "Serwer jest tymczasowo niezdolny do obsługi Twojego żądania z powodu przestoju konserwacyjnego lub problemów z przepustowością. Prosimy spróbować ponownie później.",
 "500.link.home-page": "Zabierz mnie na stronę główną",
 "500.page-internal-server-error": "Usługa niedostępna",
+"Journal": "Czasopismo",
 "access-status.embargo.listelement.badge": "Embargo",
 "access-status.metadata.only.listelement.badge": "Tylko metadane",
 "access-status.open.access.listelement.badge": "Open Access",
@@ -4050,6 +4060,15 @@ export default {
 "thumbnail.person.placeholder": "Brak zdjęcia profilowego",
 "thumbnail.project.alt": "Logo projektu",
 "thumbnail.project.placeholder": "Obraz zastępczy projketu",
-"vocabulary-treeview.load-more": "Pokaż więcej"
+"vocabulary-treeview.header": "Widok drzewka",
+"vocabulary-treeview.info": "Wybierz słowo kluczowe, aby dodać je do filtra",
+"vocabulary-treeview.load-more": "Pokaż więcej",
+"vocabulary-treeview.search.form.add": "Dodaj",
+"vocabulary-treeview.search.form.reset": "Resetuj",
+"vocabulary-treeview.search.form.search": "Szukaj",
+"vocabulary-treeview.search.form.search-placeholder": "Filtruj wyniki, wpisując pierwsze kilka liter",
+"vocabulary-treeview.search.no-result": "Brak pozycji do wyświetlenia",
+"vocabulary-treeview.tree.description.nsi": "The Norwegian Science Index",
+"vocabulary-treeview.tree.description.srsc": "Kategorie tematów badań"
 }
 };

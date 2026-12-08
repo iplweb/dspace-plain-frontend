@@ -473,3 +473,15 @@ table.full-meta td:last-child { white-space: nowrap; width: 1%; }
 .item-page a.button.secondary[href$="/full"]::before { content: ""; display: inline-block; width: 1em; height: 1em; margin-right: .25rem; vertical-align: -.125em;
   background: currentColor; mask: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3e%3cpath d='M256 512a256 256 0 1 0 0-512 256 256 0 1 0 0 512zm-40-176h24v-64h-24a24 24 0 0 1 0-48h48a24 24 0 0 1 24 24v88h8a24 24 0 0 1 0 48h-80a24 24 0 0 1 0-48zm40-208a32 32 0 1 1 0 64 32 32 0 1 1 0-64z'/%3e%3c/svg%3e") center / contain no-repeat; }
 .pagination .disabled { color: var(--muted); }
+
+/* hierarchical browse (ds-vocabulary-treeview): .alert-info, .input-group with
+   .btn-outline-primary / .btn-outline-secondary, checked entries .text-success */
+.taxonomy { --info-bg: #d2e2e9; --info-text: #0c2c3a; --info-border: #a5c5d3; --success: #74a030; }
+:root[data-scheme="dark"] .taxonomy { --info-bg: #0c2c3a; --info-text: #a5c5d3; --info-border: #134459; --success: #a3c76a; }
+@media (prefers-color-scheme: dark) { :root:not([data-scheme="light"]) .taxonomy { --info-bg: #0c2c3a; --info-text: #a5c5d3; --info-border: #134459; --success: #a3c76a; } }
+.taxonomy .input-group > .button { box-shadow: none; }
+/* Reset, "Load more...", "Show previous / next results": .btn-outline-secondary */
+.taxonomy .button.reset, .taxonomy .tree-load-more .button, .taxonomy .tree-pages .button { color: var(--secondary); border-color: var(--secondary); box-shadow: none; }
+.taxonomy .button.reset:hover, .taxonomy .tree-load-more .button:hover, .taxonomy .tree-pages .button:hover { background: var(--secondary); color: #fff; }
+:root[data-scheme="dark"] .taxonomy :is(.button.reset, .tree-load-more .button, .tree-pages .button) { color: var(--text); border-color: var(--border); }
+.taxonomy .tree-node { color: var(--text); }
