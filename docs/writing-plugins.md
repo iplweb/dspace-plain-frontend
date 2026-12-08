@@ -93,7 +93,7 @@ label; keep your own en + pl texts in your plugin.
 | `community.actions`, `collection.actions` | dso | **title row of community / collection pages**: Share, Follow… |
 | `item.sidebar`, `item.main`, `item.after`, `item.full` | data | item pages |
 | `item.places` | data | item pages, where Angular has its geospatial "Related places" field (after the citation; Publication: after the licence; Dataset: after "Referenced by"). An entity type can place any slot with the section `{ kind: 'slot', name }` |
-| `search.head`, `search.results` | search data (`objects`, `params`, `page`…) | search results: next to "Now showing" (view switch); above the result list (the map view) |
+| `search.head`, `search.results` | search data (`objects`, `params`, `page`…) | search results: next to "Now showing"; above the result list (the map view) |
 | `community.sidebar`, `community.after`, `collection.sidebar`, `collection.after` | dso | community / collection pages |
 | `info.<slug>` | — | after the text of an info page |
 | `user.menu` | — | user menu (logged in) |
@@ -112,8 +112,15 @@ in the arguments (do not fetch the object again).
 
 Core layout: `document`, `header`, `brand`, `languageSwitch`, `headerSearch`, `footer`, `errorPage`,
 `breadcrumbs`, `pagination`, `thumbnail`, `itemCard`, `dsoCard`,
-`resultList`, `metadataValue`, `field`, `searchForm`, `titleRow`; item plugin:
-`itemPage`, `itemFullPage`; search plugin: `typeBadge`.
+`resultList`, `gridCard`, `resultGrid` (the grid view, `?view=grid`), `typeBadge`,
+`contentUrl` (where a browser loads a bitstream from), `metadataValue`, `field`,
+`searchForm`, `titleRow`; item plugin: `itemPage`, `itemFullPage`; search plugin
+replaces `typeBadge`.
+
+- Search view modes: the search plugin's switch shows `app.searchViewModes`
+  (list and grid); a plugin adds one with `app.searchViewModes.push({ id, param,
+  aliases, label, icon, test })` and draws it through the slot `search.results`
+  (plugins/geospatial: the map). The current mode is `data.view` in the search slots.
 
 - `headerSearch(ctx)` — the search form in the header. A quick-search plugin
   replaces it: `app.component('headerSearch', (ctx, next) => html`…`)`, and
@@ -299,7 +306,9 @@ coloured item cards), serve fonts and images with `app.asset`, and add slots.
 `themes/dspace` (the default) is the bigger example: it replaces `brand`,
 `languageSwitch`, `itemCard`, `dsoCard` and `pagination`, wraps `header` and
 `field`, self-hosts Nunito, and does the rest (Angular's grid, breadcrumb bar,
-banner) in CSS.
+banner, result cards of the grid view, Angular's animations) in CSS. Its page
+script (`theme.js`) shows how a script stays idempotent and runs again on the
+`plain:load` event that a page swap dispatches.
 Wrap rather than replace where you can (`next(ctx, …)`), so other plugins'
 changes survive. Self-hosted fonts: `app.asset('/_plugin/<theme>/fonts', dir)`
 and an `@font-face` in the theme's CSS pointing to `/_plugin/<theme>/fonts/…`.

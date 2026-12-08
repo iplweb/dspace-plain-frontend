@@ -81,6 +81,16 @@ ${badges(ctx, o)}${o.type === 'item' ? ctx.c.itemCard(o) : ctx.c.dsoCard(o)}
 ${actions(ctx, o)}</div>`)}</div>`;
     });
 
+    // the grid view (?view=grid) too: badges above, actions under every card
+    app.component('resultGrid', (ctx, objects, next) => {
+      if (!ctx.adminSearch || !objects?.length) {
+        return next(ctx, objects);
+      }
+      return html`<div class="results-grid admin-results">${objects.map((o) => html`<div class="grid-element admin-result">
+${badges(ctx, o)}${ctx.c.gridCard(o)}
+${actions(ctx, o)}</div>`)}</div>`;
+    });
+
     app.route('/admin/search', async (ctx) => {
       await ctx.requireFeature(ADMIN);
       const { t } = ctx;

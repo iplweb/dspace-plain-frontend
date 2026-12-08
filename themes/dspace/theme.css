@@ -187,7 +187,7 @@ main > .system-alert { display: none; }
 .site-header .quick-search { flex: 0 0 auto; max-width: none; margin-left: auto; position: relative; order: 0; }
 .site-header .main-nav { order: 0; font-size: 1rem; }
 .site-header .quick-search input[type=search] { width: 37px; height: 38px; padding: .375rem; color: var(--text); cursor: pointer;
-  border: 1px solid transparent; background: transparent no-repeat center / 20px 20px; box-shadow: none; transition: width .2s ease;
+  border: 1px solid transparent; background: transparent no-repeat center / 20px 20px; box-shadow: none; transition: width .3s ease-in-out;
   background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3e%3cpath fill='%231e6f90' d='M416 208c0 45.9-14.9 88.3-40 122.7l126.6 126.7a32 32 0 0 1-45.3 45.3L330.7 376A208 208 0 1 1 416 208zM208 352a144 144 0 1 0 0-288 144 144 0 1 0 0 288z'/%3e%3c/svg%3e"); }
 .site-header .quick-search input[type=search]::placeholder { color: transparent; }
 .site-header .quick-search input[type=search]:focus, .site-header .quick-search input[type=search]:not(:placeholder-shown) {
@@ -222,8 +222,18 @@ main > .system-alert { display: none; }
   .ds-js .nav-toggle { display: flex; align-items: center; margin-left: 1rem; padding: .375rem .75rem; background: none; border: 0; box-shadow: none; color: var(--header-text); }
   .nav-toggle svg { width: 1.5rem; height: 1.5rem; }
   .site-header .main-nav { order: 5; flex-basis: 100%; flex-direction: column; align-items: stretch; gap: 0; padding-bottom: .5rem; }
-  .ds-js .site-header:not(.nav-open) .main-nav { display: none; }
   .main-nav .menu ul { position: static; box-shadow: none; border: 0; }
+  .main-nav .menu summary { justify-content: space-between; width: 100%; }
+  .main-nav > .menu { display: block; }
+  /* #mobile-navbar-wrapper: over the page, from under the header to the bottom of the window,
+     its own green line at the bottom; slideMobileNav: height and min-height 300 ms */
+  .ds-js .site-header { position: relative; }
+  .ds-js .site-header .main-nav { position: absolute; z-index: 1000; top: 100%; left: 0; right: 0; margin-top: -5px;
+    padding: 0 1rem; background: var(--header-bg); box-shadow: inset 0 -5px 0 var(--header-line); overflow: hidden;
+    height: auto; min-height: calc(100vh - 90px); visibility: visible;
+    transition: height .3s linear, min-height .3s linear; }
+  .ds-js .site-header:not(.nav-open) .main-nav { height: 0; min-height: 0; padding-bottom: 0; visibility: hidden;
+    transition: height .3s linear, min-height .3s linear, padding .3s linear, visibility 0s linear .3s; }
   .site-header .quick-search { margin-left: auto; }
   .tools { margin-left: 0; }
 }
@@ -428,8 +438,8 @@ table.full-meta td:last-child { white-space: nowrap; width: 1%; }
 .facet summary::-webkit-details-marker { display: none; }
 .facet summary::after { content: "+"; font-size: 1.5rem; line-height: 1; font-weight: 700; }
 .facet[open] summary::after { content: "−"; }
-.facet[open] summary { margin-bottom: .5rem; }
 .facet ul { margin: 0; font-size: 1rem; }
+.facet summary + ul { margin-top: .5rem; }
 .facet li { padding: 0; align-items: flex-start; }
 .facet li a { color: var(--text); display: flex; gap: .25rem; align-items: baseline; }
 .facet li:not(.selected) a::before { content: ""; flex: none; width: 13px; height: 13px; border: 1px solid #767676; border-radius: 2px; background: var(--input-bg); transform: translateY(1px); }
@@ -485,3 +495,104 @@ table.full-meta td:last-child { white-space: nowrap; width: 1%; }
 .taxonomy .button.reset:hover, .taxonomy .tree-load-more .button:hover, .taxonomy .tree-pages .button:hover { background: var(--secondary); color: #fff; }
 :root[data-scheme="dark"] .taxonomy :is(.button.reset, .tree-load-more .button, .tree-pages .button) { color: var(--text); border-color: var(--border); }
 .taxonomy .tree-node { color: var(--text); }
+
+/* ---- view-mode switch: ds-view-mode-switch, a .btn-group of .btn-secondary ---- */
+.view-mode-switch { display: inline-flex; vertical-align: middle; }
+.view-mode-switch a { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 38px; padding: 6px 12px;
+  border: 1px solid var(--secondary); background: var(--secondary); color: #fff; line-height: 1.5;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .15), 0 1px 1px rgba(0, 0, 0, .075); }
+.view-mode-switch a + a { margin-left: -1px; }
+.view-mode-switch a:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+.view-mode-switch a:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.view-mode-switch a:hover { background: #3e444a; border-color: #383d42; color: #fff; text-decoration: none; }
+.view-mode-switch a.active { background: #3a4046; border-color: #373c41; box-shadow: inset 0 3px 5px rgba(0, 0, 0, .125); }
+.view-mode-switch svg { width: 16px; height: 16px; }
+/* desktop: at the top of the sidebar, level with the search form (Angular's sidebar starts beside it) */
+.sidebar-view-modes { margin: 0 0 1rem; }
+:has(> .search-form + .search-layout) .sidebar-view-modes { margin-top: calc(-38px - 1rem); }
+:has(> .search-form + .search-layout) .sidebar-view-modes + .facets-title { margin-top: 1.25rem; }
+/* phones: .search-controls above the results: the switch and "Search Tools" (.btn-outline-primary) */
+.search-controls { display: none; margin: 0 0 1rem; }
+.search-controls .open-sidebar { display: inline-flex; align-items: center; gap: .25rem; margin-left: auto; padding: 6px 12px;
+  background: transparent; color: var(--primary); border-color: var(--primary); box-shadow: none; }
+.search-controls .open-sidebar:hover { background: var(--primary); color: var(--primary-text); }
+:root[data-scheme="dark"] .search-controls .open-sidebar { color: var(--text); border-color: var(--border); }
+.search-controls svg, .close-sidebar svg { width: 1em; height: 1em; }
+.sidebar-options { display: none; align-items: center; justify-content: space-between; gap: .5rem; margin: 0 0 1rem; }
+.sidebar-options .results { font-size: .875rem; }
+.close-sidebar { display: inline-flex; align-items: center; gap: .25rem; }
+@media (max-width: 767.98px) {
+  .search-controls { display: flex; align-items: center; }
+  .sidebar-view-modes { display: none; }
+  /* with JavaScript the sidebar is off-canvas (page-with-sidebar, pushInOut: 250 ms): it slides in
+     from the left over the results, which hide at once, and back */
+  .ds-js .sidebar-options { display: flex; }
+  .ds-js :has(> .search-form + .search-layout) > .search-layout { display: block; position: relative; overflow-x: clip; }
+  .ds-js .search-layout > .facets { position: absolute; inset: 0; z-index: 1; overflow-y: auto; background: var(--bg);
+    transform: translateX(-100%); visibility: hidden; transition: transform .25s linear; }
+  .ds-js .search-layout > .results-section { transition: transform .25s linear; }
+  .ds-js .search-layout.sidebar-open { min-height: 70vh; }
+  .ds-js .search-layout.sidebar-open > .facets { transform: none; visibility: visible; }
+  .ds-js .search-layout.sidebar-open > .results-section { transform: translateX(100%); visibility: hidden; }
+  .ds-js .search-layout > .facets > .sidebar-options + .sidebar-view-modes + .facets-title { margin-top: 0; }
+}
+
+/* ---- grid view: ds-object-grid (.card-columns, .col-sm-6 .col-lg-4) and the
+   *-search-result-grid-element cards (.card, thumbnail 240 px high, .card-body) ---- */
+.results-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; margin: 8px 0; }
+@media (min-width: 576px) { .results-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 992px) { .results-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.grid-card { display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid rgba(0, 0, 0, .176); border-radius: var(--radius); }
+:root[data-scheme="dark"] .grid-card { border-color: var(--border); }
+@media (prefers-color-scheme: dark) { :root:not([data-scheme="light"]) .grid-card { border-color: var(--border); } }
+.grid-thumb { display: block; height: 240px; overflow: hidden; border-radius: 3px 3px 0 0; }
+.grid-thumb:hover { text-decoration: none; }
+.grid-thumb img { display: block; width: 100%; height: 100%; min-width: 100%; object-fit: cover; object-position: 50% 15%; }
+.grid-thumb-placeholder { display: flex; height: 100%; align-items: center; justify-content: center; padding: .5rem; text-align: center;
+  background: var(--light-bg); border: 1px solid var(--border); color: var(--text); font-weight: 700; font-size: 1rem; }
+.grid-card .card-body { padding: 1rem; }
+.grid-card .badge { margin-bottom: 0; vertical-align: top; }
+.grid-card .card-title { margin: 0 0 .5rem; font-size: 1.25rem; font-weight: 500; line-height: 1.2;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: break-word; }
+.grid-card .card-text { margin: 0; overflow-wrap: break-word; }
+.grid-card .card-text.muted { color: var(--muted); font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grid-card .card-text.abstract { color: var(--text); font-size: 1rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.grid-card mark { background: none; font-weight: 700; }
+.grid-card .grid-view { margin: .5rem 0 0; text-align: center; }
+.grid-card .grid-view .button { padding: 6px 12px; }
+
+/* ---- motion: dspace-angular 10.1's animations (src/app/shared/animations), same durations;
+   Angular gives no easing, which is linear in the Web Animations API ---- */
+:root { interpolate-size: allow-keywords; } /* height: auto can be animated (Chrome; elsewhere it just snaps) */
+/* fadeIn / fadeInOut (300 ms, opacity) when a page's content appears: the item, community and
+   collection pages, search and browse results, the grid, the home page's recent items */
+@keyframes ds-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.item-page, .page-community main > :not(.breadcrumbs), .page-collection main > :not(.breadcrumbs),
+.results-section > .results, .results-grid, .page-browse .results, .page-browse .entries, .recent > .results {
+  animation: ds-fade-in .3s linear; }
+@supports selector(::details-content) {
+  /* search filters: the slide trigger, height 250 ms (ds-search-filter) */
+  .facet::details-content { block-size: 0; overflow: hidden;
+    transition: block-size .25s linear, content-visibility .25s linear allow-discrete; }
+  .facet[open]::details-content { block-size: auto; }
+  .facet.no-motion::details-content { transition: none; }
+  /* navbar dropdowns: the slide trigger on :enter / :leave, height 200 ms (ds-expandable-navbar-section);
+     the part that slides is the dropdown itself */
+  .main-nav .menu::details-content { block-size: 0; overflow: hidden;
+    transition: block-size .2s linear, content-visibility .2s linear allow-discrete; }
+  .main-nav .menu[open]::details-content { block-size: auto; }
+}
+@media (min-width: 768px) {
+  @supports selector(::details-content) {
+    .main-nav .menu::details-content { position: absolute; z-index: 1000; top: 100%; left: 0; }
+    .main-nav .menu ul { position: static; margin-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  @supports selector(::details-content) {
+    .facet::details-content, .main-nav .menu::details-content { transition: none !important; }
+  }
+}

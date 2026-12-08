@@ -3,6 +3,9 @@
 //   ?query=…&scope=<uuid>&sort=<field>,<ASC|DESC>&rpp=…&page=…
 //   &f.<filter>=<value>,<operator>   facet filters
 //   &f.dateIssued.min=…&f.dateIssued.max=…   date range
+//   &view=list|grid   Angular's view-mode switch (ds-view-mode-switch): the
+//                     results as a list (default) or as a grid of cards;
+//                     plugins add modes with app.searchViewModes.push(…)
 // Angular's own parameters (spc.page, spc.rpp, spc.sf, spc.sd) are accepted too,
 // so links copied from the Angular UI work.
 //
@@ -18,7 +21,7 @@
 
 import { list } from '../../src/core/api.mjs';
 import { html, raw } from '../../src/core/html.mjs';
-import { searchObjects, searchPage } from '../../src/layout/util.mjs';
+import { searchObjects, searchPage, withQuery } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { findByUuid } from '../common/rest.mjs';
 import { exportButton, exportState, startExport } from './export-csv.mjs';
@@ -27,6 +30,34 @@ const FACET_SIZE = 5;
 const FACET_STEP = 5;
 const PAGE_SIZES = [1, 5, 10, 20, 40, 60, 80, 100];
 const RANGE = /^\[(\S+) TO (\S+)\],equals$/;
+
+// Icons of the view-mode switch (Font Awesome's fa-list, fa-th-large, fa-map in Angular)
+const ICONS = {
+  list: '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M40 48h48a24 24 0 0 1 24 24v48a24 24 0 0 1-24 24H40a24 24 0 0 1-24-24V72a24 24 0 0 1 24-24Zm152 16h288a32 32 0 0 1 0 64H192a32 32 0 0 1 0-64Zm0 160h288a32 32 0 0 1 0 64H192a32 32 0 0 1 0-64Zm0 160h288a32 32 0 0 1 0 64H192a32 32 0 0 1 0-64ZM40 208h48a24 24 0 0 1 24 24v48a24 24 0 0 1-24 24H40a24 24 0 0 1-24-24v-48a24 24 0 0 1 24-24Zm0 160h48a24 24 0 0 1 24 24v48a24 24 0 0 1-24 24H40a24 24 0 0 1-24-24v-48a24 24 0 0 1 24-24Z"/></svg>',
+  grid: '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M48 32h144a48 48 0 0 1 48 48v96a48 48 0 0 1-48 48H48a48 48 0 0 1-48-48V80a48 48 0 0 1 48-48Zm272 0h144a48 48 0 0 1 48 48v96a48 48 0 0 1-48 48H320a48 48 0 0 1-48-48V80a48 48 0 0 1 48-48ZM48 288h144a48 48 0 0 1 48 48v96a48 48 0 0 1-48 48H48a48 48 0 0 1-48-48v-96a48 48 0 0 1 48-48Zm272 0h144a48 48 0 0 1 48 48v96a48 48 0 0 1-48 48H320a48 48 0 0 1-48-48v-96a48 48 0 0 1 48-48Z"/></svg>',
+  map: '<svg viewBox="0 0 576 512" aria-hidden="true"><path fill="currentColor" d="M384 476.1 192 421.2V35.9l192 54.9v385.3zm32-1.2V88.4l127.1-50.8A24 24 0 0 1 576 59.9v338.8a24 24 0 0 1-15.1 22.3L416 474.9zM15.1 95.1 160 37.2v386.4L32.9 474.4A24 24 0 0 1 0 452.1V117.4a24 24 0 0 1 15.1-22.3z"/></svg>',
+  sliders: '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M0 416a32 32 0 0 0 32 32h54.7a80 80 0 0 0 146.6 0H480a32 32 0 0 0 0-64H233.3a80 80 0 0 0-146.6 0H32a32 32 0 0 0-32 32zm128 0a32 32 0 1 1 64 0 32 32 0 1 1-64 0zm192-160a32 32 0 1 1 64 0 32 32 0 1 1-64 0zm32-80a80 80 0 0 0-73.3 48H32a32 32 0 0 0 0 64h246.7a80 80 0 0 0 146.6 0H480a32 32 0 0 0 0-64h-54.7A80 80 0 0 0 352 176zm-160-48a32 32 0 1 1 0-64 32 32 0 1 1 0 64zm73.3-64A80 80 0 0 0 118.7 64H32a32 32 0 0 0 0 64h86.7a80 80 0 0 0 146.6 0H480a32 32 0 0 0 0-64H265.3z"/></svg>',
+  back: '<svg viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="M438.6 278.6a32 32 0 0 0 0-45.3l-160-160a32 32 0 0 0-45.3 45.3L338.8 224H32a32 32 0 0 0 0 64h306.7L233.4 393.4a32 32 0 0 0 45.3 45.3l160-160z"/></svg>',
+};
+
+/**
+ * Angular's view modes of search results (ViewMode): id, the value of ?view=,
+ * other values accepted for it, the label, the icon, data-test. The first one
+ * is the default. A plugin adds its own mode with app.searchViewModes.push(…)
+ * (plugins/geospatial: the map) and renders it through the slot search.results.
+ */
+export const DEFAULT_VIEW_MODES = [
+  { id: 'list', param: 'list', label: 'ng:search.view-switch.show-list', icon: ICONS.list, test: 'list-view' },
+  { id: 'grid', param: 'grid', label: 'ng:search.view-switch.show-grid', icon: ICONS.grid, test: 'grid-view' },
+];
+export const VIEW_ICONS = ICONS;
+
+/** The view mode of the request (?view=…), the first mode when unknown. */
+export function currentViewMode(ctx) {
+  const modes = ctx.app.searchViewModes ?? DEFAULT_VIEW_MODES;
+  const wanted = ctx.query.get('view');
+  return modes.find((m) => m.param === wanted || m.aliases?.includes(wanted)) ?? modes[0];
+}
 
 /** Facet counts as Angular shows them (19K). */
 function compact(ctx, n) {
@@ -116,7 +147,8 @@ async function opensearchEnabled(ctx) {
 export async function searchView(ctx, o) {
   const { t } = ctx;
   const basePath = o.basePath ?? '/search';
-  const keep = [...(o.scope ? [] : ['scope']), ...(o.keep ?? [])];
+  // the view mode stays when filters, sorting or the query change (Angular: queryParamsHandling merge)
+  const keep = [...(o.scope ? [] : ['scope']), ...(o.keep ?? []), 'view'];
   // facet value search: ?fq.author=smi → f.author=smi,query
   for (const [key, value] of ctx.query.entries()) {
     if (key.startsWith('fq.')) {
@@ -157,6 +189,10 @@ export async function searchView(ctx, o) {
   resultParams.set('page', page - 1);
   resultParams.set('size', size);
   resultParams.set('embed', 'thumbnail');
+  const view = currentViewMode(ctx);
+  if (view.id === 'grid') {
+    resultParams.append('embed', 'logo'); // community / collection cards show their logo
+  }
   if (sort && sort !== 'score,DESC') {
     resultParams.set('sort', sort);
   }
@@ -180,7 +216,7 @@ export async function searchView(ctx, o) {
     ctx.fail(results.status === 404 ? 404 : 500);
   }
   const data = {
-    basePath, params, configuration, scope, size, sort, sortOptions, feed, defaultSort: o.defaultSort,
+    basePath, params, configuration, scope, size, sort, sortOptions, feed, defaultSort: o.defaultSort, view,
     communities, scopeName: scopeObject?.name ?? null,
     // Angular's searchConfig: the configuration only when one is chosen (route, ?configuration=)
     csv: csv && { state: csv, configuration: o.configuration || ctx.query.get('configuration') || '', fixed: o.fixed ?? [] },
@@ -260,8 +296,11 @@ function facetBlock(ctx, data, facet) {
 <input name="fq.${facet.name}" placeholder="${placeholder.startsWith('ng:') ? facetHead(ctx, facet.name) : placeholder}" aria-label="${facetHead(ctx, facet.name)}">
 <button type="submit" class="small">${t('ng:search.filters.search.submit')}</button></form>`;
   }
-  const open = facet.open || applied.length || params.has(`f.${facet.name}.min`) || params.has(`f.${facet.name}.max`) || ctx.query.get('more') === facet.name;
-  return html`<details class="facet"${open ? ' open' : ''}><summary>${facetHead(ctx, facet.name)}</summary>
+  // Angular: open when the configuration says so (openByDefault) or when a value is applied
+  // (SearchFilterComponent expands it); here also while "Show more" pages through it
+  const selected = applied.length || params.has(`f.${facet.name}.min`) || params.has(`f.${facet.name}.max`);
+  const open = facet.open || selected || ctx.query.get('more') === facet.name;
+  return html`<details class="facet" data-facet="${facet.name}"${selected ? ' data-applied' : ''}${open ? ' open' : ''}><summary>${facetHead(ctx, facet.name)}</summary>
 <ul>${items}</ul>${showMore}${showLess}${extra}</details>`;
 }
 
@@ -317,6 +356,24 @@ ${hiddenInputs(data.params, ['query', 'scope', 'page'].concat([...data.params.ke
 </form>`;
 }
 
+/**
+ * Angular's ds-view-mode-switch: one button per view mode; a switch keeps the
+ * query, filters and sorting and goes back to page 1 (SearchService.setViewMode,
+ * which also leaves a page size of 1 for 10).
+ */
+function viewSwitch(ctx, data) {
+  const { t } = ctx;
+  const modes = ctx.app.searchViewModes ?? DEFAULT_VIEW_MODES;
+  return html`<div class="view-mode-switch">${modes.map((m) => {
+    const label = t(m.label);
+    const href = withQuery(ctx.url, {
+      view: m.param, page: null, 'spc.page': null, ...(data.size === 1 ? { rpp: 10, 'spc.rpp': null } : {}),
+    });
+    const current = m.id === data.view.id;
+    return html`<a class="view-mode${current ? ' active' : ''}" href="${href}" aria-current="${String(current)}" aria-label="${label}" title="${label}" rel="nofollow" data-test="${m.test}">${raw(m.icon)}</a>`;
+  })}</div>`;
+}
+
 function render(ctx, data, o) {
   const { t } = ctx;
   const { page } = data;
@@ -326,23 +383,32 @@ function render(ctx, data, o) {
     range: `${from} - ${to}`, total: page.totalElements,
   })}`;
   const reset = new URLSearchParams();
-  for (const key of ['query', ...(o.keep ?? []), ...(o.scope ? [] : ['scope'])]) {
+  for (const key of ['query', ...(o.keep ?? []), ...(o.scope ? [] : ['scope']), 'view']) {
     if (data.params.get(key)) {
       reset.set(key, data.params.get(key));
     }
   }
   const hasFilters = [...data.params.keys()].some((k) => k.startsWith('f.'));
   const facets = data.facets.filter((f) => f.values.length);
+  const views = viewSwitch(ctx, data);
+  // phones (Angular: search-controls above the results, the sidebar off-canvas):
+  // the switch and "Search Tools", a link to the sidebar (themes may slide it in)
+  const controls = html`<div class="search-controls">${views}
+<a class="button secondary open-sidebar" href="#search-sidebar" aria-controls="search-sidebar" data-search-tools>${raw(ICONS.sliders)} ${t('ng:search.sidebar.open')}</a></div>`;
   return html`${o.form === false ? '' : searchBox(ctx, data, o)}
 <div class="search-layout">
-  <aside class="facets" aria-label="${t('ng:search.filters.head')}">
+  <aside class="facets" id="search-sidebar" aria-label="${t('ng:search.filters.head')}">
+    <div class="sidebar-options"><small class="results">${page.totalElements} ${t('ng:search.sidebar.results')}</small>
+    <button type="button" class="close-sidebar" aria-controls="search-content" data-search-tools-close>${raw(ICONS.back)} ${t('ng:search.sidebar.close')}</button></div>
+    <div class="sidebar-view-modes">${views}</div>
     <h2 class="facets-title">${t('ng:search.filters.head')}</h2>
     ${facets.map((f) => facetBlock(ctx, data, f))}
     <p><a class="button secondary small${hasFilters ? '' : ' disabled'}" href="${urlWith(data.basePath, reset)}">${t('ng:search.filters.reset')}</a></p>
     <h2 class="facets-title">${t('ng:search.sidebar.settings.title')}</h2>
     ${settings(ctx, data)}
   </aside>
-  <section class="results-section">
+  <section class="results-section" id="search-content">
+    ${controls}
     <h2 class="results-title">${t('ng:search.results.head')}</h2>
     ${data.csv ? exportButton(ctx, {
     ...data.csv, query: data.params.get('query') ?? '', scope: data.scope, params: data.params, total: data.page.totalElements,
@@ -354,7 +420,8 @@ function render(ctx, data, o) {
     </div>
     ${appliedChips(ctx, data)}
     ${ctx.slot('search.results', data)}
-    ${data.objects.length ? ctx.c.resultList(data.objects) : html`<p class="empty">${t('ng:search.results.empty')}</p>`}
+    ${data.objects.length ? (data.view.id === 'grid' ? ctx.c.resultGrid(data.objects) : ctx.c.resultList(data.objects))
+    : html`<p class="empty">${t('ng:search.results.empty')}</p>`}
     ${ctx.c.pagination({ page: page.number, totalPages: page.totalPages })}
   </section>
 </div>`;
@@ -385,6 +452,7 @@ export default {
     });
 
     app.searchView = searchView;
+    app.searchViewModes = [...DEFAULT_VIEW_MODES];
 
     /** Related-items search under an entity page (Angular's tabbed-related-entities-search). */
     app.relatedSearch = async (ctx, item, tabs) => {

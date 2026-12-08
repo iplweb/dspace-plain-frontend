@@ -125,6 +125,8 @@ export default {
       return next(ctx, copy, options);
     });
 
+    app.component('contentUrl', (ctx, href) => localContent(href));
+
     const files = async (req, res, ctx) => {
       const m = /^\/bitstreams\/([0-9a-f-]{36})(?:\/(download|content))?\/?$/i.exec(ctx.url.pathname);
       if (!m) {

@@ -24,6 +24,8 @@ does not show it there either.
 | Consent notice on the first visit | ✅ | plugins/cookies: as Orejime, on every page until the visitor has stored a choice for every app, also when only required cookies exist; again with "There were changes since your last visit" when an app is new since (e.g. analytics configured later). "That's ok" / "Decline" save in place (fetch, no reload; the cookie as above), "Customize" opens the settings dialog. Anonymous pages stay identical for everybody (cached): a page script reads the cookie and shows the notice. Like Orejime it needs JavaScript (without it nothing is tracked, so nothing is asked). The purposes listed are those of the apps plain has ("Functional", plus "Statistical" with Google Analytics or Matomo; Angular always lists both, for its correlation id) |
 | Footer: COAR Notify link (feature `coarNotifyEnabled`, i.e. `ldn.enabled`) | ✅ | plugins/chrome (off on the demo; unit-tested) |
 | Page title "DSpace Repository :: Home" | ≈ | plain: "Home \| <site name>" (layout) |
+| Desktop: the "All of DSpace" dropdown opens while the pointer is over it (mouseenter / mouseleave) | ✅ | themes/dspace (theme.js; without JavaScript a click opens it) |
+| Animations (src/app/shared/animations, durations as Angular's, linear as Angular's default): dropdown `slide` 200 ms, phone menu `slideMobileNav` 300 ms (over the page, to the bottom of the window), header search `expandSearchInput` 300 ms, search filters `slide` 250 ms, phone search sidebar `pushInOut` 250 ms, `fadeIn` / `fadeInOut` 300 ms of the item, community and collection pages, search and browse results, the grid and recent items | ≈ | themes/dspace, CSS only (`::details-content`, `interpolate-size`); browsers without them open and close at once; all off with `prefers-reduced-motion`. Not copied: `facetLoad` (100 ms fade of facet values loaded in place; plain loads a new page), `focusShadow` of a grid card whose text is expanded (no "Show more" in plain's cards) |
 
 ## Home
 
@@ -42,7 +44,7 @@ does not show it there either.
 | `/search`, `/search/<configuration>` | ✅ |
 | Angular URL parameters `spc.page`, `spc.rpp`, `spc.sf`, `spc.sd` | ✅ (read; plain writes `page`, `rpp`, `sort`) |
 | Scope selector "All of DSpace" | ≈ select with the top communities instead of the tree dialog |
-| Facets from the discovery configuration, open as `openByDefault` | ✅ |
+| Facets from the discovery configuration, open as `openByDefault`, or when a value is applied; opened / closed by the visitor stays so for the visit | ✅ (the visit's state in `sessionStorage`, themes/dspace) |
 | Facet values with counts (19K), selected values | ✅ |
 | Show more / Collapse | ✅ |
 | Facet value search ("Search author name") → `f.<facet>=<text>,query` | ✅ (no live suggestions; submit with Enter) |
@@ -54,7 +56,10 @@ does not show it there either.
 | Result card: "(publisher, date) authors", abstract | ≈ same data, layout's card arrangement |
 | RSS button (OpenSearch, when `websvc.opensearch.enable`) | ✅ (`/opensearch/*` passed to the backend) |
 | Hierarchical facet "Browse subject tree" | ≈ values listed flat; tree via `/browse/srsc` |
-| View switch "Show as list" / "Show as map" (`enableSearchViewMode`): the results of the page that have `dcterms.spatial` points on a map above the list, a marker opens the item | ✅ plugins/geospatial (`GEO_SEARCH_VIEW=1`, `?view=geospatial-map`; Angular's `?view=geospatialMap` link too); no grid view (plain has none), so the switch has two entries |
+| View switch "Show as list" / "Show as grid" (`?view=list\|grid`, `ds-view-mode-switch`): at the top of the sidebar, on phones above the results; a switch keeps query, filters and sorting, goes to page 1 (page size 1 becomes 10); also on community / collection search tabs, related-items tabs and the admin search | ✅ plugins/search |
+| Grid view: cards with the thumbnail (logo for communities and collections), type badge, title, date and authors, abstract (entities: their own lines), "View" button; 1, 2 or 3 columns | ≈ src/layout (`gridCard`, `resultGrid`), styled as Angular's cards by themes/dspace; Angular's columns are stacked independently (masonry), plain's cards sit in rows; no "Show more" in the cards |
+| Phones: "Search Tools" slides the sidebar in, "Back to results" out | ✅ themes/dspace (without JavaScript a link to the filters below the results) |
+| View mode "Show as map" (`enableSearchViewMode`): the results of the page that have `dcterms.spatial` points on a map above the list, a marker opens the item | ✅ plugins/geospatial (`GEO_SEARCH_VIEW=1`): a third button of the switch, `?view=geospatialMap` as Angular (`?view=geospatial-map` too) |
 
 ## Browse
 
@@ -125,7 +130,7 @@ does not show it there either.
 
 ## Summary
 
-Done 65, done with a deliberate difference 10, not implemented 0. Several
+Done 67, done with a deliberate difference 12, not implemented 0. Several
 features are off on the demo backend, as they are by default in Angular, and
 were checked against a fake backend: the Dataset item page (no such entity
 type on the demo), the geospatial maps (browse map, places field, search map

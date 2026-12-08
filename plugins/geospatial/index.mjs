@@ -12,7 +12,8 @@
 //                          bounding boxes on a map (GeospatialItemPageField,
 //                          untyped items, Publications and Datasets), shown
 //                          for any value of the fields, GEO_ITEM_PAGE=1.
-//   search results         a "Show as map" view (?view=geospatial-map): the
+//   search results         a "Show as map" view (?view=geospatialMap, a mode of
+//                          the search's view-mode switch; ?view=geospatial-map too): the
 //                          results of the page that have points, above the
 //                          list (ObjectGeospatialMapComponent), GEO_SEARCH_VIEW=1.
 //
@@ -24,7 +25,8 @@
 
 import { list } from '../../src/core/api.mjs';
 import { html } from '../../src/core/html.mjs';
-import { dsoUrl, itemTitle, withQuery } from '../../src/layout/util.mjs';
+import { dsoUrl, itemTitle } from '../../src/layout/util.mjs';
+import { VIEW_ICONS } from '../search/index.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { formatPoint, mapBlock } from './map.mjs';
 import messages from './messages.mjs';
@@ -140,17 +142,12 @@ ${mapBlock(ctx, settings, { layout: 'item', points, boxes, fit, label, fallback 
 
     // ---- search results: list / map view switch, the map ------------------------
     if (settings.searchView) {
-      app.style(new URL('./switch.css', import.meta.url));
-      const isMap = (ctx) => MAP_VIEWS.has(ctx.query.get('view'));
-      app.slot('search.head', (ctx) => {
-        const { t } = ctx;
-        const map = isMap(ctx);
-        // Angular's view-mode switch: list and map (plain has no grid view); a switch starts at page 1
-        return html`<nav class="view-switch" aria-label="${t('geospatial.map')}">
-<a class="button secondary small" href="${withQuery(ctx.url, { view: null, page: null, 'spc.page': null })}" aria-current="${String(!map)}" title="${t('ng:search.view-switch.show-list')}" rel="nofollow">${t('ng:search.view-switch.show-list')}</a>
-<a class="button secondary small" href="${withQuery(ctx.url, { view: 'geospatial-map', page: null, 'spc.page': null })}" aria-current="${String(map)}" title="${t('ng:search.view-switch.show-geospatialMap')}" rel="nofollow" data-test="geospatial-view">${t('ng:search.view-switch.show-geospatialMap')}</a>
-</nav>`;
+      // one more mode of the search's view-mode switch, as Angular's ViewMode.GeospatialMap
+      app.searchViewModes?.push({
+        id: 'geospatialMap', param: 'geospatialMap', aliases: ['geospatial-map'],
+        label: 'ng:search.view-switch.show-geospatialMap', icon: VIEW_ICONS.map, test: 'geospatial-view',
       });
+      const isMap = (ctx) => MAP_VIEWS.has(ctx.query.get('view'));
       app.slot('search.results', (ctx, data) => {
         if (!isMap(ctx)) {
           return '';

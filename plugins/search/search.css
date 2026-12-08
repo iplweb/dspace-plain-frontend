@@ -31,3 +31,16 @@ button.small, .button.small { padding: .2rem .6rem; font-size: .85rem; }
 .button.disabled { opacity: .55; pointer-events: none; }
 .search-export { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 .5rem; }
 .search-export .warning { color: var(--muted); }
+/* view-mode switch (list / grid): at the top of the filters; on phones above the results, with a link to the filters */
+.view-mode-switch { display: inline-flex; }
+.view-mode-switch a { display: inline-flex; align-items: center; padding: .4rem .6rem; border: 1px solid var(--border); color: var(--text); background: var(--surface); }
+.view-mode-switch a + a { margin-left: -1px; }
+.view-mode-switch a:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+.view-mode-switch a:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.view-mode-switch a.active { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
+.view-mode-switch svg, .search-controls svg, .close-sidebar svg { width: 1em; height: 1em; }
+.sidebar-view-modes { margin: 0 0 1rem; }
+.search-controls { display: none; align-items: center; justify-content: space-between; gap: .5rem; margin: 0 0 1rem; }
+.search-controls .open-sidebar { display: inline-flex; align-items: center; gap: .3rem; }
+.sidebar-options { display: none; }
+@media (max-width: 800px) { .search-controls { display: flex; } .sidebar-view-modes { display: none; } }

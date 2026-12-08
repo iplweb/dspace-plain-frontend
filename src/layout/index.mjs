@@ -291,6 +291,78 @@ ${ctx.c.thumbnail(item, { width: isEntity ? 60 : 90, placeholder: !isEntity })}
       ? html`<div class="results">${objects.map((o) => (o.type === 'item' ? ctx.c.itemCard(o) : ctx.c.dsoCard(o)))}</div>`
       : html`<p class="empty">${ctx.t('results.none')}</p>`));
 
+    /** The URL a browser loads a bitstream's content from (plugins/bitstreams: through this server). */
+    app.component('contentUrl', (ctx, href) => href);
+
+    /** The type badge of a result ("Item", "Person", "Community"…); the search plugin and themes replace it. */
+    app.component('typeBadge', (ctx, dso) => {
+      const entity = dso.entityType && !['Publication', 'none'].includes(dso.entityType);
+      return html`<span class="badge">${entity ? ctx.t(`entity.${dso.entityType}`) : ctx.t(`type.${dso.type ?? 'item'}`)}</span>`;
+    });
+
+    /**
+     * One result as a card of the grid view (Angular's
+     * *-search-result-grid-element): the thumbnail (or logo) on top, the type
+     * badge, the title, a few lines of metadata and a "View" button. Only the
+     * thumbnail and the button are links, as in Angular.
+     */
+    app.component('gridCard', (ctx, dso) => {
+      const { t } = ctx;
+      const href = dsoUrl(dso);
+      const content = dso._embedded?.thumbnail?._links?.content?.href ?? dso._embedded?.logo?._links?.content?.href;
+      const image = content ? ctx.c.contentUrl(content) : null;
+      const thumb = html`<a class="grid-thumb" href="${href}" tabindex="-1" aria-hidden="true" title="${t('results.view')}">${image
+        ? html`<img src="${image}" alt="" loading="lazy" decoding="async">`
+        : html`<span class="grid-thumb-placeholder">${t('thumbnail.none')}</span>`}</a>`;
+      let title;
+      let lines = [];
+      if (dso.type === 'item') {
+        const hl = dso.hitHighlights ?? {};
+        title = hl['dc.title']?.[0] ? highlight(hl['dc.title'][0]) : itemTitle(dso);
+        const first = (field) => meta(dso, field);
+        switch (dso.entityType) {
+          case 'Person':
+            lines = [[first('person.email'), 'muted'], [first('person.jobTitle')]];
+            break;
+          case 'OrgUnit':
+            lines = [[first('organization.foundingDate'), 'muted'],
+              [[first('organization.address.addressCountry'), first('organization.address.addressLocality')].filter(Boolean).join(', ')]];
+            break;
+          case 'Project':
+            lines = [[first('dc.description'), 'muted']];
+            break;
+          case 'Journal':
+            lines = [[[first('creativework.editor'), first('creativework.publisher')].filter(Boolean).join(', '), 'muted'], [first('dc.description')]];
+            break;
+          default: {
+            // date, then dc.contributor.author, dc.creator and the other dc.contributor.* (Angular's order)
+            const others = Object.keys(dso.metadata ?? {}).filter((k) => k.startsWith('dc.contributor.') && k !== 'dc.contributor.author');
+            const authors = [...metaAll(dso, 'dc.contributor.author'), ...metaAll(dso, 'dc.creator'), ...others.flatMap((k) => metaAll(dso, k))];
+            const abstract = hl['dc.description.abstract']?.[0]
+              ? highlight(`…${hl['dc.description.abstract'][0]}…`) : first('dc.description.abstract');
+            lines = [[[first('dc.date.issued'), ...authors].filter(Boolean).join(', '), 'muted authors'], [abstract, 'abstract']];
+          }
+        }
+      } else {
+        title = dso.name;
+        lines = [[meta(dso, 'dc.description.abstract').replace(/<[^>]+>/g, ''), 'abstract']];
+      }
+      return html`<article class="grid-card">
+${thumb}
+<div class="card-body">
+  ${ctx.c.typeBadge(dso)}
+  <h3 class="card-title">${title}</h3>
+  ${lines.filter(([text]) => text && String(text)).map(([text, cls]) => html`<p class="card-text${cls ? ` ${cls}` : ''}">${text}</p>`)}
+  <p class="grid-view"><a class="button" href="${href}">${t('results.view')}</a></p>
+</div>
+</article>`;
+    });
+
+    /** The results as a grid of cards (?view=grid of the search pages). */
+    app.component('resultGrid', (ctx, objects) => (objects.length
+      ? html`<div class="results-grid">${objects.map((o) => html`<div class="grid-element">${ctx.c.gridCard(o)}</div>`)}</div>`
+      : html`<p class="empty">${ctx.t('results.none')}</p>`));
+
     app.component('metadataValue', metadataValue);
 
     /** A labelled metadata field; values are strings, or { href, label }. */

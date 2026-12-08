@@ -10,9 +10,12 @@ submission, workflow, editing and the administration pages.
 
 - **Plain Node.js, no dependencies, no build step.** `node src/main.mjs`.
 - **Server-side rendering only, no hydration.** Pages are finished HTML; an
-  anonymous visitor's browser runs about 1.3 KB of JavaScript (colour-scheme
-  switch, auto-submitting selects, the view-statistics beacon). Everything
-  works without JavaScript.
+  anonymous visitor's browser runs about 2 KB (compressed) of JavaScript
+  (colour-scheme switch, auto-submitting selects, the view-statistics beacon;
+  in the default theme the phone menu and search sidebar, hover menus,
+  remembered filters). Everything works without JavaScript. Search results
+  come as a list or a grid (`?view=list|grid`, Angular's switch); the default
+  theme copies Angular's animations in CSS (off with `prefers-reduced-motion`).
 - **Talks only to the REST API.** No database access, nothing to install in
   DSpace. Login by password, Shibboleth, ORCID, OIDC or SAML (the external
   methods need plain and the REST API on one site and JavaScript for the last
@@ -139,7 +142,7 @@ fitted to the places as Angular does (a single point at zoom 18).
 |---|---|---|
 | `GEO_BROWSE_MAP` | `0` | `1`: "By Geolocation (Map)" in the Browse menu (`enableBrowseMap`); `/browse/map` itself always answers, as in Angular |
 | `GEO_ITEM_PAGE` | `0` | `1`: "Related places" map on untyped, Publication and Dataset item pages (`enableItemPageFields`); shown for any value of the fields, as in Angular |
-| `GEO_SEARCH_VIEW` | `0` | `1`: "Show as list / Show as map" on search results, `?view=geospatial-map` (`enableSearchViewMode`) |
+| `GEO_SEARCH_VIEW` | `0` | `1`: "Show as map", a third button of the search's list / grid switch, `?view=geospatialMap` (`enableSearchViewMode`) |
 | `GEO_FIELDS` | `dcterms.spatial` | fields read as points (and bounding boxes on item pages), comma-separated (`spatialMetadataFields`) |
 | `GEO_DISCOVERY_CONFIGURATION` | `geospatial` | discovery configuration whose first facet the browse map shows (`spatialFacetDiscoveryConfiguration`) |
 | `GEO_POINT_FILTER` | `point` | filter a browse map marker searches with, `/search?f.point=<value>,equals` (`spatialPointFilterName`) |

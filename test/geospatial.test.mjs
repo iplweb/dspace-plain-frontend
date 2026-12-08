@@ -238,8 +238,9 @@ test('item page: Publication shows the places after the licence', async () => {
 
 test('search: list / map switch; the map view draws the results of the page that have points', async () => {
   const list = await (await get(on, '/search?query=x')).text();
-  assert.match(list, /<nav class="view-switch"/);
-  assert.match(list, /href="\/search\?query=x&amp;view=geospatial-map" aria-current="false"[^>]*>Show as map<\/a>/);
+  // a third mode of the search's view-mode switch (list, grid, map), Angular's view=geospatialMap
+  assert.match(list, /<div class="view-mode-switch">/);
+  assert.match(list, /href="\/search\?query=x&amp;view=geospatialMap" aria-current="false" aria-label="Show as map"[^>]*data-test="geospatial-view"/);
   assert.doesNotMatch(list, /data-geo-map/);
   assert.doesNotMatch(list, /geospatial-leaflet/);
   const n = dspace.state.requests.length;
@@ -252,20 +253,20 @@ test('search: list / map switch; the map view draws the results of the page that
   assert.equal(data.layout, 'search');
   assert.deepEqual(data.points, [{ lat: 41.015137, lng: 28.97953, tip: ['Places'], href: `/items/${ITEM}` }]);
   assert.match(map, new RegExp(`<a href="/items/${ITEM}">Places</a> <span class="count">41.0151, 28.9795</span>`));
-  assert.match(map, /aria-current="true"[^>]*>Show as map/);
+  assert.match(map, /aria-current="true" aria-label="Show as map"/);
   // the result list stays under the map, as in Angular
   assert.ok(map.indexOf('data-geo-map') < map.lastIndexOf(`/items/${PUB}`));
   // Angular's own button URL (view=geospatialMap) works too
   assert.ok(mapData(await (await get(on, '/search?view=geospatialMap')).text()));
 });
 
-test('off by default (as Angular): no menu entry, item field or view switch; /browse/map still answers', async () => {
+test('off by default (as Angular): no menu entry, item field or map view mode; /browse/map still answers', async () => {
   const home = await (await get(off, `/items/${ITEM}`)).text();
   assert.doesNotMatch(home, /Related places/);
   assert.doesNotMatch(home, /\/browse\/map/);
   assert.doesNotMatch(home, /geospatial/);
   const search = await (await get(off, '/search?query=x&view=geospatial-map')).text();
-  assert.doesNotMatch(search, /view-switch|data-geo-map/);
+  assert.doesNotMatch(search, /Show as map|data-geo-map/);
   const browse = await get(off, '/browse/map');
   assert.equal(browse.status, 200);
   assert.ok(mapData(await browse.text()));
