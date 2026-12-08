@@ -78,7 +78,6 @@ function page(ctx, kind, { dso, browses }, tab, content, extra = {}) {
     ${ctx.c.titleRow(html`<h1>${dso.name}</h1>`, `${kind}.actions`, dso)}
     ${logo ? html`<img class="logo" src="${localContent(logo)}" alt="${t(`ng:${kind}.logo`)}" loading="lazy">` : ''}
     ${uri ? html`<p class="handle"><span>${t(`ng:${kind}.page.handle`)}</span><br><a href="${uri}">${uri}</a></p>` : ''}
-    ${htmlField(dso, 'dc.description.abstract')}
     ${htmlField(dso, 'dc.description')}
     ${htmlField(dso, 'dc.description.tableofcontents', t(`ng:${kind}.page.news`))}
   </div>
