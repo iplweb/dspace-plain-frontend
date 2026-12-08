@@ -11,6 +11,7 @@
 //     title: (item) => …,                          // heading (default dc.title)
 //     side: [{ label: 'ng:person.page.email', fields: ['person.email'] }, …],   // left column
 //     main: [{ label: 'ng:item.page.abstract', fields: [...], long: true }, …],  // right column
+//     bottom: [{ kind: 'extended-files' }],        // full width, under both columns
 //     tabs: [{ label: 'isAuthorOfPublication', filter: 'isAuthorOfPublication',
 //              configuration: 'default-relationships' }],   // related-items search below
 //   });
@@ -18,6 +19,7 @@
 // Section kinds: field (default; label + fields, link: 'author'|'subject'|'date'|fn,
 // long: paragraphs), thumbnail, files, date, authors, related (relation, label),
 // collections, uri (fields shown as links), license, orcid, full-link,
+// extended-files (Angular's paginated "Bitstreams" table of the Dataset page),
 // slot (ctx.slot(name, data): a place other plugins fill, e.g. item.places).
 //
 // Related items are read from the item's relation.<name> metadata and fetched
@@ -33,10 +35,15 @@ import messages from './messages.mjs';
 
 const RELATION_PAGE = 5;
 const AUTHOR_LINKS = 50;
+// Angular's item.bitstream.pageSize: rows per page of the extended file section
+const FILE_PAGE = 5;
+// the pagination id of Angular's extended file section (query efs.page, efs.rpp)
+const EFS = 'efs';
 const ENTITY_PREFIX = {
   Person: 'ng:person.page.titleprefix', OrgUnit: 'ng:orgunit.page.titleprefix',
   Project: 'ng:project.page.titleprefix', Journal: 'ng:journal.page.titleprefix',
   JournalVolume: 'ng:journalvolume.page.titleprefix', JournalIssue: 'ng:journalissue.page.titleprefix',
+  Dataset: 'ng:dataset.page.titleprefix',
 };
 export const LINKS = {
   author: (v) => `/browse/author?startsWith=${encodeURIComponent(v)}`,
@@ -77,6 +84,7 @@ export const DEFAULT_TYPE = {
     { kind: 'license' },
     { kind: 'full-link' },
   ],
+  bottom: [],
   tabs: [],
 };
 
@@ -140,22 +148,55 @@ function bitstreams(bundle) {
   }));
 }
 
-/** All relation names an entity type shows (related lists and author links). */
+const sectionsOf = (type) => [...type.side, ...type.main, ...(type.bottom ?? [])];
+
+/** The relation names an entity type shows: related lists and author links (authors). */
 function wantedRelations(type) {
-  const names = [];
-  for (const s of [...type.side, ...type.main]) {
+  const related = [];
+  const authors = [];
+  for (const s of sectionsOf(type)) {
     if (s.kind === 'related') {
-      names.push(s.relation);
+      related.push(s.relation);
     }
     if (s.kind === 'authors' && s.relation !== null) {
-      names.push(s.relation ?? 'isAuthorOfPublication');
+      authors.push(s.relation ?? 'isAuthorOfPublication');
     }
   }
-  return [...new Set(names)];
+  return { names: [...new Set([...related, ...authors])], authors: new Set(authors) };
 }
 
-/** Loads everything an item page needs, in two parallel waves. */
-export async function loadItem(ctx, id) {
+/** A positive integer query parameter, else the fallback. */
+function positiveParam(ctx, name, fallback) {
+  const n = Number.parseInt(ctx.query.get(name) ?? '', 10);
+  return Number.isInteger(n) && n > 0 ? n : fallback;
+}
+
+/**
+ * One page of the ORIGINAL bundle for the extended file section, as
+ * Angular's ExtendedFileSectionComponent (BitstreamDataService
+ * .findAllByItemAndBundleName with format and accessStatus followed). The
+ * bundle is found in the item's bundles plain has already loaded (Angular
+ * asks /items/<uuid>/bundles?size=9999 for it).
+ */
+async function extendedFilePage(ctx, bundle) {
+  const page = positiveParam(ctx, `${EFS}.page`, 1) - 1;
+  const size = positiveParam(ctx, `${EFS}.rpp`, FILE_PAGE);
+  if (!bundle) {
+    // no ORIGINAL bundle: Angular shows an empty list
+    return { files: [], page, totalPages: 0 };
+  }
+  // GET /api/core/bundles/<uuid>/bitstreams?page=N&size=5&embed=format&embed=accessStatus
+  const found = await ctx.api.get(`/api/core/bundles/${bundle.uuid}/bitstreams?page=${page}&size=${size}&embed=format&embed=accessStatus`);
+  if (!found.ok) {
+    // Angular shows the headings without rows when the request fails
+    return { files: [], page, totalPages: 0 };
+  }
+  const files = bitstreams({ _embedded: { bitstreams: found.body } });
+  return { files, page, totalPages: found.body?.page?.totalPages ?? 0 };
+}
+
+/** Loads everything an item page needs (full: the full item page), in two parallel waves. */
+export async function loadItem(ctx, id, { full = false } = {}) {
   if (!isUuid(id)) {
     ctx.fail(404);
   }
@@ -176,25 +217,29 @@ export async function loadItem(ctx, id) {
   }
   const item = found.body;
   const type = ctx.app.entityTypeConfig(item.entityType);
-  const byBundle = Object.fromEntries(list(bundles.body, 'bundles').map((b) => [b.name, bitstreams(b)]));
+  const bundleList = list(bundles.body, 'bundles');
+  const byBundle = Object.fromEntries(bundleList.map((b) => [b.name, bitstreams(b)]));
 
   // related items: one search request for the first few objects of every relation
   const related = new Map();
   const wanted = [];
-  for (const relation of wantedRelations(type)) {
+  const relations = wantedRelations(type);
+  for (const relation of relations.names) {
     const ids = metaAll(item, `relation.${relation}`);
-    const take = relation === 'isAuthorOfPublication' ? AUTHOR_LINKS : RELATION_PAGE;
+    const take = relations.authors.has(relation) ? AUTHOR_LINKS : RELATION_PAGE;
     related.set(relation, { ids, total: ids.length, take, items: [] });
     wanted.push(...ids.slice(0, take));
   }
   const unique = [...new Set(wanted)];
   const history = version.ok ? version.body?._embedded?.versionhistory : null;
-  const [relatedFound, versions] = await Promise.all([
+  const extended = !full && sectionsOf(type).some((s) => s.kind === 'extended-files');
+  const [relatedFound, versions, extendedFiles] = await Promise.all([
     unique.length
       ? ctx.api.get(`/api/discover/search/objects?query=${encodeURIComponent(`search.resourceid:(${unique.join(' OR ')})`)}`
         + `&size=${unique.length}&embed=thumbnail`)
       : null,
     history ? ctx.api.get(`/api/versioning/versionhistories/${history.id}/versions?size=20&sort=version,DESC&embed=item`) : null,
+    extended ? extendedFilePage(ctx, bundleList.find((b) => b.name === 'ORIGINAL')) : null,
   ]);
   if (relatedFound) {
     const byId = new Map(searchObjects(relatedFound.body).map((o) => [o.uuid, o]));
@@ -206,6 +251,7 @@ export async function loadItem(ctx, id) {
     item,
     type,
     files: byBundle.ORIGINAL ?? [],
+    extendedFiles,
     bundles: byBundle,
     collections: [item._embedded?.owningCollection, ...list(mapped.body, 'mappedCollections')]
       .filter(Boolean).filter((c, i, all) => all.findIndex((x) => x.uuid === c.uuid) === i),
@@ -237,6 +283,17 @@ function fileList(ctx, files) {
 <a href="/bitstreams/${f.uuid}/download">${f.name}</a> <span class="muted">(${formatSize(f.size, ctx.lang)})</span>
 ${f.access && !['open.access', 'metadata.only'].includes(f.access) ? html`<span class="badge">${t(`access.${f.access}`)}${f.embargo ? ` ${f.embargo}` : ''}</span>` : ''}
 </div>`)}</div>`;
+}
+
+/** Angular's extended file section: name, format, size and a download link per file, paginated. */
+function extendedFileSection(ctx, efs) {
+  const { t } = ctx;
+  return html`<section class="field extended-files"><h3>${t('ng:item.page.extended-file-section')}</h3>
+<table class="meta extended-files-table"><thead><tr><th scope="col">${t('ng:file.section.name')}</th><th scope="col">${t('ng:file.section.type')}</th>
+<th scope="col">${t('ng:file.section.size')}</th><td></td></tr></thead>
+<tbody>${efs.files.map((f) => html`<tr><td>${f.name}</td><td>${f.format}</td><td>${formatSize(f.size, ctx.lang)}</td>
+<td><a href="/bitstreams/${f.uuid}/download" title="${t('ng:file-download-link.download')}${f.name}" aria-label="${t('ng:file-download-link.download')}${f.name}"><span aria-hidden="true">⤓</span></a></td></tr>`)}</tbody></table>
+${ctx.c.pagination({ page: efs.page, totalPages: efs.totalPages, param: `${EFS}.page` })}</section>`;
 }
 
 function valuesOf(item, fields) {
@@ -347,6 +404,8 @@ function section(ctx, data, s) {
     }
     case 'slot':
       return ctx.slot(s.name, data);
+    case 'extended-files':
+      return data.extendedFiles ? extendedFileSection(ctx, data.extendedFiles) : '';
     case 'full-link':
       return html`<p><a class="button secondary" href="${dsoUrl(item)}/full">${t('ng:item.page.link.full')}</a></p>`;
     default: {
@@ -370,7 +429,8 @@ function titlePrefix(ctx, data) {
 
 function heading(ctx, data) {
   const prefix = titlePrefix(ctx, data);
-  return html`<h1>${prefix ? html`<span class="title-prefix">${prefix}</span>` : ''}${data.type.title(data.item)}</h1>`;
+  // a space after the prefix, as Angular's inline block ("Dataset" has no trailing space)
+  return html`<h1>${prefix ? html`<span class="title-prefix">${prefix}</span> ` : ''}${data.type.title(data.item)}</h1>`;
 }
 
 function alerts(ctx, data) {
@@ -440,6 +500,7 @@ ${ctx.c.titleRow(heading(ctx, data), 'item.actions', data)}
     ${ctx.slot('item.main', data)}
   </div>
 </div>
+${(type.bottom ?? []).map((s) => section(ctx, data, s))}
 ${versionHistory(ctx, data)}
 ${data.tabs ?? ''}
 ${ctx.slot('item.after', data)}
@@ -476,7 +537,7 @@ ${ctx.slot('item.full', data)}
 
     async function itemRoute(ctx, full) {
       // the COAR Notify inbox links go with the signposting links (ItemPageComponent.initPageLinks)
-      const [data, inbox] = await Promise.all([loadItem(ctx, ctx.params.id), inboxLinks(ctx)]);
+      const [data, inbox] = await Promise.all([loadItem(ctx, ctx.params.id, { full }), inboxLinks(ctx)]);
       const { item } = data;
       // canonical URL: entity items live under /entities/<type>/
       const canonical = dsoUrl(item) + (full ? '/full' : '');

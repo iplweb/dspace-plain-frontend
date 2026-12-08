@@ -131,12 +131,13 @@ dspace-angular 10.1's geospatial maps (`geospatialMapViewer`), in the core
 WKT points (`POINT(<longitude> <latitude>)`) in `dcterms.spatial`; the browse
 map also needs DSpace's `geospatial` discovery configuration (stock DSpace 10
 has it, with the `point` facet). Every map is a list of places first and
-works without JavaScript; with it, a Leaflet map is drawn above the list.
+works without JavaScript; with it, a Leaflet map is drawn above the list and
+fitted to the places as Angular does (a single point at zoom 18).
 
 | Variable | Default | Meaning (Angular setting) |
 |---|---|---|
 | `GEO_BROWSE_MAP` | `0` | `1`: "By Geolocation (Map)" in the Browse menu (`enableBrowseMap`); `/browse/map` itself always answers, as in Angular |
-| `GEO_ITEM_PAGE` | `0` | `1`: "Related places" map on untyped and Publication item pages (`enableItemPageFields`) |
+| `GEO_ITEM_PAGE` | `0` | `1`: "Related places" map on untyped, Publication and Dataset item pages (`enableItemPageFields`); shown for any value of the fields, as in Angular |
 | `GEO_SEARCH_VIEW` | `0` | `1`: "Show as list / Show as map" on search results, `?view=geospatial-map` (`enableSearchViewMode`) |
 | `GEO_FIELDS` | `dcterms.spatial` | fields read as points (and bounding boxes on item pages), comma-separated (`spatialMetadataFields`) |
 | `GEO_DISCOVERY_CONFIGURATION` | `geospatial` | discovery configuration whose first facet the browse map shows (`spatialFacetDiscoveryConfiguration`) |

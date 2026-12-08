@@ -215,12 +215,12 @@ ${crumbs.map((c, i) => (i === crumbs.length - 1 || !c.href
     : html`<li><a href="${c.href}">${c.label}</a></li>`))}
 </ol></nav>`);
 
-    /** page: 0-based; uses ?page=N (1-based) on the current URL. */
-    app.component('pagination', (ctx, { page, totalPages }) => {
+    /** page: 0-based; uses ?<param>=N (1-based, param "page" by default) on the current URL. */
+    app.component('pagination', (ctx, { page, totalPages, param = 'page' }) => {
       if (!totalPages || totalPages < 2) {
         return '';
       }
-      const link = (n, label, cls = '') => html`<a class="${cls}" href="${withQuery(ctx.url, { page: n > 0 ? n + 1 : null })}">${label}</a>`;
+      const link = (n, label, cls = '') => html`<a class="${cls}" href="${withQuery(ctx.url, { [param]: n > 0 ? n + 1 : null })}">${label}</a>`;
       const numbers = [];
       const from = Math.max(0, page - 2);
       const to = Math.min(totalPages - 1, page + 2);

@@ -10,7 +10,7 @@ import { after, before, test } from 'node:test';
 import { createApp } from '../src/core/app.mjs';
 import { createServer } from '../src/core/server.mjs';
 import { geospatialFromEnv, geospatialSettings } from '../plugins/geospatial/settings.mjs';
-import { parseBoundingBox, parsePoint, placesOf } from '../plugins/geospatial/wkt.mjs';
+import { itemPlaces, parseBoundingBox, parsePoint, placesOf } from '../plugins/geospatial/wkt.mjs';
 import { fakeDSpace } from './helpers/fake-dspace.mjs';
 
 const ITEM = '22222222-2222-2222-2222-222222222222';
@@ -104,14 +104,37 @@ test('WKT points and bounding boxes as Angular parses them', () => {
   assert.deepEqual(parsePoint('POINT(28.97953 41.015137)'), { lat: 41.015137, lng: 28.97953 });
   assert.deepEqual(parsePoint('point (+19.94 +50.06)'), { lat: 50.06, lng: 19.94 });
   assert.deepEqual(parsePoint('POINT Z (1 2 3)'), { lat: 2, lng: 1 });
-  assert.equal(parsePoint('POINT(200 10)'), null);
+  // the browse map keeps two-coordinate points only (Angular: coordinates.length === 2)
+  assert.equal(parsePoint('POINT Z (1 2 3)', { planar: true }), null);
+  assert.deepEqual(parsePoint('POINT(1 2)', { planar: true }), { lat: 2, lng: 1 });
+  // Angular does not check the range of points
+  assert.deepEqual(parsePoint('POINT(200 10)'), { lat: 10, lng: 200 });
   assert.equal(parsePoint('LINESTRING(1 2, 3 4)'), null);
   assert.equal(parsePoint(''), null);
   assert.deepEqual(parseBoundingBox('{w=19.8, s=50.0, n=50.1, e=20.1}'), [[50, 19.8], [50.1, 20.1]]);
   assert.deepEqual(parseBoundingBox('1,2,3,4'), [[2, 1], [3, 4]]);
   assert.equal(parseBoundingBox(ISTANBUL), null);
   assert.equal(parseBoundingBox('1,2,3'), null);
+  // Angular: split(',', 4) and parseFloat
+  assert.deepEqual(parseBoundingBox('1,2,3,4,5'), [[2, 1], [3, 4]]);
+  assert.deepEqual(parseBoundingBox('1deg,2,3,4'), [[2, 1], [3, 4]]);
+  assert.equal(parseBoundingBox('1,x,3,4'), null);
+  assert.equal(parseBoundingBox('1,95,3,4'), null);
   assert.deepEqual(placesOf({ metadata: md({ 'dcterms.spatial': [ISTANBUL, 'x'] }) }, ['dcterms.spatial']).points, [{ lat: 41.015137, lng: 28.97953 }]);
+});
+
+test('item places: what the map is fitted to, as Angular\'s drawSimpleValueMarkers', () => {
+  const places = (...values) => itemPlaces({ metadata: md({ 'dcterms.spatial': values }) }, ['dcterms.spatial']);
+  const BOX = '1,2,3,4';
+  // a single point: its bounds (Leaflet then zooms to the tiles' maximum, 18)
+  assert.deepEqual(places(ISTANBUL).fit, [[41.015137, 28.97953]]);
+  // a single box: the box
+  assert.deepEqual(places(BOX).fit, [[2, 1], [3, 4]]);
+  // more values: the points only, the boxes are drawn but not fitted
+  assert.deepEqual(places(ISTANBUL, BOX).fit, [[41.015137, 28.97953]]);
+  assert.deepEqual(places(BOX, BOX).fit, []);
+  // nothing parseable: the field is still there, the map stays on the default centre
+  assert.deepEqual(places('somewhere'), { values: ['somewhere'], points: [], boxes: [], fit: [] });
 });
 
 test('settings: Angular defaults, environment variables', () => {
@@ -195,6 +218,8 @@ test('item page: "Related places" after the citation (untyped), points and boxes
   assert.equal(data.layout, 'item');
   assert.deepEqual(data.points, [{ lat: 41.015137, lng: 28.97953 }]);
   assert.deepEqual(data.boxes, [[[50, 19.8], [50.1, 20.1]]]);
+  // three values: fitted to the points (Angular uses a box only when it is the one value)
+  assert.deepEqual(data.fit, [[41.015137, 28.97953]]);
   assert.match(page, /geospatial-map\.[^"]+" defer>/);
 });
 
@@ -203,6 +228,12 @@ test('item page: Publication shows the places after the licence', async () => {
   const places = page.indexOf('<h3>Related places</h3>');
   assert.ok(places > page.indexOf('CC0'), 'after the licence');
   assert.ok(places < page.indexOf('/full"'), 'before the full item link');
+  // one point: fitted to it with Leaflet's defaults, as Angular (zoom 18, the tiles' maximum)
+  assert.deepEqual(mapData(page).fit, [[50.06, 19.94]]);
+  const script = /<script src="(\/_plain\/page\/geospatial-map\.[^"]+)"/.exec(page)[1];
+  const code = await (await get(on, script)).text();
+  assert.match(code, /map\.fitBounds\(L\.latLngBounds\(data\.fit\)\);/);
+  assert.match(code, /maxZoom: 18, minZoom: 1/);
 });
 
 test('search: list / map switch; the map view draws the results of the page that have points', async () => {

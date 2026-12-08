@@ -10,7 +10,8 @@
 //                          only with GEO_BROWSE_MAP=1 (enableBrowseMap).
 //   item pages             "Related places": dcterms.spatial points and
 //                          bounding boxes on a map (GeospatialItemPageField,
-//                          untyped items and Publications), GEO_ITEM_PAGE=1.
+//                          untyped items, Publications and Datasets), shown
+//                          for any value of the fields, GEO_ITEM_PAGE=1.
 //   search results         a "Show as map" view (?view=geospatial-map): the
 //                          results of the page that have points, above the
 //                          list (ObjectGeospatialMapComponent), GEO_SEARCH_VIEW=1.
@@ -28,7 +29,7 @@ import { useAngularMessages } from '../common/i18n.mjs';
 import { formatPoint, mapBlock } from './map.mjs';
 import messages from './messages.mjs';
 import { geospatialSettings } from './settings.mjs';
-import { parsePoint, placesOf } from './wkt.mjs';
+import { itemPlaces, parsePoint, placesOf } from './wkt.mjs';
 
 // Angular asks for every point at once (facet page size 99999)
 const ALL_POINTS = 99999;
@@ -66,9 +67,10 @@ async function browsePoints(ctx, settings, scope) {
   if (!values.ok) {
     ctx.fail(restFailure(values.status));
   }
-  // FacetValue.value is the label (cerialize maps label to both)
+  // FacetValue.value is the label (cerialize maps label to both); Angular
+  // keeps points of exactly two coordinates here
   return list(values.body, 'values')
-    .map((v) => ({ value: v.label, count: v.count, point: parsePoint(v.label) }))
+    .map((v) => ({ value: v.label, count: v.count, point: parsePoint(v.label, { planar: true }) }))
     .filter((v) => v.point);
 }
 
@@ -123,14 +125,16 @@ ${mapBlock(ctx, settings, { layout: 'browse', points, label: heading, fallback, 
     // ---- item pages: "Related places" ------------------------------------------
     if (settings.itemPage) {
       app.slot('item.places', (ctx, data) => {
-        const { points, boxes } = placesOf(data.item, settings.fields);
-        if (!points.length && !boxes.length) {
+        // shown for any value, as Angular; values that are neither a point
+        // nor a box are left off the map (Angular logs them to the console)
+        const { values, points, boxes, fit } = itemPlaces(data.item, settings.fields);
+        if (!values.length) {
           return '';
         }
         const label = ctx.t('ng:item.page.places');
         const fallback = html`<ul class="geo-places">${points.map((p) => html`<li>${formatPoint(p)}</li>`)}${boxes.map(([a, b]) => html`<li>${formatPoint({ lat: a[0], lng: a[1] })} – ${formatPoint({ lat: b[0], lng: b[1] })}</li>`)}</ul>`;
         return html`<div class="field geo-places-field"><h3>${label}</h3>
-${mapBlock(ctx, settings, { layout: 'item', points, boxes, label, fallback })}</div>`;
+${mapBlock(ctx, settings, { layout: 'item', points, boxes, fit, label, fallback })}</div>`;
       });
     }
 

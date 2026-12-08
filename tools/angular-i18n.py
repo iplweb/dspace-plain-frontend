@@ -50,6 +50,8 @@ PREFIXES = [
     'external-login', 'review-account-info.', 'on-label', 'off-label',
     # dspace-iplweb's own keys (only present with --overrides): CMS texts, HTML editor, HTTP 429 notice
     'iplweb.', 'rate-limit.',
+    # Dataset item page: title prefix, extended file section (plugins/entities, plugins/item)
+    'dataset.', 'file.section.', 'file-download-link.',
 ]
 
 

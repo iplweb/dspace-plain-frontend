@@ -86,12 +86,13 @@ does not show it there either.
 | OrgUnit: founding date, city, country, ID, ROR, publications, description; tabs people / projects | ✅ (ROR as link, Angular shows the ROR image) |
 | Project: status, contributors, funder, ID, expected completion, authors, publications, org units, description, keywords | ✅ |
 | Journal, JournalVolume, JournalIssue: Angular's fields and relations; journal publications tab | ✅ |
+| Dataset: "Dataset" title prefix, thumbnail, date, authors (Person entities via `isAuthorOfDataset`); projects, org units, publications; abstract, description, keywords, citation, URI, collections, endorsement, supplemented by, referenced by, related places, "Full item page"; under both columns the "Bitstreams" table (document, type, size, download), 5 per page (`efs.page`, `GET /api/core/bundles/<uuid>/bitstreams?page=…&size=5&embed=format&embed=accessStatus`) | ✅ plugins/entities, plugins/item. The description's label is the untranslated key `dataset.page.description`, as in Angular (it has no translation for it). The demo backend has no Dataset entity type: checked against a fake backend |
 | Related items with type badge and second line | ✅ |
 | Title prefix ("Person: ") in the heading | ✅ (not in the browser title, as in Angular) |
 | Full item page: metadata table, bundles with name/size/format/description, Download | ✅ |
 | Withdrawn / private notices | ✅ |
 | Version history, "not the latest version" notice, `/items/version/<id>` | ✅ |
-| Geospatial "Related places" field (`dcterms.spatial` points and bounding boxes on a map; untyped item after the citation, Publication after the licence) when `enableItemPageFields` | ≈ plugins/geospatial (`GEO_ITEM_PAGE=1`); the coordinates are also listed under the map (works without JavaScript); only parseable values make the field appear (Angular shows it for any value); the view is fitted at most to zoom 15 (Angular zooms a single point to 18). Dataset pages: plain has no Dataset type yet |
+| Geospatial "Related places" field (`dcterms.spatial` points and bounding boxes on a map; untyped item after the citation, Publication after the licence, Dataset after "Referenced by") when `enableItemPageFields`; shown for any value of the field (values that are neither a point nor a box are left off the map); the view fitted as Angular's `fitBounds` without options (a single point at zoom 18; the one box when it is the only value; nothing to fit: the default centre at zoom 11) | ✅ plugins/geospatial (`GEO_ITEM_PAGE=1`); the coordinates are also listed under the map (works without JavaScript) |
 | IIIF viewer: Mirador in an iframe above the title of untyped / Publication / Dataset item pages when the item's `dspace.iiif.enabled` and the backend's `iiif.enabled` are `true`; `/iiif/mirador/index.html?manifest=<REST>/iiif/<uuid>/manifest` with `searchable` (`iiif.search.enabled`), `query` (the search the visitor came from), `multi` (searchable or more than one image among the first 5 files of each IIIF bundle), `notMobile` | ≈ `plugins/iiif`; Mirador 3.4.3's prebuilt bundle comes with `make deps`. Differences: no share and download plugins in the viewer (they need a webpack build); only manifests of this repository's REST API are opened; the image count uses the bundles the item page already has (Angular asks `/bundles` and `/bundles/<id>/bitstreams?size=5&embed=format` again); without Mirador (or JavaScript, or with `IIIF_VIEWER=links`) a link to the manifest and the images instead of nothing. `iiif.enabled=false` on the demo (and `/server/iiif/…` answers 404): checked against a fake backend and a manifest server in Chrome |
 | Google Scholar `citation_*` tags, Signposting | ✅ |
 | COAR Notify LDN inbox (`ldn.notify.inbox`) as `<link rel="http://www.w3.org/ns/ldp#inbox">` and `Link` header on item and home pages, when `coarNotifyEnabled` | ✅ (off on the demo; unit-tested) |
@@ -124,16 +125,18 @@ does not show it there either.
 
 ## Summary
 
-Done 62, done with a deliberate difference 11, not implemented 0. Several
+Done 65, done with a deliberate difference 10, not implemented 0. Several
 features are off on the demo backend, as they are by default in Angular, and
-were checked against a fake backend: the geospatial maps (browse map, places
-field, search map view; also in a browser and against the demo for the empty
-map), the IIIF viewer (also with a manifest server in Chrome), analytics with
+were checked against a fake backend: the Dataset item page (no such entity
+type on the demo), the geospatial maps (browse map, places field, search map
+view; also in a browser and against the demo for the empty map), the IIIF viewer (also with a manifest server in Chrome), analytics with
 the cookie consent (plugins/cookies), and COAR Notify (footer link,
 `/info/coar-notify-support`, inbox links).
 
 ## Found along the way (DSpace / Angular)
 
+- Angular's Dataset page labels its description with `dataset.page.description`,
+  a key missing from its translations, so the key itself is shown.
 - Angular shows the fixed filter of a related-items search as a raw key and
   UUID ("Search.Filters.Applied.F.IsAuthorOfPublication: 1ec1e181-…").
 - `/api/core/bitstreams/search/byItemHandle` answers, but the demo backend has

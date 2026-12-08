@@ -2,7 +2,9 @@
 // Leaflet and Leaflet.markercluster (vendored, loaded before this script),
 // as dspace-angular 10.1's GeospatialMapComponent: tiles from the configured
 // provider, clustered markers, bounding boxes as rectangles, the view fitted
-// to the data, a tooltip on the default centre when there is nothing to show.
+// to the data with Leaflet's defaults (fitBounds without options: a single
+// point at the tiles' maximum zoom, 18), a tooltip on the default centre
+// when a browse or search map has nothing to show.
 // The server-rendered list of places stays under the map; when the map
 // cannot be drawn the error is logged and a notice is shown above the list.
 (function () {
@@ -45,7 +47,6 @@
 
     var icon = markerIcon(data.icons);
     var group = L.markerClusterGroup ? L.markerClusterGroup() : L.featureGroup();
-    var corners = [];
     data.points.forEach(function (p) {
       var marker = L.marker([p.lat, p.lng], { icon: icon, title: p.tip ? p.tip.join(' ') : '' });
       if (p.tip) {
@@ -58,15 +59,18 @@
         });
       }
       group.addLayer(marker);
-      corners.push([p.lat, p.lng]);
     });
     map.addLayer(group);
     data.boxes.forEach(function (bounds) {
       map.addLayer(L.rectangle(bounds, BOX_STYLE));
-      corners.push(bounds[0], bounds[1]);
     });
 
-    if (!corners.length) {
+    if (!data.fit.length) {
+      // an item field with nothing to fit stays on the default centre at
+      // zoom 11 (Angular's fitBounds fails there); browse and search zoom out
+      if (data.layout === 'item') {
+        return;
+      }
       map.setZoom(1);
       if (data.empty) {
         L.marker(data.centre, { icon: icon, opacity: 0, interactive: false, keyboard: false })
@@ -76,7 +80,7 @@
       return;
     }
     map.invalidateSize(true);
-    map.fitBounds(L.latLngBounds(corners), { maxZoom: 15, padding: [20, 20] });
+    map.fitBounds(L.latLngBounds(data.fit));
   }
 
   function showFailure(container, data) {

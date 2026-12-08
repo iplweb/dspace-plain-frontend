@@ -1,4 +1,4 @@
-// Entity item pages (Publication, Person, OrgUnit, Project, Journal,
+// Entity item pages (Publication, Dataset, Person, OrgUnit, Project, Journal,
 // JournalVolume, JournalIssue): the same fields, order and labels as the
 // item page templates of dspace-angular 10.1. Uses the registry of the item
 // plugin (app.entityType), so it must be listed after plugins/item. Another
@@ -13,6 +13,15 @@ import { DEFAULT_TYPE, PLACES } from '../item/index.mjs';
 const f = (label, fields, extra = {}) => ({ label, fields, ...extra });
 const rel = (label, relation) => ({ kind: 'related', label, relation });
 const thumb = { kind: 'thumbnail' };
+
+/** The sections of the untyped page with these labels (or kinds), in the order given. */
+const untyped = (...keys) => keys.map((k) => {
+  const found = [...DEFAULT_TYPE.side, ...DEFAULT_TYPE.main].find((s) => s.label === k || (!s.label && s.kind === k));
+  if (!found) {
+    throw new Error(`no untyped item page section ${k}`);
+  }
+  return found;
+});
 
 const personName = (item) => [meta(item, 'person.familyName'), meta(item, 'person.givenName')].filter(Boolean).join(', ')
   || meta(item, 'dc.title') || item.name;
@@ -34,6 +43,26 @@ export default {
         PLACES,
         { kind: 'full-link' },
       ],
+    });
+
+    // Angular's dataset.component.html: no file list in the left column, the
+    // paginated "Bitstreams" table under both columns instead; no review and
+    // licence fields. Angular has no translation for "dataset.page.description"
+    // and shows the key itself, so does plain.
+    app.entityType('Dataset', {
+      side: [...untyped('thumbnail', 'date'), { kind: 'authors', relation: 'isAuthorOfDataset' }],
+      main: [
+        rel('ng:item.page.projects', 'isProjectOfDataset'),
+        rel('ng:item.page.org-units', 'isOrgUnitOfDataset'),
+        rel('ng:item.page.publications', 'isPublicationOfDataset'),
+        ...untyped('ng:item.page.abstract'),
+        f('dataset.page.description', ['dc.description'], { long: true }),
+        ...untyped('ng:item.page.subject', 'ng:item.page.citation', 'ng:item.page.uri', 'collections',
+          'ng:item.page.endorsement', 'ng:item.page.supplemented', 'ng:item.page.referenced'),
+        PLACES,
+        { kind: 'full-link' },
+      ],
+      bottom: [{ kind: 'extended-files' }],
     });
 
     app.entityType('Person', {

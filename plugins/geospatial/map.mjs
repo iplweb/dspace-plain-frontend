@@ -27,11 +27,12 @@ export function formatPoint({ lat, lng }) {
  * @param {'browse'|'item'|'search'} o.layout
  * @param {{lat: number, lng: number, tip?: string, href?: string}[]} o.points markers
  * @param {number[][][]} [o.boxes] bounding boxes, Leaflet bounds
+ * @param {number[][]} [o.fit] the [lat, lng] corners the view is fitted to (default: the points)
  * @param {string} o.label accessible name of the map
  * @param {*} o.fallback the list shown without JavaScript (html)
  * @param {string} [o.empty] text when there is nothing to draw
  */
-export function mapBlock(ctx, settings, { layout, points, boxes = [], label, fallback, empty }) {
+export function mapBlock(ctx, settings, { layout, points, boxes = [], fit, label, fallback, empty }) {
   for (const id of SCRIPTS) {
     ctx.useScript(id);
   }
@@ -43,6 +44,7 @@ export function mapBlock(ctx, settings, { layout, points, boxes = [], label, fal
     layout,
     points,
     boxes,
+    fit: fit ?? points.map((p) => [p.lat, p.lng]),
     centre: settings.centre,
     tiles: { url: settings.tileUrl, attribution: settings.tileAttribution },
     icons: { icon: asset('marker-icon.png'), icon2x: asset('marker-icon-2x.png'), shadow: asset('marker-shadow.png') },
@@ -51,6 +53,6 @@ export function mapBlock(ctx, settings, { layout, points, boxes = [], label, fal
     failed: ctx.t('geospatial.failed'),
   };
   return html`<div class="geo-map geo-map-${layout}" data-geo-map="${JSON.stringify(data)}" data-test="geospatial-map">
-${points.length || boxes.length ? fallback : html`<p class="empty">${empty}</p>`}
+${points.length || boxes.length ? fallback : empty ? html`<p class="empty">${empty}</p>` : ''}
 </div>`;
 }

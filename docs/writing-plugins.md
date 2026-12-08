@@ -92,7 +92,7 @@ label; keep your own en + pl texts in your plugin.
 | `item.actions` | data (`data.item`, …) | **title row of item pages** (simple and full view), next to the heading: Share, Cite… buttons |
 | `community.actions`, `collection.actions` | dso | **title row of community / collection pages**: Share, Follow… |
 | `item.sidebar`, `item.main`, `item.after`, `item.full` | data | item pages |
-| `item.places` | data | item pages, where Angular has its geospatial "Related places" field (after the citation; Publication: after the licence). An entity type can place any slot with the section `{ kind: 'slot', name }` |
+| `item.places` | data | item pages, where Angular has its geospatial "Related places" field (after the citation; Publication: after the licence; Dataset: after "Referenced by"). An entity type can place any slot with the section `{ kind: 'slot', name }` |
 | `search.head`, `search.results` | search data (`objects`, `params`, `page`…) | search results: next to "Now showing" (view switch); above the result list (the map view) |
 | `community.sidebar`, `community.after`, `collection.sidebar`, `collection.after` | dso | community / collection pages |
 | `info.<slug>` | — | after the text of an info page |

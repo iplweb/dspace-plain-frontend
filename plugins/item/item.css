@@ -8,3 +8,6 @@
 .field.long p { margin: 0 0 .6rem; white-space: pre-line; }
 .notice { padding: .6rem .9rem; background: var(--accent-bg); border-radius: var(--radius); }
 .relation { margin-top: 1.5rem; }
+.extended-files { margin-top: 1.5rem; }
+.extended-files-table td, .extended-files-table th { overflow-wrap: anywhere; }
+.extended-files-table td:last-child { text-align: center; }
