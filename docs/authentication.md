@@ -1,8 +1,11 @@
 # Logged-in users
 
-Plugins `plugins/auth` (log in, log out, forgotten password, registration) and
-`plugins/edit-item` (edit item metadata). The core part is in
-`src/core/auth.mjs` and `src/core/server.mjs`.
+Login, sessions and tokens: plugin `plugins/auth` (log in, log out,
+forgotten password, registration); the core part is in `src/core/auth.mjs`
+and `src/core/server.mjs`. Everything a logged-in user does (account,
+MyDSpace, submission, workflow, editing, administration) is built on it; the
+plugins are listed in the README (*Logged-in users*). Editing item metadata,
+the first of them, is described at the end as an example.
 
 ## How it works
 
@@ -16,9 +19,13 @@ Plugins `plugins/auth` (log in, log out, forgotten password, registration) and
   HTTPS — `SECURE_COOKIES=1` or `X-Forwarded-Proto: https`). The DSpace JWT and
   the DSpace CSRF token stay in the session in server memory
   (`createSessionStore`; idle timeout `SESSION_IDLE_MS`, default 8 hours).
-  Sessions are lost when the server restarts, and they are per process; to run
-  several processes, put a shared store in `app.sessions` before the server
-  starts (`get(id)`, `create(data)`, `delete(id)`).
+  Sessions are lost when the server restarts, and they live in the process
+  that created them. In cluster mode (`plugins/ops/serve.mjs`, `WORKERS`) a
+  request that reaches another worker is passed to the owner, so this works
+  across workers; several machines or containers need sticky sessions on the
+  `plain_session` cookie ([deployment.md](deployment.md#cluster-mode)), or a
+  shared store in `app.sessions` before the server starts (`get(id)`,
+  `create(data)`, `delete(id)`).
 - **Token refresh**: like dspace-angular, a token that expires within 5 minutes
   is refreshed (`POST /api/authn/login` with the token) before the request is
   handled. An expired token ends the session.
@@ -65,7 +72,8 @@ Plugins `plugins/auth` (log in, log out, forgotten password, registration) and
 The "Edit" menu above item pages appears for logged-in users when DSpace grants
 `canEditMetadata` (all the features dspace-angular checks for the item are
 fetched in one request, `authorizations/search/objects?type=core.items`). The
-other edit tabs link to dspace-angular when `ANGULAR_URL` is set.
+other edit tabs (status, bitstreams, relationships, version history, mapper,
+curate, access control) are pages of `plugins/edit-item` too.
 
 ## Development
 

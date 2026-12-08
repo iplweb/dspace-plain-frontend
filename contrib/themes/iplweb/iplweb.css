@@ -1,0 +1,5 @@
+/* contrib/themes/iplweb: the logo in the header (also while no theme is published). */
+.brand img.ap-logo { display: block; height: 40px; width: auto; max-width: min(60vw, 22rem); }
+/* The designer's preview frame: the admin sidebar only while its step is open. */
+html[data-ap-frame]:not([data-ap-frame-admin]) .admin-sidebar { display: none; }
+html[data-ap-frame]:not([data-ap-frame-admin]) body { padding-left: 0 !important; }

@@ -6,7 +6,8 @@ plugins for anonymous visitors and themes; pages for logged-in users (forms,
 writes, menus) are in [writing-authenticated-plugins.md](writing-authenticated-plugins.md).
 
 ```js
-import { html } from '../../src/core/html.mjs';
+// local/plugins/my-plugin/index.mjs
+import { html } from '../../../src/core/html.mjs';
 
 export default {
   name: 'my-plugin',
@@ -17,11 +18,16 @@ export default {
 };
 ```
 
-Enable it with a line in `plugins` of `plain.config.mjs`, or
-`PLUGINS=./plugins/my-plugin/index.mjs` (comma separated). An optional
-feature (all `iplweb-*` plugins) must stay off unless listed, and must work
-against a stock DSpace: when a metadata field or configuration it reads does
-not exist, show nothing.
+Where plugins live: `plugins/` (core, on by default), `contrib/plugins/`
+(optional, come with plain), `local/plugins/` (this installation, not in git).
+Enable one by its directory name: `PLUGINS=my-plugin` (comma separated; in
+the environment or `local/plain.env`). Names are looked up in `local/`, then
+`contrib/`, then `plugins/`, so a copy in `local/plugins/` replaces a plugin
+of the same name. An optional feature (`contrib/plugins/`) must do nothing
+unless it is listed or configured (`iplweb-error-reporting` is in the default
+list but does nothing without `SENTRY_DSN`), and must work against a stock
+DSpace: when a metadata field or configuration it reads does not exist, show
+nothing.
 
 Rules that keep the site fast: anonymous pages are cached as whole HTML
 (`CACHE_TTL_MS`) and must not get bigger or ask REST more; put data that is
@@ -35,7 +41,9 @@ enabled.
 ## Pages, slots, components
 
 - `app.route(pattern, handler, options)` — a page. `handler(ctx)` returns
-  `{ title, body, status?, head?, headers?, cacheable?, bodyClass?, scripts?, styles? }`
+  `{ title, body, status?, head?, headers?, cacheable?, bodyClass?, scripts?, styles?, ui? }`
+  (`ui: true`: a logged-in page with the forms kit's CSS/JS, see
+  [writing-authenticated-plugins.md](writing-authenticated-plugins.md))
   or `{ redirect, status? }`. Later registrations win, so a plugin can replace
   a core page. Options: `methods: ['POST']`, `cache: false`, `priority`,
   `scripts`/`styles` (page scripts, below).
@@ -83,6 +91,7 @@ label; keep your own en + pl texts in your plugin.
 | `community.sidebar`, `community.after`, `collection.sidebar`, `collection.after` | dso | community / collection pages |
 | `info.<slug>` | — | after the text of an info page |
 | `user.menu` | — | user menu (logged in) |
+| `news.actions` | news item | title row of a news page (`iplweb-news`) |
 
 The `*.actions` slots are drawn by the `titleRow` component: without any
 contribution the page is exactly the heading (anonymous pages do not change);
@@ -215,14 +224,14 @@ ctx.app.invalidate({ rest: [`/api/core/communities/${uuid}`] }); // shared REST 
 ctx.app.invalidate({ all: true });                   // everything
 ```
 
-Both caches live in the memory of one process. With several processes
-(cluster, several containers) the others are not told: their shared REST
-entries expire after `SHARED_TTL_MS` (default 5 min), and a cached page is
-re-rendered in the background on the first visit after `CACHE_TTL_MS`
-(default 60 s) — so another process shows the change at the latest about
+Both caches live in the memory of each process. In cluster mode
+(`plugins/ops/serve.mjs`, `WORKERS`) `invalidate()` is passed to every
+worker, so all of them forget at once. Separate machines or containers are not
+told: their shared REST entries expire after `SHARED_TTL_MS` (default 5 min),
+and a cached page is re-rendered in the background on the first visit after
+`CACHE_TTL_MS` (default 60 s) — so they show the change at the latest about
 `SHARED_TTL_MS + CACHE_TTL_MS` after the write (plus one more visit to a
-rarely seen page). Lower `SHARED_TTL_MS` if edits must show sooner everywhere;
-a broadcast between processes does not exist (yet).
+rarely seen page). Lower `SHARED_TTL_MS` if edits must show sooner there.
 
 ## REST: retry after HTTP 429
 
@@ -253,15 +262,21 @@ you need more of Angular's keys.
 
 ## Themes
 
-A theme is a plugin loaded last (`THEME=./themes/forest/index.mjs`). The
-simplest only sets CSS custom properties for light and dark
+A theme is a plugin loaded last, selected by its directory name
+(`THEME=forest`): `themes/` (core: `default`), `contrib/themes/` (`forest`,
+`iplweb`), `local/themes/` (yours; looked up first). Start your own from a
+copy: `cp -r themes/default local/themes/my-look`, change `name` in its
+`index.mjs`, `THEME=my-look`.
+
+The simplest theme only sets CSS custom properties for light and dark
 (`themes/default/theme.css`: `--bg`, `--surface`, `--text`, `--muted`,
 `--link`, `--primary`, `--header-bg`, `--header-text`, `--border`,
-`--radius`, `--shadow`, `--font`, `--font-heading`, `--width`, …). Light is
-`:root`, dark is `html[data-scheme="dark"]` plus the
-`prefers-color-scheme: dark` media query for `auto`.
+`--radius`, `--shadow`, …; optional, with defaults in `src/layout/layout.css`:
+`--font`, `--font-heading`, `--width`). Light is `:root`, dark is
+`html[data-scheme="dark"]` plus the `prefers-color-scheme: dark` media query
+for `auto`.
 
-A theme may also wrap components (`themes/forest`: a band under the header,
+A theme may also wrap components (`contrib/themes/forest`: a band under the header,
 coloured item cards), serve fonts and images with `app.asset`, and add slots.
 Wrap rather than replace where you can (`next(ctx, …)`), so other plugins'
 changes survive. Self-hosted fonts: `app.asset('/_plugin/<theme>/fonts', dir)`

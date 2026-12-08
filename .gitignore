@@ -2,3 +2,8 @@ node_modules/
 __pycache__/
 *.log
 .env
+
+# This installation's own settings, plugins, themes and content (local/README.md)
+/local/*
+!/local/README.md
+!/local/plain.env.example

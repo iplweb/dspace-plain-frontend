@@ -10,8 +10,8 @@ dark, desktop and mobile) go to SHOTS. Read-only: nothing is written.
     cd ~/Programowanie/bpp && PLAIN_URL=http://localhost:4437 uv run python -I \\
         ~/Programowanie/dspace-plain-frontend-acts/test/e2e/acts_objects.py
 
-The server must run with PLUGINS=./plugins/iplweb-share/index.mjs,
-./plugins/iplweb-citation/index.mjs,./plugins/iplweb-follow/index.mjs.
+The server must run with PLUGINS=iplweb-share,
+./contrib/plugins/iplweb-citation/index.mjs,./contrib/plugins/iplweb-follow/index.mjs.
 """
 import json
 import os

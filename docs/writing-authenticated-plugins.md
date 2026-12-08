@@ -4,8 +4,8 @@ Plugins for logged-in users (submission, MyDSpace, editing, administration)
 are built on the same plugin API as the anonymous pages (see "Plugins" in the
 README), plus the foundation described here: REST writes, form and upload
 parsing, the forms kit, menus driven by authorizations, and account
-features. `plugins/example-admin-page` is a complete small example that uses
-almost all of it. Enable it with `PLUGINS=./plugins/example-admin-page/index.mjs`.
+features. `contrib/plugins/example-admin-page` is a complete small example that uses
+almost all of it. Enable it with `PLUGINS=example-admin-page`.
 
 The rule throughout: **call DSpace REST exactly as dspace-angular 10.1 does.**
 Use the same endpoints, the same bodies and the same JSON Patch operations.
@@ -205,8 +205,9 @@ menu: `profile`, `mydspace`, `subscriptions`). Admin ids, in Angular's order:
 (`notify_dashboard`, `services`), `audit`, `edit-cms-metadata`,
 `edit-user-agreement`.
 
-Still linking to Angular: everything except `new_*`, `edit_*` (via the
-selector pages below) and the user menu's `profile` and `subscriptions`.
+With the default plugins every entry is a local page. An entry links to
+Angular (↗, with `ANGULAR_URL`) only when the plugin that implements it is
+not loaded.
 
 In a page: `await ctx.can('canManageGroups')`, `await ctx.features()` (a
 Set), `ctx.menu('admin')` (resolved entries, after `ctx.loadMenus()`, which
@@ -222,13 +223,16 @@ Angular asks in a modal (shared/dso-selector). Here it is a page,
 app.selector('edit-collection', { target: (ctx, dso) => `/collections/${dso.uuid}/edit` });
 ```
 
-`app.selector(purpose, def)` merges into the existing definition. The
-registered purposes are `new-community`, `new-collection`, `new-item`,
-`edit-community`, `edit-collection` and `edit-item`. Their searches are the
-ones Angular uses: findAddAuthorized, findSubmitAuthorized, findAdminAuthorized
-and findEditAuthorized, with a page size of 10. Their targets point to
-Angular, except edit-item, which points to `/items/<uuid>/edit`. A plugin
-that implements the page changes only `target` (and `top` for new-community).
+`app.selector(purpose, def)` (from `src/ui`) merges into the existing
+definition. `plugins/admin-menu` registers the purposes `new-community`,
+`new-collection`, `new-item`, `edit-community`, `edit-collection` and
+`edit-item`. Their searches are the ones Angular uses: findAddAuthorized,
+findSubmitAuthorized, findAdminAuthorized and findEditAuthorized, with a page
+size of 10. admin-menu points their targets to Angular, except edit-item
+(`/items/<uuid>/edit`); the plugins that implement the pages change only
+`target` (and `top` for new-community): `edit-community` (new and edit
+community), `edit-collection` (new and edit collection), `submission`
+(new item → `/submit`). With the default plugins all of them are local.
 
 ## Account (`plugins/account`)
 
@@ -273,24 +277,30 @@ content in the Site object (the dspace-iplweb `dspace.cms.*` fields): the
 news, the site texts and any later editor.
 
 ```js
-import {
-  isSiteAdmin, loadSite, patchSite, replaceSiteField, requireSiteAdmin, siteFieldOperations, useSiteAdmin,
-} from '../common/site-admin.mjs';
+// local/plugins/my-text/index.mjs
+import { html } from '../../../src/core/html.mjs';
+import { replaceSiteField, requireSiteAdmin, useSiteAdmin } from '../../../plugins/common/site-admin.mjs';
 
-export default function plugin(app) {
-  useSiteAdmin(app); // the administratorOf feature + the shared messages
-  app.route('/admin/my-text', async (ctx) => {
-    await requireSiteAdmin(ctx);           // login, then 403 for non-administrators
-    const form = await ctx.readForm();
-    const result = await replaceSiteField(ctx, 'dspace.cms.my-text',
-      [{ value: form.text, language: ctx.lang }]);
-    if (!result.ok) {
-      return { status: result.status, body: `<p class="error">${esc(result.message)}</p>` };
-    }
-    ctx.flash('success', 'Saved');
-    ctx.redirect('/admin/my-text');
-  }, { methods: ['GET', 'POST'], cache: false });
-}
+export default {
+  name: 'my-text',
+  setup(app) {
+    useSiteAdmin(app); // the administratorOf feature + the shared messages
+    app.route('/admin/my-text', async (ctx) => {
+      await requireSiteAdmin(ctx);           // login, then 403 for non-administrators
+      if (ctx.req.method === 'POST') {
+        const form = await ctx.readForm();   // URLSearchParams
+        const result = await replaceSiteField(ctx, 'dspace.cms.my-text',
+          [{ value: form.get('text'), language: ctx.lang }]);
+        if (!result.ok) {
+          return { title: 'My text', status: result.status, body: html`<p class="error">${result.message}</p>` };
+        }
+        ctx.flash('Saved', 'success');
+        ctx.redirect('/admin/my-text');      // throws: POST-redirect-GET
+      }
+      return { title: 'My text', ui: true, body: html`…the form…` };
+    }, { methods: ['GET', 'POST'], cache: false });
+  },
+};
 ```
 
 - `isSiteAdmin(ctx)`: `false` for anonymous visitors; otherwise the

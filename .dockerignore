@@ -5,3 +5,7 @@ bench
 *.md
 !README.md
 .dev_*
+# settings come from the container's environment (env_file:), not the image
+local/plain.env
+local/plain.env.bak
+local/deploy

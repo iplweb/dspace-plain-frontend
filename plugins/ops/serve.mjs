@@ -25,11 +25,12 @@ import { pathToFileURL } from 'node:url';
 
 import { createSessionStore } from '../../src/core/auth.mjs';
 import { createServer } from '../../src/core/server.mjs';
+import { resolveModule } from '../../src/core/catalog.mjs';
 import { buildApp, loadConfig } from '../../src/main.mjs';
 import { wrapListener } from './http.mjs';
 import { opsSettings } from './settings.mjs';
 
-const OPS_PLUGIN = './plugins/ops/index.mjs';
+const OPS_PLUGIN = 'ops';
 
 /** The core session store, with ids that name the worker: "w<index>.<random>". */
 export function workerSessionStore(index, options) {
@@ -65,7 +66,8 @@ export function workerSessionStore(index, options) {
  * Returns { app, server, shutdown(reason) }.
  */
 export async function startWorker({ config, worker = null, log } = {}) {
-  const plugins = config.plugins.some((p) => /plugins\/ops\/index\.mjs$/.test(p)) ? config.plugins
+  const ops = resolveModule(OPS_PLUGIN);
+  const plugins = config.plugins.some((p) => resolveModule(p) === ops) ? config.plugins
     : [...config.plugins, OPS_PLUGIN];
   const app = await buildApp({ ...config, plugins });
   const settings = app.ops.settings;

@@ -11,7 +11,7 @@ deleted at the end; the community stays (shared database rules).
     cd ~/Programowanie/bpp && PLAIN_URL=http://localhost:4438 REST=http://127.0.0.1:8089/server \\
       PLAIN_USER=... PLAIN_PASSWORD=... uv run python -I <path>/test/e2e/qs_quick_search.py
 
-The dev server must run with PLUGINS=./plugins/iplweb-quick-search/index.mjs and
+The dev server must run with PLUGINS=iplweb-quick-search and
 END_USER_AGREEMENT=0 (or an account that has accepted the agreement).
 Screenshots go to SHOTS (default: no screenshots).
 """

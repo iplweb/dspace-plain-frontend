@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 
-import { cleanLocation, mailtoHref, persistentUrl, shareEnabled, shareTarget } from '../plugins/iplweb-share/model.mjs';
+import { cleanLocation, mailtoHref, persistentUrl, shareEnabled, shareTarget } from '../contrib/plugins/iplweb-share/model.mjs';
 import { actsSite, md } from './helpers/acts-site.mjs';
 
 const SITE = 'https://repo.example.org/items/abc';
@@ -61,7 +61,7 @@ describe('share address (share.model.ts)', () => {
 describe('share button on pages', () => {
   let site;
   before(async () => {
-    site = await actsSite(['../../plugins/iplweb-share/index.mjs']);
+    site = await actsSite(['../../contrib/plugins/iplweb-share/index.mjs']);
     site.dspace.on(`GET /api/core/items/${ITEM}`, () => ({
       json: {
         uuid: ITEM, type: 'item', name: 'Paper', handle: '11089/42', entityType: 'Publication',
@@ -109,7 +109,7 @@ describe('share button on pages', () => {
 describe('share button switched off', () => {
   let site;
   before(async () => {
-    site = await actsSite(['../../plugins/iplweb-share/index.mjs'], { shareButton: { enabled: false } });
+    site = await actsSite(['../../contrib/plugins/iplweb-share/index.mjs'], { shareButton: { enabled: false } });
     site.dspace.on(`GET /api/core/communities/${COMMUNITY}`, () => ({ json: { uuid: COMMUNITY, type: 'community', name: 'Faculty', metadata: {} } }));
   });
   after(() => site.close());

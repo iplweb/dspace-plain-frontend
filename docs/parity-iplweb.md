@@ -8,11 +8,24 @@ lives in dspace-iplweb, what data it reads and writes, and how it maps onto
 dspace-plain-frontend's plugin and theme API. It ends with a split into work
 packages for parallel agents.
 
+**Status (written as a plan, now implemented).** The work packages WP0–WP5
+below are done: the features live in `contrib/plugins/iplweb-*` and
+`contrib/themes/iplweb`, the shared prerequisites in `src/core`,
+`src/layout` and `plugins/common`. What was built and how it differs from
+dspace-iplweb is in [status/](status/): [wp0.md](status/wp0.md) (WP0),
+[look.md](status/look.md) (WP1), [acts.md](status/acts.md) (WP2),
+[qs.md](status/qs.md) (WP3), [cms.md](status/cms.md) (WP4),
+[ops.md](status/ops.md) (WP5). The plan text is kept; where a "not yet"
+statement no longer holds, a note says what exists. Not done: X1 (stack
+integration) and X2 (session hand-over), which are not plugin work. Plugins
+are enabled by directory name: `PLUGINS=iplweb-quick-search,iplweb-share,…`,
+`THEME=iplweb`.
+
 Inventory taken from dspace-iplweb `main` at `22148c0` (stack 0.1.0,
 DSpace 10.1). Effort: **S** a day or less, **M** a few days, **L** a week or
-more. "Write foundation" means the logged-in, CSRF-safe write path being built
-in `src/core` (sessions, `ctx.user`, DSpace PATCH/POST with the user's token;
-documented later in `docs/writing-authenticated-plugins.md`).
+more. "Write foundation" means the logged-in, CSRF-safe write path in
+`src/core` (sessions, `ctx.user`, DSpace PATCH/POST with the user's token;
+documented in [writing-authenticated-plugins.md](writing-authenticated-plugins.md)).
 
 Paths below are relative to the dspace-iplweb repository; `FE` =
 `images/frontend`, `OV` = `images/frontend/overlay/src/app`, `BE` =
@@ -101,7 +114,7 @@ Both worktrees are clean.
 - **Data:** `dspace.cms.theme` on the Site (one JSON value, `version: 1`),
   read from `/api/core/sites` (already loaded on every page). Seed file while
   empty.
-- **Plain mapping:** a theme module **`themes/iplweb/`** (a theme is a plugin
+- **Plain mapping:** a theme module **`contrib/themes/iplweb/`** (a theme is a plugin
   loaded last) that reads `dspace.cms.theme` from the shared Site object,
   validates and renders it. Port `validate`, `color`, `palette`, `fonts`,
   `sanitize`, `schemes` (palettes and font sets only) by stripping types —
@@ -121,6 +134,8 @@ Both worktrees are clean.
   cache, so a publish must purge both (A2).
 - **Depends on:** prerequisites P2 (assets), P4 (cache purge, for A2).
   Anonymous only — no write foundation.
+- **Done:** `THEME=iplweb`. Seed file `APPEARANCE_SEED_FILE` (default
+  `<SITE_DIR>/appearance/theme.json`), used while nothing is published.
 
 #### A2. Appearance designer (admin) — L
 
@@ -143,7 +158,7 @@ Both worktrees are clean.
   `/api/eperson/groups/<uuid>`), because group metadata is admin-only while
   Site metadata is public. Preview: draft posted to a same-origin iframe
   (`postMessage`).
-- **Plain mapping:** plugin **`plugins/iplweb-appearance-designer/`**:
+- **Plain mapping:** plugin **`contrib/plugins/iplweb-appearance-designer/`**:
   admin route `/admin/appearance`, preview by rendering any plain page with a
   draft theme (e.g. `?_ap_draft=<id>` resolved from a server-side draft store
   in the admin's session, so no `postMessage` engine in the browser is
@@ -155,6 +170,9 @@ Both worktrees are clean.
   replaced by a `<textarea>` at first.
 - **Depends on:** A1 (engine, renderer), A4, **write foundation**,
   admin detection (`administratorOf` feature on the Site), P4.
+- **Done:** the `iplweb` theme sets the designer up itself (code in
+  `contrib/plugins/iplweb-appearance-designer/`); `APPEARANCE_DESIGNER=0`
+  turns it off.
 
 #### A3. Imitate another site — M
 
@@ -169,7 +187,7 @@ Both worktrees are clean.
 - **Data:** checks admin via `/api/authz/authorizations/search/object`
   feature `administratorOf` with the caller's token; custom header + per-IP
   rate limit.
-- **Plain mapping:** endpoint inside `plugins/iplweb-appearance-designer/`
+- **Plain mapping:** endpoint inside `contrib/plugins/iplweb-appearance-designer/`
   (`app.endpoint('POST', '/_iplweb/appearance/imitate', …)`); port `ssrf.ts`
   and `extract.ts` almost verbatim; admin check from the plain session instead
   of the Angular cookie.
@@ -183,7 +201,7 @@ Both worktrees are clean.
 - **Where:** `OV/appearance/mode-toggle.component.ts`, palette derivation in
   `engine/palette.ts`, inline `<script id="ap-scheme">`.
 - **Plain mapping:** plain already has it (`COLOR_SCHEME`, `data-scheme`,
-  `src/layout/client.js`). Remaining: in `themes/iplweb`, emit both palettes
+  `src/layout/client.js`). Remaining: in `contrib/themes/iplweb`, emit both palettes
   (derived opposite + `scheme.alternate`) and honour `scheme.toggle`
   (hide the button) / `scheme.default` (forced mode). Part of A1.
 
@@ -197,9 +215,9 @@ Both worktrees are clean.
   each layout must be re-expressed for plain's markup (header variants
   classic/centered/compact/side/bottom/overlay, home banner variants and
   section order, results list/compact/cards/gallery with columns and filter
-  position, item classic/hero/wide/reading/reversed, footer variants). Plain's
-  home page has no banner image today — the `banner` variants need C4
-  branding. Count it inside A1 (renderer) and A2 (designer UI).
+  position, item classic/hero/wide/reading/reversed, footer variants). The
+  `banner` variants need C4 branding (now `iplweb-site`: `branding/banner.*`
+  in `SITE_DIR`). Count it inside A1 (renderer) and A2 (designer UI).
 
 #### A6. Angular-specific look fixes — n/a
 
@@ -211,8 +229,8 @@ import replaced (`post-build.js`). These patch Angular/Bootstrap behaviour;
 plain has its own markup. Carry over only the **rules** as acceptance checks
 for A1: no layout wider than the window at 375/768 px, current page marked in
 the menu (`aria-current="page"`), statistics and browse lists readable in
-dark mode, no third-party font requests. The theme's `admin` group becomes
-relevant only once plain has an admin menu.
+dark mode, no third-party font requests. The theme's `admin` group applies to
+plain's admin sidebar (`plugins/admin-menu`).
 
 ### S. Search
 
@@ -239,36 +257,40 @@ relevant only once plain has an admin menu.
   Settings `search.quickSearch.enabled` (`DSPACE_SEARCH_QUICKSEARCH_ENABLED`,
   default true), `search.quickSearch.resultsPerGroup`
   (`DSPACE_SEARCH_QUICKSEARCH_RESULTSPERGROUP`, 10, 1–50).
-- **Plain mapping:** plugin **`plugins/iplweb-quick-search/`**: a JSON or
+- **Plain mapping:** plugin **`contrib/plugins/iplweb-quick-search/`**: a JSON or
   HTML-fragment endpoint `GET /_iplweb/quick-search?q=…` that runs the five
   calls server-side (with the visitor's token when logged in, else shared
   cache), so the browser script stays small and never talks to REST
   directly; a browser script (dialog, keyboard, debounce, `AbortController`)
   added with `app.script`. Without JS the header form keeps submitting to
   `/search` — already the case. Port `quick-search.model.ts` (query building,
-  grouping, highlighting) to the server side. Config keys
-  `QUICK_SEARCH` / `QUICK_SEARCH_PER_GROUP`.
+  grouping, highlighting) to the server side.
+- **Settings (plain):** `QUICK_SEARCH` (`0` = off: the plain header form
+  only), `QUICK_SEARCH_PER_GROUP` (10, 1–50), `QUICK_SEARCH_CACHE_MS`
+  (30000, answers for anonymous visitors), `QUICK_SEARCH_CACHE_MAX` (500
+  queries); or `quickSearch` in the config
+  (`contrib/plugins/iplweb-quick-search/model.mjs`).
 - **Depends on:** P1 (a `headerSearch` component or slot to put the
   magnifier/trigger into the header). Anonymous; no write foundation.
 
 #### S2. Search page size setting — done
 
 `search.pageSize` (`DSPACE_SEARCH_PAGESIZE`, `FE/settings/patch-settings.js`):
-plain already has `pageSize` in `plain.config.mjs`; only expose it as an
-environment variable (`PAGE_SIZE`) if wanted. S, trivial, owned by whoever
-touches the config next.
+plain has `PAGE_SIZE` (`pageSize` in `plain.config.mjs`, default 10, 1–100;
+search and browse pages).
 
 #### S3. Home page counts — S
 
 `homePage.recentSubmissions.pageSize` (upstream) and
-`homePage.news.pageSize` (C1) in the configurator. Plain shows 5 recent
-items fixed; add `HOME_RECENT` (in `plugins/home`) if wanted. News count
-belongs to C1.
+`homePage.news.pageSize` (C1) in the configurator. Plain has `HOME_RECENT`
+(`homeRecent` in `plain.config.mjs`, default 5, 0–100, 0 hides the section).
+News count belongs to C1 (`HOME_NEWS`).
 
 ### I. Item, community and collection actions
 
 All three sit in the title row of the object page, in front of DSpace's edit
-menu. Plain has no slot there yet (P1).
+menu. Plain has the slots `item.actions`, `community.actions` and
+`collection.actions` there (P1, component `titleRow`).
 
 #### I1. Share button — S
 
@@ -283,10 +305,12 @@ menu. Plain has no slot there yet (P1).
   object's handle and is on `hdl.handle.net` or this site's host, else the
   page URL without query/fragment. Setting `shareButton.enabled`
   (`DSPACE_SHAREBUTTON_ENABLED`, default true).
-- **Plain mapping:** plugin **`plugins/iplweb-share/`**: server renders a
+- **Plain mapping:** plugin **`contrib/plugins/iplweb-share/`**: server renders a
   `<details>` menu with a `mailto:` link and a read-only input with the URL
   (works without JS); a tiny script upgrades it to `navigator.share` / Clipboard
   API. Port the address rule from `share.model.ts`.
+- **Settings (plain):** `DSPACE_SHAREBUTTON_ENABLED=false` hides the button
+  (default on), the same name as dspace-iplweb.
 - **Depends on:** P1 (title-row slots); C1 for the news-page button (C1 can
   call the same component).
 
@@ -310,7 +334,7 @@ menu. Plain has no slot there yet (P1).
   Settings `citationExport.enabled`, `citationExport.defaultStyle` (`apa`),
   `citationExport.styles` (`DSPACE_CITATIONEXPORT_*`). citation-js formats in
   the browser (lazy chunk ~145 kB gz).
-- **Plain mapping:** plugin **`plugins/iplweb-citation/`**. Better fit for
+- **Plain mapping:** plugin **`contrib/plugins/iplweb-citation/`**. Better fit for
   plain: format **on the server** — route
   `/items/<uuid>/cite?style=apa` (HTML page / `<details>` panel, works without
   JS) and `/items/<uuid>/cite.<ext>?style=…` (download). BibTeX, RIS and
@@ -321,6 +345,11 @@ menu. Plain has no slot there yet (P1).
   button = small script. Port `citation.model.ts` (pure mapping) and its tests.
 - **Depends on:** P1; decision on plugin-local npm dependencies (see Open
   questions).
+- **Done:** formatted on the server with citation-js 0.9.0 from the plugin's
+  own `package.json` (`make deps`); without it only CSL-JSON works.
+  Settings: `DSPACE_CITATIONEXPORT_ENABLED`, `DSPACE_CITATIONEXPORT_STYLES`,
+  `DSPACE_CITATIONEXPORT_DEFAULTSTYLE` (dspace-iplweb's names), or
+  `citationExport` in the config.
 
 #### I3. Follow: e-mail notifications and RSS — S (RSS) + M (subscriptions)
 
@@ -345,7 +374,7 @@ menu. Plain has no slot there yet (P1).
   with `subscriptionType=content` and `frequency` D/W/M parameters, as
   dspace-angular's `SubscriptionsDataService`). Settings `follow.enabled`,
   `follow.rssIcon` (`DSPACE_FOLLOW_*`).
-- **Plain mapping:** plugin **`plugins/iplweb-follow/`**. RSS part:
+- **Plain mapping:** plugin **`contrib/plugins/iplweb-follow/`**. RSS part:
   anonymous, `<details>` menu with the feed URL and copy script, plus
   `head`-slot autodiscovery links on community/collection pages (plain's
   search page already emits its Atom link and an RSS link; decide whether to
@@ -353,6 +382,9 @@ menu. Plain has no slot there yet (P1).
   a plugin endpoint that creates/updates the subscription with the user's
   token — this is the "Subscriptions" row of `parity-authenticated.md`.
 - **Depends on:** P1; write foundation for the e-mail part.
+- **Settings (plain):** `DSPACE_FOLLOW_ENABLED=false` hides the Follow menu
+  (the feed links stay); `DSPACE_FOLLOW_RSSICON=true` shows the "RSS" link of
+  search results again (off by default, as `follow.rssIcon`).
 
 ### C. News, CMS texts, site content
 
@@ -375,10 +407,13 @@ menu. Plain has no slot there yet (P1).
   Setting `homePage.news.pageSize` (`DSPACE_HOMEPAGE_NEWS_PAGESIZE`, 5; 0
   hides the block). With a published theme the home block is a section in
   `home.order` (A1).
-- **Plain mapping:** plugin **`plugins/iplweb-news/`**: routes `/news`,
+- **Plain mapping:** plugin **`contrib/plugins/iplweb-news/`**: routes `/news`,
   `/news/:slug`, `home.top` slot for the block, `head` for OG tags. Port
   `news.model.ts` including the sanitizer (also needed by C3 — put it in P3).
 - **Depends on:** P3 (sanitizer); I1 optional. Anonymous.
+- **Settings (plain):** `HOME_NEWS` (or dspace-iplweb's
+  `DSPACE_HOMEPAGE_NEWS_PAGESIZE`): items in the home block, default 5, 0
+  hides it.
 
 #### C2. News — admin editor — M
 
@@ -393,7 +428,7 @@ menu. Plain has no slot there yet (P1).
   `OV/shared/iplweb-html-editor/html-editor.component.*` (TipTap).
 - **Data:** PATCH `/api/core/sites/<uuid>` on `dspace.cms.news`, changing
   only the value being saved after reloading the Site.
-- **Plain mapping:** in **`plugins/iplweb-news/`** (admin routes
+- **Plain mapping:** in **`contrib/plugins/iplweb-news/`** (admin routes
   `/admin/news`, `/admin/news/<id>`), forms that work without JS; HTML editor
   shared with C3 (see P5). Purge page cache + shared Site after save.
 - **Depends on:** C1, **write foundation**, admin detection, P4, P5.
@@ -424,13 +459,17 @@ menu. Plain has no slot there yet (P1).
   initial texts from `site/texts/` and `site/license/` (`SeedSiteTexts`).
 - **Plain mapping:**
   - render part (S): plain already renders home-header, home-news, footer,
-    privacy and EUA (`plugins/home`, `plugins/chrome`, `plugins/info`), but
-    with `metaLang` (reader → none → first value) and **`raw()` without
-    sanitizing**. Add `footer-bottom` (wrap the `footer` component in a
-    plugin), the iplweb fallback order, and sanitizing (P3);
-  - admin part (M): plugin **`plugins/iplweb-site-texts/`** with
+    privacy and EUA (`plugins/home`, `plugins/chrome`, `plugins/info`), with
+    `metaLang` (reader → none → first value); since WP0 these go through
+    `safeHtml` (P3) instead of `raw()`. Add `footer-bottom` (wrap the
+    `footer` component in a plugin) and the iplweb fallback order;
+  - admin part (M): plugin **`contrib/plugins/iplweb-site-texts/`** with
     `/admin/site-texts` (list + per-text, per-language form), Site PATCH,
     cache purge. EUA re-acceptance flag is the upstream EUA admin feature.
+  - done: `iplweb-site-texts` renders `footer-bottom` and serves the editor
+    at `/admin/edit-cms-metadata` (`/admin/site-texts` redirects there); the
+    home header/news keep `plugins/home`'s fallback (see
+    [status/cms.md](status/cms.md)).
 - **Depends on:** P3, P5; admin part on the **write foundation** and P4.
 
 #### C4. Per-installation site content (`site/` directory) — S–M
@@ -446,7 +485,7 @@ menu. Plain has no slot there yet (P1).
   `site/i18n/<lang>.json`, `site/texts/{privacy,end-user-agreement}.<lang>.html`,
   `site/appearance/theme.json` (A1 seed); env `SITE_DIR`, `UI_LANGUAGES`,
   `UI_DEFAULT_LANGUAGE`.
-- **Plain mapping:** plugin **`plugins/iplweb-site/`** with `SITE_DIR`:
+- **Plain mapping:** plugin **`contrib/plugins/iplweb-site/`** with `SITE_DIR`:
   serves branding files (P2), wraps `header` to show the logo next to/instead
   of `SITE_NAME`, adds favicon/manifest links in `head`, `app.style()` for
   each `css/*.css`, `app.messages()` from `i18n/*.json` (iplweb uses
@@ -454,6 +493,11 @@ menu. Plain has no slot there yet (P1).
   the home page (and for A1's banner variants), `LANGUAGES` from
   `UI_LANGUAGES`. Reads the same `site/` directory as the Angular image, so
   one installation can run both.
+- **Settings (plain):** `SITE_DIR` (default `site`, resolved from the project
+  root, e.g. `local/site`; `IPLWEB_SITE_DIR` also works; `siteDir` in
+  `src/core/catalog.mjs`, shared with the `iplweb` theme); `UI_LANGUAGES`
+  (e.g. `pl,en`) and `UI_DEFAULT_LANGUAGE` replace `LANGUAGES`;
+  `SITE_LOGO_NAME=1` shows `SITE_NAME` next to the logo.
 - **Depends on:** P2. Anonymous.
 
 ### O. Operations, error reporting, i18n
@@ -472,16 +516,21 @@ menu. Plain has no slot there yet (P1).
   `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE`, `SENTRY_RELEASE`
   (default `dspace-iplweb@<version>`), server name from `DSPACE_PUBLIC_URL`.
   Tags `component=ssr|browser`.
-- **Plain mapping:** plugin **`plugins/iplweb-error-reporting/`**. Server:
+- **Plain mapping:** plugin **`contrib/plugins/iplweb-error-reporting/`**. Server:
   catch render errors (wrap `document`/`errorPage` or a core error hook) and
   `process.on('uncaughtException'|'unhandledRejection')`; send with `fetch`
   to the Sentry envelope endpoint (no SDK needed: one JSON envelope per
   event), scrubbed by the ported `error-reporting.model.ts`. Browser: a few
   lines on `window.onerror`/`unhandledrejection` posting to a plugin
   endpoint which scrubs and forwards (keeps the DSN off the page — better than
-  iplweb's public DSN). Test command (`node plugins/iplweb-error-reporting/send-test.mjs`).
+  iplweb's public DSN). Test command (`node contrib/plugins/iplweb-error-reporting/send-test.mjs`).
 - **Depends on:** a core hook for render errors (P1/P6 — check with the core
   owner). Anonymous.
+- **Done:** on by default (`plain.config.mjs`), and does nothing until
+  `SENTRY_DSN` (or `SENTRY_DSN_FRONTEND`) is set. Other settings in
+  `contrib/plugins/iplweb-error-reporting/sentry.mjs`
+  (`SENTRY_ENVIRONMENT`, `SENTRY_RELEASE`, `SENTRY_SERVER_NAME`,
+  `SENTRY_BROWSER*`); `SENTRY_TRACES_SAMPLE_RATE` is not read.
 
 #### O2. Error reporting of logged-in actions — part of O1
 
@@ -521,7 +570,9 @@ would need: a `dspace-plain-frontend` image, a Caddy route split (plain for
 public pages, Angular for `/admin`, submission, MyDSpace…), and a
 configurator section with plain's environment variables (README table + the
 `iplweb-*` plugin keys above). Not a task for the plugin agents; decide after
-the plugins exist.
+the plugins exist. Not done. Since then plain also covers the admin pages,
+submission and MyDSpace ([parity-authenticated.md](parity-authenticated.md)),
+so the route split may not be needed.
 
 #### X2. Session hand-over with Angular — S (auth owner)
 
@@ -572,9 +623,13 @@ server operations with no UI part.
 | X1–X3 | Stack integration, session hand-over, MCP | — | M / S / — | X2 yes | — |
 
 Total for the plugins: about **2 L + 7 M + 6 S**; the appearance designer and
-renderer are half of it.
+renderer are half of it. All rows except X1–X3 are done (status note at the
+top).
 
 ## Prerequisites in shared files (P)
+
+Status: P1–P6 are done ([status/wp0.md](status/wp0.md); P6 is
+`plugins/common/site-admin.mjs`).
 
 Small additions several packages need. They touch `src/layout/`,
 `plugins/item/`, `plugins/communities/` and `plugins/common/`, so **one owner
@@ -591,7 +646,8 @@ the parallel packages start:
   `app.asset(dir, prefix)` in core.
 - **P3 HTML sanitizer:** `plugins/common/sanitize.mjs`, ported from
   `sanitizeNewsHtml` (`OV/iplweb-news/news.model.ts`); used by C1, C3 and by
-  the existing home/footer/info rendering of `dspace.cms.*` (now `raw()`).
+  the existing home/footer/info rendering of `dspace.cms.*` (`raw()` before
+  WP0, `safeHtml` now).
 - **P4 cache purge after Site writes:** purge the page cache (exists:
   `app.pageCache.purge`) **and** the shared REST entry of `/api/core/sites`
   (needs a purge on the shared cache in `src/core/api.mjs`/`cache.mjs`); note
@@ -606,17 +662,21 @@ the parallel packages start:
 
 ## Work packages for parallel agents
 
+Status: all six packages are done; see the status note at the top and
+[status/](status/) per package. The table and the order below are the
+original plan.
+
 Each package owns its directories; nobody else edits them. Shared files are
 touched only by WP0 (and the core agent).
 
 | WP | Features | Owns | Needs write foundation | Effort |
 |---|---|---|---|---|
 | **WP0 — prerequisites** (first, short) | P1–P5 (P6 with the core agent), O4 tool change | `src/layout/` (slots, `headerSearch`), `plugins/item/` and `plugins/communities/` (action slots only), `plugins/common/{sanitize,assets}.mjs`, `plugins/common/html-editor/`, `tools/angular-i18n.py`, `plugins/common/angular-messages.mjs`; adds sanitizing to `plugins/home`, `plugins/chrome`, `plugins/info` | no | S–M |
-| **WP1 — appearance** | A1, A4, A5, A6 rules; then A2, A3 | `themes/iplweb/` (engine port, renderer, plain layout variants, fonts, tests), `plugins/iplweb-appearance-designer/` | A1 no; A2–A3 yes | L + L + M |
-| **WP2 — object actions** | I1, I2, I3 | `plugins/iplweb-share/`, `plugins/iplweb-citation/`, `plugins/iplweb-follow/` | only I3 e-mail subscriptions | S + M + M |
-| **WP3 — quick search** | S1 (+ S2/S3 env vars if wanted, in its own plugin config) | `plugins/iplweb-quick-search/` | no | M |
-| **WP4 — CMS content** | C1, C2, C3, C4 | `plugins/iplweb-news/`, `plugins/iplweb-site-texts/`, `plugins/iplweb-site/` | C2 and C3-admin yes; C1, C3-render, C4 no | M + M + M + S–M |
-| **WP5 — operations** | O1, O2 (O3 handed to the core agent) | `plugins/iplweb-error-reporting/` | no | M |
+| **WP1 — appearance** | A1, A4, A5, A6 rules; then A2, A3 | `contrib/themes/iplweb/` (engine port, renderer, plain layout variants, fonts, tests), `contrib/plugins/iplweb-appearance-designer/` | A1 no; A2–A3 yes | L + L + M |
+| **WP2 — object actions** | I1, I2, I3 | `contrib/plugins/iplweb-share/`, `contrib/plugins/iplweb-citation/`, `contrib/plugins/iplweb-follow/` | only I3 e-mail subscriptions | S + M + M |
+| **WP3 — quick search** | S1 (+ S2/S3 env vars `PAGE_SIZE`, `HOME_RECENT`; done in `plain.config.mjs`) | `contrib/plugins/iplweb-quick-search/` | no | M |
+| **WP4 — CMS content** | C1, C2, C3, C4 | `contrib/plugins/iplweb-news/`, `contrib/plugins/iplweb-site-texts/`, `contrib/plugins/iplweb-site/` | C2 and C3-admin yes; C1, C3-render, C4 no | M + M + M + S–M |
+| **WP5 — operations** | O1, O2 (O3 handed to the core agent) | `contrib/plugins/iplweb-error-reporting/` | no | M |
 
 Order and coupling:
 
@@ -632,22 +692,27 @@ Order and coupling:
 - WP4 (news page) uses WP2's share component: call it through
   `ctx.c.shareButton` if WP2 registers it as a component, else skip the
   button until both exist.
-- Every `iplweb-*` plugin is opt-in (its own line in `plugins` / `PLUGINS=`)
-  and keeps dspace-plain-frontend runnable against a stock DSpace: features
+- Every `iplweb-*` plugin is opt-in (`PLUGINS=iplweb-…`) — except
+  `iplweb-error-reporting`, which is on by default and does nothing without
+  `SENTRY_DSN` — and keeps dspace-plain-frontend runnable against a stock
+  DSpace: features
   that need the `dspace.cms.*` registry (A1, A2, C1, C2, footer-bottom) must
   degrade to "nothing shown" when the field does not exist, and writes must
   report a clear error when the backend lacks `iplweb-cms-types.xml`.
 
 ## Open questions
 
-- **Runtime dependencies.** Plain has none. Citation (citeproc), a visual HTML
-  editor and possibly CodeMirror would be the first. Proposal: allowed only
-  inside a plugin directory with its own `package.json`, loaded lazily, never
-  in `src/`.
-- **Browser JavaScript budget.** Quick search, share/copy, follow/copy, cite
-  copy add small scripts to the one bundle; the designer and editors should
-  be page-specific scripts (needs a per-route script option, or a plain
-  `<script src>` served by P2).
-- **Multi-process caches.** A publish/news save in one process leaves other
-  processes' page caches and shared Site entries stale until `SHARED_TTL_MS`
-  / `CACHE_TTL_MS`; acceptable (minutes) or needs a broadcast.
+- **Runtime dependencies.** Answered: allowed only inside a plugin directory
+  with its own `package.json`, loaded lazily, never in `src/`.
+  `contrib/plugins/iplweb-citation` is the one plugin that has them
+  (citation-js, installed with `make deps`). The HTML editor
+  (`plugins/common/html-editor/`) and the CSS editor of the designer need
+  none.
+- **Browser JavaScript budget.** Answered: core has per-route page scripts
+  (`app.pageScript(id, file)`, `ctx.useScript(id)`; P2), used by the
+  designer, the editors and the object actions, so their scripts load only
+  on the pages that need them.
+- **Multi-process caches.** Answered: with `WORKERS=N` (`plugins/ops/serve.mjs`,
+  `node:cluster`) an `app.invalidate()` in one worker is passed to all of
+  them. Separate servers (not one cluster) still see a change only after
+  `SHARED_TTL_MS` / `CACHE_TTL_MS`.

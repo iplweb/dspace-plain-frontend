@@ -1,0 +1,254 @@
+// dspace-iplweb news ("Aktualności"): the data model, ported from
+// dspace-iplweb images/frontend/overlay/src/app/iplweb-news/news.model.ts
+// (parsing, checks, ordering, excerpts, slugs). The HTML sanitizer of that
+// file lives in plugins/common/sanitize.mjs (sanitizeNewsHtml).
+//
+// Storage: the repeatable Site metadata field "dspace.cms.news", one value
+// per item, each a JSON object {id,title,date,html,lang,pinned,hidden,slug},
+// stored without a metadata language (the item's own "lang" says which UI
+// language shows it; '' = every language). The Site object is sent with
+// every page, hence the size limits.
+
+import { htmlToText } from '../../../plugins/common/sanitize.mjs';
+
+export const NEWS_FIELD = 'dspace.cms.news';
+
+/** Limits checked by the editor (and on reading, so a hand-made value cannot blow up the pages). */
+export const NEWS_LIMITS = {
+  title: 200,
+  slug: 80,
+  /** HTML of one item, characters */
+  html: 20000,
+  /** number of items */
+  items: 100,
+  /** all values together (JSON), characters */
+  total: 200000,
+  /** excerpt on the home page and the archive, characters */
+  excerpt: 220,
+};
+
+const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const LANG_RE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/;
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** Whether a string is a real calendar date written yyyy-mm-dd. */
+export function isIsoDate(date) {
+  const m = DATE_RE.exec(date ?? '');
+  if (!m) {
+    return false;
+  }
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+}
+
+/** Lower-case ASCII address part from a title ("Nowa wersja – Łódź 2026" → "nowa-wersja-lodz-2026"). */
+export function slugify(text) {
+  return String(text ?? '')
+    .replace(/[łŁ]/g, 'l')
+    .replace(/[ßẞ]/g, 'ss')
+    .replace(/[æÆ]/g, 'ae')
+    .replace(/[øØ]/g, 'o')
+    .replace(/[đĐ]/g, 'd')
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, NEWS_LIMITS.slug)
+    .replace(/-+$/, '');
+}
+
+/** A slug not used by another item: "abc", "abc-2", "abc-3", ... */
+export function uniqueSlug(wanted, taken) {
+  const used = new Set(taken);
+  const base = slugify(wanted) || 'news';
+  if (!used.has(base)) {
+    return base;
+  }
+  for (let i = 2; ; i += 1) {
+    const suffix = `-${i}`;
+    const candidate = base.slice(0, NEWS_LIMITS.slug - suffix.length).replace(/-+$/, '') + suffix;
+    if (!used.has(candidate)) {
+      return candidate;
+    }
+  }
+}
+
+/** A new random id (12 characters a-z0-9, as dspace-iplweb). */
+export function newId(random = Math.random) {
+  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  let id = '';
+  for (let i = 0; i < 12; i += 1) {
+    id += chars[Math.floor(random() * chars.length)];
+  }
+  return id;
+}
+
+/** Problems of an item (suffixes of the iplweb.news.error.* texts); empty = fine. */
+export function validateNewsItem(item, others = []) {
+  const errors = [];
+  if (!ID_RE.test(item.id ?? '')) {
+    errors.push('id');
+  }
+  const title = (item.title ?? '').trim();
+  if (!title) {
+    errors.push('title-required');
+  } else if (title.length > NEWS_LIMITS.title) {
+    errors.push('title-too-long');
+  }
+  if (!isIsoDate(item.date)) {
+    errors.push('date');
+  }
+  if ((item.html ?? '').length > NEWS_LIMITS.html) {
+    errors.push('html-too-long');
+  }
+  if (item.lang !== '' && !LANG_RE.test(item.lang ?? '')) {
+    errors.push('lang');
+  }
+  if (!SLUG_RE.test(item.slug ?? '') || item.slug.length > NEWS_LIMITS.slug) {
+    errors.push('slug');
+  } else if (others.some((o) => o.id !== item.id && o.slug === item.slug)) {
+    errors.push('slug-taken');
+  }
+  return errors;
+}
+
+/**
+ * One stored value as a news item, or null when it is not one. Fields are
+ * normalised (trimmed title, booleans); an item breaking a limit is rejected.
+ */
+export function parseNewsValue(value) {
+  if (typeof value !== 'string' || value.length > NEWS_LIMITS.html + 2000) {
+    return null;
+  }
+  let raw;
+  try {
+    raw = JSON.parse(value);
+  } catch (e) {
+    if (e instanceof SyntaxError) {
+      return null; // not JSON: kept as an invalid value
+    }
+    throw e;
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return null;
+  }
+  const str = (v) => (typeof v === 'string' ? v : '');
+  const item = {
+    id: str(raw.id),
+    title: str(raw.title).trim(),
+    date: str(raw.date),
+    html: str(raw.html),
+    lang: str(raw.lang),
+    pinned: raw.pinned === true,
+    hidden: raw.hidden === true,
+    slug: str(raw.slug),
+  };
+  if (!item.slug && item.title) {
+    item.slug = slugify(item.title) || item.id.toLowerCase();
+  }
+  return validateNewsItem(item).length ? null : item;
+}
+
+/** All stored values: { items } valid (unique ids and slugs, first one wins) and { invalid } the rest. */
+export function parseNews(values) {
+  const items = [];
+  const invalid = [];
+  const ids = new Set();
+  const slugs = new Set();
+  for (const value of values ?? []) {
+    const item = parseNewsValue(value);
+    if (!item || ids.has(item.id) || slugs.has(item.slug)) {
+      invalid.push(value);
+      continue;
+    }
+    ids.add(item.id);
+    slugs.add(item.slug);
+    items.push(item);
+  }
+  return { items, invalid };
+}
+
+/** The news of a Site object (values of every language; the field has none). */
+export function siteNews(site) {
+  return parseNews((site?.metadata?.[NEWS_FIELD] ?? []).map((v) => v.value));
+}
+
+/** The stored form of an item (fixed key order, so unchanged items stay byte-identical). */
+export function serializeNewsItem(item) {
+  return JSON.stringify({
+    id: item.id,
+    title: item.title.trim(),
+    date: item.date,
+    html: item.html,
+    lang: item.lang,
+    pinned: !!item.pinned,
+    hidden: !!item.hidden,
+    slug: item.slug,
+  });
+}
+
+/** Characters all items take in the Site object (checked against NEWS_LIMITS.total). */
+export function storedSize(items, invalid = []) {
+  return items.reduce((n, item) => n + serializeNewsItem(item).length, 0)
+    + invalid.reduce((n, v) => n + v.length, 0);
+}
+
+/** Pinned first, then newest first, then by title. Does not change the input. */
+export function sortNews(items) {
+  return [...items].sort((a, b) => Number(b.pinned) - Number(a.pinned)
+    || b.date.localeCompare(a.date)
+    || a.title.localeCompare(b.title));
+}
+
+/** What visitors see in a UI language: not hidden, for that language or for all; sorted. */
+export function visibleNews(items, lang) {
+  return sortNews(items.filter((item) => !item.hidden && (item.lang === '' || item.lang === lang)));
+}
+
+/** One page of a list (page numbers start at 1; out of range → the nearest page). */
+export function paginate(items, page, size) {
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  const p = Math.min(Math.max(1, Math.floor(Number.isFinite(page) ? page : 1)), pages);
+  return { items: items.slice((p - 1) * size, p * size), page: p, pages, total: items.length };
+}
+
+/** Start of the text, cut at a word boundary, with "…" when cut. */
+export function excerpt(html, max = NEWS_LIMITS.excerpt) {
+  const text = htmlToText(html);
+  if (text.length <= max) {
+    return text;
+  }
+  const cut = text.slice(0, max + 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > max * 0.6 ? cut.slice(0, space) : text.slice(0, max)).replace(/[\s,.;:–—-]+$/, '')}…`;
+}
+
+/** A date for people, in a UI language ("5 grudnia 2026", "December 5, 2026"); the ISO date if Intl cannot. */
+export function formatNewsDate(date, lang) {
+  if (!isIsoDate(date)) {
+    return date ?? '';
+  }
+  const [y, m, d] = date.split('-').map(Number);
+  try {
+    return new Intl.DateTimeFormat(lang || 'en', { dateStyle: 'long', timeZone: 'UTC' })
+      .format(new Date(Date.UTC(y, m - 1, d)));
+  } catch (e) {
+    if (e instanceof RangeError) {
+      return date; // unknown language tag
+    }
+    throw e;
+  }
+}
+
+/** Today in the server's time zone, yyyy-mm-dd (the date of a new item). */
+export function today(now = new Date()) {
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+/** The first image of sanitised HTML with an absolute http(s) address (og:image). */
+export function firstImage(html) {
+  const src = /<img\b[^>]*\bsrc="([^"]+)"/i.exec(html)?.[1]?.replace(/&amp;/g, '&');
+  return src && /^https?:\/\//i.test(src) ? src : undefined;
+}

@@ -22,13 +22,16 @@ export function workerCount(value) {
   return Math.max(1, int(value, 1));
 }
 
+/** Defaults of the settings `make configure` asks about, as environment values. */
+export const DEFAULTS = { WORKERS: '1', TRUST_PROXY: 'loopback', ACCESS_LOG: 'off' };
+
 export function opsSettings(env = process.env, overrides = {}) {
   const csp = String(env.CSP ?? 'on').trim().toLowerCase();
   return {
     // which peers may set X-Forwarded-* (see http.mjs trustFilter)
-    trustProxy: String(env.TRUST_PROXY ?? 'loopback'),
+    trustProxy: String(env.TRUST_PROXY ?? DEFAULTS.TRUST_PROXY),
     // "json": one JSON line per request on stdout; "off"
-    accessLog: String(env.ACCESS_LOG ?? 'off').trim().toLowerCase() === 'json',
+    accessLog: String(env.ACCESS_LOG ?? DEFAULTS.ACCESS_LOG).trim().toLowerCase() === 'json',
     // also log /healthz and /readyz (health checks every few seconds are noise)
     accessLogHealth: flag(env.ACCESS_LOG_HEALTH, false),
     securityHeaders: flag(env.SECURITY_HEADERS, true),

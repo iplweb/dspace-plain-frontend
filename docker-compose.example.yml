@@ -1,5 +1,6 @@
 # dspace-plain-frontend next to a DSpace 10 backend (docs/deployment.md).
-#   cp docker-compose.example.yml docker-compose.yml; edit PUBLIC_URL below
+#   cp docker-compose.example.yml docker-compose.yml; replace http://localhost:8000
+#   below (x-public-url, PUBLIC_REST, dspace.server.url) with the public address
 #   docker compose up -d --build
 #   docker compose exec dspace /dspace/bin/dspace create-administrator
 # The backend part follows dspace-angular's docker/docker-compose-rest.yml.
@@ -18,6 +19,9 @@ services:
   plain:
     build: .
     image: dspace-plain-frontend:local
+    # settings may also come from a file (`make configure`, "in a container");
+    # the values under environment: win over it
+    # env_file: [local/plain.env]
     environment:
       REST: http://dspace:8080/server            # what plain calls (inside the network)
       PUBLIC_REST: http://localhost:8000/server  # = dspace.server.url

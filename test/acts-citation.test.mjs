@@ -14,8 +14,8 @@ import { after, before, describe, it } from 'node:test';
 import {
   CITATION_STYLES, citationFilename, citationSettings, cslJson, cslLocale, cslType, initialStyle, isCitable, itemToCsl,
   missingFields, normalizeDoi, parseDate, parseName, settingsFromEnv,
-} from '../plugins/iplweb-citation/model.mjs';
-import { loadCitationJs, renderCitation } from '../plugins/iplweb-citation/render.mjs';
+} from '../contrib/plugins/iplweb-citation/model.mjs';
+import { loadCitationJs, renderCitation } from '../contrib/plugins/iplweb-citation/render.mjs';
 import { actsSite, md } from './helpers/acts-site.mjs';
 
 const FIXTURES = JSON.parse(readFileSync(new URL('./fixtures/acts-citations.json', import.meta.url), 'utf8'));
@@ -146,7 +146,7 @@ const ARTICLE = md({
 describe('pages', () => {
   let site;
   before(async () => {
-    site = await actsSite(['../../plugins/iplweb-citation/index.mjs'], { citationExport: { styles: 'apa, iso690, bibtex, ris, csl-json' } });
+    site = await actsSite(['../../contrib/plugins/iplweb-citation/index.mjs'], { citationExport: { styles: 'apa, iso690, bibtex, ris, csl-json' } });
     site.dspace.on(`GET /api/core/items/${ITEM}`, () => ({ json: { uuid: ITEM, type: 'item', name: 'Ochrona', metadata: ARTICLE } }));
     site.dspace.on(`GET /api/core/items/${PERSON}`, () => ({
       json: { uuid: PERSON, type: 'item', name: 'Doe, J', entityType: 'Person', metadata: md({ 'dc.title': 'Doe, J', 'dspace.entity.type': 'Person' }) },

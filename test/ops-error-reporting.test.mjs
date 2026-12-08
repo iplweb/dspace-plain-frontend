@@ -9,13 +9,13 @@ import { after, before, test } from 'node:test';
 import { createApp } from '../src/core/app.mjs';
 import { html } from '../src/core/html.mjs';
 import { createServer } from '../src/core/server.mjs';
-import errorReporting, { createLimiter, createReporter } from '../plugins/iplweb-error-reporting/index.mjs';
+import errorReporting, { createLimiter, createReporter } from '../contrib/plugins/iplweb-error-reporting/index.mjs';
 import {
   createRepeatFilter, isIgnored, scrubEvent, scrubQuery, scrubText, scrubUrl,
-} from '../plugins/iplweb-error-reporting/scrub.mjs';
+} from '../contrib/plugins/iplweb-error-reporting/scrub.mjs';
 import {
   envelope, errorReportingSettings, exceptionValues, parseDsn, parseStack,
-} from '../plugins/iplweb-error-reporting/sentry.mjs';
+} from '../contrib/plugins/iplweb-error-reporting/sentry.mjs';
 import { fakeDSpace } from './helpers/fake-dspace.mjs';
 
 // A fake Sentry/GlitchTip envelope endpoint: records every envelope POSTed

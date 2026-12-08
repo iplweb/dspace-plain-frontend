@@ -1,5 +1,9 @@
 # Running in production
 
+Step-by-step installation (systemd + nginx, or Docker):
+[installation.md](installation.md). This page describes the production
+settings.
+
 `node src/main.mjs` is enough to try the frontend. For production use the
 entry point of the `ops` plugin, `node plugins/ops/serve.mjs`: the same
 server, plus cluster mode, graceful shutdown, proxy trust and an access log.
@@ -15,9 +19,16 @@ docker run -p 4400:4400 \
   dspace-plain-frontend
 ```
 
+Ready images: every `v*` tag of the repository publishes
+`ghcr.io/iplweb/dspace-plain-frontend:<version>` and `:latest` (CI).
+
 - `node:22-alpine`, runs as the unprivileged `node` user, the code is owned by
   root (read-only for the app). No build step; a plugin or theme with its own
-  `package.json` gets its dependencies installed into its directory.
+  `package.json` (core, `contrib/`, `local/`) gets its dependencies installed
+  into its directory.
+- `local/` (your plugins, themes, site content) is copied into the image;
+  `local/plain.env` is not: pass settings with `-e`, `--env-file
+  local/plain.env` or Compose `env_file:`.
 - `HEALTHCHECK` asks `/healthz` (liveness). In an orchestrator also use
   `/readyz`, which fails while the REST API does not answer and while the
   process shuts down.
@@ -26,7 +37,8 @@ docker run -p 4400:4400 \
 
 `docker-compose.example.yml` runs plain next to a DSpace 10 backend
 (PostgreSQL, Solr, the REST API) behind Caddy: `/server` goes to DSpace,
-everything else to plain. Copy it, set the public URL, `docker compose up -d --build`.
+everything else to plain. Copy it, replace the three `http://localhost:8000`
+addresses with the public one, `docker compose up -d --build`.
 
 Behind your own proxy, send the visitor's address and protocol:
 
@@ -41,9 +53,10 @@ location / {
 
 ## Settings
 
-Environment variables (or `ops: { … }` in `plain.config.mjs`, which wins; the
-names there are in `plugins/ops/settings.mjs`). The general settings are in
-the README.
+Environment variables or `local/plain.env` (see the README, *Configuration*),
+or `ops: { … }` in the configuration module, which wins over both (the names
+there are in `plugins/ops/settings.mjs`). The general settings are in the
+README.
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -118,15 +131,17 @@ away before the answer.
 
 ## Security headers and Content-Security-Policy
 
-Every response: `X-Content-Type-Options: nosniff`,
-`Referrer-Policy: strict-origin-when-cross-origin`,
-`X-Frame-Options: SAMEORIGIN`. Every HTML page:
+With `plugins/ops/serve.mjs` (not with `node src/main.mjs`), every response:
+`X-Content-Type-Options: nosniff`,
+`Referrer-Policy: strict-origin-when-cross-origin`, and `X-Frame-Options`
+(`SAMEORIGIN` when `FRAME_ANCESTORS` is `'self'`, `DENY` when `'none'`, none
+for other values). Every HTML page:
 
 ```
 default-src 'self'; script-src 'self' 'sha256-…'; style-src 'self' 'unsafe-inline';
 style-src-elem 'self' 'sha256-…'; style-src-attr 'unsafe-inline'; img-src 'self' data: https:;
 font-src 'self' data:; connect-src 'self'; media-src 'self' https:; object-src 'none';
-base-uri 'self'; form-action 'self' <ANGULAR_URL origin>; frame-ancestors 'self'
+base-uri 'self'; form-action 'self' <ANGULAR_URL and LOGIN_URL origins>; frame-ancestors 'self'
 ```
 
 Pages are cached and shared by all anonymous visitors, so there is no nonce:
@@ -149,7 +164,7 @@ embedded video, a CDN) use `CSP_EXTRA`. To roll out a stricter policy, try
 
 ## Error reporting
 
-Plugin `plugins/iplweb-error-reporting` (in the default configuration; does
+Plugin `contrib/plugins/iplweb-error-reporting` (in the default configuration; does
 nothing without a DSN). Same variables as dspace-iplweb:
 
 | Variable | Default | Meaning |
@@ -157,7 +172,7 @@ nothing without a DSN). Same variables as dspace-iplweb:
 | `SENTRY_DSN_FRONTEND`, else `SENTRY_DSN` | — | DSN of the GlitchTip/Sentry project; `off` switches it off |
 | `SENTRY_ENVIRONMENT` | `production` | |
 | `SENTRY_RELEASE` | `dspace-plain-frontend@<version>` (`+<SOURCE_COMMIT>` when set) | |
-| `SENTRY_SERVER_NAME` | host of `PUBLIC_URL`, else the machine's name | |
+| `SENTRY_SERVER_NAME` | host of `PUBLIC_URL` (the site's public address, README), else the machine's name | |
 | `SENTRY_BROWSER` | `1` | also report browser errors |
 | `SENTRY_BROWSER_SAMPLE_RATE` | `1` | share (0–1) of browser reports forwarded |
 | `SENTRY_BROWSER_RATE_LIMIT` | `10` | browser reports per minute and visitor address |
@@ -189,7 +204,7 @@ nothing without a DSN). Same variables as dspace-iplweb:
   values replaced in messages; in URLs user info, fragments, values of secret
   or personal query parameters and one-time tokens in paths (`/register/…`,
   `/forgot/…`, `/request-a-copy/…`) removed.
-- Test: `SENTRY_DSN=… node plugins/iplweb-error-reporting/send-test.mjs` sends
+- Test: `SENTRY_DSN=… node contrib/plugins/iplweb-error-reporting/send-test.mjs` sends
   one event (*dspace-plain-frontend test error … safe to ignore*, tag
   `test=true`) and prints its id.
 - Other plugins can report too: `app.errorReporter?.captureException(error, { tags })`.

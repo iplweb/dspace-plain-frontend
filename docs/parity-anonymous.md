@@ -5,7 +5,8 @@ checked against the Angular UI on the demo backend (DSpace 10), and the state
 in dspace-plain-frontend. Logged-in features: [parity-authenticated.md](parity-authenticated.md).
 
 Legend: ✅ done · ≈ done, differs on purpose (see note) · ❌ missing · — not
-active on the demo backend (built only when it is configured).
+implemented here; the feature is also off on the demo backend, so Angular
+does not show it there either.
 
 ## Around every page
 
@@ -17,10 +18,10 @@ active on the demo backend (built only when it is configured).
 | Menu: Statistics (of the object on the page, else the site) when allowed | ✅ | plugins/statistics |
 | Search box in the header | ✅ | layout |
 | Language switch | ✅ | layout |
-| Log in, register, forgot password | → | auth plugins (other owner) |
+| Log in, register, forgot password | ✅ | plugins/auth, plugins/account |
 | Footer: copyright line, Accessibility settings, Privacy policy, End User Agreement, Send Feedback (when `canSendFeedback`) | ✅ | plugins/chrome |
 | Footer: Cookie settings (Klaro consent) | ≈ | plain sets no tracking cookies, so there is nothing to consent to; returns with an analytics plugin |
-| Footer: COAR Notify link (`ldn.enabled`) | — | off on the demo |
+| Footer: COAR Notify link (`ldn.enabled`) | — | not implemented; off on the demo |
 | Page title "DSpace Repository :: Home" | ≈ | plain: "Home \| <site name>" (layout) |
 
 ## Home
@@ -61,7 +62,7 @@ active on the demo backend (built only when it is configured).
 | Flat lists (title, date issued) with `startsWith`, sort direction | ✅ |
 | Hierarchical browse (srsc) | ✅ |
 | `scope` | ✅ |
-| `/browse/map` (geospatial) | — not enabled on the demo |
+| `/browse/map` (geospatial) | — not implemented; not enabled on the demo |
 
 ## Communities and collections
 
@@ -88,8 +89,8 @@ active on the demo backend (built only when it is configured).
 | Full item page: metadata table, bundles with name/size/format/description, Download | ✅ |
 | Withdrawn / private notices | ✅ |
 | Version history, "not the latest version" notice, `/items/version/<id>` | ✅ |
-| Geospatial places field | — not enabled |
-| IIIF viewer | — `iiif.enabled=false` |
+| Geospatial places field | — not implemented; not enabled on the demo |
+| IIIF viewer | — not implemented (the IIIF fields can be edited on the bitstream page); `iiif.enabled=false` on the demo |
 | Google Scholar `citation_*` tags, Signposting | ✅ |
 
 ## Files
@@ -111,15 +112,18 @@ active on the demo backend (built only when it is configured).
 | `/info/end-user-agreement`, `/info/privacy` | ✅ |
 | `/info/feedback` form | ✅ (POST `/api/tools/feedbacks`) |
 | `/info/accessibility` | ≈ Angular's two time-out settings have nothing to act on (plain shows no timed pop-ups); the page offers the colour scheme |
-| `/info/coar-notify-support` | — `ldn.enabled=false` |
+| `/info/coar-notify-support` | — not implemented; `ldn.enabled=false` on the demo |
 | Sitemaps `/sitemap*` | ✅ passed to the backend (the demo backend has none generated: 404) |
 | 404 / 403 pages | ✅ |
-| Analytics (Google Analytics, Matomo) | — not configured on the demo |
+| Analytics (Google Analytics, Matomo) | — not implemented; not configured on the demo |
 
 ## Summary
 
-Done 53, done with a deliberate difference 7, not active on the demo 6,
-other owner (login, register, forgot password) 1. Nothing anonymous is missing.
+Done 56, done with a deliberate difference 7, not implemented 6: the COAR
+Notify footer link, `/info/coar-notify-support`, geospatial browse
+(`/browse/map`) and the places field, the IIIF viewer, and analytics. All six
+are off on the demo backend, so Angular does not show them there either; a
+repository that turns one on gets nothing for it from this frontend yet.
 
 ## Found along the way (DSpace / Angular)
 

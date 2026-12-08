@@ -13,13 +13,13 @@ import { createServer } from '../src/core/server.mjs';
 import {
   applyFields, applyImitation, applyPalette, applyPreset, isDirty, moveSection, newState, redo, runAction, sections, set,
   setColor, setMode, undo,
-} from '../plugins/iplweb-appearance-designer/edit.mjs';
-import { createRateLimiter, imitate, imitateRequest, normalizeUrl } from '../plugins/iplweb-appearance-designer/imitate/index.mjs';
-import { FetchRefused, checkUrl, isBlockedAddress, safeFetch } from '../plugins/iplweb-appearance-designer/imitate/ssrf.mjs';
-import { HISTORY_FIELD, THEME_FIELD, publish } from '../plugins/iplweb-appearance-designer/store.mjs';
-import { parseColor } from '../themes/iplweb/engine/color.mjs';
-import { presetById } from '../themes/iplweb/engine/presets.mjs';
-import { fontSetById, paletteById } from '../themes/iplweb/engine/schemes.mjs';
+} from '../contrib/plugins/iplweb-appearance-designer/edit.mjs';
+import { createRateLimiter, imitate, imitateRequest, normalizeUrl } from '../contrib/plugins/iplweb-appearance-designer/imitate/index.mjs';
+import { FetchRefused, checkUrl, isBlockedAddress, safeFetch } from '../contrib/plugins/iplweb-appearance-designer/imitate/ssrf.mjs';
+import { HISTORY_FIELD, THEME_FIELD, publish } from '../contrib/plugins/iplweb-appearance-designer/store.mjs';
+import { parseColor } from '../contrib/themes/iplweb/engine/color.mjs';
+import { presetById } from '../contrib/themes/iplweb/engine/presets.mjs';
+import { fontSetById, paletteById } from '../contrib/themes/iplweb/engine/schemes.mjs';
 import { ANN, PASSWORD, fakeDSpace } from './helpers/fake-dspace.mjs';
 
 // ---- editing model ---------------------------------------------------------------
@@ -221,7 +221,7 @@ before(async () => {
     endUserAgreement: false, iplweb: { siteDir: '/nonexistent' },
   });
   for (const p of ['../src/layout/index.mjs', '../src/ui/index.mjs', '../plugins/home/index.mjs', '../plugins/auth/index.mjs',
-    '../plugins/admin-menu/index.mjs', '../themes/iplweb/index.mjs']) {
+    '../plugins/admin-menu/index.mjs', '../contrib/themes/iplweb/index.mjs']) {
     await app.use(new URL(p, import.meta.url).href);
   }
   const server = createServer(app);

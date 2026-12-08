@@ -12,13 +12,13 @@ import { after, before, beforeEach, test } from 'node:test';
 
 import { createApp } from '../src/core/app.mjs';
 import { createServer } from '../src/core/server.mjs';
-import { FONTS } from '../themes/iplweb/engine/fonts.mjs';
-import { PRESETS, presetById } from '../themes/iplweb/engine/presets.mjs';
-import { LAYOUTS, PALETTES, composeTheme } from '../themes/iplweb/engine/schemes.mjs';
-import { checkCustomCss } from '../themes/iplweb/engine/sanitize.mjs';
-import { parseThemeJson, validateTheme } from '../themes/iplweb/engine/validate.mjs';
-import { pageKind, withHtmlAttributes } from '../themes/iplweb/index.mjs';
-import { contrastPairs, initialMode, renderTheme, renderedModes } from '../themes/iplweb/render.mjs';
+import { FONTS } from '../contrib/themes/iplweb/engine/fonts.mjs';
+import { PRESETS, presetById } from '../contrib/themes/iplweb/engine/presets.mjs';
+import { LAYOUTS, PALETTES, composeTheme } from '../contrib/themes/iplweb/engine/schemes.mjs';
+import { checkCustomCss } from '../contrib/themes/iplweb/engine/sanitize.mjs';
+import { parseThemeJson, validateTheme } from '../contrib/themes/iplweb/engine/validate.mjs';
+import { pageKind, withHtmlAttributes } from '../contrib/themes/iplweb/index.mjs';
+import { contrastPairs, initialMode, renderTheme, renderedModes } from '../contrib/themes/iplweb/render.mjs';
 import { fakeDSpace } from './helpers/fake-dspace.mjs';
 
 // ---- engine (ported verbatim from dspace-iplweb) ------------------------------
@@ -154,7 +154,7 @@ async function startSite(env = {}) {
     colorScheme: 'auto', cache: { max: 100, ttlMs: 60000, staleMs: 60000 }, sharedTtlMs: 1, inlineCss: true, pageSize: 10,
     endUserAgreement: false,
   });
-  for (const p of ['../src/layout/index.mjs', '../src/ui/index.mjs', '../plugins/home/index.mjs', '../themes/iplweb/index.mjs']) {
+  for (const p of ['../src/layout/index.mjs', '../src/ui/index.mjs', '../plugins/home/index.mjs', '../contrib/themes/iplweb/index.mjs']) {
     await app.use(new URL(p, import.meta.url).href);
   }
   for (const [k, v] of Object.entries(saved)) {

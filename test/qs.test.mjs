@@ -11,7 +11,7 @@ import { createServer } from '../src/core/server.mjs';
 import {
   buildGroups, discoveryQuery, fold, highlight, isSearchable, queryTokens, quickSearchRequests,
   quickSearchSettings, rankFacetValues,
-} from '../plugins/iplweb-quick-search/model.mjs';
+} from '../contrib/plugins/iplweb-quick-search/model.mjs';
 import { ANN, PASSWORD, fakeDSpace } from './helpers/fake-dspace.mjs';
 
 // ---- model -------------------------------------------------------------------
@@ -104,7 +104,7 @@ async function startSite(config = {}) {
     colorScheme: 'light', cache: { max: 100, ttlMs: 60000, staleMs: 60000 }, sharedTtlMs: 1, inlineCss: true, pageSize: 10,
     endUserAgreement: false, ...config,
   });
-  for (const p of ['../src/layout/index.mjs', '../src/ui/index.mjs', '../plugins/auth/index.mjs', '../plugins/iplweb-quick-search/index.mjs']) {
+  for (const p of ['../src/layout/index.mjs', '../src/ui/index.mjs', '../plugins/auth/index.mjs', '../contrib/plugins/iplweb-quick-search/index.mjs']) {
     await app.use(new URL(p, import.meta.url).href);
   }
   const server = createServer(app);
@@ -293,8 +293,8 @@ test('switched off: the core header form, no endpoint, no script', async () => {
 test('the browser scripts stay small: a loader in the bundle, the rest on first focus', async () => {
   const { readFileSync } = await import('node:fs');
   const { gzipSync } = await import('node:zlib');
-  const loader = readFileSync(new URL('../plugins/iplweb-quick-search/qs-loader.js', import.meta.url));
-  const js = readFileSync(new URL('../plugins/iplweb-quick-search/qs.js', import.meta.url));
+  const loader = readFileSync(new URL('../contrib/plugins/iplweb-quick-search/qs-loader.js', import.meta.url));
+  const js = readFileSync(new URL('../contrib/plugins/iplweb-quick-search/qs.js', import.meta.url));
   assert.ok(gzipSync(loader).length < 700, `qs-loader.js is ${gzipSync(loader).length} bytes gzipped`);
   assert.ok(gzipSync(js).length < 3500, `qs.js is ${gzipSync(js).length} bytes gzipped`);
   const bundle = site.app.bundle().js;

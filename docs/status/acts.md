@@ -1,8 +1,8 @@
 # WP2 — object actions (I1 Share, I2 Cite, I3 Follow): status
 
-Branch `acts`. Plugins `plugins/iplweb-share/`, `plugins/iplweb-citation/`,
-`plugins/iplweb-follow/`; they are opt-in (`PLUGINS=./plugins/iplweb-share/index.mjs,
-./plugins/iplweb-citation/index.mjs,./plugins/iplweb-follow/index.mjs`), nothing in
+Branch `acts`. Plugins `contrib/plugins/iplweb-share/`, `contrib/plugins/iplweb-citation/`,
+`contrib/plugins/iplweb-follow/`; they are opt-in (`PLUGINS=./plugins/iplweb-share/index.mjs,
+./contrib/plugins/iplweb-citation/index.mjs,./plugins/iplweb-follow/index.mjs`), nothing in
 `plain.config.mjs` was changed.
 
 ## Done
@@ -61,7 +61,7 @@ Branch `acts`. Plugins `plugins/iplweb-share/`, `plugins/iplweb-citation/`,
   of the search box is not duplicated).
 - The OpenSearch description link points to `/server/opensearch/service`
   (upstream's `…/search/service` returns 404 on DSpace 10.1).
-- Cite needs `npm ci` in `plugins/iplweb-citation/` (citation-js is not in
+- Cite needs `npm ci` in `contrib/plugins/iplweb-citation/` (citation-js is not in
   the core). Without it CSL-JSON still works, every other format logs the
   error (console.error with stack) and shows dspace-iplweb's "This format
   cannot be prepared right now"; library-dependent unit tests are skipped.

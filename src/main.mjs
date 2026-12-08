@@ -1,17 +1,16 @@
-// Entry point: node src/main.mjs  (CONFIG=path/to/config.mjs to use another config)
+// Entry point: node src/main.mjs  (CONFIG=path/to/config.mjs, relative to the project root, for another config)
+// Settings: environment variables, then local/plain.env (ENV_FILE=… for another
+// file; written by `make configure`), then the defaults in plain.config.mjs.
 
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { createApp } from './core/app.mjs';
+import { ROOT, loadEnvFile, resolveModule } from './core/catalog.mjs';
 import { createServer } from './core/server.mjs';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-
-/** Resolves a plugin reference: relative paths against the project root, else a package name. */
-function resolve(ref) {
-  return ref.startsWith('.') || ref.startsWith('/') ? pathToFileURL(path.resolve(ROOT, ref)).href : ref;
-}
+/** A plugin reference: a name (local/, contrib/, core), a path from the project root, or a package. */
+const resolve = (ref) => resolveModule(ref, 'plugin');
 
 export async function buildApp(config) {
   const app = createApp(config);
@@ -21,13 +20,14 @@ export async function buildApp(config) {
     await app.use(resolve(plugin));
   }
   if (config.theme) {
-    await app.use(resolve(config.theme));
+    await app.use(resolveModule(config.theme, 'theme'));
   }
   return app;
 }
 
 export async function loadConfig() {
-  const file = process.env.CONFIG ? path.resolve(process.env.CONFIG) : path.join(ROOT, 'plain.config.mjs');
+  loadEnvFile();
+  const file = path.resolve(ROOT, process.env.CONFIG || 'plain.config.mjs');
   return (await import(pathToFileURL(file).href)).default;
 }
 

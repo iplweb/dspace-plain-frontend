@@ -9,7 +9,7 @@ import { after, before, beforeEach, describe, it } from 'node:test';
 import {
   emailState, FOLLOW_DEFAULTS, feedLinks, feedUrl, followSettings, returnPath, serviceEnabled, settingsFromEnv,
   subscriptionBody,
-} from '../plugins/iplweb-follow/model.mjs';
+} from '../contrib/plugins/iplweb-follow/model.mjs';
 import { actsSite } from './helpers/acts-site.mjs';
 import { ANN, PASSWORD } from './helpers/fake-dspace.mjs';
 
@@ -94,7 +94,7 @@ describe('follow on pages', () => {
   let site;
   let state;
   before(async () => {
-    site = await actsSite(['../../plugins/iplweb-follow/index.mjs']);
+    site = await actsSite(['../../contrib/plugins/iplweb-follow/index.mjs']);
     state = backend(site.dspace);
   });
   after(() => site.close());
@@ -216,7 +216,7 @@ describe('follow on pages', () => {
 
 describe('follow switched off, feed service off', () => {
   it('follow.enabled false: no menu, feed links stay', async () => {
-    const site = await actsSite(['../../plugins/iplweb-follow/index.mjs'], { follow: { enabled: false } });
+    const site = await actsSite(['../../contrib/plugins/iplweb-follow/index.mjs'], { follow: { enabled: false } });
     backend(site.dspace);
     const page = await (await site.get(`/communities/${COMMUNITY}`)).text();
     await site.close();
@@ -224,7 +224,7 @@ describe('follow switched off, feed service off', () => {
     assert.ok(page.includes(`title="Faculty &amp; Co (RSS)"`));
   });
   it('websvc.opensearch.enable false: no feeds, no RSS part; rssIcon true shows the icon', async () => {
-    const site = await actsSite(['../../plugins/iplweb-follow/index.mjs'], { follow: { rssIcon: true } });
+    const site = await actsSite(['../../contrib/plugins/iplweb-follow/index.mjs'], { follow: { rssIcon: true } });
     backend(site.dspace, { opensearch: 'false' });
     const page = await (await site.get(`/communities/${COMMUNITY}`)).text();
     await site.close();

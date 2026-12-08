@@ -9,6 +9,8 @@
   },
   "scripts": {
     "start": "node src/main.mjs",
+    "serve": "node plugins/ops/serve.mjs",
+    "configure": "node tools/configure.mjs",
     "test": "node --test test/*.test.mjs",
     "parity": "node bench/parity/server.mjs",
     "install-plugin-deps": "tools/install-plugin-deps.sh"

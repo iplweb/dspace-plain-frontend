@@ -2,71 +2,177 @@
 
 [![CI](https://github.com/iplweb/dspace-plain-frontend/actions/workflows/ci.yml/badge.svg)](https://github.com/iplweb/dspace-plain-frontend/actions/workflows/ci.yml)
 
-A fast public frontend for DSpace 7+ (tested with DSpace 10.1): what an
-anonymous visitor can do in dspace-angular — home page, search with facets,
-browsing, communities and collections, item and entity pages, usage
-statistics — rendered on the server from the standard DSpace REST API.
+A fast web interface for DSpace 7+ (tested with DSpace 10.1), rendered on the
+server from the standard DSpace REST API. It does what dspace-angular does:
+for visitors the home page, search with facets, browsing, communities and
+collections, item and entity pages and usage statistics; after login MyDSpace,
+submission, workflow, editing and the administration pages.
 
 - **Plain Node.js, no dependencies, no build step.** `node src/main.mjs`.
-- **Server-side rendering only, no hydration.** Pages are finished HTML; the
-  browser runs about 1 KB of JavaScript (colour-scheme switch, auto-submitting
-  selects, the view-statistics beacon). Everything works without JavaScript.
+- **Server-side rendering only, no hydration.** Pages are finished HTML; an
+  anonymous visitor's browser runs about 1.3 KB of JavaScript (colour-scheme
+  switch, auto-submitting selects, the view-statistics beacon). Everything
+  works without JavaScript.
 - **Talks only to the REST API.** No database access, nothing to install in
-  DSpace. Login, submission and administration stay in dspace-angular
-  (`LOGIN_URL` points there).
+  DSpace. Login is by password; other login methods and the few pages not
+  done here link to dspace-angular (`ANGULAR_URL`), if you run it too.
 - **Plugins and themes.** Every feature is a plugin built on the same small
   API you can use for your own; a theme is a plugin that sets colours and may
   replace any component.
 
 ## Documentation
 
-- [docs/writing-plugins.md](docs/writing-plugins.md) — writing plugins and themes: pages, slots
-- [docs/deployment.md](docs/deployment.md) — production deployment (Docker, cluster, CSP, health checks)
-  (incl. `item.actions`, `community.actions`, `collection.actions`), components (`headerSearch`,
-  `titleRow`), hooks (`render.error`), static files (`app.asset`), page scripts, the HTML sanitizer,
-  the HTML editor, cache invalidation (`app.invalidate`), retry after HTTP 429, translations
-- [docs/writing-authenticated-plugins.md](docs/writing-authenticated-plugins.md) — pages for logged-in users: forms, writes, menus
-- [docs/authentication.md](docs/authentication.md) — login, sessions, tokens
+- [docs/installation.md](docs/installation.md): from zero to a running site, without Docker (systemd + nginx) and with Docker
+- [docs/deployment.md](docs/deployment.md): production settings: Docker image, cluster mode, health checks, security headers and CSP, error reporting
+- [docs/writing-plugins.md](docs/writing-plugins.md): writing plugins and themes: pages, slots (incl. `item.actions`,
+  `community.actions`, `collection.actions`), components (`headerSearch`, `titleRow`), hooks (`render.error`),
+  static files (`app.asset`), page scripts, the HTML sanitizer, the HTML editor, cache invalidation
+  (`app.invalidate`), retry after HTTP 429, translations
+- [docs/writing-authenticated-plugins.md](docs/writing-authenticated-plugins.md): pages for logged-in users: forms, writes, menus
+- [docs/authentication.md](docs/authentication.md): login, sessions, tokens
 - [docs/parity-anonymous.md](docs/parity-anonymous.md), [docs/parity-authenticated.md](docs/parity-authenticated.md),
-  [docs/parity-iplweb.md](docs/parity-iplweb.md) — what is done compared to dspace-angular and dspace-iplweb
+  [docs/parity-iplweb.md](docs/parity-iplweb.md): what is done compared to dspace-angular and dspace-iplweb
 
-## Run
+## Quick start
+
+Node 20 or later and a DSpace 7+ backend.
 
 ```bash
-REST=https://repo.example.org/server node src/main.mjs
-# http://localhost:4400
+git clone https://github.com/iplweb/dspace-plain-frontend.git
+cd dspace-plain-frontend
+make configure   # asks a few questions, writes local/plain.env
+make deps        # only if you chose plugins with dependencies (iplweb-citation)
+make run         # http://localhost:4400
 ```
 
-Node 20 or later. For production, put it behind nginx/Caddy and run one
-process per CPU core (e.g. with systemd templates); each process keeps its own
-page cache.
+Without `make`: `node tools/configure.mjs`, `tools/install-plugin-deps.sh`,
+`node src/main.mjs`. Or just try it:
+`REST=https://repo.example.org/server node src/main.mjs`.
+
+For a production installation (systemd + nginx, or Docker) follow
+[docs/installation.md](docs/installation.md). `make` alone lists the targets.
+
+## Directory layout
+
+| Directory | What |
+|---|---|
+| `src/` | the core: server, page cache, REST client, layout, forms kit |
+| `plugins/` | core features, all enabled in the default configuration |
+| `themes/` | the core theme (`default`) |
+| `contrib/plugins/`, `contrib/themes/` | optional extras that come with plain: the `iplweb-*` features (dspace-iplweb parity), the `iplweb` and `forest` themes, examples |
+| `local/` | **this installation**: `plain.env` (settings), your own `plugins/` and `themes/`, site content, generated deploy files. Not in git ([local/README.md](local/README.md)) |
+| `tools/` | `configure.mjs` (`make configure`), dependency installer, translation import |
+| `docs/`, `test/`, `bench/` | documentation, tests, the first prototype's benchmark |
 
 ## Configuration
 
-`plain.config.mjs` (or another file given in `CONFIG=`); environment variables
-override it:
+Settings come from, in this order (the first one that sets a value wins):
+
+1. environment variables;
+2. `local/plain.env` (`KEY=value` lines; `make configure` writes it, or copy
+   `local/plain.env.example`; `ENV_FILE=/path/to/file` reads another file);
+3. the defaults in `plain.config.mjs`.
+
+Do not edit `plain.config.mjs` for one installation (a `git pull` would
+conflict). To change what the variables cannot, such as switching a core
+feature off, make your own configuration file on top of it and name it in
+`CONFIG=` (e.g. in `local/plain.env`):
+
+```js
+// local/config.mjs  (CONFIG=local/config.mjs)
+import base from '../plain.config.mjs';
+
+export default {
+  ...base,
+  plugins: base.plugins.filter((p) => p !== 'statistics'),
+};
+```
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `PORT`, `HOST` | `4400`, `127.0.0.1` | where to listen |
-| `REST` | `http://localhost:8080/server` | REST API the server calls |
-| `PUBLIC_REST` | = `REST` | the URL DSpace knows itself by (`dspace.server.url`); used for authorization searches and download links |
+| `REST` | `http://localhost:8080/server` | REST API as this server reaches it |
+| `PUBLIC_REST` | = `REST` | REST API as browsers reach it; must equal DSpace's `dspace.server.url` (authorization searches, download links) |
+| `PUBLIC_URL` | — | public address of this site; DSpace's `dspace.ui.url` must be the same (e-mail links). Used by `make configure` and error reporting |
 | `SITE_NAME` | `DSpace` | shown in the header and titles |
-| `LOGIN_URL` | empty | "Log in" link (e.g. the Angular UI); empty hides it |
-| `LANGUAGES` | `en,pl` | offered languages; the first is the default |
-| `THEME` | `./themes/default/index.mjs` | theme module |
+| `LANGUAGES` | `en,pl` | offered languages (`en`, `pl`); the first is the default |
+| `THEME` | `default` | theme: a name from `local/themes`, `contrib/themes` or `themes`, a path, or an npm package |
 | `COLOR_SCHEME` | `auto` | `auto` (system + switch), `light` or `dark` |
-| `PLUGINS` | empty | extra plugin modules, comma-separated |
+| `PLUGINS` | empty | more plugins, comma-separated: names, paths or npm packages |
+| `ANGULAR_URL` | empty | dspace-angular, for menu entries and pages not done here (marked ↗) and other login methods |
+| `LOGIN_URL` | empty | an external login page; used only for the "Log in" button on restricted files when `plugins/auth` is not loaded, and as a fallback for `ANGULAR_URL` |
+| `HOST`, `PORT` | `127.0.0.1`, `4400` | where to listen |
+| `PAGE_SIZE` | `10` | results per page of search and browse pages (1–100) |
+| `HOME_RECENT` | `5` | recent submissions on the home page (0 hides them) |
 | `CACHE_MAX` | `2000` | pages kept in memory (0 = no page cache) |
 | `CACHE_TTL_MS` | `60000` | after this a cached page is refreshed in the background |
 | `CACHE_STALE_MS` | `3600000` | after this a cached page is not served any more |
 | `SHARED_TTL_MS` | `300000` | REST data that is the same for everybody (site, browse indexes, discovery configuration, top communities) |
 | `RATE_LIMIT_RETRY` | `1` | retry REST reads answered with HTTP 429 (`0` = off); limits `RATE_LIMIT_MAX_RETRIES` (2), `RATE_LIMIT_MAX_WAIT_MS` (2000), `RATE_LIMIT_TOTAL_WAIT_MS` (3000) |
 | `INLINE_CSS` | `1` | put the stylesheet in each page (saves a round trip) |
-| `ANGULAR_URL` | empty | dspace-angular, for menu entries and pages not done here yet (marked ↗) |
+| `SESSION_IDLE_MS` | `28800000` | logged-in sessions end after this long without requests (8 h) |
+| `SECURE_COOKIES` | `0` | `1`: mark the session cookie `Secure` (also automatic when the proxy sends `X-Forwarded-Proto: https`) |
 | `END_USER_AGREEMENT` | `1` | logged-in users must accept the end user agreement first (as in dspace-angular) |
 | `FORM_LIMIT_BYTES` | `1048576` | largest posted form, and largest field of an upload |
 | `UPLOAD_LIMIT_BYTES` | `536870912` | largest uploaded file (streamed to DSpace) |
+| `SITE_DIR` | `site` | installation content for the `iplweb` theme and `iplweb-site` (logo, favicon, translations, texts), relative to the project root; e.g. `local/site` |
+| `ENV_FILE`, `CONFIG` | `local/plain.env`, `plain.config.mjs` | the settings file and the configuration module (see above) |
+
+Production settings (`WORKERS`, `TRUST_PROXY`, `ACCESS_LOG`, `CSP`, shutdown,
+health checks) and error reporting (`SENTRY_DSN`…): [docs/deployment.md](docs/deployment.md).
+
+## Enabling plugins and themes
+
+A plugin or theme is named by its directory. Names are looked up in
+`local/`, then `contrib/`, then the core `plugins/` and `themes/`, so a copy
+in `local/plugins/<name>` replaces the one that comes with plain. A name found
+nowhere is imported as an npm package; a path (`./…`, `/…`) is used as it is.
+
+```bash
+# local/plain.env (or the environment)
+THEME=iplweb
+PLUGINS=iplweb-quick-search,iplweb-share,iplweb-citation,iplweb-follow
+```
+
+`make configure` offers every theme and optional plugin it finds, with a short
+description. After a change, restart the server. Plugins that have their own
+npm dependencies (today `iplweb-citation`) need `make deps` once.
+
+The core plugins (`plugins/`) are all on. To switch one off, see the
+`CONFIG=` example in [Configuration](#configuration).
+
+### Themes
+
+| Theme | Where | What |
+|---|---|---|
+| `default` | `themes/` | plain's look: light and dark colours as CSS custom properties |
+| `forest` | `contrib/themes/` | example: other colours, a band under the header, coloured item cards |
+| `iplweb` | `contrib/themes/` | the look published by dspace-iplweb's appearance designer (Site field `dspace.cms.theme`): ready-made sets, layouts, palettes, fonts, logo, banner. Adds the designer for administrators at `/admin/appearance` (`APPEARANCE_DESIGNER=0` turns it off). Logo, favicon and banner from `SITE_DIR` (`branding/`); `APPEARANCE_SEED_FILE` is the look used until one is published (default `<SITE_DIR>/appearance/theme.json`) |
+
+Your own theme: `local/themes/<name>/index.mjs`, then `THEME=<name>`. Start
+from a copy (`cp -r themes/default local/themes/my-look`, change `name` in
+its `index.mjs`); see [Writing themes](#writing-themes).
+
+### Optional plugins (`contrib/plugins/`)
+
+The `iplweb-*` plugins bring dspace-iplweb's features, on the same data and
+with the same settings names, so one DSpace can run both interfaces. Those
+that keep content in the Site object (`dspace.cms.*` fields) need dspace-iplweb's
+metadata schema (`iplweb-cms-types.xml`) in DSpace; without it they show
+nothing, and saving reports the missing field.
+
+| Plugin | What | Settings |
+|---|---|---|
+| `iplweb-quick-search` | results grouped by kind (items, authors, communities…) under the header search field while typing; `/` focuses it | `QUICK_SEARCH=0` off, `QUICK_SEARCH_PER_GROUP` (10, at most 50), `QUICK_SEARCH_CACHE_MS` (30000), `QUICK_SEARCH_CACHE_MAX` (500) |
+| `iplweb-share` | "Share" next to the title of items, communities and collections (e-mail, copy link, system share sheet) | `DSPACE_SHAREBUTTON_ENABLED` |
+| `iplweb-citation` | "Cite": APA, MLA, Chicago, Harvard, IEEE, Vancouver, ISO 690; BibTeX, RIS, CSL-JSON downloads. **Needs `make deps`** | `DSPACE_CITATIONEXPORT_ENABLED`, `…_STYLES`, `…_DEFAULTSTYLE` |
+| `iplweb-follow` | "Follow" on communities and collections: e-mail subscriptions and the RSS feed | `DSPACE_FOLLOW_ENABLED`, `DSPACE_FOLLOW_RSSICON` |
+| `iplweb-news` | news on the home page and `/news`, edited by administrators (`dspace.cms.news`) | `HOME_NEWS` (5, 0 hides the block; also `DSPACE_HOMEPAGE_NEWS_PAGESIZE`) |
+| `iplweb-site` | installation content from `SITE_DIR`: logo, favicon, translation overrides, privacy and end user agreement texts | `SITE_DIR`, `SITE_LOGO_NAME=1`, `UI_LANGUAGES`, `UI_DEFAULT_LANGUAGE` (override `LANGUAGES`) |
+| `iplweb-site-texts` | footer and information texts from the Site object, edited by administrators | — |
+| `iplweb-error-reporting` | **on by default**; reports errors to Sentry/GlitchTip once `SENTRY_DSN` is set | [docs/deployment.md](docs/deployment.md#error-reporting) |
+| `iplweb-appearance-designer` | loaded by the `iplweb` theme, not on its own | — |
+| `example-banner` | example: an announcement banner and a page | `BANNER_TEXT` |
+| `example-admin-page` | example: an administrator page with a table and a form ([docs/writing-authenticated-plugins.md](docs/writing-authenticated-plugins.md)) | — |
 
 ## Pages
 
@@ -77,7 +183,7 @@ Labels come from dspace-angular's own translations (`ng:` keys, generated by
 
 | URL | |
 |---|---|
-| `/` (`/home`) | header and news texts (Site metadata `dspace.cms.home-header`, `dspace.cms.home-news`), search box, top communities with descriptions (5 per page, `tl.page`), five recent submissions |
+| `/` (`/home`) | header and news texts (Site metadata `dspace.cms.home-header`, `dspace.cms.home-news`), search box, top communities with descriptions (5 per page, `tl.page`), recent submissions (`HOME_RECENT`) |
 | `/search`, `/search/<configuration>` | `query`, `scope`, `sort`, `rpp` (1–100), `page`, `f.<filter>=<value>,<operator>`, `f.dateIssued.min/max`; Angular's `spc.*` parameters accepted; facets (open as configured, show more/collapse, value search), date range, applied filters, reset, sort and page size, scope selector, RSS |
 | `/browse/<index>` | value lists (author, subject) with `startsWith` and `value`; flat lists (title, date) with `startsWith` and `sortDirection`; hierarchical (vocabulary tree, `node`); all take `scope` |
 | `/community-list` | top communities with descriptions, sub-communities and collections |
@@ -95,12 +201,34 @@ Labels come from dspace-angular's own translations (`ng:` keys, generated by
 
 Around every page (plugins/chrome): the system-wide alert, the Angular footer.
 
-## Plugins
+### Logged-in users
+
+- `plugins/auth`: password login (header menu and `/login`), logout, the
+  "forgotten password" and "register" requests.
+- `plugins/account`: the profile, the pages behind
+  the e-mail links (`/forgot/<token>`, `/register/<token>`), the end user
+  agreement, impersonation, subscriptions.
+- `plugins/mydspace`, `plugins/submission`, `plugins/workflow`: MyDSpace,
+  the submission form, workflow tasks.
+- `plugins/edit-item`, `edit-bitstream`, `edit-community`, `edit-collection`,
+  `resource-policies`: every edit tab of dspace-angular.
+- `plugins/admin-all`: the whole admin sidebar (registries, access control,
+  processes, batch import/export, curation, reports, notifications, LDN,
+  site texts); `plugins/admin-menu` is the sidebar itself, `src/ui` the forms kit.
+
+Logged-in pages are never cached, and their CSS/JS is a separate bundle that
+anonymous pages never load. Details: [docs/authentication.md](docs/authentication.md);
+compared with dspace-angular: [docs/parity-authenticated.md](docs/parity-authenticated.md);
+writing such plugins: [docs/writing-authenticated-plugins.md](docs/writing-authenticated-plugins.md)
+(example: `contrib/plugins/example-admin-page`).
+
+## Writing plugins
 
 A plugin is a module whose default export has a `setup(app)` function:
 
 ```js
-import { html } from '../../src/core/html.mjs';
+// local/plugins/my-plugin/index.mjs   (PLUGINS=my-plugin)
+import { html } from '../../../src/core/html.mjs';
 
 export default {
   name: 'my-plugin',
@@ -126,12 +254,12 @@ export default {
 };
 ```
 
-Add it to `plugins` in the configuration (or `PLUGINS=./plugins/my-plugin/index.mjs`).
-`plugins/example-banner` is a complete small example. Everything in
-`plugins/` is built the same way — remove a feature by removing its line.
+Put it in `local/plugins/<name>/` and add `<name>` to `PLUGINS`.
+`contrib/plugins/example-banner` is a complete small example. Everything in
+`plugins/` and `contrib/plugins/` is built the same way.
 
 **`ctx`** (handlers, slots, components): `api` (REST client of the visitor; `get(path, { shared: ms })`,
-writes: `post`/`put`/`patch`/`del`/`uriList`/`upload`), `publicApi`, `user`, `readForm()`, `readMultipart()`,
+writes: `post`/`put`/`patch`/`del`/`uriList`/`upload`), `shared` (options for the shared cache), `publicApi`, `user`, `readForm()`, `readMultipart()`,
 `requireLogin()`, `requireFeature(…)`, `can(feature)`, `flash()`, `redirect()`,
 `params`, `query` (URLSearchParams), `url`, `lang`, `t(key, vars)`, `c.<component>(…)`,
 `slot(name, …)`, `fail(status)`, `config`, `app`, `req`.
@@ -151,7 +279,7 @@ CSRF, streaming proxy, `localContent`, `findByUuid`, `sendPage`),
 
 **Slots**: `head`, `body.start`, `header.nav`, `header.tools`, `page.top`, `user.menu`, `info.<slug>`, `footer`, `home.top`, `home.bottom`,
 `item.actions`, `item.sidebar`, `item.main`, `item.after`, `item.full`, `community.actions`, `community.sidebar`,
-`community.after`, `collection.actions`, `collection.sidebar`, `collection.after`.
+`community.after`, `collection.actions`, `collection.sidebar`, `collection.after`; `news.actions` (iplweb-news).
 
 **Hooks**: `item.loaded` (ctx, data) — after an item page's data is loaded;
 `render.error` ({ error, status, ctx, req, url }) — unexpected page errors (500/503).
@@ -159,17 +287,17 @@ CSRF, streaming proxy, `localContent`, `findByUuid`, `sendPage`),
 More (static files, page scripts, sanitizer, HTML editor, cache invalidation):
 [docs/writing-plugins.md](docs/writing-plugins.md).
 
-## Themes
+## Writing themes
 
 A theme is a plugin loaded last. The simplest one only sets CSS custom
 properties (`--bg`, `--surface`, `--text`, `--muted`, `--link`, `--primary`,
 `--header-bg`, …, see `themes/default/theme.css`) for light and dark.
-`themes/forest` also wraps two components (a tagline under the header,
-coloured item cards). Use it with `THEME=./themes/forest/index.mjs`.
+`contrib/themes/forest` also wraps two components (a band under the header,
+coloured item cards).
 
 Dark mode follows the system; the switch in the header stores the choice in
 `localStorage` and a tiny inline script applies it before the first paint, so
-the same cached HTML serves every visitor.
+the same cached HTML serves every visitor. More: [docs/writing-plugins.md](docs/writing-plugins.md#themes).
 
 ## Performance notes
 
@@ -184,6 +312,9 @@ the same cached HTML serves every visitor.
   with them; ETags give 304 answers.
 - CSS (~10 KB) is inlined; JavaScript is one small file with an immutable
   hashed URL. No web fonts.
+- For several CPU cores use `WORKERS` (cluster mode of `plugins/ops/serve.mjs`,
+  [docs/deployment.md](docs/deployment.md#cluster-mode)): logged-in sessions
+  and cache invalidation work across the workers.
 
 ## bench/parity
 
@@ -196,27 +327,11 @@ measurements can be repeated.
 ## Tests
 
 ```bash
-npm run install-plugin-deps                # once: dependencies of plugins that have them
-npm test                                   # unit tests
-REST=http://localhost:8080/server npm test # plus smoke tests of every page type and
+make deps                                  # once: dependencies of plugins that have them
+make test                                  # unit tests
+REST=http://localhost:8080/server make test # plus smoke tests of every page type and
                                            # the anonymous features (test/anonymous.test.mjs)
 ```
-
-## Logged-in users
-
-`plugins/auth` adds password login (header menu and `/login`), logout and the
-"forgotten password"/"register" requests; `plugins/edit-item` adds the item
-"Edit" menu and dspace-angular's metadata tab (`/items/<uuid>/edit/metadata`).
-`src/ui` is the forms kit, `plugins/admin-menu` the admin sidebar (entries by
-authorization, Angular links where nothing is done here yet), and
-`plugins/account` adds the profile, the pages behind the e-mail links
-(`/forgot/<token>`, `/register/<token>`), the end user agreement, impersonation
-and subscriptions. Logged-in pages are never cached, and their CSS/JS is a
-separate bundle that anonymous pages never load. Writing such plugins:
-[docs/writing-authenticated-plugins.md](docs/writing-authenticated-plugins.md)
-(example: `plugins/example-admin-page`). Details: [docs/authentication.md](docs/authentication.md);
-what else dspace-angular offers after login, with effort estimates:
-[docs/parity-authenticated.md](docs/parity-authenticated.md).
 
 ## License
 

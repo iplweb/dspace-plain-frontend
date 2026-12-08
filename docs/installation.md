@@ -1,0 +1,217 @@
+# Installation: from zero to a running site
+
+Two ways: **A. without Docker** (Node.js, systemd, nginx; a Debian/Ubuntu
+server) and **B. with Docker**. Both need a DSpace 7+ backend (tested with
+DSpace 10.1) and end with the same settings file, `local/plain.env`, written
+by `make configure`. The production settings themselves are described in
+[deployment.md](deployment.md).
+
+Throughout, `repository.example.org` is the public address of the site, and
+the DSpace REST API runs on the same machine at `http://localhost:8080/server`.
+
+## 0. What DSpace needs
+
+plain talks to DSpace only through the REST API, server to server: nothing is
+installed in DSpace, and no CORS settings are needed (browsers talk only to
+plain). In DSpace's `local.cfg`:
+
+```properties
+# the address of THIS interface: e-mails (password reset, registration,
+# notifications) link here
+dspace.ui.url = https://repository.example.org
+# the REST API as the world sees it; plain's PUBLIC_REST must be the same
+dspace.server.url = https://repository.example.org/server
+```
+
+Restart DSpace (Tomcat) after a change. `make configure` reads both values
+from `GET /server/api` and warns when they do not match your answers.
+
+For the optional `iplweb-*` features that keep content in the Site object
+(news, site texts, the iplweb appearance designer) DSpace also needs
+dspace-iplweb's metadata schema `iplweb-cms-types.xml`; without it those
+features show nothing. Everything else works with a stock DSpace.
+
+## A. Without Docker (systemd + nginx)
+
+### A1. Node.js and a user
+
+Node 20 or later. On Debian/Ubuntu, if `node --version` is older or missing:
+
+```bash
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt install -y nodejs git make nginx
+```
+
+A user to run the service, owning the checkout:
+
+```bash
+sudo useradd --system --create-home --home-dir /opt/dspace-plain --shell /bin/bash dspace-plain
+```
+
+### A2. The code
+
+```bash
+sudo -iu dspace-plain
+git clone https://github.com/iplweb/dspace-plain-frontend.git ~/frontend
+cd ~/frontend
+```
+
+No `npm install` is needed: the core has no dependencies.
+
+### A3. Configure
+
+Still as `dspace-plain`, in `~/frontend`:
+
+```bash
+make configure
+```
+
+The wizard (arrow keys, Space, Enter; Esc goes back) asks for:
+
+- the REST API address (it checks that DSpace answers and takes the name, the
+  public REST address and the public site address from it);
+- the public addresses, site name, languages;
+- the theme and the optional plugins (with descriptions);
+- how it runs: choose **"Behind nginx or Caddy on this machine"**, the port
+  and the number of worker processes;
+- an optional Sentry/GlitchTip DSN.
+
+At the end it shows the file and writes `local/plain.env`, and (ticked by
+default for nginx setups) `local/deploy/dspace-plain-frontend.service` and
+`local/deploy/nginx.conf`, made for this checkout, user and port. It then
+prints the next commands. Run it again at any time to change something; the
+current file gives the defaults.
+
+Without a terminal (automation): copy `local/plain.env.example` to
+`local/plain.env` and edit it.
+
+If you chose `iplweb-citation` (or a plugin of your own with a
+`package.json`):
+
+```bash
+make deps
+```
+
+Try it in the foreground (Ctrl-C stops):
+
+```bash
+make run
+curl -s localhost:4400/healthz     # in another terminal
+```
+
+### A4. systemd
+
+Back as an administrator:
+
+```bash
+sudo cp /opt/dspace-plain/frontend/local/deploy/dspace-plain-frontend.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now dspace-plain-frontend
+systemctl status dspace-plain-frontend
+journalctl -u dspace-plain-frontend -f
+curl -s localhost:4400/readyz       # 200 when DSpace answers too
+```
+
+The unit runs `node plugins/ops/serve.mjs` (cluster mode, graceful shutdown,
+access log) from the checkout; the program reads `local/plain.env` itself.
+
+### A5. nginx and HTTPS
+
+```bash
+sudo cp /opt/dspace-plain/frontend/local/deploy/nginx.conf /etc/nginx/sites-available/dspace-plain-frontend
+sudo ln -s ../sites-available/dspace-plain-frontend /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d repository.example.org
+```
+
+The generated site sends `/` to plain and, when `PUBLIC_REST` is on the same
+domain, `/server/` to DSpace's REST API. It passes `X-Forwarded-For` and
+`X-Forwarded-Proto`, which plain trusts from the local proxy
+(`TRUST_PROXY=loopback`): visitors' addresses in logs, `Secure` cookies over
+HTTPS. Uploads are streamed (no buffering in nginx) up to
+`UPLOAD_LIMIT_BYTES`.
+
+Replacing a dspace-angular installation on the same domain: point the
+`location /` that went to Angular's Node server (port 4000) at plain instead,
+and keep the `/server` part as it was.
+
+### A6. Updating
+
+```bash
+sudo -iu dspace-plain
+cd ~/frontend && git pull && make deps
+exit
+sudo systemctl restart dspace-plain-frontend
+```
+
+`git pull` never touches `local/`. Back up `local/` (settings, your plugins
+and themes, site content).
+
+## B. With Docker
+
+### B1. plain next to an existing DSpace
+
+The image: `ghcr.io/iplweb/dspace-plain-frontend:latest` (published for every
+release), or build it from the checkout: `make docker`.
+
+Settings: run `make configure` in a checkout (needs Node on that machine), or
+copy `local/plain.env.example` to `local/plain.env` and edit it. In the wizard
+choose **"In a container, behind a proxy container"**: it listens on
+`0.0.0.0` inside the container and trusts `X-Forwarded-*` from private
+networks (the `-e` options below make sure of that whatever the file says).
+The address of DSpace (`REST`) must be reachable from inside the container:
+not `localhost`, but the host's address or the DSpace container's name on a
+shared network.
+
+```bash
+docker run -d --name plain --restart unless-stopped \
+  --env-file local/plain.env -e HOST=0.0.0.0 -e TRUST_PROXY=private \
+  -p 127.0.0.1:4400:4400 \
+  ghcr.io/iplweb/dspace-plain-frontend:latest
+curl -s localhost:4400/readyz
+```
+
+Then put nginx in front as in [A5](#a5-nginx-and-https) (the generated
+`nginx.conf` works for a port published on 127.0.0.1).
+
+Your own plugins, themes and site content: put them in `local/` and either
+build your own image (`make docker`: `local/` is copied in, `local/plain.env`
+is not) or mount it: `-v "$PWD/local:/app/local:ro"`.
+
+### B2. Everything in Docker (DSpace too)
+
+`docker-compose.example.yml` runs DSpace 10 (PostgreSQL, Solr, REST API),
+plain and Caddy in front (`/server` to DSpace, the rest to plain):
+
+```bash
+cp docker-compose.example.yml docker-compose.yml
+# replace the three http://localhost:8000 addresses with your public address
+docker compose up -d --build
+docker compose exec dspace /dspace/bin/dspace create-administrator
+```
+
+Settings of plain are under `environment:` of the `plain` service; to use
+`local/plain.env` instead, uncomment `env_file:` there.
+
+## After the installation: a check list
+
+- The home page shows your communities: REST works (`/readyz` answers 200).
+- Log in with a DSpace account: works over HTTPS; if the login form comes back
+  without an error, check that the proxy sends `X-Forwarded-Proto` and that
+  `PUBLIC_REST` equals DSpace's `dspace.server.url`.
+- "Forgot password": the link in the e-mail must point to this site
+  (DSpace's `dspace.ui.url`).
+- Open a file of an item: downloads are streamed through plain.
+- With `ACCESS_LOG=json`, `journalctl -u dspace-plain-frontend` (or
+  `docker logs plain`) shows one line per request.
+
+## Troubleshooting
+
+| Symptom | Cause |
+|---|---|
+| Every page is the 503 page "Temporarily unavailable" | plain cannot reach `REST`: check the address from the machine (or container) that runs plain: `curl $REST/api` |
+| `plain: ./plugins/… has moved to ./contrib/…` in the log | an old path in `PLUGINS`/`THEME`: use the name (`PLUGINS=iplweb-share`) |
+| `Cannot find package 'iplweb-xyz'` at start | a name in `PLUGINS` that is in none of `local/plugins`, `contrib/plugins`, `plugins`: a typo |
+| `Cannot find package '@citation-js/core'` | `make deps` was not run after enabling `iplweb-citation` |
+| E-mail links open the old interface | `dspace.ui.url` in DSpace's `local.cfg` |
+| Visitors' addresses in the access log are 127.0.0.1 | the proxy does not send `X-Forwarded-For`, or `TRUST_PROXY` does not include it |

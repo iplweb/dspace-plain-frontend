@@ -13,10 +13,10 @@ import { createServer } from '../src/core/server.mjs';
 import {
   excerpt, formatNewsDate, isIsoDate, paginate, parseNews, serializeNewsItem, slugify, sortNews, uniqueSlug,
   validateNewsItem, visibleNews,
-} from '../plugins/iplweb-news/model.mjs';
-import { homeNewsCount } from '../plugins/iplweb-news/index.mjs';
-import { footerBottomHtml, siteTextFor, standardFooterBottom } from '../plugins/iplweb-site-texts/index.mjs';
-import { imageSize, uiLanguages } from '../plugins/iplweb-site/index.mjs';
+} from '../contrib/plugins/iplweb-news/model.mjs';
+import { homeNewsCount } from '../contrib/plugins/iplweb-news/index.mjs';
+import { footerBottomHtml, siteTextFor, standardFooterBottom } from '../contrib/plugins/iplweb-site-texts/index.mjs';
+import { imageSize, uiLanguages } from '../contrib/plugins/iplweb-site/index.mjs';
 import { siteFieldOperations } from '../plugins/common/site-admin.mjs';
 import { ANN, PASSWORD, fakeDSpace } from './helpers/fake-dspace.mjs';
 
@@ -85,7 +85,7 @@ before(async () => {
   const app = createApp(config);
   for (const p of ['../src/layout/index.mjs', '../src/ui/index.mjs', '../plugins/home/index.mjs', '../plugins/info/index.mjs',
     '../plugins/chrome/index.mjs', '../plugins/auth/index.mjs', '../plugins/admin-menu/index.mjs',
-    '../plugins/account/index.mjs', '../plugins/iplweb-news/index.mjs', '../plugins/iplweb-site-texts/index.mjs']) {
+    '../plugins/account/index.mjs', '../contrib/plugins/iplweb-news/index.mjs', '../contrib/plugins/iplweb-site-texts/index.mjs']) {
     await app.use(new URL(p, import.meta.url).href);
   }
   const server = createServer(app);
@@ -480,8 +480,8 @@ test('site/ directory: languages, logo, icons, banner, CSS, translations and tex
       colorScheme: 'light', cache: { max: 100, ttlMs: 60000, staleMs: 60000 }, sharedTtlMs: 60000, inlineCss: true, pageSize: 10,
     };
     const app = createApp(config);
-    for (const p of ['../src/layout/index.mjs', '../plugins/iplweb-site/index.mjs', '../plugins/home/index.mjs',
-      '../plugins/info/index.mjs', '../plugins/iplweb-site-texts/index.mjs']) {
+    for (const p of ['../src/layout/index.mjs', '../contrib/plugins/iplweb-site/index.mjs', '../plugins/home/index.mjs',
+      '../plugins/info/index.mjs', '../contrib/plugins/iplweb-site-texts/index.mjs']) {
       await app.use(new URL(p, import.meta.url).href);
     }
     const server = createServer(app);

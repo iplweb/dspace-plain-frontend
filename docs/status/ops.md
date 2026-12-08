@@ -4,7 +4,7 @@ Branch `ops`. Details: [docs/deployment.md](../deployment.md).
 
 ## Done
 
-- **O1/O2 error reporting** (`plugins/iplweb-error-reporting/`), behaviour of
+- **O1/O2 error reporting** (`contrib/plugins/iplweb-error-reporting/`), behaviour of
   dspace-iplweb `docs/error-reporting.md`: same `SENTRY_*` variables, same
   scrubbing rules (ported `error-reporting.model.ts` + `plain_session`,
   `_token`), same noise filters, repeat filter (once a minute), tags
