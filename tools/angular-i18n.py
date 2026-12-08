@@ -38,6 +38,8 @@ PREFIXES = [
     'login.', 'logout.', 'auth.', 'grant-deny-request-copy.', 'request-copy.', 'deny-request-copy.',
     'grant-request-copy.', 'request.', 'withdrawn', 'admin.access-control', 'menu.header.',
     'vocabulary-treeview.load-more', 'menu.section.',
+    # search results CSV export (plugins/search/export-csv.mjs)
+    'metadata-export-search.',
     # logged-in foundation: profile, confirmations, forms, impersonation
     'profile.', 'confirmation-modal.', 'form.', 'admin.access-control.epeople.actions.', 'dso-selector.',
     # researcher profile and ORCID (plugins/account/researcher.mjs, plugins/edit-item/orcid.mjs)

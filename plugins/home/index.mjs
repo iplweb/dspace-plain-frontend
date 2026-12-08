@@ -1,12 +1,14 @@
 // Home page, as in dspace-angular 10.1: header text (site metadata
 // dspace.cms.home-header), news (dspace.cms.home-news), search box, top-level
 // communities with their descriptions (5 per page, ?tl.page=N), the five most
-// recent submissions and a link to all of them.
+// recent submissions and a link to all of them. When COAR Notify is on, the
+// LDN inbox is announced in the head and the Link header (HomeCoarComponent).
 
 import { list, meta } from '../../src/core/api.mjs';
 import { html } from '../../src/core/html.mjs';
 import { loadChrome } from '../../src/layout/index.mjs';
 import { metaLang, searchObjects } from '../../src/layout/util.mjs';
+import { inboxLinks } from '../common/coar.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { safeHtml } from '../common/sanitize.mjs';
 
@@ -23,11 +25,12 @@ export default {
       const { t } = ctx;
       const page = Math.max(1, Number.parseInt(ctx.query.get('tl.page') ?? '1', 10) || 1);
       const recentSize = ctx.config.homeRecent ?? RECENT;
-      const [chrome, communities, recent] = await Promise.all([
+      const [chrome, communities, recent, inbox] = await Promise.all([
         loadChrome(ctx),
         ctx.api.get(`/api/core/communities/search/top?page=${page - 1}&size=${COMMUNITIES}&sort=dc.title,ASC`, ctx.shared),
         recentSize > 0 ? ctx.api.get(`/api/discover/search/objects?sort=dc.date.accessioned,DESC&page=0&size=${recentSize}`
           + '&dsoType=ITEM&embed=thumbnail') : null,
+        inboxLinks(ctx),
       ]);
       const header = metaLang(chrome.site, 'dspace.cms.home-header', ctx.lang);
       const news = metaLang(chrome.site, 'dspace.cms.home-news', ctx.lang);
@@ -38,6 +41,8 @@ export default {
       const pageLink = (n) => (n === 1 ? '/' : `/?tl.page=${n}`);
       return {
         title: t('ng:home.title'),
+        head: inbox.head,
+        headers: inbox.header ? { Link: inbox.header } : {},
         body: html`
 ${header ? html`<div class="home-header cms">${safeHtml(header)}</div>` : ''}
 ${news ? html`<section class="home-hero cms">${safeHtml(news)}</section>` : ''}

@@ -7,11 +7,15 @@
 //                              (notification and live-region time-outs) have
 //                              nothing to act on here: this frontend shows no
 //                              timed pop-ups. The page offers the colour scheme.
+//   /info/coar-notify-support  COAR Notify protocol and the LDN inbox URL
+//                              (ldn.notify.inbox); 404 unless the Site grants
+//                              coarNotifyEnabled (Angular's notifyInfoGuard)
 
-import { html } from '../../src/core/html.mjs';
+import { html, raw } from '../../src/core/html.mjs';
 import { loadChrome } from '../../src/layout/index.mjs';
 import { metaLang } from '../../src/layout/util.mjs';
 import { siteFeature } from '../chrome/index.mjs';
+import { coarNotifyEnabled, inboxUrls } from '../common/coar.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { safeHtml } from '../common/sanitize.mjs';
 import { readForm, sendJson, sendPage } from '../common/rest.mjs';
@@ -92,6 +96,29 @@ ${schemes.map((s) => html`<label class="inline"><input type="radio" name="scheme
 <script>(function(){var k="plain-scheme",c;try{c=localStorage.getItem(k)||"auto"}catch(e){c="auto"}
 document.querySelectorAll('.a11y-scheme input').forEach(function(i){i.checked=i.value===c;i.addEventListener('change',function(){
 try{if(i.value==="auto"){localStorage.removeItem(k);delete document.documentElement.dataset.scheme}else{localStorage.setItem(k,i.value);document.documentElement.dataset.scheme=i.value}}catch(e){}})})})();</script>` : ''}`,
+      };
+    });
+
+    // NotifyInfoComponent (src/app/info/notify-info/): the texts are Angular's
+    // own, with HTML (trusted translations); the inbox URLs are escaped.
+    app.route('/info/coar-notify-support', async (ctx) => {
+      const { t } = ctx;
+      if (!(await coarNotifyEnabled(ctx))) {
+        ctx.fail(404);
+      }
+      const urls = await inboxUrls(ctx);
+      const links = urls.map((url) => String(html`<a href="${url}" target="_blank" rel="noopener">${url}</a>`)).join(', ');
+      const title = t('ng:info.coar-notify-support.title');
+      return {
+        title,
+        body: html`${ctx.c.breadcrumbs([{ label: t('ng:info.coar-notify-support.breadcrumbs') }])}
+<h1>${t('ng:coar-notify-support.title')}</h1>
+<p>${raw(t('ng:coar-notify-support-title.content'))}</p>
+<h2>${t('ng:coar-notify-support.ldn-inbox.title')}</h2>
+<p>${raw(t('ng:coar-notify-support.ldn-inbox.content', { ldnInboxUrl: links }))}</p>
+<h2>${t('ng:coar-notify-support.message-moderation.title')}</h2>
+<p>${t('ng:coar-notify-support.message-moderation.content')}
+<a href="/info/feedback">${t('ng:coar-notify-support.message-moderation.feedback-form')}</a></p>`,
       };
     });
 

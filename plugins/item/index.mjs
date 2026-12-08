@@ -1,5 +1,6 @@
 // Item pages: simple view, full metadata view, files, versions, citation meta
-// tags, Signposting, handle and id lookups.
+// tags, Signposting (with the COAR Notify inbox link when it is on), handle
+// and id lookups.
 //
 // What an item page shows depends on its entity type, and follows the item
 // page templates of dspace-angular 10.1 (same fields, same order, same labels).
@@ -24,6 +25,7 @@
 import { list, meta, metaAll } from '../../src/core/api.mjs';
 import { html, raw } from '../../src/core/html.mjs';
 import { dsoUrl, formatSize, isUuid, itemTitle, searchObjects, siteOrigin } from '../../src/layout/util.mjs';
+import { inboxLinks, joinLinks } from '../common/coar.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { findByUuid, localContent } from '../common/rest.mjs';
 import messages from './messages.mjs';
@@ -465,7 +467,8 @@ ${ctx.slot('item.full', data)}
     });
 
     async function itemRoute(ctx, full) {
-      const data = await loadItem(ctx, ctx.params.id);
+      // the COAR Notify inbox links go with the signposting links (ItemPageComponent.initPageLinks)
+      const [data, inbox] = await Promise.all([loadItem(ctx, ctx.params.id), inboxLinks(ctx)]);
       const { item } = data;
       // canonical URL: entity items live under /entities/<type>/
       const canonical = dsoUrl(item) + (full ? '/full' : '');
@@ -476,11 +479,12 @@ ${ctx.slot('item.full', data)}
         data.tabs = await ctx.app.relatedSearch(ctx, item, data.type.tabs);
       }
       const sp = signposting(data.signposting);
+      const link = joinLinks(sp.header, inbox.header);
       await ctx.app.runHooks('item.loaded', ctx, data);
       return {
         title: data.type.title(item),
-        head: html`${citationTags(ctx, item, data.files)}${sp.head}`,
-        headers: sp.header ? { Link: sp.header } : {},
+        head: html`${citationTags(ctx, item, data.files)}${sp.head}${inbox.head}`,
+        headers: link ? { Link: link } : {},
         body: full ? ctx.c.itemFullPage(data) : ctx.c.itemPage(data),
         bodyClass: 'page-item',
         item,

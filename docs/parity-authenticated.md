@@ -83,14 +83,14 @@ All admin plugins are loaded by `plugins/admin-all`.
 | Access control: e-people (search, create, edit, delete, reset password), groups (members, subgroups), bulk access | M | ✅ (`plugins/admin-access`) |
 | Processes: list, start a script with parameters, logs, output files, delete | L | ✅ (`plugins/admin-processes`) |
 | Batch import/export: metadata CSV (with preview), SAF zip | M | ✅ (`plugins/admin-processes`) |
-| Export search results as CSV (button on search results) | S | — |
+| Export search results as CSV (button on search results) | S | ✅ (`plugins/search/export-csv.mjs`: `/search` and the related-items tabs, administrators with the `metadata-export-search` script; unit tests only) |
 | Workflow administration: search workflow items, delete/send back | M | ✅ (`/admin/workflow`, `plugins/workflow`) |
 | Curation tasks (site-wide) | S | ✅ (`/admin/curation-tasks`) |
 | Health page, system-wide alerts, edit end user agreement / CMS texts (home news, footer) | S | ✅ (`plugins/admin-site`) |
 | Admin search with item actions | S | ✅ (`/admin/search`, `plugins/admin-search`) |
 | Content reports (filtered collections/items), audit log (DSpace 10) | M | ✅ (`plugins/admin-reports`) |
 | Notifications: Quality Assurance events (OpenAIRE), suggestions, LDN/COAR notify services | L | ✅ (`plugins/admin-notifications`, `plugins/admin-ldn`) |
-| Statistics: admin views, Solr usage reports for restricted objects | S | ◐ (the report pages ask REST with the user's session; the Statistics menu entry follows a check shared by all visitors; `plugins/statistics`) |
+| Statistics: admin views, Solr usage reports for restricted objects | S | ✅ (`plugins/statistics`: the pages and the menu entry ask `canViewUsageStatistics` with the user's session; the menu on the object of the page, as Angular) |
 
 ## Summary
 
@@ -102,11 +102,9 @@ tabs, and the whole admin sidebar. What is left:
 - Submission: `group` / `inline-group` fields (read-only now), choosing a
   local match when importing into a relation, autosave: **M** together.
 - Metadata security level: **S**.
-- Export search results as CSV: **S**.
-- Statistics menu entry for users who may see restricted reports: **S**.
 
 Several parts are only unit-tested, because the test backend does not have
 them configured: advanced workflow, most submission sections, request-a-copy,
-DOI registration, claim, ORCID (see [status/](status/)). Links to dspace-angular
+DOI registration, claim, ORCID, the search results CSV export (see [status/](status/)). Links to dspace-angular
 (`ANGULAR_URL`) remain for the ↗ rows and for pages whose plugin is switched
 off.

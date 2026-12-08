@@ -20,7 +20,7 @@ only `workflow` (another package) still links to dspace-angular.
 | `/admin/batch-import` (collection, upload or URL, `--add --zip/--url --collection -v`) | same; the collection modal is `/admin/batch-import/select` | ✅ |
 | Export metadata / export batch modals (dso-selector + confirmation, `metadata-export -i [-a]`, `export --id --type COLLECTION`) | `/admin/export/metadata`, `/admin/export/batch` (discovery search as the dso-selector), `/admin/export/<kind>/<uuid>` confirmation | ✅ |
 | `/admin/curation-tasks` (tasks from `plugin.named.org.dspace.curate.CurationTask`, handle normalisation, `curate -t -i`) | same | ✅ |
-| Export search results as CSV (`metadata-export-search`, a button on search results) | — | — (public search plugin, not an admin page) |
+| Export search results as CSV (`metadata-export-search`, a button on search results) | `/search` and the related-items tabs (`plugins/search/export-csv.mjs`), POST `/_plain/search-export` → the process | ✅ (unit tests only) |
 
 ## Access control (`plugins/admin-access`)
 

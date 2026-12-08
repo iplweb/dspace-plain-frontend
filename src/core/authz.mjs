@@ -60,3 +60,29 @@ export async function siteUuid(publicApi, sharedOpts) {
   const r = await publicApi.get('/api/core/sites?projection=allLanguages', sharedOpts);
   return list(r.body, 'sites')[0]?.uuid ?? null;
 }
+
+/**
+ * Is one feature granted on an object, as dspace-angular's
+ * AuthorizationDataService.isAuthorized(feature, objectUrl)? Without an
+ * object: on the Site. Asked as the visitor (ctx.api): for anonymous visitors
+ * the answer is shared by all of them (ctx.shared), a logged-in user gets
+ * their own.
+ *   GET /api/authz/authorizations/search/object?uri=<object URL>&feature=<feature>
+ * @param {object} ctx
+ * @param {string} feature
+ * @param {string|null} [objectPath] REST path below /api, e.g. '/core/items/<uuid>'
+ * @returns {Promise<boolean>}
+ */
+export async function isAuthorized(ctx, feature, objectPath = null) {
+  let path = objectPath;
+  if (!path) {
+    const uuid = await siteUuid(ctx.publicApi, ctx.shared);
+    if (!uuid) {
+      return false;
+    }
+    path = `/core/sites/${uuid}`;
+  }
+  const uri = encodeURIComponent(ctx.api.objectUri(path));
+  const r = await ctx.api.get(`/api/authz/authorizations/search/object?uri=${uri}&feature=${encodeURIComponent(feature)}`, ctx.shared);
+  return (r.body?.page?.totalElements ?? 0) > 0;
+}

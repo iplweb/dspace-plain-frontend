@@ -15,13 +15,13 @@ does not show it there either.
 | System-wide alert above the page, with countdown | ✅ | plugins/chrome |
 | Menu: Communities & Collections | ✅ | layout |
 | Menu: All of DSpace → browse indexes | ✅ | layout |
-| Menu: Statistics (of the object on the page, else the site) when allowed | ✅ | plugins/statistics |
+| Menu: Statistics (of the object on the page, else the site) when allowed for that object (`canViewUsageStatistics`) | ✅ | plugins/statistics |
 | Search box in the header | ✅ | layout |
 | Language switch | ✅ | layout |
 | Log in, register, forgot password | ✅ | plugins/auth, plugins/account |
 | Footer: copyright line, Accessibility settings, Privacy policy, End User Agreement, Send Feedback (when `canSendFeedback`) | ✅ | plugins/chrome |
 | Footer: Cookie settings (Klaro consent) | ≈ | plain sets no tracking cookies, so there is nothing to consent to; returns with an analytics plugin |
-| Footer: COAR Notify link (`ldn.enabled`) | — | not implemented; off on the demo |
+| Footer: COAR Notify link (feature `coarNotifyEnabled`, i.e. `ldn.enabled`) | ✅ | plugins/chrome (off on the demo; unit-tested) |
 | Page title "DSpace Repository :: Home" | ≈ | plain: "Home \| <site name>" (layout) |
 
 ## Home
@@ -92,6 +92,7 @@ does not show it there either.
 | Geospatial places field | — not implemented; not enabled on the demo |
 | IIIF viewer | — not implemented (the IIIF fields can be edited on the bitstream page); `iiif.enabled=false` on the demo |
 | Google Scholar `citation_*` tags, Signposting | ✅ |
+| COAR Notify LDN inbox (`ldn.notify.inbox`) as `<link rel="http://www.w3.org/ns/ldp#inbox">` and `Link` header on item and home pages, when `coarNotifyEnabled` | ✅ (off on the demo; unit-tested) |
 
 ## Files
 
@@ -108,22 +109,23 @@ does not show it there either.
 | Angular | Plain |
 |---|---|
 | `/handle/…`, `/id/handle/…`, `/id/uuid/…`, legacy `/id/<p>/<s>`; "No item found for the identifier" | ✅ |
-| `/statistics`, `/statistics/items|communities|collections/<id>`, `/statistics/entities/<type>/<id>` | ✅ |
+| `/statistics`, `/statistics/items|communities|collections/<id>`, `/statistics/entities/<type>/<id>` | ✅ (guard as Angular: `canViewUsageStatistics` on the Site, else the login page) |
 | `/info/end-user-agreement`, `/info/privacy` | ✅ |
 | `/info/feedback` form | ✅ (POST `/api/tools/feedbacks`) |
 | `/info/accessibility` | ≈ Angular's two time-out settings have nothing to act on (plain shows no timed pop-ups); the page offers the colour scheme |
-| `/info/coar-notify-support` | — not implemented; `ldn.enabled=false` on the demo |
+| `/info/coar-notify-support` | ✅ (404 unless `coarNotifyEnabled`, as Angular's guard; `ldn.enabled=false` on the demo, unit-tested) |
 | Sitemaps `/sitemap*` | ✅ passed to the backend (the demo backend has none generated: 404) |
 | 404 / 403 pages | ✅ |
 | Analytics (Google Analytics, Matomo) | — not implemented; not configured on the demo |
 
 ## Summary
 
-Done 56, done with a deliberate difference 7, not implemented 6: the COAR
-Notify footer link, `/info/coar-notify-support`, geospatial browse
-(`/browse/map`) and the places field, the IIIF viewer, and analytics. All six
-are off on the demo backend, so Angular does not show them there either; a
-repository that turns one on gets nothing for it from this frontend yet.
+Done 59, done with a deliberate difference 7, not implemented 4: geospatial
+browse (`/browse/map`) and the places field, the IIIF viewer, and analytics.
+All four are off on the demo backend, so Angular does not show them there
+either; a repository that turns one on gets nothing for it from this frontend
+yet. COAR Notify (footer link, `/info/coar-notify-support`, inbox links) is
+done, but off on the demo too: checked against a fake backend only.
 
 ## Found along the way (DSpace / Angular)
 

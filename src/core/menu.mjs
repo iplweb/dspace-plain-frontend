@@ -44,8 +44,12 @@ async function configTrue(ctx, name) {
   return r.ok && r.body?.values?.[0] === 'true';
 }
 
-/** Does a script exist that this user may run? Cached in the session. */
-async function scriptOk(ctx, name) {
+/**
+ * Does a script exist that this user may run? (Angular's
+ * ScriptDataService.scriptWithNameExistsAndCanExecute: GET /api/system/scripts/<name>.)
+ * Cached in the session.
+ */
+export async function scriptOk(ctx, name) {
   const cache = ctx.session ? (ctx.session.scriptCache ??= {}) : {};
   const key = `${ctx.session?.impersonating?.uuid ?? ''}|${name}`;
   const hit = cache[key];

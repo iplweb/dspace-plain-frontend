@@ -3,25 +3,22 @@
 //    with its countdown when it has one;
 //  - the footer: copyright line and the links Accessibility settings, Privacy
 //    policy, End User Agreement, Send Feedback (when the site allows anonymous
-//    feedback). The site's own footer text (dspace.cms.footer) stays above it.
-// Both are read once for everybody (shared cache) before a page is drawn.
+//    feedback), and "COAR Notify" (/info/coar-notify-support) when the
+//    backend grants coarNotifyEnabled (DSpace: ldn.enabled). The site's own
+//    footer text (dspace.cms.footer) stays above it.
+// Both are read once for everybody (shared cache) before a page is drawn;
+// a logged-in user's authorizations are asked with their session.
 
 import { list } from '../../src/core/api.mjs';
+import { isAuthorized } from '../../src/core/authz.mjs';
 import { html } from '../../src/core/html.mjs';
-import { loadChrome } from '../../src/layout/index.mjs';
 import { metaLang } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { safeHtml } from '../common/sanitize.mjs';
 
-/** Site authorization for a feature (shared, cached). */
-export async function siteFeature(ctx, feature) {
-  const { site } = await loadChrome(ctx);
-  if (!site) {
-    return false;
-  }
-  const uri = encodeURIComponent(ctx.api.objectUri(`/core/sites/${site.uuid}`));
-  const r = await ctx.api.get(`/api/authz/authorizations/search/object?uri=${uri}&feature=${feature}`, ctx.shared);
-  return (r.body?.page?.totalElements ?? 0) > 0;
+/** Site authorization for a feature (anonymous visitors: shared, cached). */
+export function siteFeature(ctx, feature) {
+  return isAuthorized(ctx, feature);
 }
 
 function countdown(ctx, to) {
@@ -41,13 +38,18 @@ export default {
   setup(app) {
     useAngularMessages(app);
     app.style(new URL('./chrome.css', import.meta.url));
+    // dspace-angular's src/assets/images/n-coar.svg (footer COAR Notify link)
+    app.asset('/_plugin/chrome/n-coar.svg', new URL('./n-coar.svg', import.meta.url));
 
     app.component('document', async (ctx, page, next) => {
-      const [alerts, feedback] = await Promise.all([
+      // as Angular's footer: isAuthorized(canSendFeedback) and
+      // NotifyInfoService.isCoarConfigEnabled() = isAuthorized(coarNotifyEnabled), both on the Site
+      const [alerts, feedback, coarNotify] = await Promise.all([
         ctx.api.get('/api/system/systemwidealerts/search/active', ctx.shared),
         siteFeature(ctx, 'canSendFeedback'),
+        siteFeature(ctx, 'coarNotifyEnabled'),
       ]);
-      ctx.plainChrome = { alerts: list(alerts.body, 'systemwidealerts').filter((a) => a.active), feedback };
+      ctx.plainChrome = { alerts: list(alerts.body, 'systemwidealerts').filter((a) => a.active), feedback, coarNotify };
       return next(ctx, page);
     });
 
@@ -71,6 +73,8 @@ ${a.countdownTo ? countdown(ctx, a.countdownTo) : ''}${a.message}</div>`));
     <a href="/info/end-user-agreement">${t('ng:footer.link.end-user-agreement')}</a>
     ${ctx.plainChrome?.feedback ? html`<a href="/info/feedback">${t('ng:footer.link.feedback')}</a>` : ''}
   </nav>
+  ${ctx.plainChrome?.coarNotify ? html`<p class="coar-notify"><a href="/info/coar-notify-support"><img src="${ctx.app.assetUrl('/_plugin/chrome/n-coar.svg')}" alt="${t('ng:menu.header.image.logo')}" height="20">
+${t('ng:footer.link.coar-notify-support')}</a></p>` : ''}
 </div>
 </footer>`;
     });

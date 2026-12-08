@@ -12,12 +12,16 @@
 //
 // Requests: the discovery configuration (shared), the results, and one per
 // facet, all in parallel.
+//
+// Administrators get Angular's "Export search results as CSV" button on
+// /search and on the related-items tabs (export-csv.mjs).
 
 import { list } from '../../src/core/api.mjs';
 import { html, raw } from '../../src/core/html.mjs';
 import { searchObjects, searchPage } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { findByUuid } from '../common/rest.mjs';
+import { exportButton, exportState, startExport } from './export-csv.mjs';
 
 const FACET_SIZE = 5;
 const FACET_STEP = 5;
@@ -105,7 +109,8 @@ async function opensearchEnabled(ctx) {
 /**
  * Runs a search and renders it.
  * @param {object} o  basePath, configuration, scope (fixed), fixed ([[key, value]]),
- *                    keep (extra URL parameters to keep), form (search box), scopes (scope selector)
+ *                    keep (extra URL parameters to keep), form (search box), scopes (scope selector),
+ *                    csvExport (Angular's showCsvExport: the CSV export button for administrators)
  * @returns {Promise<{redirect?: string, error?: string, body?: any, head?: any, data?: object}>}
  */
 export async function searchView(ctx, o) {
@@ -155,11 +160,12 @@ export async function searchView(ctx, o) {
   if (sort && sort !== 'score,DESC') {
     resultParams.set('sort', sort);
   }
-  const [results, communities, feed, scopeObject, ...facetValues] = await Promise.all([
+  const [results, communities, feed, scopeObject, csv, ...facetValues] = await Promise.all([
     ctx.api.get(`/api/discover/search/objects?${resultParams}`),
     o.scopes === false ? [] : topCommunities(ctx),
     opensearchEnabled(ctx),
     scope && !o.scope ? findByUuid(ctx, scope, ctx.shared) : null,
+    o.csvExport && ctx.user ? exportState(ctx) : null,
     ...facets.map((f) => {
       const fp = new URLSearchParams(common);
       const wanted = FACET_SIZE + (ctx.query.get('more') === f.filter ? Math.max(FACET_STEP, more) : 0);
@@ -176,6 +182,8 @@ export async function searchView(ctx, o) {
   const data = {
     basePath, params, configuration, scope, size, sort, sortOptions, feed, defaultSort: o.defaultSort,
     communities, scopeName: scopeObject?.name ?? null,
+    // Angular's searchConfig: the configuration only when one is chosen (route, ?configuration=)
+    csv: csv && { state: csv, configuration: o.configuration || ctx.query.get('configuration') || '', fixed: o.fixed ?? [] },
     objects: searchObjects(results.body),
     page: searchPage(results.body),
     facets: facetValues.map(({ filter, wanted, r }) => {
@@ -336,6 +344,9 @@ function render(ctx, data, o) {
   </aside>
   <section class="results-section">
     <h2 class="results-title">${t('ng:search.results.head')}</h2>
+    ${data.csv ? exportButton(ctx, {
+    ...data.csv, query: data.params.get('query') ?? '', scope: data.scope, params: data.params, total: data.page.totalElements,
+  }) : ''}
     <div class="search-head">
       <p class="showing">${page.totalElements ? showing : ''}</p>
       ${data.feed ? html`<a class="rss" href="${feedUrl(data)}" title="${t('ng:feed.description')}" rel="nofollow">RSS</a>` : ''}
@@ -379,6 +390,7 @@ export default {
       const view = await searchView(ctx, {
         basePath: ctx.url.pathname,
         configuration: active.configuration,
+        csvExport: true,
         fixed: [[`f.${active.filter}`, `${item.uuid},equals`]],
         keep: tabs.length > 1 ? ['tab'] : [],
       });
@@ -393,7 +405,8 @@ export default {
 
     const page = async (ctx, configuration) => {
       const { t } = ctx;
-      const view = await searchView(ctx, { configuration });
+      // Angular shows the CSV export on /search, not on /search/<configuration>
+      const view = await searchView(ctx, { configuration, csvExport: configuration === null });
       if (view.redirect) {
         return { redirect: view.redirect, status: 302 };
       }
@@ -413,5 +426,8 @@ export default {
     };
     app.route('/search', (ctx) => page(ctx, null));
     app.route('/search/:configuration', (ctx) => page(ctx, ctx.params.configuration));
+
+    app.siteFeatures('administratorOf');
+    app.endpoint('POST', '/_plain/search-export', (req, res, ctx) => startExport(ctx));
   },
 };

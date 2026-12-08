@@ -1,7 +1,16 @@
-// Usage statistics.
-//  - /statistics, /statistics/items/:id, /statistics/communities/:id, /statistics/collections/:id:
-//    the usage reports DSpace offers for the object (one REST request), shown
-//    only when anonymous visitors may see them (canViewUsageStatistics).
+// Usage statistics, as in dspace-angular 10.1.
+//  - /statistics, /statistics/items/:id, /statistics/entities/:type/:id,
+//    /statistics/communities/:id, /statistics/collections/:id: the usage
+//    reports DSpace offers for the object (one REST request). The pages are
+//    guarded as Angular's statisticsAdministratorGuard: canViewUsageStatistics
+//    on the Site, asked with the visitor's session (anonymous visitors without
+//    it go to the login page, logged-in users without it get 403). Reports
+//    REST refuses for the object show "No data available", as in Angular.
+//  - "Statistics" in the main menu (Angular's StatisticsMenuProvider): the
+//    statistics of the object on the page, else of the repository, shown
+//    when canViewUsageStatistics is granted on that object. Anonymous
+//    visitors share the answer (cached pages); a logged-in user's own
+//    authorizations decide for them (their pages are never cached).
 //  - View events: pages of items, communities and collections carry a
 //    <meta name="plain-view">; a small script posts it to /_plain/view, and the
 //    server forwards it to DSpace /api/statistics/viewevents (with the CSRF
@@ -9,27 +18,21 @@
 //    are counted too.
 
 import { list } from '../../src/core/api.mjs';
+import { isAuthorized, siteUuid } from '../../src/core/authz.mjs';
 import { html } from '../../src/core/html.mjs';
-import { isUuid } from '../../src/layout/util.mjs';
+import { dsoUrl, isUuid } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { readBody, sendJson } from '../common/rest.mjs';
 
 const KINDS = { items: 'item', communities: 'community', collections: 'collection' };
 const MAX_BODY = 2048;
 
-/** Whether anonymous visitors may see the repository-wide statistics (shared, cached). */
-async function siteAllowed(ctx) {
-  const sites = await ctx.api.get('/api/core/sites', ctx.shared);
-  const site = list(sites.body, 'sites')[0];
-  if (!site) {
-    return false;
-  }
-  const uri = encodeURIComponent(ctx.api.objectUri(`/core/sites/${site.uuid}`));
-  const r = await ctx.api.get(`/api/authz/authorizations/search/object?uri=${uri}&feature=canViewUsageStatistics`, ctx.shared);
-  return (r.body?.page?.totalElements ?? 0) > 0;
+const REST_PATHS = { item: 'items', community: 'communities', collection: 'collections' };
+
+/** REST path of an object below /api ('/core/items/<uuid>'), or null for the Site. */
+function restPath(dso) {
+  return dso && REST_PATHS[dso.type] ? `/core/${REST_PATHS[dso.type]}/${dso.uuid}` : null;
 }
-
-
 
 function bars(points, t) {
   const max = Math.max(1, ...points.map((p) => p.values.views ?? 0));
@@ -47,43 +50,39 @@ function table(points, t) {
 
 async function statisticsPage(ctx, kind, id) {
   const { t } = ctx;
-  let objectPath;
-  let name;
-  if (kind === 'site') {
-    const sites = await ctx.api.get('/api/core/sites', ctx.shared);
-    const site = list(sites.body, 'sites')[0];
-    objectPath = `/core/sites/${site.uuid}`;
-    name = ctx.config.siteName;
-  } else {
-    if (!isUuid(id)) {
-      ctx.fail(404);
-    }
-    objectPath = `/core/${Object.keys(KINDS).find((k) => KINDS[k] === kind)}/${id}`;
+  if (kind !== 'site' && !isUuid(id)) {
+    ctx.fail(404);
   }
+  const objectPath = kind === 'site' ? `/core/sites/${await siteUuid(ctx.publicApi, ctx.shared)}` : `/core/${REST_PATHS[kind]}/${id}`;
   const uri = encodeURIComponent(ctx.api.objectUri(objectPath));
   const [allowed, reports, object] = await Promise.all([
-    ctx.api.get(`/api/authz/authorizations/search/object?uri=${uri}&feature=canViewUsageStatistics`),
+    // statisticsAdministratorGuard: canViewUsageStatistics on the Site, with the visitor's session
+    isAuthorized(ctx, 'canViewUsageStatistics'),
+    // UsageReportDataService.searchStatistics(uri): the reports of the object
     ctx.api.get(`/api/statistics/usagereports/search/object?uri=${uri}`),
     kind === 'site' ? null : ctx.api.get(`/api${objectPath}`),
   ]);
-  if (!(allowed.body?.page?.totalElements > 0)) {
+  if (!allowed) {
+    ctx.requireLogin(); // anonymous: to the login page, as Angular's guard
     ctx.fail(403);
   }
   if (object && !object.ok) {
     ctx.fail(404);
   }
-  name ??= object.body.name;
-  const sections = list(reports.body, 'usagereports').map((r) => {
+  const name = object ? object.body.name : ctx.config.siteName;
+  const found = reports.ok ? list(reports.body, 'usagereports') : [];
+  const sections = found.map((r) => {
     const type = r['report-type'];
     const body = type === 'TotalVisitsPerMonth' ? bars(r.points, t) : table(r.points, t);
     return html`<section class="report"><h2>${t(`stats.${type}`)}</h2>${body}</section>`;
   });
-  const back = kind === 'site' ? '/' : `/${Object.keys(KINDS).find((k) => KINDS[k] === kind)}/${id}`;
+  const back = object ? dsoUrl(object.body) : '/';
   return {
     title: `${t('stats.title')}: ${name}`,
     head: html`<meta name="robots" content="noindex">`,
-    body: html`${ctx.c.breadcrumbs([{ href: kind === 'item' ? `/items/${id}` : back, label: name }, { label: t('stats.title') }])}
-<h1>${t('stats.title')}: ${name}</h1><div class="reports">${sections}</div>`,
+    body: html`${ctx.c.breadcrumbs([{ href: back, label: name }, { label: t('stats.title') }])}
+<h1>${t('stats.title')}: ${name}</h1><div class="reports">${sections}</div>
+${found.length ? '' : html`<p class="empty">${t('ng:statistics.page.no-data')}</p>`}`,
   };
 }
 
@@ -117,20 +116,17 @@ export default {
 
     app.route('/statistics/entities/:type/:id', (ctx) => statisticsPage(ctx, 'item', ctx.params.id));
 
-    // "Statistics" in the main menu, as in Angular: the statistics of the
-    // object on the page, else of the whole repository
+    // "Statistics" in the main menu, as Angular's StatisticsMenuProvider:
+    // isAuthorized(canViewUsageStatistics, <object on the page, else the Site>),
+    // linking to /statistics + the object's route (getDSORoute)
     app.component('document', async (ctx, page, next) => {
-      ctx.plainStats = { allowed: await siteAllowed(ctx), page };
+      const dso = page?.item ?? page?.dso ?? null;
+      const allowed = await isAuthorized(ctx, 'canViewUsageStatistics', restPath(dso));
+      ctx.plainStats = { allowed, href: restPath(dso) ? `/statistics${dsoUrl(dso)}` : '/statistics' };
       return next(ctx, page);
     });
-    app.slot('header.nav', (ctx) => {
-      if (!ctx.plainStats?.allowed) {
-        return '';
-      }
-      const dso = ctx.plainStats.page?.item ?? ctx.plainStats.page?.dso;
-      const href = dso ? `/statistics/${{ item: 'items', community: 'communities', collection: 'collections' }[dso.type]}/${dso.uuid}` : '/statistics';
-      return html`<a href="${href}">${ctx.t('ng:menu.section.statistics')}</a>`;
-    });
+    app.slot('header.nav', (ctx) => (ctx.plainStats?.allowed
+      ? html`<a href="${ctx.plainStats.href}">${ctx.t('ng:menu.section.statistics')}</a>` : ''));
     app.slot('head', (ctx, page) => {
       const dso = page.item ?? page.dso;
       return dso ? html`<meta name="plain-view" content="${dso.type}:${dso.uuid}">` : '';
