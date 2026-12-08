@@ -595,6 +595,14 @@ export function createServer(app) {
       }
       return;
     }
+    if (!session && (req.method === 'GET' || req.method === 'HEAD')) {
+      const location = app.interception(req, url);
+      if (location && location !== url.pathname + url.search) {
+        res.writeHead(303, { Location: location, 'Cache-Control': 'no-store', ...extraHeaders });
+        res.end();
+        return;
+      }
+    }
     const match = app.match(url.pathname);
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       // forms: only routes that declare the method, never cached

@@ -14,7 +14,9 @@ submission, workflow, editing and the administration pages.
   switch, auto-submitting selects, the view-statistics beacon). Everything
   works without JavaScript.
 - **Talks only to the REST API.** No database access, nothing to install in
-  DSpace. Login is by password; other login methods and the few pages not
+  DSpace. Login by password, Shibboleth, ORCID, OIDC or SAML (the external
+  methods need plain and the REST API on one site and JavaScript for the last
+  step: [docs/authentication.md](docs/authentication.md)); the few pages not
   done here link to dspace-angular (`ANGULAR_URL`), if you run it too.
 - **Plugins and themes.** Every feature is a plugin built on the same small
   API you can use for your own; a theme is a plugin that sets colours and may
@@ -98,7 +100,7 @@ export default {
 | `THEME` | `default` | theme: a name from `local/themes`, `contrib/themes` or `themes`, a path, or an npm package |
 | `COLOR_SCHEME` | `auto` | `auto` (system + switch), `light` or `dark` |
 | `PLUGINS` | empty | more plugins, comma-separated: names, paths or npm packages |
-| `ANGULAR_URL` | empty | dspace-angular, for menu entries and pages not done here (marked ↗) and other login methods |
+| `ANGULAR_URL` | empty | dspace-angular, for menu entries and pages not done here (marked ↗), e.g. ORCID registration of new users |
 | `LOGIN_URL` | empty | an external login page; used only for the "Log in" button on restricted files when `plugins/auth` is not loaded, and as a fallback for `ANGULAR_URL` |
 | `HOST`, `PORT` | `127.0.0.1`, `4400` | where to listen |
 | `PAGE_SIZE` | `10` | results per page of search and browse pages (1–100) |

@@ -44,6 +44,8 @@ PREFIXES = [
     'profile.', 'confirmation-modal.', 'form.', 'admin.access-control.epeople.actions.', 'dso-selector.',
     # researcher profile and ORCID (plugins/account/researcher.mjs, plugins/edit-item/orcid.mjs)
     'researcher.profile.', 'researcherprofile.', 'person.orcid.', 'item.orcid.',
+    # dspace-angular's /error page (failed ORCID login: plugins/auth/external.mjs)
+    'error-page.',
     # dspace-iplweb's own keys (only present with --overrides): CMS texts, HTML editor, HTTP 429 notice
     'iplweb.', 'rate-limit.',
 ]

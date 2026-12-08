@@ -52,9 +52,10 @@ export function parseDirectives(text) {
 
 /**
  * The policy of a page: { scripts, styles } hashes, settings.cspExtra added,
- * formAction: extra origins forms may post to (dspace-angular).
+ * formAction: extra origins forms may post to (dspace-angular), connectSrc:
+ * extra origins scripts may fetch from (the REST API, for external logins).
  */
-export function pagePolicy(settings, { scripts = [], styles = [] } = {}, { formAction = [] } = {}) {
+export function pagePolicy(settings, { scripts = [], styles = [] } = {}, { formAction = [], connectSrc = [] } = {}) {
   const directives = {
     'default-src': ["'self'"],
     'script-src': ["'self'", ...scripts],
@@ -65,7 +66,7 @@ export function pagePolicy(settings, { scripts = [], styles = [] } = {}, { formA
     'style-src-attr': ["'unsafe-inline'"],
     'img-src': ["'self'", 'data:', 'https:'],
     'font-src': ["'self'", 'data:'],
-    'connect-src': ["'self'"],
+    'connect-src': ["'self'", ...connectSrc],
     'media-src': ["'self'", 'https:'],
     'object-src': ["'none'"],
     'base-uri': ["'self'"],

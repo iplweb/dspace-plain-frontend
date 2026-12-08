@@ -13,7 +13,8 @@ the DSpace REST API runs on the same machine at `http://localhost:8080/server`.
 
 plain talks to DSpace only through the REST API, server to server: nothing is
 installed in DSpace, and no CORS settings are needed (browsers talk only to
-plain). In DSpace's `local.cfg`:
+plain; the one exception is the last step of a Shibboleth, ORCID, OIDC or SAML
+login, see below). In DSpace's `local.cfg`:
 
 ```properties
 # the address of THIS interface: e-mails (password reset, registration,
@@ -25,6 +26,15 @@ dspace.server.url = https://repository.example.org/server
 
 Restart DSpace (Tomcat) after a change. `make configure` reads both values
 from `GET /server/api` and warns when they do not match your answers.
+
+Shibboleth, ORCID, OIDC or SAML login (if DSpace has them on): DSpace leaves
+the login in a cookie on the REST API's host that only the browser can send,
+so the browser fetches the token from `PUBLIC_REST` as dspace-angular does.
+Serve plain and `/server` from one host (the nginx site below does), use
+HTTPS, and keep `dspace.ui.url` pointing to plain (ORCID, OIDC and SAML
+return there). If the REST API is on another subdomain, keep plain's origin in
+`rest.cors.allowed-origins` (the default `${dspace.ui.url}` is enough when
+plain is the UI). Details: [authentication.md](authentication.md#deployment-requirement).
 
 For the optional `iplweb-*` features that keep content in the Site object
 (news, site texts, the iplweb appearance designer) DSpace also needs
@@ -201,6 +211,9 @@ Settings of plain are under `environment:` of the `plain` service; to use
   `PUBLIC_REST` equals DSpace's `dspace.server.url`.
 - "Forgot password": the link in the e-mail must point to this site
   (DSpace's `dspace.ui.url`).
+- Shibboleth/ORCID/OIDC/SAML (if offered on `/login`): log in once; a failure
+  shows "Logging in through the external service did not succeed" and the log
+  says why (`external login: …`).
 - Open a file of an item: downloads are streamed through plain.
 - With `ACCESS_LOG=json`, `journalctl -u dspace-plain-frontend` (or
   `docker logs plain`) shows one line per request.
@@ -214,4 +227,6 @@ Settings of plain are under `environment:` of the `plain` service; to use
 | `Cannot find package 'iplweb-xyz'` at start | a name in `PLUGINS` that is in none of `local/plugins`, `contrib/plugins`, `plugins`: a typo |
 | `Cannot find package '@citation-js/core'` | `make deps` was not run after enabling `iplweb-citation` |
 | E-mail links open the old interface | `dspace.ui.url` in DSpace's `local.cfg` |
+| ORCID/OIDC/SAML login ends in the old interface | `dspace.ui.url` must point to plain: DSpace sends the browser there after the login |
+| External login fails, log: `no token from the browser: TypeError: Failed to fetch` | CORS or third-party cookies: plain and `PUBLIC_REST` on different sites, plain's origin missing in `rest.cors.allowed-origins`, or REST not on HTTPS |
 | Visitors' addresses in the access log are 127.0.0.1 | the proxy does not send `X-Forwarded-For`, or `TRUST_PROXY` does not include it |

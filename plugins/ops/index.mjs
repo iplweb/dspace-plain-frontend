@@ -37,7 +37,9 @@ export default {
     const settings = opsSettings(process.env, app.config.ops);
     const formAction = [...new Set([originOf(app.config.angularUrl), originOf(app.config.loginUrl)].filter(Boolean))];
     const headerName = cspHeaderName(settings);
-    const basePolicy = pagePolicy(settings, {}, { formAction });
+    // the external login page (plugins/auth/external.mjs) fetches from the REST API in the browser
+    const connectSrc = [originOf(app.config.publicRest)].filter(Boolean);
+    const basePolicy = pagePolicy(settings, {}, { formAction, connectSrc });
     const policies = new WeakMap(); // request -> policy of the page rendered for it
     const started = Date.now();
 
@@ -124,7 +126,7 @@ export default {
         let out = document;
         if (settings.csp !== 'off') {
           out = String(document);
-          const policy = pagePolicy(settings, inlineHashes(out), { formAction });
+          const policy = pagePolicy(settings, inlineHashes(out), { formAction, connectSrc });
           headers[headerName] = policy;
           if (ctx.req) {
             policies.set(ctx.req, policy);

@@ -140,7 +140,7 @@ for other values). Every HTML page:
 ```
 default-src 'self'; script-src 'self' 'sha256-…'; style-src 'self' 'unsafe-inline';
 style-src-elem 'self' 'sha256-…'; style-src-attr 'unsafe-inline'; img-src 'self' data: https:;
-font-src 'self' data:; connect-src 'self'; media-src 'self' https:; object-src 'none';
+font-src 'self' data:; connect-src 'self' <PUBLIC_REST origin>; media-src 'self' https:; object-src 'none';
 base-uri 'self'; form-action 'self' <ANGULAR_URL and LOGIN_URL origins>; frame-ancestors 'self'
 ```
 
@@ -154,6 +154,10 @@ scripts from other sites, injected `<base>`, plugins/objects, framing by other
 sites. An inline script injected into a page would be hashed too, so the
 policy is a second line behind the escaping of `html` templates and the
 sanitizer, not a replacement for them.
+
+`connect-src` includes `PUBLIC_REST`'s origin because the last step of a
+Shibboleth, ORCID, OIDC or SAML login fetches the token from the REST API in
+the browser ([authentication.md](authentication.md#external-login-methods-shibboleth-orcid-oidc-saml)).
 
 For plugin authors: inline scripts and styles work as they are (no nonce to
 add). Scripts must not use `onclick=`-style attributes or `eval`; use

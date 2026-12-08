@@ -26,6 +26,7 @@ export const ANN = {
  *   handler(req, { url, body, json, csrfOk, auth, user }) -> { status, json?, body?, headers? }
  */
 export async function fakeDSpace() {
+  // state.authenticate: the WWW-Authenticate header of /api/authn/status (login methods)
   const state = {
     csrf: 'T1', tokens: new Map(), requests: [], person: structuredClone(ANN), features: new Set(),
   };
@@ -47,7 +48,9 @@ export async function fakeDSpace() {
     const raw = Buffer.concat(chunks);
     const cookie = /DSPACE-XSRF-COOKIE=([^;]+)/.exec(req.headers.cookie ?? '')?.[1];
     const csrfOk = req.headers['x-xsrf-token'] === state.csrf && cookie === state.csrf;
-    const auth = (req.headers.authorization ?? '').replace('Bearer ', '');
+    // the token in the header, else DSpace's temporary cookie after an external login
+    const authCookie = /Authorization-cookie=([^;]+)/.exec(req.headers.cookie ?? '')?.[1];
+    const auth = (req.headers.authorization ?? '').replace('Bearer ', '') || authCookie || '';
     const user = state.tokens.get(auth) ?? null;
     const record = {
       method: req.method, path, query: url.searchParams, headers: req.headers, body: raw, text: raw.toString('utf8'), csrfOk, user,
@@ -74,7 +77,7 @@ export async function fakeDSpace() {
         return;
       }
       const form = new URLSearchParams(record.text);
-      if (form.get('user') !== state.person.email || form.get('password') !== PASSWORD) {
+      if (!(authCookie && user) && (form.get('user') !== state.person.email || form.get('password') !== PASSWORD)) {
         send(401, { message: 'Authentication failed' });
         return;
       }
@@ -90,7 +93,7 @@ export async function fakeDSpace() {
     }
     if (key === 'GET /api/authn/status') {
       send(200, user ? { authenticated: true, _embedded: { eperson: state.person } } : { authenticated: false },
-        user ? {} : { 'WWW-Authenticate': 'password realm="DSpace REST API"' });
+        user ? {} : { 'WWW-Authenticate': state.authenticate ?? 'password realm="DSpace REST API"' });
       return;
     }
     const handler = handlers.get(key) ?? [...handlers.entries()].find(([k]) => k.endsWith('*') && key.startsWith(k.slice(0, -1)))?.[1];

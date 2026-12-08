@@ -1,16 +1,18 @@
 // Logging in and out, like dspace-angular's header login menu and /login page:
-// password login through DSpace, the user menu, logout, "forgot password" and
+// password login through DSpace, external logins (Shibboleth, ORCID, OIDC,
+// SAML; external.mjs), the user menu, logout, "forgot password" and
 // "register" requests. The rest of a logged-in visitor's work (cache bypass,
 // token refresh, CSRF) is done by the core (src/core/auth.mjs, server.mjs).
 //
 // Config (plain.config.mjs): angularUrl — the dspace-angular UI, for the pages
-// this frontend does not have yet (profile, MyDSpace, other login methods).
+// this frontend does not have yet (e.g. completing an ORCID registration).
 
 import { createApi, list } from '../../src/core/api.mjs';
 import { DSpaceError, sessionCookie } from '../../src/core/auth.mjs';
 import { html, raw } from '../../src/core/html.mjs';
 import { safeNext } from '../../src/core/server.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
+import { externalButtons, externalMethods, setupExternalLogin } from './external.mjs';
 import messages from './messages.mjs';
 
 const FEATURES_TTL_MS = 5 * 60 * 1000;
@@ -54,10 +56,33 @@ function createSiteInfo(app) {
   return { state, refresh };
 }
 
-function angular(ctx, path) {
-  const base = ctx.config.angularUrl || ctx.config.loginUrl?.replace(/\/login\/?$/, '') || '';
-  return base ? `${base.replace(/\/$/, '')}${path}` : null;
+/**
+ * The login methods in DSpace's order, as dspace-angular's log-in component
+ * lists them: the password form (also for LDAP, which logs in with the same
+ * form post) and a button per external method. Without an interactive method
+ * (only IP or X.509) the password form is still shown.
+ */
+function loginMethods(ctx, state, { next, form }) {
+  const externals = new Set(externalMethods(state.methods));
+  const parts = [];
+  let password = false;
+  for (const m of state.methods) {
+    if ((m.name === 'password' || m.name === 'ldap') && !password) {
+      password = true;
+      parts.push(form);
+    } else if (externals.has(m)) {
+      parts.push(externalButtons(ctx, [m], next));
+    }
+  }
+  if (!parts.length) {
+    parts.push(form);
+  }
+  return parts.map((p, i) => (i ? html`<hr class="login-divider">${p}` : p));
 }
+
+/** Messages of /login?error=… (the form's own ones are shown inside it). */
+const FORM_ERRORS = ['credentials', 'missing'];
+const PAGE_ERRORS = ['expired', 'external', 'unavailable'];
 
 function loginForm(ctx, { next, email = '', error = '', idPrefix = 'login' }) {
   const { t } = ctx;
@@ -100,6 +125,7 @@ export default {
     app.style(new URL('./auth.css', import.meta.url));
     app.style(new URL('./user.css', import.meta.url), { scope: 'user' });
     const info = createSiteInfo(app);
+    setupExternalLogin(app);
 
     // Angular's user menu (shared/auth-nav-menu/user-menu). Pages this frontend
     // does not have yet point to dspace-angular; a plugin that adds one
@@ -124,7 +150,7 @@ export default {
       }
       const here = ctx.url.pathname === '/login' ? '/' : ctx.url.pathname + ctx.url.search;
       return html`<details class="menu login-menu"><summary>${t('auth.login')}</summary>
-<div class="dropdown">${loginForm(ctx, { next: here, idPrefix: 'hdr-login' })}
+<div class="dropdown">${loginMethods(ctx, info.state, { next: here, form: loginForm(ctx, { next: here, idPrefix: 'hdr-login' }) })}
 ${extraLinks(ctx, info.state)}</div></details>`;
     });
 
@@ -138,18 +164,15 @@ ${extraLinks(ctx, info.state)}</div></details>`;
       }
       const state = await info.refresh(true);
       const { t } = ctx;
-      const others = state.methods.filter((m) => m.name !== 'password');
-      const elsewhere = angular(ctx, `/login`);
+      const error = ctx.query.get('error');
       return {
         title: t('auth.login'),
         bodyClass: 'page-login',
         body: html`<section class="login-page">
 <h1>${t('auth.login.title')}</h1>
-${loginForm(ctx, { next, error: ctx.query.get('error') ? t(`auth.error.${ctx.query.get('error')}`) : '' })}
+${PAGE_ERRORS.includes(error) ? html`<p class="form-error" role="alert">${t(`auth.error.${error}`)}</p>` : ''}
+${loginMethods(ctx, state, { next, form: loginForm(ctx, { next, error: FORM_ERRORS.includes(error) ? t(`auth.error.${error}`) : '' }) })}
 ${extraLinks(ctx, state)}
-${others.length ? html`<div class="other-methods"><h2>${t('auth.other')}</h2>
-<ul>${others.map((m) => html`<li>${elsewhere ? html`<a href="${elsewhere}">${t(`auth.method.${m.name}`)}</a>` : t(`auth.method.${m.name}`)}</li>`)}</ul>
-<p class="hint">${t('auth.other.hint')}</p></div>` : ''}
 </section>`,
       };
     });

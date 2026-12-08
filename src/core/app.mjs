@@ -48,6 +48,7 @@ export function createApp(config) {
   const endpoints = [];
   const plugins = [];
   const hooks = new Map();
+  const interceptors = [];
   const staticAssets = createStaticAssets();
 
   const app = {
@@ -191,6 +192,28 @@ export function createApp(config) {
      */
     guard(fn) {
       guards.push(fn);
+    },
+
+    /**
+     * Runs for every page request (GET/HEAD) of an anonymous visitor before
+     * the page cache: intercept(req, url) -> a local path to redirect to, or
+     * null. Must be cheap and synchronous (e.g. a cookie test); the auth
+     * plugin uses it to finish an external login wherever DSpace sends the
+     * browser back.
+     */
+    intercept(fn) {
+      interceptors.push(fn);
+    },
+
+    /** The first interceptor's redirect for this request, or null. */
+    interception(req, url) {
+      for (const fn of interceptors) {
+        const location = fn(req, url);
+        if (location) {
+          return location;
+        }
+      }
+      return null;
     },
 
     /**

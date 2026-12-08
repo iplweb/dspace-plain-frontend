@@ -23,3 +23,7 @@
   :root:not([data-scheme="light"]) .flash-success { background: #12341f; color: #c9f0d4; }
   :root:not([data-scheme="light"]) .flash-error, :root:not([data-scheme="light"]) .form-error { background: #3d1515; color: #ffd4d4; }
 }
+.external-logins { display: grid; gap: .5rem; }
+.external-logins .button { text-align: center; }
+.login-divider { margin: 1rem 0; border: 0; border-top: 1px solid var(--border); }
+.page-error { max-width: 40rem; margin: 2rem auto; }

@@ -140,14 +140,34 @@ export function createDSpaceAuth({ rest, timeoutMs = 15000 }) {
   /**
    * Login methods offered by DSpace, from the WWW-Authenticate header of
    * /api/authn/status: [{ name: 'password' }, { name: 'shibboleth', location }…].
+   * dspace-angular reads them from the same call made by the browser, so the
+   * request carries the page as Referer; DSpace's Shibboleth plugin (lazy
+   * sessions) puts it into the location as redirectUrl. `referer` does the same.
    */
-  async function methods() {
-    const response = await fetch(`${rest}/api/authn/status`, { signal: AbortSignal.timeout(timeoutMs) });
+  async function methods({ referer } = {}) {
+    const response = await fetch(`${rest}/api/authn/status`, {
+      headers: referer ? { Referer: referer } : {}, signal: AbortSignal.timeout(timeoutMs),
+    });
     await response.arrayBuffer();
     return parseAuthenticate(response.headers.get('www-authenticate') ?? '');
   }
 
-  return { newCsrf, send, login, status, refresh, logout, methods, errorFrom };
+  /**
+   * A session for a token DSpace handed to the browser after an external login
+   * (Shibboleth, ORCID, OIDC, SAML): { jwt, csrf, user }. The token is checked
+   * with GET /api/authn/status; this server gets its own CSRF pair (DSpace's
+   * pair is not tied to the token). Throws DSpaceError 401 for a token that
+   * does not authenticate anybody.
+   */
+  async function adopt(jwt) {
+    const user = await status(jwt);
+    if (!user) {
+      throw new DSpaceError(401, 'Not authenticated with this token');
+    }
+    return { jwt, csrf: await newCsrf(), user };
+  }
+
+  return { newCsrf, send, login, status, refresh, logout, methods, adopt, errorFrom };
 }
 
 /** Metadata field where DSpace keeps a user's acceptance of the end user agreement. */
@@ -167,6 +187,22 @@ export function userFromEPerson(person) {
     language: person.metadata?.['eperson.language']?.[0]?.value ?? '',
     agreed: person.metadata?.[END_USER_AGREEMENT_FIELD]?.[0]?.value === 'true',
   };
+}
+
+/**
+ * Where to send the browser for an external login method: dspace-angular's
+ * AuthService.getExternalServerRedirectUrl. The location from WWW-Authenticate
+ * is URL-decoded and, when it carries "?redirectUrl=…" (Shibboleth with lazy
+ * sessions), everything from there on is replaced by our own return address,
+ * unencoded, exactly as Angular does. ORCID, OIDC and SAML locations have no
+ * redirectUrl: DSpace sends the browser back to dspace.ui.url.
+ */
+export function externalLoginUrl(location, redirectUrl) {
+  const decoded = decodeURIComponent(location);
+  const match = /\?redirectUrl=(.*)/.exec(decoded);
+  return match?.[1] && match[1] !== redirectUrl
+    ? decoded.replace(/\?redirectUrl=(.*)/g, `?redirectUrl=${redirectUrl}`)
+    : decoded;
 }
 
 /** Parses "password realm=\"DSpace REST API\", shibboleth realm=\"…\", location=\"…\"". */

@@ -11,9 +11,12 @@ the first of them, is described at the end as an example.
 
 - **Login**: `POST /login` (the page `/login` or the menu in the header) logs in
   at DSpace with `POST /api/authn/login` (form fields `user`, `password`), the
-  same call dspace-angular makes. Only the password method is supported here;
-  other methods DSpace offers (Shibboleth, ORCID, OIDC, SAML) are listed on
-  `/login` with a link to dspace-angular (`ANGULAR_URL`).
+  same call dspace-angular makes. The other interactive methods DSpace offers
+  (Shibboleth, ORCID, OIDC, SAML) are buttons on `/login` and in the header
+  menu, in the order DSpace lists them; see
+  [External login methods](#external-login-methods-shibboleth-orcid-oidc-saml).
+  LDAP logs in through the same password form (DSpace tries its methods in
+  turn); IP and X.509 are not interactive and are not shown, as in Angular.
 - **Where the token lives**: the browser gets only an opaque cookie
   `plain_session` (random 256 bits, `HttpOnly`, `SameSite=Lax`, `Secure` behind
   HTTPS — `SECURE_COOKIES=1` or `X-Forwarded-Proto: https`). The DSpace JWT and
@@ -38,6 +41,109 @@ the first of them, is described at the end as an example.
   only the origin check.
 - **Logout**: `POST /logout` with `_token`; logs out at DSpace and deletes the
   session.
+
+## External login methods (Shibboleth, ORCID, OIDC, SAML)
+
+Code: `plugins/auth/external.mjs` (server) and `plugins/auth/external-login.js`
+(the browser part), `externalLoginUrl` and `adopt` in `src/core/auth.mjs`.
+
+### How DSpace does it
+
+After a login at the provider, DSpace's login filters
+(`ShibbolethLoginFilter`, `OrcidLoginFilter`, `OidcLoginFilter`,
+`SamlLoginFilter`) cannot hand the JWT over in a header, because the browser
+arrives through redirects. They set a temporary cookie `Authorization-cookie`
+(`HttpOnly`, `Secure`, `SameSite=None`, `Path=/server/api/authn`) on the REST
+API's host and redirect the browser to the UI: Shibboleth to its `redirectUrl`
+parameter (host checked against `dspace.server.url` and
+`rest.cors.allowed-origins`), ORCID, OIDC and SAML always to `dspace.ui.url`.
+dspace-angular then, in the browser and with credentials, calls
+`GET /api/authn/status` (`checkAuthenticationCookie`) and
+`POST /api/authn/login` without a token (`refreshAuthenticationToken(null)`);
+DSpace reads its cookie, answers with the JWT in the `Authorization` header
+and deletes the cookie.
+
+This server cannot do those two calls for the browser: the cookie belongs to
+the REST API's host and is `HttpOnly`, so only the browser can send it, and
+only to `/server/api/authn`.
+
+### What plain does
+
+1. **Start**, `/login/external/<method>?next=…` (a link: no form, no
+   JavaScript): reads the methods from `GET /api/authn/status` with our return
+   address as `Referer` (what the browser sends Angular's call; DSpace's lazy
+   Shibboleth session puts it into the location), turns the location into the
+   provider URL as Angular's `getExternalServerRedirectUrl` does (decoded,
+   `?redirectUrl=…` replaced by `<site>/login/external/return`), sets the
+   cookie `plain_external_login` (a random nonce and the local path to come
+   back to; `HttpOnly`, `SameSite=Lax`, 15 minutes) and redirects there.
+2. **Back**: Shibboleth returns to `/login/external/return`; ORCID, OIDC and
+   SAML return to `dspace.ui.url`, i.e. plain's `/`, which sends a browser
+   with a pending login on to `/login/external/return` before the page cache
+   (`app.intercept`).
+3. **Exchange in the browser**: that page (never cached) runs
+   `external-login.js`: `GET /api/security/csrf`, `GET /api/authn/status` and
+   `POST /api/authn/login` with `X-XSRF-TOKEN`, all with
+   `credentials: 'include'` on `PUBLIC_REST` — the calls Angular makes. The
+   token from the `Authorization` response header goes into a hidden field,
+   and the form is posted to `POST /login/external` with the nonce.
+4. **Session**: the server checks the origin and that the nonce equals the
+   one in its cookie (so nobody can log a visitor into another account), checks
+   the token with `GET /api/authn/status`, gets its own CSRF pair and starts
+   the session as after a password login. The token is never in a URL or a
+   log; when something fails the visitor gets `/login` with a message and the
+   log says why (DSpace refused the token, no DSpace cookie, a CORS or network
+   error reported by the script).
+
+A failed ORCID login goes to `dspace.ui.url/error?status=401&code=orcid.generic-error`,
+which plain shows with Angular's text. ORCID users without an account and
+e-mail address are sent by DSpace to Angular's `/external-login/<token>`
+(and then `/review-account/<token>`, `/email-confirmation`); plain does not
+have those pages yet and passes them on to `ANGULAR_URL`.
+
+### Deployment requirement
+
+The same as for dspace-angular, because the browser makes the same calls:
+
+- **plain and the REST API on the same site**: the same host behind one proxy
+  (the nginx site from `make configure` serves `/` and `/server/`; this is the
+  recommended set-up) or subdomains of one registrable domain
+  (`repo.example.org` and `api.example.org`). Across sites browsers treat
+  DSpace's cookies as third-party cookies (Safari, Firefox and Chrome's
+  tracking protection block them; DSpace's CSRF cookie is `SameSite=Lax`).
+- **HTTPS** for the REST API (the cookie is `Secure`; browsers accept it on
+  `http://localhost` only), and the REST API at the path `/server` (DSpace
+  sets the cookie for `/server/api/authn`).
+- **plain is `dspace.ui.url`** for ORCID, OIDC and SAML (DSpace sends the
+  browser there). For Shibboleth it is enough that plain's host is in
+  `rest.cors.allowed-origins`.
+- When plain and REST are different origins (subdomains), plain's origin must
+  be in `rest.cors.allowed-origins` (by default it is `${dspace.ui.url}`) with
+  `rest.cors.allow-credentials = true` (the default). The `ops` plugin adds
+  `PUBLIC_REST`'s origin to the page's `connect-src`.
+- **JavaScript** in the visitor's browser for the exchange step. Without it the
+  return page says so and offers the password form.
+
+### Why this way (alternatives considered)
+
+- **Exchange on the server**: impossible — the cookie is `HttpOnly` on the
+  REST API's host and `Path=/server/api/authn`; even with plain and REST behind
+  one host the browser never sends it to plain's own paths. Proxying a path
+  under `/server/api/authn/` to plain would make it work without JavaScript,
+  but it needs a special nginx rule that intercepts part of DSpace's API and
+  breaks as soon as REST moves; it was rejected as fragile.
+- **Reading `dsAuthInfo`**: that is dspace-angular's own cookie on the UI's
+  domain (its token store), not something DSpace's REST sends; there is no
+  backend-side way to get the token other than `POST /api/authn/login` with the
+  temporary cookie.
+- **Linking to dspace-angular** (what plain did before) leaves the visitor
+  logged in to Angular, not to plain.
+
+So the exchange runs in the browser exactly as in Angular, and the token
+moves to plain in a same-site form post protected by the origin check and the
+nonce. Not verified against a live Shibboleth/ORCID/OIDC/SAML provider (none
+in the test set-up); the server part and the browser script are tested
+against a fake DSpace (`test/external-login.test.mjs`).
 
 ## Cache safety
 
