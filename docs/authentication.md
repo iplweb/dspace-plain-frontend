@@ -92,12 +92,25 @@ only to `/server/api/authn`.
    the token with `GET /api/authn/status`, gets its own CSRF pair and starts
    the session as after a password login. The token is never in a URL or a
    log; when something fails the visitor gets `/login` with a message and the
-   log says why (DSpace refused the token, no DSpace cookie, a CORS or network
-   error reported by the script).
+   log says why (DSpace refused the token, a CORS or network error reported by
+   the script). When DSpace has no login at all the visitor goes to `/`
+   instead (see below).
 
 A failed ORCID login goes to `dspace.ui.url/error?status=401&code=orcid.generic-error`,
 which plain shows with Angular's text. ORCID users without an account go
 through the registration below.
+
+A failed or abandoned login must not leave `plain_external_login` behind,
+or the next visit to `/` (within its 15 minutes) would detour through the
+return page, which Angular never does. It ends wherever DSpace sends the
+browser after a failure: `/error` (the ORCID failure above; that page is
+therefore never cached, so its `Set-Cookie` cannot reach another visitor),
+`/external-login/<token>` (below), and the return page itself when DSpace
+has no login in its cookie (OIDC and SAML failures end on DSpace's own error
+response; a visitor who gave up at the provider): the server then clears the
+cookie and sends the visitor to `/` without an error message, as Angular
+stays on its home page when there is no DSpace cookie. Only that last case
+still shows the return page for a moment.
 
 ### ORCID users without an account
 

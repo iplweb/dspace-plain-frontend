@@ -120,24 +120,30 @@ test('consent: CSP sources and the CMS footer bar link', () => {
   assert.equal(footerBottomHtml(bar, 2030, '/info/cookies?next=%2F'), '<ul><li><a href="/info/cookies?next=%2F">Cookies</a></li></ul>');
 });
 
-test('cookies: nothing configured: footer link and settings page, no notice, no script', async () => {
+test('cookies: nothing configured: the notice for the required cookies, as Angular; settings with Save', async () => {
   const page = await (await get('/info/accessibility')).text();
   assert.match(page, /<a href="\/info\/cookies\?next=%2Finfo%2Faccessibility">Cookie settings<\/a>/);
-  assert.doesNotMatch(page, /id="cookie-consent"/);
-  assert.doesNotMatch(page, /cookie-consent\.[^"]*\.js/);
+  // Orejime asks until the visitor has decided, also when every app is required
+  assert.match(page, /<div id="cookie-consent" class="cookie-consent" role="region" aria-label="Cookie settings" hidden data-apps="authentication preferences acknowledgement" data-cookie="orejime-anonymous" data-settings="\/info\/cookies" data-close="Close">/);
+  assert.match(page, /for the following purposes: <strong>Functional<\/strong>/);
+  assert.match(page, /cookie-consent\.[^"]*\.js/);
   const settings = await (await get('/info/cookies')).text();
-  assert.match(settings, /<h1>Information that we collect<\/h1>/);
-  assert.match(settings, /value="authentication" checked disabled/);
-  assert.match(settings, /there is nothing to choose/);
-  assert.doesNotMatch(settings, /value="accept-all"/);
+  assert.match(settings, /<div id="cookie-settings" class="cookie-settings">\n<h1 id="cookie-settings-title">Information that we collect<\/h1>/);
+  assert.match(settings, /value="authentication" checked disabled>\n<strong>Authentication<\/strong> <span class="muted" title="This application is always required">\(always required\)<\/span>\n<span class="muted" title="This app is loaded by default \(but you can opt out\)">\(opt-out\)<\/span>/);
+  assert.match(settings, /<p class="muted">purpose: Functional<\/p>/);
+  assert.doesNotMatch(settings, /value="accept-all"/, 'nothing to switch: no Accept all / Decline all (Orejime)');
+  assert.match(settings, /<button type="submit" name="action" value="save" class="button">Save<\/button>/);
+  const r = await post('/_plain/cookies', { action: 'decline-all', next: '/' });
+  assert.equal(decodeURIComponent(r.headers.get('set-cookie').split(';')[0]),
+    'orejime-anonymous={"authentication":true,"preferences":true,"acknowledgement":true}');
 });
 
 test('cookies: Google Analytics configured: one cached page for everybody, CSP, choice saved in the cookie', async () => {
   properties = { [GA]: 'G-TEST123' };
   const first = await get('/info/accessibility');
   const page = await first.text();
-  assert.match(page, /<div id="cookie-consent" class="cookie-consent" role="region" aria-label="Cookie settings" hidden data-apps="google-analytics" data-ga="G-TEST123" data-cookie="orejime-anonymous">/);
-  assert.match(page, /We collect and process your personal information for the following purposes: Functional, Statistical/);
+  assert.match(page, /<div id="cookie-consent" class="cookie-consent" role="region" aria-label="Cookie settings" hidden data-apps="authentication preferences acknowledgement google-analytics" data-ga="G-TEST123" data-cookie="orejime-anonymous" data-settings="\/info\/cookies" data-close="Close">/);
+  assert.match(page, /We collect and process your personal information for the following purposes: <strong>Functional, Statistical<\/strong>/);
   assert.match(page, /<input type="hidden" name="next" value="\/info\/accessibility">/);
   assert.match(page, /<script src="\/_plain\/page\/cookie-consent\.[^"]+\.js" defer><\/script>/);
   assert.match(first.headers.get('content-security-policy'), /script-src 'self' [^;]*https:\/\/\*\.googletagmanager\.com/);
@@ -161,7 +167,19 @@ test('cookies: Google Analytics configured: one cached page for everybody, CSP, 
   const settings = await (await get('/info/cookies?next=/x', cookie.split(';')[0])).text();
   assert.match(settings, /value="google-analytics" checked>/);
   assert.match(settings, /<input type="hidden" name="next" value="\/x">/);
-  assert.match(settings, /value="decline-all"/);
+  assert.match(settings, /value="accept-all" class="button secondary" data-toggle="true">Accept all<\/button>/);
+  assert.match(settings, /value="decline-all" class="button secondary" data-toggle="false">Decline all<\/button>/);
+
+  // consent.js saves in place: JSON instead of the redirect, the same cookie
+  r = await fetch(`${site.base}/_plain/cookies`, {
+    method: 'POST', redirect: 'manual', headers: { Origin: site.base, Accept: 'application/json' },
+    body: new URLSearchParams([['action', 'save'], ['app', 'google-analytics']]),
+  });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('cache-control'), 'private, no-store');
+  assert.match(r.headers.get('set-cookie'), /^orejime-anonymous=[^;]+; Path=\/; Max-Age=31536000; SameSite=Lax$/);
+  assert.deepEqual((await r.json()).consent,
+    { authentication: true, preferences: true, acknowledgement: true, 'google-analytics': true });
   assert.equal(patches().length, 0, 'anonymous: no REST writes');
 });
 
@@ -169,11 +187,11 @@ test('cookies: Matomo (matomo.enabled) and the visitor id on downloads', async (
   properties = { 'matomo.enabled': 'true', 'matomo.request.siteid': '3', 'matomo.tracker.url': 'http://matomo.example:8081' };
   const r = await get('/info/accessibility');
   const page = await r.text();
-  assert.match(page, /data-apps="matomo" data-matomo-url="http:\/\/matomo.example:8081\/" data-matomo-site="3"/);
+  assert.match(page, /data-apps="authentication preferences acknowledgement matomo" data-matomo-url="http:\/\/matomo.example:8081\/" data-matomo-site="3"/);
   assert.match(r.headers.get('content-security-policy'), /connect-src 'self' [^;]*http:\/\/matomo.example:8081/);
   properties['matomo.enabled'] = 'false';
   site.app.pageCache.clear?.();
-  assert.doesNotMatch(await (await get('/info/privacy')).text(), /id="cookie-consent"/);
+  assert.match(await (await get('/info/privacy')).text(), /data-apps="authentication preferences acknowledgement" data-cookie/);
 
   const id = '0123456789abcdef';
   dspace.on('GET /api/core/bitstreams/*', (req, { path, query }) => ({ status: 200, json: { path, trackerId: query.get('trackerId') } }));
@@ -231,47 +249,183 @@ test('cookies: COOKIE_CONSENT=0 removes link, page and analytics', async () => {
   }
 });
 
-/** Runs consent.js against a minimal DOM; returns what it did. */
-function runScript({ cookie = '', data }) {
-  const added = [];
-  const box = {
-    dataset: data, hidden: true,
-    update: { hidden: true },
-    querySelector() { return this.update; },
+/** A fake element: listeners, children, the few methods consent.js uses. */
+function element(props = {}) {
+  const listeners = {};
+  return {
+    dataset: {}, hidden: true, children: [], attributes: {},
+    addEventListener(type, fn) { (listeners[type] ??= []).push(fn); },
+    dispatch(type, event = {}) { (listeners[type] ?? []).forEach((fn) => fn({ preventDefault() { event.prevented = true; }, ...event })); return event; },
+    appendChild(child) { this.children.push(child); return child; },
+    setAttribute(name, value) { this.attributes[name] = value; },
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    ...props,
   };
-  const written = [];
-  const document = {
-    get cookie() { return cookie; },
-    set cookie(v) { written.push(v); },
-    getElementById: () => box,
-    createElement: () => ({}),
-    body: { appendChild: (el) => added.push(el.src) },
-    addEventListener() {},
-  };
-  const window = {};
-  vm.runInNewContext(readFileSync(new URL('../plugins/cookies/consent.js', import.meta.url), 'utf8'),
-    { document, window, location: { hostname: 'repo.example.org' }, URL, Date });
-  return { box, added, written, window };
 }
 
+/**
+ * Runs consent.js against a minimal DOM; returns what it did. `fetch`
+ * answers the script's requests: (url, options) -> { ok, status, json(), text() }.
+ */
+function runScript({ cookie = '', data, fetch: answer = () => { throw new Error('no fetch expected'); }, settings = null }) {
+  const added = [];
+  const requests = [];
+  const update = { hidden: true };
+  const form = element({ action: { name: 'action' }, getAttribute: () => '/_plain/cookies', fields: [['next', '/x']], submitted: [] });
+  form.requestSubmit = (submitter) => form.submitted.push(submitter?.value);
+  const box = element({
+    dataset: { settings: '/info/cookies', close: 'Close', ...data },
+    querySelector: (selector) => (selector === 'form' ? form : update),
+  });
+  box.update = update;
+  const written = [];
+  const errors = [];
+  const doc = element({
+    getElementById: () => box,
+    createElement: (tag) => element({ tag, remove() { this.removed = true; }, showModal() { this.open = true; }, close() { this.open = false; this.dispatch('close'); } }),
+    importNode: (node) => node,
+    body: { appendChild: (el) => { added.push(el.src ?? el); return el; } },
+  });
+  Object.defineProperty(doc, 'cookie', { get: () => cookie, set: (v) => written.push(v) });
+  const window = {};
+  const context = {
+    document: doc, window, location: { hostname: 'repo.example.org', href: '' }, URL, URLSearchParams, Date,
+    FormData: function FormData(f) { return f.fields; },
+    DOMParser: function DOMParser() { return { parseFromString: () => ({ getElementById: () => settings }) }; },
+    fetch: async (url, options = {}) => { requests.push({ url, ...options }); return answer(url, options); },
+    console: { error: (...args) => errors.push(args) },
+  };
+  vm.runInNewContext(readFileSync(new URL('../plugins/cookies/consent.js', import.meta.url), 'utf8'), context);
+  return { box, form, doc, added, written, window, requests, errors, location: context.location };
+}
+
+const flush = () => new Promise((r) => setImmediate(r));
+const REQUIRED = 'authentication preferences acknowledgement';
+
 test('consent.js: notice until decided; Google Analytics only after consent; cookies removed when declined', () => {
-  const data = { apps: 'google-analytics', ga: 'G-TEST123', cookie: 'orejime-anonymous' };
+  const data = { apps: `${REQUIRED} google-analytics`, ga: 'G-TEST123', cookie: 'orejime-anonymous' };
   let run = runScript({ data });
   assert.equal(run.box.hidden, false, 'no choice: the notice');
+  assert.equal(run.box.update.hidden, true, 'a first visit, not a change');
   assert.equal(run.added.length, 0, 'nothing loaded');
-  run = runScript({ data, cookie: 'orejime-anonymous=%7B%22google-analytics%22%3Atrue%7D' });
+  const all = { authentication: true, preferences: true, acknowledgement: true };
+  const cookieOf = (consent) => `orejime-anonymous=${encodeURIComponent(JSON.stringify(consent))}`;
+  run = runScript({ data, cookie: cookieOf({ ...all, 'google-analytics': true }) });
   assert.equal(run.box.hidden, true);
   assert.deepEqual(run.added, ['https://www.googletagmanager.com/gtag/js?id=G-TEST123']);
   assert.equal(run.window.dataLayer.length, 2, "gtag('js'), gtag('config')");
-  run = runScript({ data, cookie: 'orejime-anonymous=%7B%22google-analytics%22%3Afalse%7D; _ga=GA1.1.1; _ga_X=1; other=1' });
+  run = runScript({ data, cookie: `${cookieOf({ ...all, 'google-analytics': false })}; _ga=GA1.1.1; _ga_X=1; other=1` });
   assert.equal(run.added.length, 0);
   assert.ok(run.written.includes('_ga=; Max-Age=0; Path=/; Domain=.example.org'));
   assert.ok(run.written.includes('_ga_X=; Max-Age=0; Path=/'));
   assert.ok(!run.written.some((w) => w.startsWith('other=')));
-  run = runScript({ data: { apps: 'google-analytics matomo', ga: 'G-1', consent: '{"google-analytics":true}' } });
+  run = runScript({ data: { apps: `${REQUIRED} google-analytics matomo`, ga: 'G-1', consent: JSON.stringify({ ...all, 'google-analytics': true }) } });
   assert.equal(run.box.hidden, false, 'a new app since the last choice');
   assert.equal(run.box.update.hidden, false, "Orejime's update text");
+  run = runScript({ data: { apps: REQUIRED, cookie: 'orejime-anonymous' } });
+  assert.equal(run.box.hidden, false, 'only required cookies: asked all the same (Angular)');
+  run = runScript({ data: { apps: REQUIRED, cookie: 'orejime-anonymous' }, cookie: cookieOf(all) });
+  assert.equal(run.box.hidden, true, 'decided');
   run = runScript({ data: { apps: 'matomo', matomoUrl: 'https://m.example/', matomoSite: '3', consent: '{"matomo":true}' } });
   assert.deepEqual(run.added, ['https://m.example/matomo.js']);
+  assert.deepEqual([...run.window._paq.map((c) => c[0])],
+    ['setTrackerUrl', 'setSiteId', 'requireConsent', 'setConsentGiven', 'trackPageView', 'enableLinkTracking']);
   assert.deepEqual([...run.window._paq[0]], ['setTrackerUrl', 'https://m.example/matomo.php']);
+});
+
+test('consent.js: the notice saves in place (JSON), starts what was accepted; falls back to the form post', async () => {
+  const data = { apps: `${REQUIRED} google-analytics`, ga: 'G-TEST123', cookie: 'orejime-anonymous' };
+  const consent = { authentication: true, preferences: true, acknowledgement: true, 'google-analytics': true };
+  let run = runScript({ data, fetch: () => ({ ok: true, status: 200, json: async () => ({ consent }) }) });
+  const event = run.form.dispatch('submit', { submitter: { value: 'accept-all' } });
+  assert.ok(event.prevented, 'no page load');
+  await flush();
+  const [request] = run.requests;
+  assert.equal(request.method, 'POST');
+  assert.equal(request.url, '/_plain/cookies', 'the attribute: form.action is the button named "action"');
+  assert.equal(request.headers.Accept, 'application/json');
+  assert.equal(String(request.body), 'next=%2Fx&action=accept-all');
+  assert.equal(run.box.hidden, true, 'decided: the notice goes');
+  assert.deepEqual(run.added, ['https://www.googletagmanager.com/gtag/js?id=G-TEST123'], 'accepted: started at once');
+
+  run = runScript({ data, fetch: () => ({ ok: false, status: 403 }) });
+  run.form.dispatch('submit', { submitter: { value: 'decline-all' } });
+  await flush();
+  assert.deepEqual(run.form.submitted, ['decline-all'], 'posted as without JavaScript');
+  assert.equal(run.form.dataset.native, 'true');
+  assert.equal(run.errors.length, 1, 'and logged');
+  assert.ok(!run.form.dispatch('submit', {}).prevented, 'the second time the browser posts it');
+});
+
+test('consent.js: consent withdrawn in place: running trackers told to stop, their cookies removed', async () => {
+  const consent = { authentication: true, preferences: true, acknowledgement: true, matomo: false, 'google-analytics': false };
+  const run = runScript({
+    data: { apps: `${REQUIRED} google-analytics matomo`, ga: 'G-1', matomoUrl: 'https://m.example/', matomoSite: '3',
+      consent: JSON.stringify({ ...consent, matomo: true, 'google-analytics': true }) },
+    fetch: () => ({ ok: true, status: 200, json: async () => ({ consent }) }),
+  });
+  run.form.dispatch('submit', { submitter: { value: 'decline-all' } });
+  await flush();
+  assert.equal(run.window['ga-disable-G-1'], true);
+  assert.deepEqual([...run.window._paq.at(-1)], ['forgetConsentGiven']);
+});
+
+test('consent.js: "Customize" and the footer link open the settings in a dialog; toggles and Save in place', async () => {
+  const inputs = [{ disabled: true, checked: true }, { disabled: false, checked: false }];
+  const toggle = element({ dataset: { toggle: 'true' } });
+  const dialogForm = element({ action: { name: 'action' }, getAttribute: () => '/_plain/cookies', fields: [['app', 'matomo']] });
+  dialogForm.querySelectorAll = (selector) => (selector === 'input[name="app"]:not([disabled])' ? inputs.filter((i) => !i.disabled) : []);
+  const settings = element({ id: 'cookie-settings' });
+  const data = { apps: `${REQUIRED} matomo`, matomoUrl: 'https://m.example/', matomoSite: '3', cookie: 'orejime-anonymous' };
+  const consent = { authentication: true, preferences: true, acknowledgement: true, matomo: true };
+  const run = runScript({
+    data, settings,
+    fetch: (url, options) => (options.method === 'POST'
+      ? { ok: true, status: 200, json: async () => ({ consent }) }
+      : { ok: true, status: 200, text: async () => '<html>…</html>' }),
+  });
+  // the dialog's own elements: the fetched #cookie-settings holds the form and the toggles
+  run.doc.createElement = ((create) => (tag) => {
+    const el = create(tag);
+    if (tag === 'dialog') {
+      el.querySelector = (selector) => (selector === 'form' ? dialogForm : null);
+      el.querySelectorAll = (selector) => (selector === '[data-toggle]' ? [toggle] : []);
+    }
+    return el;
+  })(run.doc.createElement);
+
+  const ignored = run.doc.dispatch('click', { target: { closest: () => ({ pathname: '/info/privacy', href: 'x' }) }, button: 0 });
+  assert.ok(!ignored.prevented, 'other links are left alone');
+  const ctrl = run.doc.dispatch('click', { target: { closest: () => ({ pathname: '/info/cookies' }) }, button: 0, ctrlKey: true });
+  assert.ok(!ctrl.prevented, 'a new tab: the page');
+  const click = run.doc.dispatch('click', {
+    target: { closest: () => ({ pathname: '/info/cookies', href: 'http://site.example/info/cookies?next=%2Fx' }) }, button: 0,
+  });
+  assert.ok(click.prevented);
+  await flush();
+  assert.equal(run.requests[0].url, 'http://site.example/info/cookies?next=%2Fx');
+  const dialog = run.added.find((el) => el.tag === 'dialog');
+  assert.ok(dialog?.open, 'shown as a modal dialog');
+  assert.equal(dialog.attributes['aria-labelledby'], 'cookie-settings-title');
+  assert.equal(dialog.children[0].title, 'Close');
+  assert.equal(dialog.children[1], settings);
+
+  toggle.dispatch('click');
+  assert.deepEqual(inputs.map((i) => i.checked), [true, true], '"Accept all" switches the optional apps on');
+  dialogForm.dispatch('submit', { submitter: { value: 'save' } });
+  await flush();
+  assert.equal(String(run.requests[1].body), 'app=matomo&action=save');
+  assert.equal(dialog.open, false, 'saved: closed');
+  assert.ok(dialog.removed);
+  assert.equal(run.box.hidden, true);
+  assert.deepEqual(run.added.filter((el) => typeof el === 'string'), ['https://m.example/matomo.js'], 'Matomo started without a reload');
+});
+
+test('consent.js: the settings page cannot be loaded: go to it', async () => {
+  const run = runScript({ data: { apps: REQUIRED, cookie: 'orejime-anonymous' }, fetch: () => ({ ok: false, status: 503 }) });
+  run.doc.dispatch('click', { target: { closest: () => ({ pathname: '/info/cookies', href: 'http://site.example/info/cookies' }) }, button: 0 });
+  await flush();
+  assert.equal(run.location.href, 'http://site.example/info/cookies');
+  assert.equal(run.errors.length, 1);
 });

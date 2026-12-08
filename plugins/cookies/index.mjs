@@ -1,19 +1,27 @@
-// Cookie consent and analytics of dspace-angular 10.1 (Orejime, src/app/core/
-// cookies/; GoogleAnalyticsService and MatomoService, src/app/statistics/):
+// Cookie consent and analytics of dspace-angular 10.1 (Orejime 2, src/app/
+// core/cookies/; GoogleAnalyticsService and MatomoService, src/app/statistics/):
 //
-//   footer "Cookie settings"  -> /info/cookies (Angular: the Orejime dialog)
+//   consent notice            at the bottom of every page until the visitor
+//                             has decided about every app (Orejime: no
+//                             orejime-* cookie yet, or a new app since);
+//                             also when only required cookies exist, as
+//                             Angular. "That's ok" / "Decline" save in place
+//                             (consent.js posts the form below with fetch),
+//                             "Customize" opens the settings
+//   footer "Cookie settings"  the settings (Orejime's modal): with
+//                             JavaScript a dialog over the page (consent.js
+//                             loads it from /info/cookies), else that page
 //   /info/cookies             what the site stores, by purpose; the optional
 //                             apps (Google Analytics, Matomo, when configured)
-//                             can be switched on and off
+//                             can be switched on and off; "Accept all" /
+//                             "Decline all" tick or untick them in the dialog
+//                             (Orejime), save at once on the page without it
 //   POST /_plain/cookies      saves the choice: the Orejime cookie
 //                             (orejime-anonymous / orejime-<uuid>) and, for a
 //                             logged-in user, the EPerson metadata
 //                             dspace.agreements.cookies (PATCH, as Angular);
-//                             then back to the page (POST-redirect-GET)
-//   consent notice            at the bottom of every page while the visitor
-//                             has not decided about the optional apps
-//                             (consent.js reveals it; Accept / Decline post
-//                             the form above, Customize opens /info/cookies)
+//                             answers JSON to consent.js, else back to the
+//                             page (POST-redirect-GET)
 //   analytics                 consent.js loads gtag.js / analytics.js /
 //                             matomo.js only after consent
 //
@@ -25,10 +33,9 @@
 // JavaScript nothing is tracked and the notice stays hidden; /info/cookies
 // works without it.
 //
-// With nothing to consent to (no analytics configured) pages get no notice
-// and no script, as before. COOKIE_CONSENT=0 (Angular's
-// info.enableCookieConsentPopup: false) removes the link and the page; like
-// Angular, analytics then never load, as nobody can consent.
+// COOKIE_CONSENT=0 (Angular's info.enableCookieConsentPopup: false) removes
+// the notice, the link and the page; like Angular, analytics then never
+// load, as nobody can consent.
 
 import { html, raw } from '../../src/core/html.mjs';
 import { parseCookies, safeNext } from '../../src/core/server.mjs';
@@ -39,7 +46,6 @@ import {
   ANONYMOUS_COOKIE, choices, consentCookie, consentCookieName, consentOf, consentOperations, offeredApps,
   optionalApps, parseConsent,
 } from './consent.mjs';
-import messages from './messages.mjs';
 
 const PAGE = '/info/cookies';
 const PURPOSES = ['functional', 'statistical'];
@@ -47,10 +53,16 @@ const PURPOSES = ['functional', 'statistical'];
 /** The page being shown, for "back to where I was". */
 const here = (ctx) => ctx.url.pathname + ctx.url.search;
 
-/** A translated sentence with an HTML link in place of a {name} placeholder. */
-function withLink(ctx, key, name, link) {
+/** A translated sentence with HTML in place of a {name} placeholder. */
+function withHtml(ctx, key, name, value) {
   const [before, after = ''] = ctx.t(key, { [name]: '\u0000' }).split('\u0000');
-  return html`${before}${link}${after}`;
+  return html`${before}${value}${after}`;
+}
+
+/** Orejime's "To learn more, please read our privacy policy." */
+function privacyText(ctx) {
+  const link = html`<a href="/info/privacy">${ctx.t('ng:cookies.consent.content-modal.privacy-policy.name')}</a>`;
+  return withHtml(ctx, 'ng:cookies.consent.content-modal.privacy-policy.text', 'privacyPolicy', link);
 }
 
 /** Purpose names of a list of apps, joined (Orejime's {purposes}). */
@@ -58,8 +70,14 @@ function purposeList(ctx, apps) {
   return [...new Set(apps.map((a) => a.purpose))].map((p) => ctx.t(`ng:cookies.consent.purpose.${p}`)).join(', ');
 }
 
+/** The form token of a logged-in visitor's forms. */
+const tokenField = (ctx) => (ctx.session ? html`<input type="hidden" name="_token" value="${ctx.session.formToken}">` : '');
+
 /** The real user (the administrator while impersonating), or null. */
 const userOf = (ctx) => ctx.realUser ?? null;
+
+/** Does the request come from consent.js (fetch), which wants JSON back? */
+const wantsJson = (req) => (req.headers.accept ?? '').includes('application/json');
 
 /**
  * Stores a logged-in user's choice in the EPerson as Angular's
@@ -91,41 +109,57 @@ async function storeForUser(ctx, consent) {
   }
 }
 
+/** One app of the settings, as Orejime's AppItem: switch, title, labels, description, purpose. */
+function appItem(ctx, app, consent) {
+  const { t } = ctx;
+  const on = app.required || consent[app.name] === true;
+  // Angular's required apps are also optOut, so Orejime shows both labels
+  const labels = app.required
+    ? html` <span class="muted" title="${t('ng:cookies.consent.app.required.description')}">${t('ng:cookies.consent.app.required.title')}</span>
+<span class="muted" title="${t('ng:cookies.consent.app.opt-out.description')}">${t('ng:cookies.consent.app.opt-out.title')}</span>`
+    : '';
+  return html`<li class="cookie-app">
+<label><input type="checkbox" name="app" value="${app.name}"${on ? ' checked' : ''}${app.required ? ' disabled' : ''}>
+<strong>${t(`ng:cookies.consent.app.title.${app.name}`)}</strong>${labels}</label>
+<p class="muted">${t(`ng:cookies.consent.app.description.${app.name}`)}</p>
+<p class="muted">${t('ng:cookies.consent.app.purpose')}: ${t(`ng:cookies.consent.purpose.${app.purpose}`)}</p>
+</li>`;
+}
+
+/**
+ * The settings (Orejime's consent modal): a page without JavaScript; with
+ * it consent.js shows #cookie-settings in a dialog over the page. Not cached:
+ * the switches show the visitor's choice.
+ */
 function settingsPage(ctx, analytics) {
   const { t } = ctx;
   const apps = offeredApps(analytics);
-  const optional = optionalApps(apps);
   const consent = consentOf(parseCookies(ctx.req.headers.cookie), userOf(ctx)) ?? {};
-  const next = safeNext(ctx.query.get('next'), '/');
   const title = t('ng:cookies.consent.content-modal.title');
-  const policy = html`<a href="/info/privacy">${t('ng:cookies.consent.content-modal.privacy-policy.name')}</a>`;
-  const app = (a) => html`<li class="cookie-app">
-<label><input type="checkbox" name="app" value="${a.name}"${a.required || consent[a.name] === true ? ' checked' : ''}${a.required ? ' disabled' : ''}>
-<strong>${t(`ng:cookies.consent.app.title.${a.name}`)}</strong>${a.required ? html` <span class="muted" title="${t('ng:cookies.consent.app.required.description')}">${t('ng:cookies.consent.app.required.title')}</span>` : ''}</label>
-<p class="muted">${t(`ng:cookies.consent.app.description.${a.name}`)}</p>
-</li>`;
+  const toggles = optionalApps(apps).length
+    ? html`<p class="cookie-actions"><button type="submit" name="action" value="accept-all" class="button secondary" data-toggle="true">${t('ng:cookies.consent.accept-all')}</button>
+<button type="submit" name="action" value="decline-all" class="button secondary" data-toggle="false">${t('ng:cookies.consent.decline-all')}</button></p>`
+    : '';
   return {
     title,
     cacheable: false,
     head: html`<meta name="robots" content="noindex">`,
     body: html`${ctx.c.breadcrumbs([{ label: t('ng:footer.link.cookies') }])}
-<h1>${title}</h1>
-<p>${t('ng:cookies.consent.content-modal.description')}</p>
-<p>${withLink(ctx, 'ng:cookies.consent.content-modal.privacy-policy.text', 'privacyPolicy', policy)}</p>
-<form class="cookie-settings" method="post" action="/_plain/cookies">
-${ctx.session ? html`<input type="hidden" name="_token" value="${ctx.session.formToken}">` : ''}
-<input type="hidden" name="next" value="${next}">
+<div id="cookie-settings" class="cookie-settings">
+<h1 id="cookie-settings-title">${title}</h1>
+<p>${t('ng:cookies.consent.content-modal.description')} ${privacyText(ctx)}</p>
+<form method="post" action="/_plain/cookies">
+${tokenField(ctx)}
+<input type="hidden" name="next" value="${safeNext(ctx.query.get('next'), '/')}">
+${toggles}
 ${PURPOSES.map((purpose) => {
     const list = apps.filter((a) => a.purpose === purpose);
     return list.length ? html`<fieldset><legend>${t(`ng:cookies.consent.purpose.${purpose}`)}</legend>
-<ul class="cookie-apps">${list.map(app)}</ul></fieldset>` : '';
+<ul class="cookie-apps">${list.map((a) => appItem(ctx, a, consent))}</ul></fieldset>` : '';
   })}
-${optional.length
-    ? html`<p class="cookie-actions"><button type="submit" name="action" value="decline-all" class="button secondary">${t('ng:cookies.consent.decline-all')}</button>
-<button type="submit" name="action" value="save" class="button secondary">${t('ng:cookies.consent.accept-selected')}</button>
-<button type="submit" name="action" value="accept-all" class="button">${t('ng:cookies.consent.accept-all')}</button></p>`
-    : html`<p class="muted">${t('cookies.only-required')}</p>`}
-</form>`,
+<p class="cookie-actions"><button type="submit" name="action" value="save" class="button">${t('ng:cookies.consent.save')}</button></p>
+</form>
+</div>`,
   };
 }
 
@@ -140,20 +174,22 @@ function notice(ctx, analytics, apps) {
     ? { 'data-consent': JSON.stringify(consentOf(parseCookies(ctx.req.headers.cookie), user) ?? {}) }
     : { 'data-cookie': ANONYMOUS_COOKIE };
   const attrs = {
-    'data-apps': optionalApps(apps).map((a) => a.name).join(' '),
+    'data-apps': apps.map((a) => a.name).join(' '),
     ...(google ? { 'data-ga': google.key } : {}),
     ...(matomo ? { 'data-matomo-url': matomo.trackerUrl, 'data-matomo-site': matomo.siteId } : {}),
     ...decision,
+    'data-settings': PAGE,
+    'data-close': t('ng:cookies.consent.close'),
   };
   const attrHtml = raw(Object.entries(attrs).map(([k, v]) => ` ${k}="${html`${v}`}"`).join(''));
-  const policy = html`<a href="/info/privacy">${t('ng:cookies.consent.content-modal.privacy-policy.name')}</a>`;
+  const purposes = html`<strong>${purposeList(ctx, apps)}</strong>`;
   return html`<div id="cookie-consent" class="cookie-consent" role="region" aria-label="${t('ng:footer.link.cookies')}" hidden${attrHtml}>
 <form class="container" method="post" action="/_plain/cookies">
-${ctx.session ? html`<input type="hidden" name="_token" value="${ctx.session.formToken}">` : ''}
+${tokenField(ctx)}
 <input type="hidden" name="next" value="${here(ctx)}">
+<p>${withHtml(ctx, 'ng:cookies.consent.content-notice.description', 'purposes', purposes)}
+${privacyText(ctx)}</p>
 <p class="cookie-consent-update" hidden>${t('ng:cookies.consent.update')}</p>
-<p>${t('ng:cookies.consent.content-notice.description', { purposes: purposeList(ctx, apps) })}
-${withLink(ctx, 'ng:cookies.consent.content-modal.privacy-policy.text', 'privacyPolicy', policy)}</p>
 <p class="cookie-actions"><button type="submit" name="action" value="accept-all" class="button">${t('ng:cookies.consent.ok')}</button>
 <button type="submit" name="action" value="decline-all" class="button secondary">${t('ng:cookies.consent.decline')}</button>
 <a href="${PAGE}?next=${encodeURIComponent(here(ctx))}">${t('ng:cookies.consent.content-notice.learnMore')}</a></p>
@@ -168,7 +204,6 @@ export default {
       return;
     }
     useAngularMessages(app);
-    app.messages(messages);
     app.style(new URL('./cookies.css', import.meta.url));
     app.pageScript('cookie-consent', new URL('./consent.js', import.meta.url));
     app.cookieSettingsUrl = (ctx) => `${PAGE}?next=${encodeURIComponent(here(ctx))}`;
@@ -185,16 +220,16 @@ export default {
       }
       const analytics = await analyticsConfig(ctx);
       const apps = offeredApps(analytics);
+      ctx.plainCookies = { analytics, apps };
       if (optionalApps(apps).length) {
-        ctx.plainCookies = { analytics, apps };
         addCspSources(ctx, analyticsCsp(analytics));
-        const user = userOf(ctx);
-        if (user && user.consent == null && !ctx.session.consentCopied) {
-          ctx.session.consentCopied = true; // once per session, whatever the outcome
-          const anonymous = parseConsent(parseCookies(ctx.req.headers.cookie)[ANONYMOUS_COOKIE]);
-          if (anonymous) {
-            await storeForUser(ctx, anonymous);
-          }
+      }
+      const user = userOf(ctx);
+      if (user && user.consent == null && !ctx.session.consentCopied) {
+        ctx.session.consentCopied = true; // once per session, whatever the outcome
+        const anonymous = parseConsent(parseCookies(ctx.req.headers.cookie)[ANONYMOUS_COOKIE]);
+        if (anonymous) {
+          await storeForUser(ctx, anonymous);
         }
       }
       return next(ctx, page);
@@ -221,6 +256,14 @@ export default {
         await storeForUser(ctx, consent);
       }
       const cookie = consentCookie(consentCookieName(user?.uuid), consent, { secure: ctx.secureCookies });
+      if (wantsJson(req)) {
+        // consent.js saved in place (Orejime saves without leaving the page)
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store', 'Set-Cookie': cookie,
+        });
+        res.end(JSON.stringify({ consent }));
+        return;
+      }
       ctx.redirect(safeNext(form.get('next'), PAGE), 303, { 'Set-Cookie': cookie });
     });
   },

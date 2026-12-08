@@ -1,10 +1,18 @@
-// Cookie consent notice and analytics (plugins/cookies). The page carries the
-// configuration on #cookie-consent; the choice comes from the server
-// (data-consent, logged-in pages) or from the orejime-anonymous cookie
-// (data-cookie, anonymous pages, which are cached for everybody).
-//   - no choice yet, or a new optional app since: show the notice;
-//   - Google Analytics / Matomo: loaded only when accepted (as dspace-angular's
-//     GoogleAnalyticsService and MatomoService), their cookies removed when not;
+// Cookie consent notice, settings dialog and analytics (plugins/cookies), as
+// dspace-angular's Orejime. The page carries the configuration on
+// #cookie-consent; the choice comes from the server (data-consent, logged-in
+// pages) or from the orejime-anonymous cookie (data-cookie, anonymous pages,
+// which are cached for everybody).
+//   - notice: until every app has a stored choice (Orejime's "confirmed"),
+//     with "changes since your last visit" when an app is new since;
+//   - "That's ok" / "Decline" and the settings save in place: the same form
+//     posted with fetch, the server answers JSON and sets the cookie; when
+//     that fails the form is posted as without JavaScript;
+//   - "Customize" and the footer link open the settings (/info/cookies) in a
+//     dialog over the page (Orejime's modal);
+//   - Google Analytics / Matomo: started only when accepted, once per page
+//     (as dspace-angular's GoogleAnalyticsService and MatomoService); their
+//     cookies removed when not;
 //   - Matomo: downloads carry the visitor id (?trackerId=, as Angular's
 //     bitstream download page), so the backend can link them to the visit.
 (function () {
@@ -13,6 +21,8 @@
     return;
   }
   var data = box.dataset;
+  var apps = (data.apps || '').split(' ').filter(Boolean);
+  var started = {};
 
   function readCookie(name) {
     var parts = document.cookie ? document.cookie.split('; ') : [];
@@ -43,15 +53,14 @@
   }
 
   var consent = data.cookie ? parse(readCookie(data.cookie), true) : parse(data.consent, false);
-  var apps = (data.apps || '').split(' ').filter(Boolean);
-  var undecided = apps.filter(function (name) { return !consent || typeof consent[name] !== 'boolean'; });
-  if (undecided.length) {
-    box.hidden = false;
-    if (consent && Object.keys(consent).length) {
-      box.querySelector('.cookie-consent-update').hidden = false; // Orejime's "changes since your last visit"
-    }
-  }
   var allowed = function (name) { return Boolean(consent && consent[name] === true); };
+
+  // Orejime's isNoticeVisible: not confirmed (no cookie) or changed (an app without a choice)
+  function showNotice() {
+    var undecided = apps.filter(function (name) { return !consent || typeof consent[name] !== 'boolean'; });
+    box.hidden = undecided.length === 0;
+    box.querySelector('.cookie-consent-update').hidden = !(undecided.length && consent && Object.keys(consent).length);
+  }
 
   // Orejime deletes the cookies of apps that are off, on this host and its parent domains
   function removeCookies(pattern) {
@@ -78,7 +87,7 @@
   }
 
   // GoogleAnalyticsService.addTrackingIdToPage
-  if (data.ga && allowed('google-analytics')) {
+  function startGoogle() {
     if (data.ga.indexOf('G-') === 0) {
       addScript('https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(data.ga));
       window.dataLayer = window.dataLayer || [];
@@ -93,22 +102,22 @@
       window.ga('create', data.ga, 'auto');
       window.ga('send', 'pageview');
     }
-  } else if (data.ga) {
-    removeCookies(/^(_ga.*|_gid|_gat.*)$/);
   }
 
   // MatomoService.init (ngx-matomo-client: setTrackerUrl <url>matomo.php,
-  // setSiteId, a page view, link tracking)
-  if (data.matomoUrl && allowed('matomo')) {
+  // setSiteId, a page view, link tracking); consent as its changeMatomoConsent
+  function startMatomo() {
     var paq = window._paq = window._paq || [];
     paq.push(['setTrackerUrl', data.matomoUrl + 'matomo.php']);
     paq.push(['setSiteId', data.matomoSite]);
+    paq.push(['requireConsent']);
+    paq.push(['setConsentGiven']);
     paq.push(['trackPageView']);
     paq.push(['enableLinkTracking']);
     addScript(data.matomoUrl + 'matomo.js');
     document.addEventListener('click', function (event) {
       var link = event.target.closest && event.target.closest('a[href*="/bitstreams/"]');
-      if (!link || !/\/bitstreams\/[0-9a-f-]{36}\/download$/i.test(link.pathname) || !window.Matomo) {
+      if (!link || !allowed('matomo') || !/\/bitstreams\/[0-9a-f-]{36}\/download$/i.test(link.pathname) || !window.Matomo) {
         return;
       }
       var id = window.Matomo.getAsyncTracker().getVisitorId();
@@ -118,7 +127,131 @@
         link.href = url.href;
       }
     });
-  } else if (data.matomoUrl) {
-    removeCookies(/^(_pk_.*|mtm_.*|MATOMO_.*|dsMatomo)$/);
   }
+
+  // Orejime's applyConsents: an app starts once when allowed; when not, its
+  // cookies go (and a tracker already running in this page is told to stop)
+  function apply() {
+    var gaOff = 'ga-disable-' + data.ga;
+    if (data.ga && allowed('google-analytics')) {
+      if (started.ga) {
+        window[gaOff] = false;
+      } else {
+        started.ga = true;
+        startGoogle();
+      }
+    } else if (data.ga) {
+      if (started.ga) {
+        window[gaOff] = true; // Google's opt-out switch
+      }
+      removeCookies(/^(_ga.*|_gid|_gat.*)$/);
+    }
+    if (data.matomoUrl && allowed('matomo')) {
+      if (started.matomo) {
+        window._paq.push(['setConsentGiven']);
+      } else {
+        started.matomo = true;
+        startMatomo();
+      }
+    } else if (data.matomoUrl) {
+      if (started.matomo) {
+        window._paq.push(['forgetConsentGiven']);
+      }
+      removeCookies(/^(_pk_.*|mtm_.*|MATOMO_.*|dsMatomo)$/);
+    }
+  }
+
+  // Posts a consent form with fetch; the server sets the cookie and answers { consent }
+  function save(form, submitter) {
+    var url = form.getAttribute('action'); // form.action is the button named "action"
+    var body = new URLSearchParams(new FormData(form));
+    body.set('action', submitter && submitter.value ? submitter.value : 'save');
+    return fetch(url, {
+      method: 'POST', body: body, credentials: 'same-origin', headers: { Accept: 'application/json' },
+    }).then(function (response) {
+      if (!response.ok) {
+        throw new Error('POST ' + url + ': HTTP ' + response.status);
+      }
+      return response.json();
+    }).then(function (answer) {
+      consent = answer.consent;
+      showNotice();
+      apply();
+    });
+  }
+
+  // Saves a form in place; when that fails, posts it as the browser would
+  function saveInPlace(form, done) {
+    form.addEventListener('submit', function (event) {
+      if (form.dataset.native) {
+        return;
+      }
+      event.preventDefault();
+      var submitter = event.submitter;
+      save(form, submitter).then(done, function (error) {
+        console.error('cookie consent: could not save in place, posting the form', error);
+        form.dataset.native = 'true';
+        form.requestSubmit(submitter);
+      });
+    });
+  }
+
+  // Orejime's consent modal: the settings page's #cookie-settings in a dialog
+  function openSettings(url) {
+    fetch(url, { credentials: 'same-origin' }).then(function (response) {
+      if (!response.ok) {
+        throw new Error('GET ' + url + ': HTTP ' + response.status);
+      }
+      return response.text();
+    }).then(function (text) {
+      var content = new DOMParser().parseFromString(text, 'text/html').getElementById('cookie-settings');
+      if (!content) {
+        throw new Error('GET ' + url + ': no #cookie-settings');
+      }
+      var dialog = document.createElement('dialog');
+      dialog.className = 'cookie-dialog';
+      dialog.setAttribute('aria-labelledby', 'cookie-settings-title');
+      var close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'cookie-dialog-close';
+      close.title = data.close;
+      close.setAttribute('aria-label', data.close);
+      close.textContent = '×';
+      close.addEventListener('click', function () { dialog.close(); });
+      dialog.appendChild(close);
+      dialog.appendChild(document.importNode(content, true));
+      dialog.addEventListener('close', function () { dialog.remove(); });
+      document.body.appendChild(dialog);
+      var form = dialog.querySelector('form');
+      // Orejime's "Accept all" / "Decline all" switch the optional apps; Save stores them
+      dialog.querySelectorAll('[data-toggle]').forEach(function (button) {
+        button.addEventListener('click', function (event) {
+          event.preventDefault();
+          form.querySelectorAll('input[name="app"]:not([disabled])').forEach(function (input) {
+            input.checked = button.dataset.toggle === 'true';
+          });
+        });
+      });
+      saveInPlace(form, function () { dialog.close(); });
+      dialog.showModal();
+    }).catch(function (error) {
+      console.error('cookie consent: could not open the settings, going to the page', error);
+      location.href = url;
+    });
+  }
+
+  // "Customize" in the notice and the footer's "Cookie settings" (plain clicks only)
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest && event.target.closest('a[href]');
+    if (!link || link.pathname !== data.settings || event.defaultPrevented || event.button !== 0
+      || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    openSettings(link.href);
+  });
+
+  saveInPlace(box.querySelector('form'), function () {});
+  showNotice();
+  apply();
 }());

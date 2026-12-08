@@ -254,8 +254,10 @@ Around every page (plugins/chrome): the system-wide alert, the Angular footer
 
 Analytics (plugins/cookies): Google Analytics when the backend has
 `google.analytics.key`, Matomo when it has `matomo.enabled = true`, both
-loaded only after the visitor accepts them in the consent notice or on
-`/info/cookies`; with neither configured, pages get no notice and no script.
+loaded only after the visitor accepts them in the consent notice or in the
+cookie settings (a dialog, or `/info/cookies` without JavaScript). As in
+Angular, the notice asks on the first visit even when only the required
+cookies exist.
 The choice is dspace-angular's (cookie `orejime-anonymous`, or
 `orejime-<uuid>` plus the EPerson field `dspace.agreements.cookies` for
 logged-in users). Download statistics are sent by the backend itself

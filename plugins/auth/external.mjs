@@ -10,7 +10,12 @@
 //    (Authorization-cookie, HttpOnly, on the REST API's domain, path
 //    /server/api/authn) and redirects the browser to redirectUrl (Shibboleth)
 //    or to dspace.ui.url (ORCID, OIDC, SAML). On "/" the pending cookie sends
-//    the browser on to /login/external/return.
+//    the browser on to /login/external/return. A failed login ends the
+//    pending one, so the next visit to "/" goes straight home, as in
+//    Angular: DSpace's /error page (failed ORCID login), /external-login/
+//    <token> (ORCID without an account) and the return page itself when
+//    DSpace has no login (OIDC and SAML failures end on DSpace's own error;
+//    an abandoned login) all clear the cookie.
 // 3. That page runs a small script in the browser, because only the browser
 //    holds DSpace's cookie: GET /api/security/csrf, GET /api/authn/status and
 //    POST /api/authn/login, all with credentials (Angular: initXSRFToken,
@@ -42,6 +47,8 @@ const PENDING_COOKIE = 'plain_external_login';
 const PENDING_MAX_AGE_S = 15 * 60; // time to log in at the provider (MFA included)
 const RETURN_PATH = '/login/external/return';
 const NONCE = /^[\w-]{20,100}$/;
+/** What external-login.js reports when DSpace has no login in its cookie. */
+const NO_DSPACE_LOGIN = /^not authenticated at DSpace\b/;
 
 /** The external methods DSpace offers, in its order, once each (Angular's AuthMethodsService). */
 export function externalMethods(methods) {
@@ -66,9 +73,9 @@ function readPending(req) {
 
 /**
  * Set-Cookie that ends a pending external login, or null when there is none.
- * A failed ORCID login of a user without an account ends on
- * /external-login/<token> instead of "/" (registration.mjs); without this the
- * next visit to "/" would be sent to the return page and fail.
+ * A failed ORCID login ends on /error, or on /external-login/<token> for a
+ * user without an account (registration.mjs), instead of "/"; without this
+ * the next visit to "/" would be sent to the return page and fail.
  */
 export function endPendingLogin(ctx) {
   return readPending(ctx.req) ? pendingCookie(null, ctx.secureCookies) : null;
@@ -159,6 +166,12 @@ export function setupExternalLogin(app) {
     const clear = pendingCookie(null, ctx.secureCookies);
     const failed = () => ctx.redirect(`/login?error=external&next=${encodeURIComponent(pending.next)}`, 303, { 'Set-Cookie': clear });
     const token = (form.get('token') ?? '').trim();
+    if (!token && NO_DSPACE_LOGIN.test(form.get('problem') ?? '')) {
+      // DSpace logged nobody in (it showed its own error, or the visitor
+      // gave up at the provider): home, as Angular's "/" without DSpace's cookie
+      console.warn('external login: no login at DSpace; back to the home page');
+      ctx.redirect('/', 303, { 'Set-Cookie': clear });
+    }
     if (!token) {
       // the script reports why (no DSpace cookie, network/CORS error); never the token
       console.error('external login: no token from the browser:', (form.get('problem') ?? '').slice(0, 200) || 'unknown');
@@ -180,8 +193,11 @@ export function setupExternalLogin(app) {
   });
 
   // dspace-angular's error page (page-error): DSpace sends failed ORCID logins
-  // to dspace.ui.url/error?status=401&code=orcid.generic-error.
+  // to dspace.ui.url/error?status=401&code=orcid.generic-error. That ends the
+  // pending login; with its Set-Cookie the page must never be shared, hence
+  // not cached at all (cache: false also keeps concurrent renders apart).
   app.route('/error', (ctx) => {
+    const end = endPendingLogin(ctx);
     const status = /^[1-5]\d\d$/.test(ctx.query.get('status') ?? '') ? ctx.query.get('status') : '500';
     const code = /^[\w.-]{1,80}$/.test(ctx.query.get('code') ?? '') ? ctx.query.get('code') : '';
     const { t } = ctx;
@@ -189,6 +205,8 @@ export function setupExternalLogin(app) {
     return {
       title: t(`ng:error-page.description.${status}`),
       status: Number(status) >= 400 ? Number(status) : 200,
+      cacheable: false,
+      headers: end ? { 'Set-Cookie': end, 'Cache-Control': 'private, no-store' } : {},
       body: html`<section class="page-error">
 <h1>${status}</h1>
 <h2><small>${t(`ng:error-page.description.${status}`)}</small></h2>
@@ -196,5 +214,5 @@ ${text && text !== `ng:error-page.${code}` ? html`<p>${text}</p>` : ''}
 <p><a class="button" href="/">${t('ng:404.link.home-page')}</a></p>
 </section>`,
     };
-  });
+  }, { cache: false });
 }

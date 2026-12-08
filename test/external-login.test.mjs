@@ -187,6 +187,11 @@ test('token post: nonce and origin checked, the token checked at DSpace, the ses
   r = await postToken({ nonce, token: '', problem: 'TypeError: Failed to fetch' }, pending);
   assert.equal(r.headers.get('location'), '/login?error=external&next=%2Fitems%2Fx');
 
+  // DSpace logged nobody in (OIDC/SAML failure shown by DSpace, login given up): home, quietly
+  r = await postToken({ nonce, token: '', problem: 'not authenticated at DSpace (status 200)' }, pending);
+  assert.equal(r.headers.get('location'), '/');
+  assert.match(cookieOf(r, 'plain_external_login'), /Max-Age=0/);
+
   r = await postToken({ nonce, token }, pending);
   assert.equal(r.status, 303);
   assert.equal(r.headers.get('location'), '/items/x');
@@ -208,7 +213,25 @@ test('/login shows why an external login failed; /error shows Angular\'s ORCID m
   assert.doesNotMatch(await (await get('/login?error=<b>')).text(), /auth\.error/);
   const r = await get('/error?status=401&code=orcid.generic-error');
   assert.equal(r.status, 401);
+  assert.equal(cookieOf(r, 'plain_external_login'), undefined, 'no login in progress: no cookie');
   assert.match(await r.text(), /An error occurred during login via ORCID/);
+});
+
+test('a failed ORCID login (DSpace sends it to /error) ends the pending login: no detour on the next "/"', async () => {
+  site.app.pageCache?.clear?.();
+  const { pending } = await start('orcid');
+  const url = '/error?status=401&code=orcid.generic-error';
+  const r = await get(url, pending);
+  assert.equal(r.status, 401);
+  assert.match(cookieOf(r, 'plain_external_login'), /^plain_external_login=; Max-Age=0; Path=\/; HttpOnly/);
+  assert.equal(r.headers.get('cache-control'), 'private, no-store');
+  assert.equal(r.headers.get('x-cache'), 'off', 'neither stored in nor served from the shared cache');
+  // the browser dropped the cookie: "/" is the home page
+  assert.equal((await get('/')).status, 200);
+  // another visitor of the same address gets no Set-Cookie, a 200 page is not cached either
+  const other = await get(url);
+  assert.equal(cookieOf(other, 'plain_external_login'), undefined);
+  assert.equal((await get('/error?status=200', pending)).headers.get('x-cache'), 'off');
 });
 
 test('CSP: the REST API may be fetched from (external login page)', () => {

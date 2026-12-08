@@ -1,4 +1,4 @@
-/* plugins/cookies: the consent notice at the bottom of the window, the settings page */
+/* plugins/cookies: the consent notice at the bottom of the window, the settings (page or dialog) */
 .cookie-consent { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; padding: .6rem 0; font-size: .95rem;
   background: var(--surface); color: var(--text); border-top: 1px solid var(--border); box-shadow: var(--shadow); }
 .cookie-consent[hidden], .cookie-consent [hidden] { display: none; }
@@ -7,4 +7,11 @@
 .cookie-settings { max-width: 44rem; }
 .cookie-settings fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: .6rem .9rem; margin: 0 0 1rem; }
 .cookie-apps { list-style: none; margin: 0; padding: 0; }
-.cookie-app p { margin: .1rem 0 .6rem 1.6rem; }
+.cookie-app p { margin: .1rem 0 0 1.6rem; }
+.cookie-app p:last-child { margin-bottom: .6rem; }
+/* the settings over the page (consent.js; Orejime's modal) */
+.cookie-dialog { max-width: min(44rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 1rem 1.4rem;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+.cookie-dialog::backdrop { background: rgb(0 0 0 / .45); }
+.cookie-dialog h1 { margin-top: 0; padding-right: 2rem; }
+.cookie-dialog-close { float: right; font-size: 1.6rem; line-height: 1; background: none; border: 0; color: inherit; cursor: pointer; padding: .2rem .4rem; }

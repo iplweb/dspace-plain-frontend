@@ -20,8 +20,8 @@ does not show it there either.
 | Language switch | ✅ | layout |
 | Log in, register, forgot password | ✅ | plugins/auth, plugins/account |
 | Footer: copyright line, Accessibility settings, Privacy policy, End User Agreement, Send Feedback (when `canSendFeedback`) | ✅ | plugins/chrome |
-| Footer: Cookie settings (Orejime consent dialog) | ≈ | plugins/cookies: a page, `/info/cookies` (Angular: a dialog); the same apps, texts (`cookies.consent.*`) and storage: the `orejime-anonymous` / `orejime-<uuid>` cookie (JSON, 365 days) and, logged in, the EPerson field `dspace.agreements.cookies` (PATCH as Angular). Apps plain does not have (correlation id, reCAPTCHA, accessibility cookie) are not listed |
-| Consent notice on the first visit | ≈ | plugins/cookies: only when there is something to consent to (Google Analytics or Matomo configured); Angular shows it to everybody, also for the required cookies only. Accept / Decline / Customize; shown by a page script (without JavaScript nothing is tracked, so nothing is asked) |
+| Footer: Cookie settings (Orejime consent dialog) | ≈ | plugins/cookies: with JavaScript a dialog over the page as Angular's (the settings of `/info/cookies` loaded with fetch; "Accept all" / "Decline all" switch the optional apps, Save stores them in place, no reload); without JavaScript the page `/info/cookies`, where those two buttons save at once. The same apps, texts (`cookies.consent.*`, with Orejime's "(always required)" / "(opt-out)" labels and "purpose: …" lines) and storage: the `orejime-anonymous` / `orejime-<uuid>` cookie (JSON, 365 days) and, logged in, the EPerson field `dspace.agreements.cookies` (PATCH as Angular). Differences: apps plain does not have (correlation id, reCAPTCHA, accessibility cookie) are not listed; required apps are stored as `true` (Orejime keeps its default `false` after "Decline"; only the presence of each app is read, by both); no "Powered by Orejime" link |
+| Consent notice on the first visit | ✅ | plugins/cookies: as Orejime, on every page until the visitor has stored a choice for every app, also when only required cookies exist; again with "There were changes since your last visit" when an app is new since (e.g. analytics configured later). "That's ok" / "Decline" save in place (fetch, no reload; the cookie as above), "Customize" opens the settings dialog. Anonymous pages stay identical for everybody (cached): a page script reads the cookie and shows the notice. Like Orejime it needs JavaScript (without it nothing is tracked, so nothing is asked). The purposes listed are those of the apps plain has ("Functional", plus "Statistical" with Google Analytics or Matomo; Angular always lists both, for its correlation id) |
 | Footer: COAR Notify link (feature `coarNotifyEnabled`, i.e. `ldn.enabled`) | ✅ | plugins/chrome (off on the demo; unit-tested) |
 | Page title "DSpace Repository :: Home" | ≈ | plain: "Home \| <site name>" (layout) |
 
@@ -125,7 +125,7 @@ does not show it there either.
 
 ## Summary
 
-Done 65, done with a deliberate difference 10, not implemented 0. Several
+Done 65, done with a deliberate difference 9, not implemented 0. Several
 features are off on the demo backend, as they are by default in Angular, and
 were checked against a fake backend: the Dataset item page (no such entity
 type on the demo), the geospatial maps (browse map, places field, search map
