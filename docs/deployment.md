@@ -149,7 +149,9 @@ base-uri 'self'; form-action 'self' <ANGULAR_URL and LOGIN_URL origins>; frame-a
 Pages are cached and shared by all anonymous visitors, so there is no nonce:
 the `ops` plugin computes the SHA-256 hashes of the inline `<script>` and
 `<style>` elements of each page when it is rendered (the colour-scheme
-script in the head, the inlined stylesheet, small page scripts) and the
+script in the head, the inlined stylesheet, the speculation rules of
+`INSTANT_NAV=prefetch` ([instant-navigation.md](instant-navigation.md)),
+small page scripts) and the
 policy is cached with the page. Error pages get theirs in the request layer.
 What this blocks: event handler attributes (`onerror=`…), `javascript:` URLs,
 scripts from other sites, injected `<base>`, plugins/objects, framing by other

@@ -186,6 +186,33 @@ anything rendered before the document (page bodies, slots, components called
 by the handler). Scripts are plain browser JS (no modules, no build step);
 the page must work without them.
 
+### Scripts and instant navigation
+
+With `INSTANT_NAV=swap` pages are swapped in without a reload
+([instant-navigation.md](instant-navigation.md)): a script that already ran
+is not run again and `DOMContentLoaded` does not fire again. Do the per-page
+work in `plain.onPage` (from `src/layout/client.js`, always loaded):
+
+```js
+(() => {
+  document.addEventListener('keydown', onKey); // once, outside: delegated listeners stay
+  const onPage = window.plain?.onPage ?? ((fn) => fn(document));
+  onPage((root) => {
+    // the document, or the part of the page that was replaced: query inside root
+    for (const el of root.querySelectorAll('[data-my-widget]')) setUp(el);
+    return () => {}; // optional cleanup: timers, maps (plain:unload)
+  });
+})();
+```
+
+No inline `<script>` in page bodies (such a page is loaded in full); a page
+whose script cannot work this way marks an element with
+`data-instant="reload"`; links that must never be loaded ahead get
+`data-no-instant`; a region of `<main>` with `data-instant-region="name"` is
+replaced alone when the next page has the same path (search results).
+Use `plain.referrer` for the previous page, and keep `history.state` when you
+call `history.replaceState`.
+
 Sources from other sites (a script, an API) must be allowed in the page's
 Content-Security-Policy: `addCspSources(ctx, { 'script-src': ['https://x.example'] })`
 from `plugins/ops/csp.mjs`, before the document is drawn (in a `document`

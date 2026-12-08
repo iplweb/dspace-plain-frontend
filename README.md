@@ -10,8 +10,9 @@ submission, workflow, editing and the administration pages.
 
 - **Plain Node.js, no dependencies, no build step.** `node src/main.mjs`.
 - **Server-side rendering only, no hydration.** Pages are finished HTML; an
-  anonymous visitor's browser runs about 2 KB (compressed) of JavaScript
-  (colour-scheme switch, auto-submitting selects, the view-statistics beacon;
+  anonymous visitor's browser runs about 4 KB (compressed) of JavaScript
+  (colour-scheme switch, auto-submitting selects, the view-statistics beacon,
+  loading the next page ahead where Speculation Rules are missing;
   in the default theme the phone menu and search sidebar, hover menus,
   remembered filters). Everything works without JavaScript. Search results
   come as a list or a grid (`?view=list|grid`, Angular's switch); the default
@@ -33,6 +34,7 @@ submission, workflow, editing and the administration pages.
   `community.actions`, `collection.actions`), components (`headerSearch`, `titleRow`), hooks (`render.error`),
   static files (`app.asset`), page scripts, the HTML sanitizer, the HTML editor, cache invalidation
   (`app.invalidate`), retry after HTTP 429, translations
+- [docs/instant-navigation.md](docs/instant-navigation.md): `INSTANT_NAV`: pages loaded ahead of the click (default) or swapped in without a full reload; what is excluded, statistics, page scripts that survive a swap
 - [docs/writing-authenticated-plugins.md](docs/writing-authenticated-plugins.md): pages for logged-in users: forms, writes, menus
 - [docs/authentication.md](docs/authentication.md): login, sessions, tokens
 - [docs/grobid.md](docs/grobid.md): `iplweb-grobid`, new submissions filled from a PDF by your own GROBID (setup, memory, settings, mapping)
@@ -103,6 +105,7 @@ export default {
 | `LANGUAGES` | `en,pl` | offered languages (`en`, `pl`); the first is the default |
 | `THEME` | `dspace` | theme: a name from `local/themes`, `contrib/themes` or `themes`, a path, or an npm package |
 | `COLOR_SCHEME` | `auto` | `auto` (system + switch), `light` or `dark` |
+| `INSTANT_NAV` | `prefetch` | instant navigation ([docs/instant-navigation.md](docs/instant-navigation.md)): `prefetch` loads the next page while the pointer rests on a link (Speculation Rules), `swap` also swaps pages in without a full reload (search results and filters update in place), `off` adds nothing |
 | `PLUGINS` | empty | more plugins, comma-separated: names, paths or npm packages |
 | `ANGULAR_URL` | empty | dspace-angular, for menu entries and pages not done here (marked ↗) |
 | `LOGIN_URL` | empty | an external login page; used only for the "Log in" button on restricted files when `plugins/auth` is not loaded, and as a fallback for `ANGULAR_URL` |
