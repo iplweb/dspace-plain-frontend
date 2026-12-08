@@ -214,3 +214,20 @@ page scripts from `'self'`; pages with inline body scripts are not swapped
   rules are not emitted).
 - Safari: no prefetch hint at all (no Speculation Rules, no `<link
   rel=prefetch>`); swap mode still swaps, with its own hover prefetch.
+
+## Later: send only the changing part of the page
+
+Today a swap still downloads the whole page and the browser throws the header
+and footer away. A request with `X-Plain-Instant: 1` could instead get only
+what changes: the server renders the page as usual but answers with `<main>`
+(or the `data-instant-region` parts), the title, the page's own head elements
+and the asset fingerprint, and swap.js keeps the header and footer it already
+has. Things to settle first:
+
+- the header and footer must not depend on the page: the active menu entry,
+  the language switch links (they carry the current URL), the login state and
+  breadcrumbs would have to come with the fragment or be updated by script;
+- cache keys: the page cache must keep fragments and full pages apart (the
+  request header becomes part of the key, with `Vary: X-Plain-Instant`);
+- a fragment must never be shown as a page: when the fingerprint differs or
+  anything is missing, swap.js falls back to a full load, as it does now.
