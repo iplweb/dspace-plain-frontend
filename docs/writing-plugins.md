@@ -108,7 +108,7 @@ in the arguments (do not fetch the object again).
 
 ### Components
 
-Core layout: `document`, `header`, `headerSearch`, `footer`, `errorPage`,
+Core layout: `document`, `header`, `brand`, `languageSwitch`, `headerSearch`, `footer`, `errorPage`,
 `breadcrumbs`, `pagination`, `thumbnail`, `itemCard`, `dsoCard`,
 `resultList`, `metadataValue`, `field`, `searchForm`, `titleRow`; item plugin:
 `itemPage`, `itemFullPage`; search plugin: `typeBadge`.
@@ -116,6 +116,10 @@ Core layout: `document`, `header`, `headerSearch`, `footer`, `errorPage`,
 - `headerSearch(ctx)` — the search form in the header. A quick-search plugin
   replaces it: `app.component('headerSearch', (ctx, next) => html`…`)`, and
   may still call `next(ctx)` for the plain form inside its no-JS fallback.
+- `brand(ctx)` — the site name (or logo) linking to the home page, at the
+  start of the header; keep `<a class="brand" href="/">` (other plugins look for it).
+- `languageSwitch(ctx)` — the language links in the header (nothing with one
+  language); `languageUrl(lang, here)` from `src/layout/index.mjs` gives the URL.
 - `titleRow(ctx, heading, slotName, ...args)` — a heading plus a slot of
   actions (see above); use it for your own object pages too.
 
@@ -275,13 +279,13 @@ you need more of Angular's keys.
 ## Themes
 
 A theme is a plugin loaded last, selected by its directory name
-(`THEME=forest`): `themes/` (core: `default`), `contrib/themes/` (`forest`,
+(`THEME=forest`): `themes/` (core: `dspace`, the default, and `plain`), `contrib/themes/` (`forest`,
 `iplweb`), `local/themes/` (yours; looked up first). Start your own from a
-copy: `cp -r themes/default local/themes/my-look`, change `name` in its
+copy: `cp -r themes/plain local/themes/my-look`, change `name` in its
 `index.mjs`, `THEME=my-look`.
 
 The simplest theme only sets CSS custom properties for light and dark
-(`themes/default/theme.css`: `--bg`, `--surface`, `--text`, `--muted`,
+(`themes/plain/theme.css`: `--bg`, `--surface`, `--text`, `--muted`,
 `--link`, `--primary`, `--header-bg`, `--header-text`, `--border`,
 `--radius`, `--shadow`, …; optional, with defaults in `src/layout/layout.css`:
 `--font`, `--font-heading`, `--width`). Light is `:root`, dark is
@@ -290,6 +294,10 @@ for `auto`.
 
 A theme may also wrap components (`contrib/themes/forest`: a band under the header,
 coloured item cards), serve fonts and images with `app.asset`, and add slots.
+`themes/dspace` (the default) is the bigger example: it replaces `brand`,
+`languageSwitch`, `itemCard`, `dsoCard` and `pagination`, wraps `header` and
+`field`, self-hosts Nunito, and does the rest (Angular's grid, breadcrumb bar,
+banner) in CSS.
 Wrap rather than replace where you can (`next(ctx, …)`), so other plugins'
 changes survive. Self-hosted fonts: `app.asset('/_plugin/<theme>/fonts', dir)`
 and an `@font-face` in the theme's CSS pointing to `/_plugin/<theme>/fonts/…`.

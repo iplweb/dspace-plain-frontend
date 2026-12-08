@@ -122,7 +122,7 @@ Both worktrees are clean.
   reused as is**: they target Bootstrap 5 / dspace-angular markup
   (`--bs-*`, `--ds-*`, `#main-site-header`, `ds-object-list`); plain needs its
   own mapping onto its variables (`--bg`, `--surface`, `--text`, `--muted`,
-  `--link`, `--primary`, `--header-bg`, … in `themes/default/theme.css`) and
+  `--link`, `--primary`, `--header-bg`, … in `themes/plain/theme.css`) and
   its own variant CSS for its markup, scoped by `data-ap-*` attributes on
   `<html>` (the `document` component can be wrapped to add them). Keep the
   unit-test idea: every layout × palette validates and passes contrast in both

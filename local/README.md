@@ -15,5 +15,5 @@ itself. Git ignores this directory (except this file and
 A plugin or theme here with the same name as one in `contrib/` or the core
 `plugins/`/`themes/` replaces it. To start one, copy an example:
 `cp -r contrib/plugins/example-banner local/plugins/my-banner` (and change
-`name` in its `index.mjs`), or `cp -r themes/default local/themes/my-look`.
+`name` in its `index.mjs`), or `cp -r themes/plain local/themes/my-look`.
 How to write them: `docs/writing-plugins.md`.

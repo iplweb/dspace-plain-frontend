@@ -16,7 +16,7 @@ export const DEFAULTS = {
   REST: 'http://localhost:8080/server',
   SITE_NAME: 'DSpace',
   LANGUAGES: 'en,pl',
-  THEME: 'default',
+  THEME: 'dspace',
   COLOR_SCHEME: 'auto',
   UPLOAD_LIMIT_BYTES: String(512 * 1024 * 1024),
 };
@@ -109,8 +109,9 @@ export default {
   // First language is the default.
   languages: splitList(setting('LANGUAGES')),
 
-  // Theme: a plugin that sets colours and may override components. "default"
-  // (themes/), "forest" or "iplweb" (contrib/themes; iplweb renders the look
+  // Theme: a plugin that sets colours and may override components. "dspace"
+  // (the look of stock dspace-angular) or "plain" (themes/; "default" is the
+  // old name of "plain"), "forest" or "iplweb" (contrib/themes; iplweb renders the look
   // published by dspace-iplweb's appearance designer and brings the designer,
   // /admin/appearance), or one of local/themes/.
   theme: setting('THEME'),

@@ -1,0 +1,169 @@
+// The look of stock dspace-angular 10.1 (its "dspace" theme): Nunito, the
+// white header with the DSpace logo and a green line, the grey breadcrumb
+// bar, the home banner, Bootstrap 5 sizes and colours. The default theme.
+//
+// Sizes and colours come from dspace-angular's src/themes/dspace/styles and
+// src/styles (Bootstrap 5 with DSpace's variables) and were checked against a
+// running dspace-angular 10.1 with computed styles. Self-hosted: Nunito (OFL,
+// fonts/LICENSE-nunito.txt), the DSpace logo and the banner photo
+// (images/, from dspace-angular, BSD-3-Clause; photo by @inspiredimages,
+// Pexels). No external requests.
+//
+// Components it changes (wrapping, so other plugins' changes survive where
+// the markup allows): brand (the logo), languageSwitch (a globe menu),
+// header (the system-wide alert above it, a menu button for phones), itemCard,
+// dsoCard and typeBadge (Angular's list elements), field (keywords on one
+// line), pagination (Angular's). The rest is CSS (theme.css).
+
+import { meta, metaAll } from '../../src/core/api.mjs';
+import { escape, html, raw } from '../../src/core/html.mjs';
+import { languageUrl } from '../../src/layout/index.mjs';
+import { dsoUrl, itemTitle, withQuery } from '../../src/layout/util.mjs';
+import { useAngularMessages } from '../../plugins/common/i18n.mjs';
+
+const PREFIX = '/_plugin/theme-dspace';
+
+/** The name of a language in that language ("Polski", "English"). */
+export function languageName(lang) {
+  try {
+    const name = new Intl.DisplayNames([lang], { type: 'language' }).of(lang);
+    return name ? name.charAt(0).toLocaleUpperCase(lang) + name.slice(1) : lang;
+  } catch (error) {
+    if (error instanceof RangeError) {
+      return lang; // not a valid language tag
+    }
+    throw error;
+  }
+}
+
+/** Solr highlight: escape everything, then turn <em> back into <mark> (as the core itemCard). */
+const highlight = (text) => raw(escape(text).replace(/&lt;em&gt;/g, '<mark>').replace(/&lt;\/em&gt;/g, '</mark>'));
+
+const ICON = {
+  globe: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0Zm5.9 7.5h-2.4a12.6 12.6 0 0 0-1-4.6 6.5 6.5 0 0 1 3.4 4.6ZM8 1.6c.7.9 1.4 2.7 1.5 5.9h-3C6.6 4.3 7.3 2.5 8 1.6ZM5.5 2.9a12.6 12.6 0 0 0-1 4.6H2.1a6.5 6.5 0 0 1 3.4-4.6ZM2.1 8.5h2.4c.1 1.8.4 3.4 1 4.6a6.5 6.5 0 0 1-3.4-4.6ZM8 14.4c-.7-.9-1.4-2.7-1.5-5.9h3c-.1 3.2-.8 5-1.5 5.9Zm2.5-1.3c.6-1.2.9-2.8 1-4.6h2.4a6.5 6.5 0 0 1-3.4 4.6Z"/></svg>',
+  bars: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M1 3h14v2H1zm0 4h14v2H1zm0 4h14v2H1z"/></svg>',
+};
+
+export default {
+  name: 'theme-dspace',
+  setup(app) {
+    useAngularMessages(app);
+    app.asset(`${PREFIX}/fonts`, new URL('./fonts/', import.meta.url));
+    app.asset(`${PREFIX}/images`, new URL('./images/', import.meta.url));
+    app.style(new URL('./theme.css', import.meta.url));
+    app.script(new URL('./theme.js', import.meta.url));
+
+    const logo = app.assetUrl(`${PREFIX}/images/dspace-logo.svg`);
+    // ds-js before the first paint: the phone menu is folded only when theme.js can open it
+    app.slot('head', () => html`<link rel="preload" href="${PREFIX}/fonts/files/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script>document.documentElement.classList.add("ds-js")</script>`);
+
+    // Angular: <img id="header-logo" src="assets/images/dspace-logo.svg"> in a link to the home page;
+    // the link stays exactly <a class="brand" href="/"> (iplweb-site puts its logo there)
+    app.component('brand', (ctx) => html`<a class="brand" href="/"><img class="header-logo" src="${logo}" alt="${ctx.t('ng:menu.header.image.logo')}" width="55" height="40"></a>`);
+
+    // Angular's lang-switch: a globe button with a menu of language names
+    app.component('languageSwitch', (ctx) => {
+      if (ctx.config.languages.length < 2) {
+        return '';
+      }
+      const here = ctx.url.pathname + ctx.url.search;
+      const label = ctx.t('ng:nav.language');
+      return html`<details class="menu lang-menu"><summary title="${label}" aria-label="${label}">${raw(ICON.globe)}</summary>
+<ul>${ctx.config.languages.map((l) => html`<li><a href="${languageUrl(l, here)}" hreflang="${l}" lang="${l}" rel="nofollow"${l === ctx.lang ? raw(' aria-current="true" class="active"') : ''}>${languageName(l)}</a></li>`)}</ul></details>`;
+    });
+
+    // The system-wide alert goes above the header (Angular); the copy the
+    // chrome plugin puts at the top of <main> is hidden by theme.css. On
+    // phones the navigation folds under a menu button (theme.js; without
+    // JavaScript the button is hidden and the navigation stays open).
+    app.component('header', (ctx, chrome, next) => {
+      const alerts = (ctx.plainChrome?.alerts ?? []).map((a) => html`<div class="ds-system-alert" role="alert"><div class="container">${a.message}</div></div>`);
+      const toggle = html`<button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="main-nav" aria-label="${ctx.t('ng:nav.toggle')}">${raw(ICON.bars)}</button>`;
+      const header = String(next(ctx, chrome))
+        .replace('<nav class="main-nav"', '<nav class="main-nav" id="main-nav"')
+        .replace(/(<div class="tools">[\s\S]*)(<\/div>\s*<\/div>\s*<\/header>)$/, (_, tools, end) => `${tools}${toggle}${end}`);
+      return html`${alerts}${raw(header)}`;
+    });
+
+    // The type badge of list elements: the search plugin's (entity types), or "Item"
+    app.component('typeBadge', (ctx, dso, next) => (next
+      ? next(ctx, dso)
+      : html`<span class="badge">${dso.type === 'item' || !dso.type ? ctx.t('ng:item.listelement.badge') : ctx.t(`type.${dso.type}`)}</span>`));
+
+    // Angular's item-search-result-list-element: thumbnail column, type
+    // badge, title, "(publisher, date) authors", abstract of three lines
+    app.component('itemCard', (ctx, item) => {
+      const { t } = ctx;
+      const hl = item.hitHighlights ?? {};
+      const title = hl['dc.title']?.[0] ? highlight(hl['dc.title'][0]) : itemTitle(item);
+      const authors = [...metaAll(item, 'dc.contributor.author'), ...metaAll(item, 'dc.creator')];
+      const date = meta(item, 'dc.date.issued');
+      const publisher = meta(item, 'dc.publisher');
+      const abstract = hl['dc.description.abstract']?.[0]
+        ? highlight(`…${hl['dc.description.abstract'][0]}…`)
+        : meta(item, 'dc.description.abstract');
+      const person = item.entityType === 'Person';
+      const sub = person
+        ? [meta(item, 'person.jobTitle'), meta(item, 'person.affiliation.name')].filter(Boolean).join(', ')
+        : html`${publisher || date ? html`(${publisher ? html`<span class="item-list-publisher">${publisher}</span>${date ? ', ' : ''}` : ''}${date ? html`<span class="item-list-date">${date}</span>` : ''}) ` : ''}${authors.length ? html`<span class="item-list-authors">${authors.join('; ')}</span>` : ''}`;
+      const thumb = ctx.c.thumbnail(item, { width: 125, placeholder: false });
+      const badge = ctx.c.typeBadge(item);
+      return html`<article class="card ds-result">
+<a class="ds-thumb" href="${dsoUrl(item)}" tabindex="-1" aria-hidden="true">${String(thumb) ? thumb : html`<span class="thumbnail-placeholder">${t('ng:thumbnail.default.placeholder')}</span>`}</a>
+<div class="card-body">
+  ${badge}<h3><a href="${dsoUrl(item)}">${title}</a></h3>
+  ${String(sub) ? html`<p class="sub">${sub}</p>` : ''}
+  ${abstract ? html`<p class="abstract">${abstract}</p>` : ''}
+</div>
+</article>`;
+    });
+
+    // Keywords on one line, separated by commas (Angular: separator ", " for dc.subject)
+    app.component('field', (ctx, ...args) => {
+      const next = args.pop(); // callers may leave the options out
+      const [label, values, options = {}] = args;
+      return options.field === 'dc.subject'
+        ? raw(String(next(ctx, label, values, { ...options, inline: true })).replace(/(<\/a>); (<a )/g, '$1, $2'))
+        : next(ctx, label, values, options);
+    });
+
+    // ngb-pagination as Angular shows it: « 1 2 … 10 … 52 », the current page dark
+    app.component('pagination', (ctx, { page, totalPages }) => {
+      if (!totalPages || totalPages < 2) {
+        return '';
+      }
+      const link = (n, label, aria) => html`<a href="${withQuery(ctx.url, { page: n > 0 ? n + 1 : null })}"${aria ? html` aria-label="${aria}"` : ''}>${label}</a>`;
+      const edge = (n, label, aria, enabled) => (enabled ? link(n, label, aria) : html`<span class="disabled" aria-hidden="true">${label}</span>`);
+      const size = 10;
+      let from = Math.max(0, page - Math.floor(size / 2));
+      const to = Math.min(totalPages - 1, from + size - 1);
+      from = Math.max(0, to - size + 1);
+      const numbers = [];
+      if (from > 0) {
+        numbers.push(link(0, '1'), from > 1 ? html`<span class="gap">…</span>` : '');
+      }
+      for (let n = from; n <= to; n += 1) {
+        numbers.push(n === page ? html`<span class="current" aria-current="page">${n + 1}</span>` : link(n, String(n + 1)));
+      }
+      if (to < totalPages - 1) {
+        numbers.push(to < totalPages - 2 ? html`<span class="gap">…</span>` : '', link(totalPages - 1, String(totalPages)));
+      }
+      return html`<nav class="pagination" aria-label="${ctx.t('pagination')}">
+${edge(page - 1, '«', ctx.t('prev'), page > 0)}${numbers}${edge(page + 1, '»', ctx.t('next'), page < totalPages - 1)}
+</nav>`;
+    });
+
+    // Angular's community / collection list element in search results
+    app.component('dsoCard', (ctx, dso) => {
+      const description = meta(dso, 'dc.description.abstract') || '';
+      return html`<article class="card ds-result dso">
+<div class="card-body">
+  <span class="badge">${ctx.t(`type.${dso.type}`)}</span>
+  <h3><a href="${dsoUrl(dso)}">${dso.name}</a></h3>
+  ${description ? html`<p class="abstract">${description.replace(/<[^>]+>/g, '')}</p>` : ''}
+</div>
+</article>`;
+    });
+  },
+};

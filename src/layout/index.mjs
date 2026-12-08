@@ -36,6 +36,11 @@ function pageFiles(ctx, page, kind) {
   return [...new Set(ids)];
 }
 
+/** The URL that switches the language to `lang` and comes back to `here`. */
+export function languageUrl(lang, here) {
+  return `/_plain/lang?l=${lang}&next=${encodeURIComponent(here)}`;
+}
+
 /** Values of a metadata field, made into links where they look like identifiers. */
 function metadataValue(ctx, field, value) {
   const text = String(value);
@@ -128,18 +133,26 @@ ${pageFiles(ctx, page, 'scripts').map((id) => html`<script src="${a.pageFileUrl(
 </html>`;
     });
 
+    /** The site name (or logo) linking to the home page, at the start of the header. */
+    app.component('brand', (ctx) => html`<a class="brand" href="/">${ctx.config.siteName}</a>`);
+
+    /** The language switch in the header (nothing with one language): links to /_plain/lang. */
+    app.component('languageSwitch', (ctx) => {
+      if (ctx.config.languages.length < 2) {
+        return '';
+      }
+      const here = ctx.url.pathname + ctx.url.search;
+      return html`<nav class="langs" aria-label="${ctx.t('language')}">${ctx.config.languages.map((l) => (l === ctx.lang
+        ? html`<strong>${l.toUpperCase()}</strong>`
+        : html`<a href="${languageUrl(l, here)}" hreflang="${l}" rel="nofollow">${l.toUpperCase()}</a>`))}</nav>`;
+    });
+
     app.component('header', (ctx, chrome) => {
       const { t } = ctx;
-      const here = ctx.url.pathname + ctx.url.search;
-      const languages = ctx.config.languages.length > 1
-        ? html`<nav class="langs" aria-label="${t('language')}">${ctx.config.languages.map((l) => (l === ctx.lang
-          ? html`<strong>${l.toUpperCase()}</strong>`
-          : html`<a href="/_plain/lang?l=${l}&amp;next=${encodeURIComponent(here)}" hreflang="${l}" rel="nofollow">${l.toUpperCase()}</a>`))}</nav>`
-        : '';
       const browses = chrome.browses.map((b) => html`<li><a href="/browse/${b.id}">${t(`browse.by.${b.id}`)}</a></li>`);
       return html`<header class="site-header">
 <div class="container bar">
-  <a class="brand" href="/">${ctx.config.siteName}</a>
+  ${ctx.c.brand()}
   <nav class="main-nav" aria-label="${t('nav')}">
     <a href="/community-list">${t('nav.communities')}</a>
     <details class="menu"><summary>${t('nav.browse')}</summary><ul>${browses}${ctx.slot('header.browse')}</ul></details>
@@ -147,7 +160,7 @@ ${pageFiles(ctx, page, 'scripts').map((id) => html`<script src="${a.pageFileUrl(
   </nav>
   ${ctx.c.headerSearch()}
   <div class="tools">
-    ${languages}
+    ${ctx.c.languageSwitch()}
     ${ctx.config.colorScheme === 'auto' ? html`<button type="button" class="scheme" data-scheme-toggle title="${t('scheme')}" aria-label="${t('scheme')}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>` : ''}
     ${ctx.hasSlot('header.tools') ? ctx.slot('header.tools') : ctx.config.loginUrl ? html`<a class="login" href="${ctx.config.loginUrl}">${t('login')}</a>` : ''}
   </div>
