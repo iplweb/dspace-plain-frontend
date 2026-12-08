@@ -1,0 +1,26 @@
+# GROBID for iplweb-grobid, as a Compose override of docker-compose.yml
+# (copied from docker-compose.example.yml), from the project root:
+#
+#   docker compose -f docker-compose.yml -f contrib/plugins/iplweb-grobid/docker/docker-compose.grobid.yml up -d
+#
+# and in plain's environment: PLUGINS=iplweb-grobid, GROBID_URL=http://grobid:8070
+# (docs/grobid.md). GROBID needs ~3.5 GB RAM all the time; the container is
+# capped at 4 GB. Its port is not published: only plain talks to it.
+
+services:
+  grobid:
+    image: docker.io/grobid/grobid:0.9.1-crf
+    # CRF models live in native memory, outside the Java heap (hence the
+    # small heap); no model preload and one thread: see grobid.yaml
+    mem_limit: 4g
+    environment:
+      JAVA_OPTS: "-Xmx512m -XX:MaxMetaspaceSize=256m -XX:+UseSerialGC"
+    volumes:
+      - ./contrib/plugins/iplweb-grobid/docker/grobid.yaml:/opt/grobid/grobid-home/config/grobid.yaml:ro
+    restart: unless-stopped
+    networks: [dspacenet]
+
+  plain:
+    environment:
+      PLUGINS: iplweb-grobid
+      GROBID_URL: http://grobid:8070

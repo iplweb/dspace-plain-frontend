@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet href="evil.xsl"?>
+<!DOCTYPE TEI [
+  <!ENTITY lol "lol">
+  <!ENTITY lol2 "&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;">
+  <!ENTITY xxe SYSTEM "file:///etc/passwd">
+  <!-- a > inside the internal subset -->
+]>
+<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0">
+	<tei:teiHeader>
+		<tei:fileDesc>
+			<tei:titleStmt>
+				<tei:title type="main">Title &xxe; &lol2; &#0; &#x1F600; &#55296; &amp;amp;</tei:title>
+			</tei:titleStmt>
+			<tei:sourceDesc>
+				<tei:biblStruct>
+					<tei:analytic>
+						<tei:author>
+							<tei:persName><tei:forename>Robert'); DROP TABLE</tei:forename><tei:surname>&lt;script&gt;alert(1)&lt;/script&gt;</tei:surname></tei:persName>
+						</tei:author>
+					</tei:analytic>
+					<tei:idno type="DOI">not a doi</tei:idno>
+				</tei:biblStruct>
+			</tei:sourceDesc>
+		</tei:fileDesc>
+		<tei:profileDesc>
+			<tei:abstract><tei:p>Unclosed <tei:hi>emphasis</tei:p></tei:abstract>
+		</tei:profileDesc>
+	</tei:teiHeader>
+</tei:TEI>

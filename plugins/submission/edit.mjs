@@ -218,6 +218,7 @@ ${cs.readOnly || env.submission._embedded?.item?.inArchive ? '' : html`<button t
 ${env.optional.length ? html`<div class="subm-add-section"><label for="subm-add">${t('subm.section.add')}</label>
 <select id="subm-add" name="_add">${env.optional.map((s) => html`<option value="${s.id}">${t(`ng:submission.sections.${s.header}`)}</option>`)}</select>
 <button type="submit" class="button small secondary" name="_action" value="addsection" formnovalidate>${t('ng:form.add')}</button></div>` : ''}
+${ctx.slot('submission.header', env)}
 </div>
 ${env.warnings.map((w) => html`<div class="subm-alert warning">${w}</div>`)}
 <div class="subm-sections">${env.sections.map((s) => sectionPanel(ctx, env, s))}</div>
@@ -408,6 +409,14 @@ export async function handleEditPost(ctx, kind, id) {
       break;
     case 'collection':
       ctx.redirect(`/${kind}/${id}/edit/collection`);
+      break;
+    case 'open':
+      // a plugin's page of this submission, /<kind>/<id>/edit/<name>, after the save above
+      // (a button of the submission.header slot: name="_action" value="open:<name>")
+      if (!/^[a-z][a-z0-9-]*$/.test(sectionId ?? '')) {
+        ctx.fail(400);
+      }
+      ctx.redirect(`${back}/${sectionId}`);
       break;
     case 'file':
       ctx.redirect(`/${kind}/${id}/edit/files/${encodeURIComponent(arg)}?section=${encodeURIComponent(sectionId)}`);

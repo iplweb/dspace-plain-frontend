@@ -32,6 +32,7 @@ submission, workflow, editing and the administration pages.
   (`app.invalidate`), retry after HTTP 429, translations
 - [docs/writing-authenticated-plugins.md](docs/writing-authenticated-plugins.md): pages for logged-in users: forms, writes, menus
 - [docs/authentication.md](docs/authentication.md): login, sessions, tokens
+- [docs/grobid.md](docs/grobid.md): `iplweb-grobid`, new submissions filled from a PDF by your own GROBID (setup, memory, settings, mapping)
 - [docs/parity-anonymous.md](docs/parity-anonymous.md), [docs/parity-authenticated.md](docs/parity-authenticated.md),
   [docs/parity-iplweb.md](docs/parity-iplweb.md): what is done compared to dspace-angular and dspace-iplweb
 
@@ -216,6 +217,7 @@ nothing, and saving reports the missing field.
 | `iplweb-news` | news on the home page and `/news`, edited by administrators (`dspace.cms.news`) | `HOME_NEWS` (5, 0 hides the block; also `DSPACE_HOMEPAGE_NEWS_PAGESIZE`) |
 | `iplweb-site` | installation content from `SITE_DIR`: logo, favicon, translation overrides, privacy and end user agreement texts | `SITE_DIR`, `SITE_LOGO_NAME=1`, `UI_LANGUAGES`, `UI_DEFAULT_LANGUAGE` (override `LANGUAGES`) |
 | `iplweb-site-texts` | footer and information texts from the Site object, edited by administrators | — |
+| `iplweb-grobid` | "New submission from a PDF" (MyDSpace) and "Fill from PDF" (submission form): your own GROBID reads title, authors, DOI, journal, abstract, keywords… from the file into the form. An iplweb extra; needs a GROBID container (~4 GB RAM) | `GROBID_URL`, `GROBID_TIMEOUT_MS`, `GROBID_CONSOLIDATE`, `GROBID_MAX_BYTES`, `GROBID_FIELDS` ([docs/grobid.md](docs/grobid.md)) |
 | `iplweb-error-reporting` | **on by default**; reports errors to Sentry/GlitchTip once `SENTRY_DSN` is set | [docs/deployment.md](docs/deployment.md#error-reporting) |
 | `iplweb-appearance-designer` | loaded by the `iplweb` theme, not on its own | — |
 | `example-banner` | example: an announcement banner and a page | `BANNER_TEXT` |
@@ -343,7 +345,8 @@ CSRF, streaming proxy, `localContent`, `findByUuid`, `sendPage`),
 
 **Slots**: `head`, `body.start`, `header.nav`, `header.tools`, `page.top`, `user.menu`, `info.<slug>`, `footer`, `home.top`, `home.bottom`,
 `item.actions`, `item.sidebar`, `item.main`, `item.after`, `item.full`, `community.actions`, `community.sidebar`,
-`community.after`, `collection.actions`, `collection.sidebar`, `collection.after`; `news.actions` (iplweb-news).
+`community.after`, `collection.actions`, `collection.sidebar`, `collection.after`; `news.actions` (iplweb-news);
+`mydspace.new-submission`, `submission.header` (logged-in pages, see docs/writing-plugins.md).
 
 **Hooks**: `item.loaded` (ctx, data) — after an item page's data is loaded;
 `render.error` ({ error, status, ctx, req, url }) — unexpected page errors (500/503).

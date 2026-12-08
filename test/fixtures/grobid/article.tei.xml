@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Modelled on GROBID 0.9.1 /api/processHeaderDocument output (consolidateHeader=0). -->
+<TEI xml:space="preserve" xmlns="http://www.tei-c.org/ns/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.tei-c.org/ns/1.0 https://raw.githubusercontent.com/kermitt2/grobid/master/grobid-home/schemas/xsd/Grobid.xsd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<teiHeader xml:lang="en">
+		<fileDesc>
+			<titleStmt>
+				<title level="a" type="main">Machine   learning
+					in bibliometrics: a review &amp; outlook</title>
+				<funder ref="#_k2a9Fq3">
+					<orgName type="full">National Science Centre</orgName>
+				</funder>
+			</titleStmt>
+			<publicationStmt>
+				<publisher>Elsevier BV</publisher>
+				<availability status="unknown"><p>Copyright Elsevier BV</p></availability>
+				<date type="published" when="2023-05-12">12 May 2023</date>
+			</publicationStmt>
+			<sourceDesc>
+				<biblStruct>
+					<analytic>
+						<author>
+							<persName><forename type="first">Jan</forename><forename type="middle">Maria</forename><surname>Kowalski</surname></persName>
+							<idno type="ORCID">https://orcid.org/0000-0002-1825-009x</idno>
+							<affiliation key="aff0">
+								<orgName type="department">Department of Computer Science</orgName>
+								<orgName type="institution">University of Testing</orgName>
+								<address>
+									<settlement>Gorzów Wielkopolski</settlement>
+									<country key="PL">Poland</country>
+								</address>
+							</affiliation>
+							<affiliation key="aff1">
+								<orgName type="institution">Institute of Examples</orgName>
+							</affiliation>
+						</author>
+						<author role="corresp">
+							<persName><forename type="first">Anna</forename><surname>Nowak-Żółć</surname></persName>
+							<email>anna@example.org</email>
+							<affiliation key="aff0">
+								<orgName type="department">Department of Computer Science</orgName>
+								<orgName type="institution">University of Testing</orgName>
+							</affiliation>
+						</author>
+						<author>
+							<orgName>The Example Consortium</orgName>
+						</author>
+						<author>
+							<persName><forename type="first">J</forename><forename type="middle">R R</forename><surname>Tolkien</surname></persName>
+						</author>
+						<title level="a" type="main">Machine learning in bibliometrics: a review &amp; outlook</title>
+					</analytic>
+					<monogr>
+						<title level="j" type="main">Journal of Informetrics</title>
+						<title level="j" type="abbrev">J. Informetr.</title>
+						<idno type="ISSN">1751-1577</idno>
+						<idno type="eISSN">1875-5879</idno>
+						<imprint>
+							<publisher>Elsevier</publisher>
+							<biblScope unit="volume">17</biblScope>
+							<biblScope unit="issue">2</biblScope>
+							<biblScope unit="page" from="101" to="115" />
+							<date type="published" when="2023" />
+						</imprint>
+					</monogr>
+					<idno type="MD5">B68B8878022F3BA590EE9D16EC971332</idno>
+					<idno type="DOI">10.1016/j.joi.2023.101400</idno>
+				</biblStruct>
+			</sourceDesc>
+		</fileDesc>
+		<encodingDesc>
+			<appInfo>
+				<application version="0.9.1" ident="GROBID" when="2026-12-08T10:00+0000">
+					<desc>GROBID - A machine learning software for extracting information from scholarly documents</desc>
+					<label type="revision">abc1234</label>
+					<label type="parameters">startPage=-1, endPage=-1, consolidateCitations=0, consolidateHeader=0</label>
+					<ref target="https://github.com/kermitt2/grobid"/>
+				</application>
+			</appInfo>
+		</encodingDesc>
+		<profileDesc>
+			<textClass>
+				<keywords>
+					<term>bibliometrics</term>
+					<term>machine learning</term>
+					<term>citation &lt;analysis&gt;</term>
+				</keywords>
+			</textClass>
+			<abstract>
+				<div xmlns="http://www.tei-c.org/ns/1.0"><p><s>First paragraph of the abstract &#8211; with a dash</s> and <ref type="bibr" target="#b0">[1]</ref>.</p><p>Second paragraph: <![CDATA[x < y & z]]>.</p></div>
+			</abstract>
+		</profileDesc>
+	</teiHeader>
+	<text xml:lang="en">
+	</text>
+</TEI>

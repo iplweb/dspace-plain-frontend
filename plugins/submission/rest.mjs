@@ -127,10 +127,14 @@ export function patchSubmission(api, kind, id, operations) {
   return api.patch(`${KINDS[kind].path}/${encodeURIComponent(id)}?${EMBED}`, operations);
 }
 
-/** Uploads one file (streamed) to the workspace item, as Angular's uploader (field "file"). */
+/**
+ * Uploads one file to the workspace item, as Angular's uploader (field "file"):
+ * part.stream (from ctx.readMultipart, streamed) or part.data (a Buffer).
+ */
 export function uploadFile(api, kind, id, part) {
+  const body = part.data ? { data: part.data } : { stream: part.stream };
   return api.upload(`${KINDS[kind].path}/${encodeURIComponent(id)}`, [
-    { name: 'file', filename: part.filename, type: part.type || 'application/octet-stream', stream: part.stream },
+    { name: 'file', filename: part.filename, type: part.type || 'application/octet-stream', ...body },
   ]);
 }
 

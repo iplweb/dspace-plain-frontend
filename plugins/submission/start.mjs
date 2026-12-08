@@ -47,8 +47,8 @@ export function entityLabel(ctx, label) {
   return label === 'none' ? ctx.t('ng:menu.section.new_item') : label;
 }
 
-/** The chooser list: the collections, each a link, with search and paging. */
-function collectionChooser(ctx, { title, subtitle, list, query, target, hidden = {} }) {
+/** The chooser list: the collections, each a link, with search and paging (also used by contrib/plugins/iplweb-grobid). */
+export function collectionChooser(ctx, { title, subtitle, list, query, target, hidden = {} }) {
   const { t } = ctx;
   const typeName = t('ng:dso-selector.placeholder.type.collection');
   return html`${subtitle ? html`<p>${subtitle}</p>` : ''}

@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { ROOT, envFilePath, listModules, loadEnvFile, parseEnv, resolveModule, siteDir, splitList } from '../src/core/catalog.mjs';
 import { ProbeError, dspaceNotes, envFileText, nginxSite, probeRest, proxiesRest, quote, systemdUnit } from '../tools/configure/files.mjs';
-import { modeOf } from '../tools/configure/steps.mjs';
+import { modeOf, usesGrobid } from '../tools/configure/steps.mjs';
 import { parseKeys } from '../tools/configure/terminal.mjs';
 
 function tree(files) {
@@ -141,6 +141,15 @@ test('the settings file: groups, quoting, unknown keys kept; it parses back', ()
   for (const value of ['C:\\new', "it's \\ $x \"q\"", ' padded ', 'a#b']) {
     assert.equal(parseEnv(`K=${quote(value)}`).K, value, value);
   }
+});
+
+test('GROBID: asked only with iplweb-grobid, written in its own group', () => {
+  assert.equal(usesGrobid({ PLUGINS: 'iplweb-share,iplweb-grobid' }), true);
+  assert.equal(usesGrobid({ PLUGINS: 'iplweb-share' }), false);
+  assert.equal(usesGrobid({}), false);
+  const text = envFileText({ PLUGINS: 'iplweb-grobid', GROBID_URL: 'http://grobid:8070' }, { GROBID_TIMEOUT_MS: '30000' });
+  assert.match(text, /# Metadata from PDFs \(iplweb-grobid, docs\/grobid\.md\)\nGROBID_URL=http:\/\/grobid:8070\n/);
+  assert.match(text, /GROBID_TIMEOUT_MS=30000\n$/);
 });
 
 test('nginx site: REST proxied only when PUBLIC_REST shares the domain and REST is another server', () => {

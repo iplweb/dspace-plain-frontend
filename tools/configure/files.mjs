@@ -10,6 +10,7 @@ const GROUPS = [
   ['This site', ['PUBLIC_URL', 'SITE_NAME', 'LANGUAGES', 'THEME', 'COLOR_SCHEME', 'PLUGINS', 'SITE_DIR']],
   ['Server', ['HOST', 'PORT', 'WORKERS', 'TRUST_PROXY', 'SECURE_COOKIES', 'ACCESS_LOG']],
   ['Error reporting (Sentry / GlitchTip)', ['SENTRY_DSN', 'SENTRY_ENVIRONMENT']],
+  ['Metadata from PDFs (iplweb-grobid, docs/grobid.md)', ['GROBID_URL', 'GROBID_CONSOLIDATE']],
 ];
 export const MANAGED = new Set(GROUPS.flatMap(([, keys]) => keys));
 

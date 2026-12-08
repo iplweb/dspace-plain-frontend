@@ -36,6 +36,9 @@ export function modeOf(values) {
   return mode ?? `HOST=${host}, TRUST_PROXY=${trust}`;
 }
 
+/** Whether iplweb-grobid is chosen (it asks for GROBID_URL). */
+export const usesGrobid = (values) => splitList(values.PLUGINS).includes('iplweb-grobid');
+
 /** Whether the configuration reads SITE_DIR (the iplweb theme, the iplweb-site plugin). */
 export const usesSiteDir = (values) => values.THEME === 'iplweb' || splitList(values.PLUGINS).includes('iplweb-site');
 
@@ -163,6 +166,12 @@ export function steps(ctx) {
       (term, frame) => ask(term, frame, { value: v.SITE_DIR ?? ctx.previous.IPLWEB_SITE_DIR ?? 'local/site', required: true }),
       store('SITE_DIR'),
       { skip: () => !usesSiteDir(v) }),
+
+    question('GROBID (metadata from PDFs)',
+      'iplweb-grobid sends uploaded PDFs to your own GROBID service (docs/grobid.md: a container with about 4 GB RAM). Its base URL, e.g. http://localhost:8070 or http://grobid:8070 in Docker. Empty: the plugin stays off.',
+      (term, frame) => ask(term, frame, { value: v.GROBID_URL ?? '', placeholder: '(off)', validate: urlCheck }),
+      (answer) => { v.GROBID_URL = answer ? trimSlash(answer) : undefined; },
+      { skip: () => !usesGrobid(v) }),
 
     question('dspace-angular (optional)',
       'If you also run the Angular UI, its URL: other login methods and pages of plugins that are not loaded link there (marked ↗). Empty: no such links.',

@@ -84,7 +84,8 @@ The wizard (arrow keys, Space, Enter; Esc goes back) asks for:
 - the theme and the optional plugins (with descriptions);
 - how it runs: choose **"Behind nginx or Caddy on this machine"**, the port
   and the number of worker processes;
-- an optional Sentry/GlitchTip DSN.
+- an optional Sentry/GlitchTip DSN, and the GROBID address when you chose
+  `iplweb-grobid`.
 
 At the end it shows the file and writes `local/plain.env`, and (ticked by
 default for nginx setups) `local/deploy/dspace-plain-frontend.service` and
@@ -106,6 +107,10 @@ make deps
 
 Without it everything works, but item pages with `dspace.iiif.enabled` show
 a link to the IIIF manifest instead of the viewer.
+
+If you chose `iplweb-grobid` (new submissions filled from a PDF), it needs a
+GROBID service of your own (a container with ~4 GB RAM): see
+[grobid.md](grobid.md) for Docker, Compose and a systemd unit.
 
 Try it in the foreground (Ctrl-C stops):
 
@@ -207,6 +212,10 @@ docker compose exec dspace /dspace/bin/dspace create-administrator
 
 Settings of plain are under `environment:` of the `plain` service; to use
 `local/plain.env` instead, uncomment `env_file:` there.
+
+Metadata from PDFs (`iplweb-grobid`): `docker compose --profile grobid up -d`
+also starts GROBID; uncomment `PLUGINS` and `GROBID_URL` of the `plain`
+service ([grobid.md](grobid.md)).
 
 ## After the installation: a check list
 

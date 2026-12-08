@@ -258,7 +258,7 @@ ${ctx.c.mydspaceActions(entry, data)}
 </article>`;
     });
 
-    /** Angular's ds-my-dspace-new-submission: new submission, import, upload. */
+    /** Angular's ds-my-dspace-new-submission: new submission, import, upload (more buttons: slot mydspace.new-submission). */
     app.component('mydspaceNewSubmission', (ctx, o) => {
       const { t } = ctx;
       const imp = pageLink(ctx, '/import-external');
@@ -266,6 +266,7 @@ ${ctx.c.mydspaceActions(entry, data)}
 <a class="button" href="/mydspace/new-submission">＋ ${t('ng:mydspace.new-submission')}</a>
 ${o.importTypes > 0 ? html`<a class="button secondary" href="${o.importTypes > 1 ? '/mydspace/new-submission?import=1' : imp.href}">⇩ ${t('ng:mydspace.new-submission-external')}${o.importTypes > 1 || !imp.external ? '' : ' ↗'}</a>` : ''}
 <a class="button secondary" href="/mydspace/upload">⇧ ${t('wf.upload.submit')}</a>
+${ctx.slot('mydspace.new-submission', o)}
 </div>`;
     });
 
