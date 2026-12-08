@@ -20,6 +20,7 @@ import { escape, html, raw } from '../../src/core/html.mjs';
 import { languageUrl } from '../../src/layout/index.mjs';
 import { dsoUrl, itemTitle, withQuery } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../../plugins/common/i18n.mjs';
+import { markdownViewer } from '../../plugins/common/markdown.mjs';
 import { safeHtml } from '../../plugins/common/sanitize.mjs';
 
 const PREFIX = '/_plugin/theme-dspace';
@@ -42,6 +43,8 @@ const highlight = (text) => raw(escape(text).replace(/&lt;em&gt;/g, '<mark>').re
 
 const ICON = {
   globe: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0Zm5.9 7.5h-2.4a12.6 12.6 0 0 0-1-4.6 6.5 6.5 0 0 1 3.4 4.6ZM8 1.6c.7.9 1.4 2.7 1.5 5.9h-3C6.6 4.3 7.3 2.5 8 1.6ZM5.5 2.9a12.6 12.6 0 0 0-1 4.6H2.1a6.5 6.5 0 0 1 3.4-4.6ZM2.1 8.5h2.4c.1 1.8.4 3.4 1 4.6a6.5 6.5 0 0 1-3.4-4.6ZM8 14.4c-.7-.9-1.4-2.7-1.5-5.9h3c-.1 3.2-.8 5-1.5 5.9Zm2.5-1.3c.6-1.2.9-2.8 1-4.6h2.4a6.5 6.5 0 0 1-3.4 4.6Z"/></svg>',
+  // fa-circle-info (Font Awesome Free 6, CC BY 4.0)
+  info: '<svg class="fa-icon" viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM216 336h24V272H216c-13.3 0-24-10.7-24-24s10.7-24 24-24h48c13.3 0 24 10.7 24 24v88h8c13.3 0 24 10.7 24 24s-10.7 24-24 24H216c-13.3 0-24-10.7-24-24s10.7-24 24-24zm40-208a32 32 0 1 1 0 64 32 32 0 1 1 0-64z"/></svg>',
   bars: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M1 3h14v2H1zm0 4h14v2H1zm0 4h14v2H1z"/></svg>',
 };
 
@@ -62,6 +65,46 @@ export default {
     // Angular: <img id="header-logo" src="assets/images/dspace-logo.svg"> in a link to the home page;
     // the link stays exactly <a class="brand" href="/"> (iplweb-site puts its logo there)
     app.component('brand', (ctx) => html`<a class="brand" href="/"><img class="header-logo" src="${logo}" alt="${ctx.t('ng:menu.header.image.logo')}" width="55" height="40"></a>`);
+
+    // ds-home-news of Angular's dspace theme (src/themes/dspace/app/home-page/home-news): the photo the
+    // width of the window, the text on a dark band with soft edges, the photo credit; the site's news
+    // (dspace.cms.home-news) when it has one, otherwise the theme's own text, in English as in Angular
+    const banner = (name) => app.assetUrl(`${PREFIX}/images/${name}`);
+    app.component('homeNews', (ctx, news) => html`<div class="home-news">
+  <div class="container">
+    <div class="home-news-content">
+      ${news ? html`<div class="container cms">${markdownViewer(ctx, news)}</div>` : raw(`<div class="d-flex">
+        <div>
+          <h1 class="display-2">DSpace 10</h1>
+          <p>${ICON.info} This site is running DSpace 10. For more information, see the <a href="https://wiki.lyrasis.org/display/DSDOC10x/Release+Notes">DSpace 10 Release Notes</a>.</p>
+          <p class="lead">DSpace is the world leading open source repository platform that enables
+            organisations to:</p>
+        </div>
+        <div>
+          <ul>
+            <li>easily ingest documents, audio, video, datasets and their corresponding Dublin Core metadata</li>
+            <li>open up this content to local and global audiences, thanks to the OAI-PMH interface and Google Scholar optimizations</li>
+            <li>issue permanent urls and trustworthy identifiers, including optional integrations with handle.net and DataCite DOI</li>
+          </ul>
+          <p>Join an international community of <a href="https://wiki.lyrasis.org/display/DSPACE/DSpace+Positioning" target="_blank">leading institutions using DSpace</a>.</p>
+          <p>The test user accounts below have their password set to the name of this
+            software in lowercase.</p>
+          <ul>
+            <li>Demo Site Administrator = dspacedemo+admin&#64;gmail.com</li>
+            <li>Demo Community Administrator = dspacedemo+commadmin&#64;gmail.com</li>
+            <li>Demo Collection Administrator = dspacedemo+colladmin&#64;gmail.com</li>
+            <li>Demo Submitter = dspacedemo+submit&#64;gmail.com</li>
+          </ul>
+        </div>
+      </div>`)}
+    </div>
+  </div>
+  <picture class="background-image">
+    <source type="image/webp" srcset="${banner('banner.webp')} 2000w, ${banner('banner-half.webp')} 1200w, ${banner('banner-tall.webp')} 768w">
+    <img alt="" src="${banner('banner.webp')}">
+  </picture>
+  <small class="credits">Photo by <a href="https://www.pexels.com/@inspiredimages">&#64;inspiredimages</a></small>
+</div>`);
 
     // Angular's lang-switch: a globe button with a menu of language names
     app.component('languageSwitch', (ctx) => {
@@ -111,7 +154,7 @@ export default {
       const thumb = ctx.c.thumbnail(item, { width: 125, placeholder: false });
       const badge = ctx.c.typeBadge(item);
       return html`<article class="card ds-result">
-<a class="ds-thumb" href="${dsoUrl(item)}" tabindex="-1" aria-hidden="true">${String(thumb) ? thumb : html`<span class="thumbnail-placeholder">${t('ng:thumbnail.default.placeholder')}</span>`}</a>
+<a class="ds-thumb" href="${dsoUrl(item)}" tabindex="-1" aria-hidden="true"${String(thumb) ? html` data-placeholder="${t('ng:thumbnail.default.placeholder')}"` : ''}>${String(thumb) ? thumb : html`<span class="thumbnail-placeholder">${t('ng:thumbnail.default.placeholder')}</span>`}</a>
 <div class="card-body">
   ${badge}<h3><a href="${dsoUrl(item)}">${title}</a></h3>
   ${String(sub) ? html`<p class="sub">${sub}</p>` : ''}

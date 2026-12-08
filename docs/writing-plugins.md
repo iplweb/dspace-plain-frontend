@@ -125,8 +125,9 @@ Core layout: `document`, `header`, `brand`, `languageSwitch`, `headerSearch`, `f
 `breadcrumbs`, `pagination`, `thumbnail`, `itemCard`, `dsoCard`,
 `resultList`, `gridCard`, `resultGrid` (the grid view, `?view=grid`), `typeBadge`,
 `contentUrl` (where a browser loads a bitstream from), `metadataValue`, `field`,
-`searchForm`, `titleRow`; item plugin: `itemPage`, `itemFullPage`; search plugin
-replaces `typeBadge`.
+`searchForm`, `titleRow`; item plugin: `itemPage`, `itemFullPage`; home plugin:
+`homeNews` (the news on the home page; the dspace theme makes it Angular's banner);
+search plugin replaces `typeBadge`.
 
 - Search view modes: the search plugin's switch shows `app.searchViewModes`
   (list and grid); a plugin adds one with `app.searchViewModes.push({ id, param,

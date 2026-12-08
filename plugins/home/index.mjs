@@ -20,6 +20,8 @@ export default {
   setup(app) {
     useAngularMessages(app);
     app.style(new URL('./home.css', import.meta.url));
+    // the news (ds-home-news): a theme may replace it, e.g. with a banner shown also without news
+    app.component('homeNews', (ctx, news) => (news ? html`<section class="home-hero cms">${markdownViewer(ctx, news)}</section>` : ''));
 
     app.route('/', async (ctx) => {
       const { t } = ctx;
@@ -45,7 +47,7 @@ export default {
         headers: inbox.header ? { Link: inbox.header } : {},
         body: html`
 ${header ? html`<div class="home-header cms">${markdownViewer(ctx, header)}</div>` : ''}
-${news ? html`<section class="home-hero cms">${markdownViewer(ctx, news)}</section>` : ''}
+${ctx.c.homeNews(news)}
 <div class="home-search">${ctx.c.searchForm({ placeholder: t('ng:home.search-form.placeholder') })}</div>
 ${ctx.slot('home.top')}
 <section class="top-communities">

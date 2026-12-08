@@ -7,8 +7,12 @@
 //  - search filters stay opened or closed as the visitor left them for the rest of
 //    the visit (Angular keeps them in its store); a filter with a value applied is
 //    always open;
+//  - a thumbnail of a result shows Angular's spinner (ds-thumbnail: ds-loading [spinner])
+//    in an A4 box until its image has loaded (theme.css, .thumb-loading);
 //  - content a script swaps in (instant navigation's swap, the live search) fades in
-//    as in Angular: html.ds-motion from the first "plain:unload" on (theme.css).
+//    as in Angular (fadeIn, 300 ms; a filter's values: facetLoad, 100 ms): the new
+//    elements get .ds-fade / .ds-facet-load on "plain:load" (theme.css). Only those:
+//    the rest of the page, drawn by the server, never fades (a flicker in dark mode).
 // Event handlers are delegated and installed once; the per-page part runs at load
 // and again on `plain:load` (dispatched after a page swap).
 (() => {
@@ -16,7 +20,48 @@
     return;
   }
   window.plainDspaceTheme = true;
-  document.addEventListener('plain:unload', () => document.documentElement.classList.add('ds-motion'));
+  // Angular's @fadeIn / @fadeInOut hosts (theme.css has the same list)
+  const FADE = '.item-page, .page-community main > :not(.breadcrumbs), .page-collection main > :not(.breadcrumbs), '
+    + '.results-section > .results, .results-grid, .page-browse .results, .page-browse .entries, .recent > .results';
+  const play = (el, name) => {
+    el.classList.remove(name);
+    el.classList.add(name);
+    el.addEventListener('animationend', () => el.classList.remove(name), { once: true });
+  };
+  // a placeholder filter filled in right after the page loaded: no fade (it would play with the first paint)
+  const placeholders = new Set();
+  document.addEventListener('plain:unload', (event) => {
+    for (const root of (event.detail && event.detail.roots) || []) {
+      if (root instanceof Element && root.hasAttribute('data-live-facet')) {
+        placeholders.add(root.getAttribute('data-live-facet'));
+      }
+    }
+  });
+  document.addEventListener('plain:load', (event) => {
+    const roots = event.detail && event.detail.roots;
+    for (const given of roots || [document]) {
+      const root = given === document ? document.body : given; // a whole page swapped in
+      if (!(root instanceof Element)) {
+        continue;
+      }
+      const found = [...root.querySelectorAll(FADE)];
+      if (root.matches(FADE)) {
+        found.push(root);
+      }
+      for (const el of found) {
+        play(el, 'ds-fade');
+      }
+      // a filter's new values came (the live search): facetLoad, when they are shown
+      if (root.matches('details.facet') && placeholders.delete(root.getAttribute('data-facet'))) {
+        continue;
+      }
+      if (root.matches('details.facet[open]')) {
+        for (const el of root.querySelectorAll(':scope > :not(summary)')) {
+          play(el, 'ds-facet-load');
+        }
+      }
+    }
+  });
   const phone = matchMedia('(max-width: 767.98px)');
   const hoverMenus = matchMedia('(min-width: 768px) and (hover: hover)');
   const KEY = 'plain-facets';
@@ -108,6 +153,44 @@
     }
   };
 
+  // ds-thumbnail: the spinner until the image is there; an image that does not load (a restricted
+  // thumbnail: 403) gives way to the placeholder, as Angular falls back to it. Lazy images keep the
+  // spinner until they are scrolled to and loaded.
+  const THUMBS = '.ds-thumb > img, .grid-thumb > img';
+  const thumbFailed = (img) => {
+    const box = img.parentElement;
+    box.classList.remove('thumb-loading');
+    if (!box.dataset.placeholder) {
+      return;
+    }
+    const placeholder = document.createElement('span');
+    placeholder.className = box.classList.contains('grid-thumb') ? 'grid-thumb-placeholder' : 'thumbnail-placeholder';
+    placeholder.textContent = box.dataset.placeholder;
+    img.replaceWith(placeholder);
+  };
+  const watchThumbs = (root) => {
+    for (const img of root.querySelectorAll(THUMBS)) {
+      if (img.complete) {
+        if (!img.naturalWidth) {
+          thumbFailed(img); // failed before this script ran
+        }
+        continue;
+      }
+      const box = img.parentElement;
+      box.classList.add('thumb-loading');
+      img.addEventListener('load', () => box.classList.remove('thumb-loading'), { once: true });
+      img.addEventListener('error', () => thumbFailed(img), { once: true });
+    }
+  };
+
   restoreFacets();
-  document.addEventListener('plain:load', restoreFacets);
+  watchThumbs(document);
+  document.addEventListener('plain:load', (event) => {
+    restoreFacets();
+    for (const given of (event.detail && event.detail.roots) || [document]) {
+      if (given === document || given instanceof Element) {
+        watchThumbs(given);
+      }
+    }
+  });
 })();

@@ -43,6 +43,10 @@ before(async () => {
 ${ctx.c.field('Keywords', [{ href: '/a', label: 'a' }, { href: '/b', label: 'b' }], { field: 'dc.subject' })}
 ${ctx.c.field('Authors', ['x', 'y'])}`,
   }));
+  const withThumb = { ...item, _embedded: { thumbnail: { _links: { content: { href: `${dspace.rest}/api/core/bitstreams/t/content` } } } } };
+  app.route('/thumb', (ctx) => ({ title: 'th', body: html`${ctx.c.resultList([withThumb])}` }));
+  app.route('/home-default', (ctx) => ({ title: 'h', body: html`${ctx.c.homeNews('')}` }));
+  app.route('/home-news', (ctx) => ({ title: 'h', body: html`${ctx.c.homeNews('<p>Our <b>news</b></p>')}` }));
   const server = createServer(app);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   site = { base: `http://127.0.0.1:${server.address().port}`, close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(r); }) };
@@ -82,4 +86,43 @@ test('language names in their own language', () => {
   assert.equal(languageName('pl'), 'Polski');
   assert.equal(languageName('en'), 'English');
   assert.equal(languageName('de'), 'Deutsch');
+});
+
+test('home banner as Angular\'s ds-home-news: photo, band, credit; the default text without news', async () => {
+  const page = await (await fetch(`${site.base}/home-default`)).text();
+  assert.match(page, /<div class="home-news">\s*<div class="container">\s*<div class="home-news-content">\s*<div class="d-flex">/);
+  assert.match(page, /<h1 class="display-2">DSpace 10<\/h1>/);
+  assert.match(page, /This site is running DSpace 10\. For more information, see the <a href="https:\/\/wiki\.lyrasis\.org\/display\/DSDOC10x\/Release\+Notes">DSpace 10 Release Notes<\/a>/);
+  assert.match(page, /<li>Demo Submitter = dspacedemo\+submit&#64;gmail\.com<\/li>/);
+  // the photo in three sizes (Angular's srcset), the credit
+  assert.match(page, /<source type="image\/webp" srcset="\/_plugin\/theme-dspace\/images\/banner\.webp\?v=[\w-]+ 2000w, \/_plugin\/theme-dspace\/images\/banner-half\.webp\?v=[\w-]+ 1200w, \/_plugin\/theme-dspace\/images\/banner-tall\.webp\?v=[\w-]+ 768w">/);
+  assert.match(page, /<img alt="" src="\/_plugin\/theme-dspace\/images\/banner\.webp\?v=[\w-]+">/);
+  assert.match(page, /<small class="credits">Photo by <a href="https:\/\/www\.pexels\.com\/@inspiredimages">&#64;inspiredimages<\/a><\/small>/);
+  const css = /<style>([\s\S]*?)<\/style>/.exec(page)[1];
+  assert.match(css, /\.home-news > \.container \{[^}]*background: rgba\(0, 0, 0, \.58\); text-shadow: 1px 1px 4px rgba\(0, 0, 0, \.6\)/);
+  assert.match(css, /\.home-news > \.container::before \{ left: -300px; background: linear-gradient\(to left, rgba\(0, 0, 0, \.58\), transparent\); \}/);
+  assert.match(css, /\.home-news > \.background-image > img \{[^}]*object-fit: cover; object-position: top;/);
+  assert.match(css, /@media \(min-width: 576px\) \{ \.home-news-content \{ padding: 3rem 0; \} \}/);
+  assert.match(css, /\.home-news \.display-2 \{[^}]*font-size: calc\(1\.575rem \+ 3\.9vw\); font-weight: 300;/);
+
+  // the site's news (dspace.cms.home-news) instead of the default text, on the same banner
+  const news = await (await fetch(`${site.base}/home-news`)).text();
+  assert.match(news, /<div class="home-news-content">\s*<div class="container cms"><p>Our <b>news<\/b><\/p>/);
+  assert.doesNotMatch(news, /DSpace 10 Release Notes/);
+  assert.match(news, /<small class="credits">/);
+});
+
+test('thumbnails: Angular\'s spinner while an image loads, the placeholder when it does not', async () => {
+  const page = await (await fetch(`${site.base}/t`)).text();
+  assert.match(page, /<a class="ds-thumb" href="[^"]+" tabindex="-1" aria-hidden="true"><span class="thumbnail-placeholder">No Thumbnail Available<\/span><\/a>/, 'no thumbnail: no data-placeholder');
+  const thumb = await (await fetch(`${site.base}/thumb`)).text();
+  assert.match(thumb, /<a class="ds-thumb" href="[^"]+" tabindex="-1" aria-hidden="true" data-placeholder="No Thumbnail Available"><img class="thumb" src="[^"]+" alt=""/);
+  const css = /<style>([\s\S]*?)<\/style>/.exec(page)[1];
+  assert.match(css, /\.thumbnail-placeholder \{[^}]*aspect-ratio: 210 \/ 297;/);
+  assert.match(css, /\.thumb-loading::after \{[^}]*width: 2rem; height: 2rem;[^}]*border: \.25em solid #6c757d; border-right-color: transparent; border-radius: 50%; animation: ds-spinner-border \.75s linear infinite;/);
+  const src = /<script src="([^"]+\.js)" defer><\/script>/.exec(page)[1];
+  const js = await (await fetch(`${site.base}${src}`)).text();
+  assert.match(js, /\.ds-thumb > img, \.grid-thumb > img/);
+  assert.match(js, /box\.classList\.add\('thumb-loading'\)/);
+  assert.match(js, /placeholder\.textContent = box\.dataset\.placeholder/);
 });

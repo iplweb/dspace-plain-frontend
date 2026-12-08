@@ -327,7 +327,8 @@ ${ctx.c.thumbnail(item, { width: isEntity ? 60 : 90, placeholder: !isEntity })}
       const href = dsoUrl(dso);
       const content = dso._embedded?.thumbnail?._links?.content?.href ?? dso._embedded?.logo?._links?.content?.href;
       const image = content ? ctx.c.contentUrl(content) : null;
-      const thumb = html`<a class="grid-thumb" href="${href}" tabindex="-1" aria-hidden="true" title="${t('results.view')}">${image
+      // data-placeholder: what a script may show instead of an image that does not load (themes/dspace)
+      const thumb = html`<a class="grid-thumb" href="${href}" tabindex="-1" aria-hidden="true" title="${t('results.view')}"${image ? html` data-placeholder="${t('thumbnail.none')}"` : ''}>${image
         ? html`<img src="${image}" alt="" loading="lazy" decoding="async">`
         : html`<span class="grid-thumb-placeholder">${t('thumbnail.none')}</span>`}</a>`;
       let title;

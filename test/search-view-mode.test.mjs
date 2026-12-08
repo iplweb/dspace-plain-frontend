@@ -128,7 +128,7 @@ test('grid: cards with thumbnail or placeholder, badge, title, date and authors,
   assert.match(page, /<div class="results-grid"><div class="grid-element"><article class="grid-card">/);
   assert.doesNotMatch(page, /<div class="results">/);
   // the thumbnail through this server (plugins/bitstreams), as in the list
-  assert.match(page, new RegExp(`<a class="grid-thumb" href="/items/${ITEM}" tabindex="-1" aria-hidden="true" title="View"><img src="/bitstreams/${THUMB}/content" alt=""`));
+  assert.match(page, new RegExp(`<a class="grid-thumb" href="/items/${ITEM}" tabindex="-1" aria-hidden="true" title="View" data-placeholder="No Thumbnail Available"><img src="/bitstreams/${THUMB}/content" alt=""`));
   assert.match(page, /<h3 class="card-title">A title<\/h3>/);
   // date, then dc.contributor.author and the other dc.contributor.* (Angular's item grid element)
   assert.match(page, /<p class="card-text muted authors">2020, Doe, John, Roe, Jane<\/p>/);
@@ -200,9 +200,14 @@ test('dspace theme: Angular\'s animations in CSS, all off with prefers-reduced-m
   assert.match(css, /transition:\s*height \.3s linear, min-height \.3s linear/);
   assert.match(css, /\.search-layout > \.facets\s*\{[^}]*transition:\s*transform \.25s linear/);
   assert.match(css, /@keyframes ds-fade-in/);
-  // fadeIn only for content a script swapped in, never on a full page load (a flicker in dark mode)
-  assert.match(css, /:root\.ds-motion :is\([^{]*\.results-section > \.results[^{]*\{\s*animation: ds-fade-in \.3s linear/);
-  assert.doesNotMatch(css.replace(/:root\.ds-motion :is\([^{]*\{[^}]*\}/g, ''), /animation: ds-fade-in/);
+  // fadeIn (300 ms) and facetLoad (100 ms) only on elements a script put in the page (.ds-fade,
+  // .ds-facet-load), never on what the server drew: no rule that fades a page's content as a whole
+  assert.match(css, /\.ds-fade\s*\{\s*animation: ds-fade-in \.3s linear;\s*\}/);
+  assert.match(css, /\.ds-facet-load\s*\{\s*animation: ds-fade-in \.1s linear;\s*\}/);
+  assert.doesNotMatch(css.replace(/\.ds-(fade|facet-load)\s*\{[^}]*\}/g, ''), /animation: ds-fade-in/);
+  assert.doesNotMatch(css, /ds-motion/);
+  // the community tree's chevron turns without a transition (Angular swaps the icon)
+  assert.doesNotMatch(css, /\.community-tree summary::before\s*\{[^}]*transition/);
   assert.match(css, /interpolate-size:\s*allow-keywords/);
   const reduced = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?\}\s*)\}/g)].map((m) => m[1]).join('\n');
   assert.match(reduced, /animation:\s*none !important;\s*transition:\s*none !important/);
@@ -212,6 +217,8 @@ test('dspace theme: Angular\'s animations in CSS, all off with prefers-reduced-m
   const js = await (await fetch(`${site.base}${src}`)).text();
   assert.match(js, /window\.plainDspaceTheme/);
   assert.match(js, /addEventListener\('plain:load'/);
-  assert.match(js, /addEventListener\('plain:unload', \(\) => document\.documentElement\.classList\.add\('ds-motion'\)\)/);
+  assert.doesNotMatch(js, /ds-motion/);
+  assert.match(js, /play\(el, 'ds-fade'\)/);
+  assert.match(js, /details\.facet\[open\]/);
   assert.match(js, /\[data-search-tools\]/);
 });
