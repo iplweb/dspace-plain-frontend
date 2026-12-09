@@ -1,6 +1,6 @@
 {
   "name": "dspace-plain-frontend",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Server-rendered DSpace 10 frontend in plain JavaScript: no framework, plugins and themes; talks to DSpace only through the REST API",
   "private": true,
   "type": "module",
