@@ -4,7 +4,7 @@
 NODE ?= node
 IMAGE ?= dspace-plain-frontend
 
-.PHONY: help configure deps run serve test docker
+.PHONY: help configure deps run serve test xss docker
 
 help: ## this list
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -23,6 +23,9 @@ serve: ## start as in production (cluster, graceful shutdown, access log)
 
 test: ## unit tests (with REST=… also smoke tests against a live DSpace)
 	$(NODE) --test test/*.test.mjs
+
+xss: ## XSS with poisoned data from a live DSpace (REST=…; XSS_USER/XSS_PASSWORD also logged in; test/xss-live.test.mjs)
+	$(NODE) --test test/xss-live.test.mjs
 
 docker: ## build the Docker image (IMAGE=dspace-plain-frontend)
 	docker build -t $(IMAGE) .
