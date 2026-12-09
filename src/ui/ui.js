@@ -44,6 +44,37 @@
     }
   });
 
+  // tabs within a page (uiTabPanels): show one panel, keep the others in the form
+  const selectTab = (tab) => {
+    const box = tab.closest('[data-tabpanels]');
+    box.querySelectorAll(':scope > [role=tablist] > [role=tab]').forEach((t) => {
+      const on = t === tab;
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls'))?.classList.toggle('active', on);
+    });
+  };
+  document.addEventListener('click', (event) => {
+    const tab = event.target.closest('[data-tabpanels] > [role=tablist] > [role=tab]');
+    if (tab) {
+      selectTab(tab);
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    const tab = event.target.closest?.('[data-tabpanels] > [role=tablist] > [role=tab]');
+    const moves = { ArrowLeft: -1, ArrowRight: 1, Home: 'first', End: 'last' };
+    if (!tab || !(event.key in moves)) {
+      return;
+    }
+    const tabs = [...tab.parentElement.querySelectorAll(':scope > [role=tab]')];
+    const move = moves[event.key];
+    const next = move === 'first' ? tabs[0] : move === 'last' ? tabs.at(-1)
+      : tabs[(tabs.indexOf(tab) + move + tabs.length) % tabs.length];
+    event.preventDefault();
+    selectTab(next);
+    next.focus();
+  });
+
   // file inputs: say at once when a file is larger than the limit
   document.addEventListener('change', (event) => {
     const input = event.target;

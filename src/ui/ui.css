@@ -54,6 +54,15 @@ html:not(.js) .js-only { display: none; }
 .ui-tabs a { display: block; padding: .45rem .9rem; border: 1px solid transparent; border-bottom: 0;
   border-radius: var(--radius, 6px) var(--radius, 6px) 0 0; text-decoration: none; }
 .ui-tabs a[aria-current] { border-color: var(--border); background: var(--surface); color: var(--text); font-weight: 600; margin-bottom: -1px; }
+.ui-tablist { display: flex; flex-wrap: wrap; gap: .2rem; margin: .5rem 0 0; border-bottom: 1px solid var(--border); }
+html:not(.js) .ui-tablist { display: none; }
+.ui-tablist [role=tab] { font: inherit; padding: .45rem .9rem; border: 1px solid transparent; border-bottom: 0; background: none;
+  color: var(--link); border-radius: var(--radius, 6px) var(--radius, 6px) 0 0; cursor: pointer; }
+.ui-tablist [role=tab][aria-selected=true] { border-color: var(--border); background: var(--surface); color: var(--text); font-weight: 600; margin-bottom: -1px; }
+.ui-tablist [role=tab]:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.ui-tablist .ui-tab-note { font-weight: 400; color: var(--muted); font-size: .85em; }
+html.js .ui-tabpanel:not(.active) { display: none; }
+html.js .ui-tabpanel { padding-top: .8rem; }
 .ui-select-list { list-style: none; padding: 0; margin: .5rem 0; border: 1px solid var(--border); border-radius: var(--radius, 6px); background: var(--surface); }
 .ui-select-list li { padding: .5rem .8rem; border-bottom: 1px solid var(--border); }
 .ui-select-list li:last-child { border-bottom: 0; }

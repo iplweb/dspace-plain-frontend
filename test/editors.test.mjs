@@ -176,10 +176,20 @@ test('CMS metadata: the no-JS Preview shows the posted text rendered and saves n
 test('end user agreement: no-JS Preview, then the replace/add operations with the texts unchanged', async () => {
   const s = sites.md;
   const cookie = await login(s);
-  const token = tokenOf(await (await get(s, '/admin/edit-user-agreement', cookie)).text());
+  const form = await (await get(s, '/admin/edit-user-agreement', cookie)).text();
+  const token = tokenOf(form);
+  // one tab per UI language; every editor stays in the form
+  assert.match(form, /<div class="ui-tablist js-only" role="tablist"[^>]*>.*role="tab" id="tab-lang-en" aria-controls="panel-lang-en"/s);
+  assert.match(form, /id="tab-lang-pl"/);
+  assert.match(form, /id="panel-lang-en"[^>]*>.*name="text\.en"/s);
+  assert.match(form, /id="panel-lang-pl"[^>]*>.*name="text\.pl"/s);
   let r = await post(s, '/admin/edit-user-agreement', cookie, { _token: token, 'text.en': '*EN*', 'text.pl': '_PL_', _markdown_preview: 'text.pl' });
   assert.equal(r.status, 200);
-  assert.match(await r.text(), /<div class="cms"><p><em>PL<\/em><\/p><\/div>/);
+  const preview = await r.text();
+  assert.match(preview, /<div class="cms"><p><em>PL<\/em><\/p><\/div>/);
+  // the previewed language's tab is the one shown
+  assert.match(preview, /class="ui-tabpanel active" role="tabpanel" id="panel-lang-pl"/);
+  assert.match(preview, /class="ui-tabpanel" role="tabpanel" id="panel-lang-en"/);
   assert.equal(sent('PATCH', '/api/core/sites/site-1').length, 0);
   r = await post(s, '/admin/edit-user-agreement', cookie, { _token: token, 'text.en': '*EN* & <i>x</i>', 'text.pl': '_PL_', choice: 'no' });
   assert.equal(r.status, 303);

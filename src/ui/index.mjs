@@ -232,6 +232,21 @@ ${page ? html`${page.totalElements > rows.length ? html`<p class="muted ui-count
 ${tabs.map((tab) => html`<li><a href="${tab.href}"${tab.current || (tab.current === undefined && tab.href === ctx.url.pathname) ? raw(' aria-current="page"') : ''}>${tab.label}${tab.external ? ' ↗' : ''}</a></li>`)}
 </ul></nav>`);
 
+    /**
+     * Tabs within one page, e.g. a form's language versions: [{ id, label, body }].
+     * Every panel stays in the page (and in the form: all are posted); with
+     * JavaScript only the chosen one shows, without it they show one under
+     * another. o.active: the id shown first (default the first panel);
+     * o.label names the tab list for screen readers.
+     */
+    app.component('uiTabPanels', (ctx, panels, o = {}) => {
+      const active = panels.some((p) => p.id === o.active) ? o.active : panels[0]?.id;
+      return html`<div class="ui-tabpanels" data-tabpanels>
+<div class="ui-tablist js-only" role="tablist" aria-label="${o.label ?? ''}">${panels.map((p) => html`<button type="button" role="tab" id="tab-${p.id}" aria-controls="panel-${p.id}" aria-selected="${p.id === active ? 'true' : 'false'}"${p.id === active ? '' : raw(' tabindex="-1"')}>${p.label}</button>`)}</div>
+${panels.map((p) => html`<div class="ui-tabpanel${p.id === active ? ' active' : ''}" role="tabpanel" id="panel-${p.id}" aria-labelledby="tab-${p.id}">${p.body}</div>`)}
+</div>`;
+    });
+
     // ---- DSO selector -------------------------------------------------------
     // dspace-angular asks in a modal which community/collection/item to
     // create in or edit (shared/dso-selector). Here that is a page:

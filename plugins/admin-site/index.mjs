@@ -269,15 +269,40 @@ function markdownNotice(ctx, key) {
   return html`<div class="admin-alert info">${ctx.raw(ctx.t(key))}</div>`;
 }
 
+/**
+ * One tab per UI language around a text's editors (all of them are posted).
+ * edit(lang) gives { value, editor }; a tab whose text is empty says so. The
+ * tab shown first: the language being previewed, else the reader's, else the
+ * first UI language.
+ */
+function languageTabs(ctx, edit, previewLang = null) {
+  const { languages } = ctx.config;
+  const active = [previewLang, ctx.lang].find((lang) => languages.includes(lang)) ?? languages[0];
+  return ctx.c.uiTabPanels(languages.map((lang) => {
+    const { value, editor } = edit(lang);
+    return {
+      id: `lang-${lang}`,
+      label: html`${languageName(lang)}${String(value ?? '').trim() ? '' : html` <span class="ui-tab-note">(${ctx.t('site.lang-empty')})</span>`}`,
+      body: editor,
+    };
+  }), { active: `lang-${active}`, label: ctx.t('site.languages') });
+}
+
 function agreementForm(ctx, site, texts, previewField = null) {
   const { t } = ctx;
   return html`${ctx.c.uiForm({
     action: '/admin/edit-user-agreement',
     submit: t('ng:admin.edit-user-agreement.save-button'),
-    body: ctx.config.languages.map((lang) => siteTextEditor(ctx, {
-      name: `text.${lang}`, id: `f-text-${lang}`, label: languageName(lang), rows: 12,
-      value: texts?.[lang] ?? valueIn(site, USER_AGREEMENT_TEXT, lang), preview: previewField === `text.${lang}`,
-    })),
+    body: languageTabs(ctx, (lang) => {
+      const value = texts?.[lang] ?? valueIn(site, USER_AGREEMENT_TEXT, lang);
+      return {
+        value,
+        editor: siteTextEditor(ctx, {
+          name: `text.${lang}`, id: `f-text-${lang}`, label: languageName(lang), rows: 12,
+          value, preview: previewField === `text.${lang}`,
+        }),
+      };
+    }, previewField?.replace(/^text\./, '')),
   })}`;
 }
 
@@ -321,10 +346,16 @@ ${ctx.c.uiForm({
     actions: html`<div class="ui-actions"><button type="submit" class="button">${t('ng:admin.edit-cms-metadata.save-button')}</button>
 <a class="button secondary" href="/admin/edit-cms-metadata">${t('ng:admin.edit-cms-metadata.back-button')}</a></div>`,
     body: html`<input type="hidden" name="field" value="${field}">
-${ctx.config.languages.map((lang) => siteTextEditor(ctx, {
-    name: `value.${lang}`, id: `f-value-${lang}`, label: languageName(lang), rows: 10,
-    value: texts ? texts[lang] : valueIn(site, field, lang), preview: previewField === `value.${lang}`,
-  }))}`,
+${languageTabs(ctx, (lang) => {
+    const value = texts ? texts[lang] : valueIn(site, field, lang);
+    return {
+      value,
+      editor: siteTextEditor(ctx, {
+        name: `value.${lang}`, id: `f-value-${lang}`, label: languageName(lang), rows: 10,
+        value, preview: previewField === `value.${lang}`,
+      }),
+    };
+  }, previewField?.replace(/^value\./, ''))}`,
   })}`,
   };
 }
