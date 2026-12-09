@@ -146,7 +146,11 @@ const ARTICLE = md({
 describe('pages', () => {
   let site;
   before(async () => {
-    site = await actsSite(['../../contrib/plugins/iplweb-citation/index.mjs'], { citationExport: { styles: 'apa, iso690, bibtex, ris, csl-json' } });
+    // with PUBLIC_URL: a citation carries the item's address, and without it
+    // (taken from the request) the answer is not cached (test/hardening.test.mjs)
+    site = await actsSite(['../../contrib/plugins/iplweb-citation/index.mjs'], {
+      citationExport: { styles: 'apa, iso690, bibtex, ris, csl-json' }, publicUrl: 'https://repo.example.org',
+    });
     site.dspace.on(`GET /api/core/items/${ITEM}`, () => ({ json: { uuid: ITEM, type: 'item', name: 'Ochrona', metadata: ARTICLE } }));
     site.dspace.on(`GET /api/core/items/${PERSON}`, () => ({
       json: { uuid: PERSON, type: 'item', name: 'Doe, J', entityType: 'Person', metadata: md({ 'dc.title': 'Doe, J', 'dspace.entity.type': 'Person' }) },
