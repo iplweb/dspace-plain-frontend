@@ -31,6 +31,7 @@ import { html, raw } from '../../src/core/html.mjs';
 import { dsoUrl, formatSize, isUuid, itemTitle, searchObjects, siteOrigin } from '../../src/layout/util.mjs';
 import { inboxLinks, joinLinks } from '../common/coar.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
+import { isSafeUrl } from '../common/sanitize.mjs';
 import { markdownEnabled, renderMarkdown } from '../common/markdown.mjs';
 import { findByUuid, localContent } from '../common/rest.mjs';
 import messages from './messages.mjs';
@@ -361,14 +362,16 @@ function license(ctx, item) {
   if (!licenses.length && !uris.length) {
     return '';
   }
-  const cc = uris.find((u) => /creativecommons\.org\/(licenses|publicdomain)\//.test(u));
+  // a value from metadata becomes a link only with a safe scheme (not javascript:); otherwise text
+  const link = (href, label) => (isSafeUrl(href, 'link') ? html`<a href="${href}" target="_blank" rel="noopener">${label}</a>` : label);
+  const cc = uris.find((u) => isSafeUrl(u, 'link') && /creativecommons\.org\/(licenses|publicdomain)\//.test(u));
   if (cc && licenses.length) {
     return html`<div class="field license cc"><h3>${t('ng:item.page.cc.license.title')}</h3>
 <p>${t('ng:item.page.cc.license.disclaimer')} <a href="${cc}" rel="license noopener" target="_blank">${licenses[0]}</a></p></div>`;
   }
   const links = licenses.length === uris.length
-    ? licenses.map((l, i) => html`<a href="${uris[i]}" target="_blank" rel="noopener">${l}</a>`)
-    : [...licenses, ...uris.map((u) => html`<a href="${u}" target="_blank" rel="noopener">${u}</a>`)];
+    ? licenses.map((l, i) => link(uris[i], l))
+    : [...licenses, ...uris.map((u) => link(u, u))];
   return html`<div class="field license"><h3>${t('ng:item.page.license.title')}</h3><p>${links.map((l, i) => html`${i ? ', ' : ''}${l}`)}</p></div>`;
 }
 

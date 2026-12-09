@@ -13,7 +13,7 @@ import { html } from '../../src/core/html.mjs';
 import { isUuid } from '../../src/layout/util.mjs';
 import { browseView } from '../browse/index.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
-import { safeHtml } from '../common/sanitize.mjs';
+import { isSafeUrl, safeHtml } from '../common/sanitize.mjs';
 import { localContent } from '../common/rest.mjs';
 
 function crumbsFor(parent) {
@@ -77,7 +77,7 @@ function page(ctx, kind, { dso, browses }, tab, content, extra = {}) {
   <div>
     ${ctx.c.titleRow(html`<h1>${dso.name}</h1>`, `${kind}.actions`, dso)}
     ${logo ? html`<img class="logo" src="${localContent(logo)}" alt="${t(`ng:${kind}.logo`)}" loading="lazy">` : ''}
-    ${uri ? html`<p class="handle"><span>${t(`ng:${kind}.page.handle`)}</span><br><a href="${uri}">${uri}</a></p>` : ''}
+    ${uri ? html`<p class="handle"><span>${t(`ng:${kind}.page.handle`)}</span><br>${isSafeUrl(uri, 'link') ? html`<a href="${uri}">${uri}</a>` : uri}</p>` : ''}
     ${htmlField(dso, 'dc.description')}
     ${htmlField(dso, 'dc.description.tableofcontents', t(`ng:${kind}.page.news`))}
   </div>
