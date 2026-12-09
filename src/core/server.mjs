@@ -148,6 +148,10 @@ export function createServer(app) {
   app.sessions ??= createSessionStore(config.session);
   app.dspaceAuth ??= createDSpaceAuth({ rest: config.rest });
   const { sessions, dspaceAuth } = app;
+  if (!config.publicUrl && process.env.NODE_ENV === 'production') {
+    console.warn('PUBLIC_URL is not set: the site\'s address is taken from each request (Host), '
+      + 'and pages that show it (item pages, sharing, news) are not cached. Set PUBLIC_URL (README, Configuration).');
+  }
 
   /** Is the request from this site (Origin, else Referer)? Protects form posts. */
   function sameOrigin(req) {
@@ -520,7 +524,7 @@ export function createServer(app) {
     if (page.redirect) {
       return {
         status: page.status ?? 302, body: '', headers: { ...page.headers, Location: page.redirect },
-        cacheable: page.cacheable ?? true,
+        cacheable: (page.cacheable ?? true) && !ctx.originFromRequest,
       };
     }
     const t1 = performance.now();
@@ -531,7 +535,8 @@ export function createServer(app) {
       status,
       body,
       headers: page.headers ?? {},
-      cacheable: status === 200 && page.cacheable !== false,
+      // the site's address from the Host header (no PUBLIC_URL): not for other visitors
+      cacheable: status === 200 && page.cacheable !== false && !ctx.originFromRequest,
       etag: `W/"${hash(body)}"`,
       restCalls: ctx.api.log.length,
       timing: `rest;dur=${(t1 - t0).toFixed(1)}, render;dur=${(t2 - t1).toFixed(1)}`,
@@ -565,7 +570,7 @@ export function createServer(app) {
       status: 200,
       body,
       headers,
-      cacheable: true,
+      cacheable: !ctx.originFromRequest,
       etag: `W/"${hash(body)}"`,
       restCalls: ctx.api.log.length,
       timing: `rest;dur=${ms.toFixed(1)}`,

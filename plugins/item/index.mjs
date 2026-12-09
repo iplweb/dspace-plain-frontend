@@ -353,6 +353,21 @@ function relatedList(ctx, data, s) {
 <ul class="related-list">${entry.items.map((o) => html`<li>${ctx.c.typeBadge ? ctx.c.typeBadge(o) : ''} <a href="${dsoUrl(o)}">${itemTitle(o)}</a>${relatedSubtitle(o) ? html`<br><span class="muted">${relatedSubtitle(o)}</span>` : ''}</li>`)}</ul>${more}</div>`;
 }
 
+/** A Creative Commons licence address: the host itself, not a mention of it in another site's address. */
+function isCreativeCommons(uri) {
+  let url;
+  try {
+    url = new URL(uri);
+  } catch (error) {
+    if (error instanceof TypeError) {
+      return false; // not an absolute address
+    }
+    throw error;
+  }
+  return (url.protocol === 'https:' || url.protocol === 'http:') && /^(www\.)?creativecommons\.org$/i.test(url.hostname)
+    && /^\/(licenses|publicdomain)\//.test(url.pathname);
+}
+
 function license(ctx, item) {
   const { t } = ctx;
   const fields = Object.keys(item.metadata ?? {})
@@ -364,7 +379,7 @@ function license(ctx, item) {
   }
   // a value from metadata becomes a link only with a safe scheme (not javascript:); otherwise text
   const link = (href, label) => (isSafeUrl(href, 'link') ? html`<a href="${href}" target="_blank" rel="noopener">${label}</a>` : label);
-  const cc = uris.find((u) => isSafeUrl(u, 'link') && /creativecommons\.org\/(licenses|publicdomain)\//.test(u));
+  const cc = uris.find(isCreativeCommons);
   if (cc && licenses.length) {
     return html`<div class="field license cc"><h3>${t('ng:item.page.cc.license.title')}</h3>
 <p>${t('ng:item.page.cc.license.disclaimer')} <a href="${cc}" rel="license noopener" target="_blank">${licenses[0]}</a></p></div>`;

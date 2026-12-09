@@ -29,12 +29,14 @@ export const DEFAULT_LIMITS = {
   fieldBytes: 1024 * 1024, // all non-file fields together
   parts: 1000,
   headerBytes: 16 * 1024, // headers of one part
+  preambleBytes: 16 * 1024, // before the first boundary (browsers send none)
 };
 
 /** The boundary of a multipart Content-Type, or null. */
 export function boundaryOf(contentType) {
   const m = /^multipart\/form-data\b.*?;\s*boundary=(?:"([^"]+)"|([^\s;]+))/i.exec(contentType ?? '');
-  return m ? (m[1] ?? m[2]) : null;
+  const boundary = m ? (m[1] ?? m[2]) : null;
+  return boundary && boundary.length <= 70 ? boundary : null; // RFC 2046: 1 to 70 characters
 }
 
 /** Parses the headers of one part: { name, filename, type }. */
@@ -136,8 +138,12 @@ export async function* parseMultipart(stream, contentType, limits = {}) {
   }
 
   // preamble, then the first boundary
+  let preamble = 0;
   for await (const chunk of until(Buffer.from(`--${boundary}`))) {
-    void chunk; // the preamble is ignored
+    preamble += chunk.length; // ignored, but not without end
+    if (preamble > max.preambleBytes) {
+      throw new MultipartError(400, 'No multipart boundary');
+    }
   }
   const delimiter = Buffer.from(`\r\n--${boundary}`);
   let parts = 0;

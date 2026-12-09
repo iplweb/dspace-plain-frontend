@@ -87,12 +87,15 @@ export function itemTitle(item) {
 
 /**
  * Absolute address of this frontend as the visitor sees it: config.publicUrl,
- * else the request (X-Forwarded-Proto/-Host from a proxy, then Host).
+ * else the request (X-Forwarded-Proto/-Host from a proxy, then Host). A page
+ * that took it from the request is not cached for others (ctx.originFromRequest):
+ * a forged Host must not end up in the pages other visitors get.
  */
 export function siteOrigin(ctx) {
   if (ctx.config.publicUrl) {
     return String(ctx.config.publicUrl).replace(/\/+$/, '');
   }
+  ctx.originFromRequest = true;
   const headers = ctx.req?.headers ?? {};
   const proto = String(headers['x-forwarded-proto'] ?? '').split(',')[0].trim()
     || (ctx.config.secureCookies ? 'https' : 'http');

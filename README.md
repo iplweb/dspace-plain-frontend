@@ -106,7 +106,7 @@ export default {
 |---|---|---|
 | `REST` | `http://localhost:8080/server` | REST API as this server reaches it |
 | `PUBLIC_REST` | = `REST` | REST API as browsers reach it; must equal DSpace's `dspace.server.url` (authorization searches, download links) |
-| `PUBLIC_URL` | — | public address of this site; DSpace's `dspace.ui.url` must be the same (e-mail links). Absolute links (ORCID return address, Scholar tags); without it they follow the request (`Host`, `X-Forwarded-Proto`/`-Host`). Used by `make configure` and error reporting |
+| `PUBLIC_URL` | — | public address of this site; DSpace's `dspace.ui.url` must be the same (e-mail links). Absolute links (ORCID return address, Scholar tags); without it they follow the request (`Host`, `X-Forwarded-Proto`/`-Host`) and pages that show them are not cached, so a forged `Host` cannot reach other visitors; set it in production (a warning at start otherwise). Used by `make configure` and error reporting |
 | `SITE_NAME` | `DSpace` | shown in the header and titles |
 | `LANGUAGES` | `en,pl` | offered languages (`en`, `pl`); the first is the default |
 | `THEME` | `dspace` | theme: a name from `local/themes`, `contrib/themes` or `themes`, a path, or an npm package |

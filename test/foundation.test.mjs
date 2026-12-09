@@ -8,7 +8,7 @@ import { after, before, test } from 'node:test';
 import { DSpaceError, createApi, encodeBody } from '../src/core/api.mjs';
 import { createApp } from '../src/core/app.mjs';
 import { html } from '../src/core/html.mjs';
-import { MultipartError, encodeMultipart, parseMultipart } from '../src/core/multipart.mjs';
+import { MultipartError, boundaryOf, encodeMultipart, parseMultipart } from '../src/core/multipart.mjs';
 import { createServer } from '../src/core/server.mjs';
 import { confirmed, listParams, validate } from '../src/ui/forms.mjs';
 import { ANN, PASSWORD, fakeDSpace } from './helpers/fake-dspace.mjs';
@@ -94,6 +94,12 @@ test('multipart: limits and malformed bodies', async () => {
   const cut = multipartBody([{ name: 'a', value: 'x' }]).subarray(0, 40);
   await assert.rejects(collect(parseMultipart(chunked(cut, 10), type)), (e) => e.status === 400);
   await assert.rejects(collect(parseMultipart(chunked(cut, 10), 'text/plain')), (e) => e.status === 400);
+  // a body whose boundary never comes is not read without end
+  const endless = Buffer.from('x'.repeat(100000));
+  await assert.rejects(collect(parseMultipart(chunked(endless, 1000), type, { preambleBytes: 5000 })),
+    (e) => e instanceof MultipartError && e.status === 400);
+  assert.equal(boundaryOf(`multipart/form-data; boundary=${'b'.repeat(70)}`), 'b'.repeat(70));
+  assert.equal(boundaryOf(`multipart/form-data; boundary=${'b'.repeat(71)}`), null, 'RFC 2046: at most 70 characters');
 });
 
 test('multipart: encodeMultipart output parses back, streams included', async () => {
