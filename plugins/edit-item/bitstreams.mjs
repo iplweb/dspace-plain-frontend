@@ -63,7 +63,8 @@ function bundleTable(ctx, item, bundle, r, { first, replaceable, marked }) {
   return html`<section class="bundle" data-bundle="${bundle.uuid}">
 <div class="bundle-head"><h2 id="bundle-${bundle.uuid}">${t('ng:item.edit.bitstreams.bundle.name', { name: bundle.name })}</h2>
 <a class="button small secondary" href="/items/${item.uuid}/bitstreams/new?bundle=${bundle.uuid}">⇪ ${t('ng:item.edit.bitstreams.bundle.edit.buttons.upload')}</a></div>
-<div class="ui-table-wrap"><table class="ui-table" aria-label="${t('ng:item.edit.bitstreams.bundle.table.aria-label', { bundle: bundle.name })}">
+<div class="ui-table-wrap"><table class="ui-table bitstream-table" aria-label="${t('ng:item.edit.bitstreams.bundle.table.aria-label', { bundle: bundle.name })}">
+<colgroup><col><col class="col-description"><col class="col-format"><col class="col-actions"></colgroup>
 <thead${first ? '' : raw(' class="visually-hidden"')}><tr><th scope="col">${t('ng:item.edit.bitstreams.headers.name')}</th><th scope="col">${t('ng:item.edit.bitstreams.headers.description')}</th>
 <th scope="col">${t('ng:item.edit.bitstreams.headers.format')}</th><th scope="col" class="actions-cell">${t('ng:item.edit.bitstreams.headers.actions')}</th></tr></thead>
 <tbody data-sortable="${bundle.uuid}">

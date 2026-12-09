@@ -43,6 +43,12 @@
   border-radius: var(--radius, 6px) var(--radius, 6px) 0 0; }
 .bundle-head h2 { margin: 0; font-size: 1.02rem; }
 .bundle .ui-table { margin: 0; }
+/* one table per bundle: the same column widths in every one, so the columns line up */
+.bitstream-table { table-layout: fixed; min-width: 52rem; }
+.bitstream-table .col-description { width: 24%; }
+.bitstream-table .col-format { width: 9rem; }
+.bitstream-table .col-actions { width: 19.5rem; }
+.bitstream-table th, .bitstream-table td { overflow-wrap: anywhere; }
 .bitstream-row.dragging { opacity: .4; }
 .bitstream-row.drop-target td { border-top: 2px solid var(--link); }
 .bitstream-row .drag { cursor: grab; color: var(--muted); padding: 0 .3rem; user-select: none; }
