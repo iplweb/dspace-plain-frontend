@@ -37,6 +37,7 @@ submission, workflow, editing and the administration pages.
   static files (`app.asset`), page scripts, the HTML sanitizer, the HTML editor, cache invalidation
   (`app.invalidate`), retry after HTTP 429, translations
 - [docs/live-search.md](docs/live-search.md): the search page's results and filters loaded in place (fragments rendered by the server, filters filled in after the results, no-JavaScript pages, caching, search statistics)
+- [docs/benchmarks.md](docs/benchmarks.md): page loads in a browser against dspace-angular on the same DSpace and data (plain shows content 5–10 times sooner), the method and the script to repeat it
 - [docs/instant-navigation.md](docs/instant-navigation.md): `INSTANT_NAV`: off by default; pages loaded ahead of the click or swapped in without a full reload; what is excluded, statistics, page scripts that survive a swap
 - [docs/writing-authenticated-plugins.md](docs/writing-authenticated-plugins.md): pages for logged-in users: forms, writes, menus
 - [docs/authentication.md](docs/authentication.md): login, sessions, tokens
@@ -75,7 +76,7 @@ For a production installation (systemd + nginx, or Docker) follow
 | `contrib/plugins/`, `contrib/themes/` | optional extras that come with plain: the `iplweb-*` features (dspace-iplweb parity), the `iplweb` and `forest` themes, examples |
 | `local/` | **this installation**: `plain.env` (settings), your own `plugins/` and `themes/`, site content, generated deploy files. Not in git ([local/README.md](local/README.md)) |
 | `tools/` | `configure.mjs` (`make configure`), dependency installer, translation import |
-| `docs/`, `test/`, `bench/` | documentation, tests, the first prototype's benchmark |
+| `docs/`, `test/`, `bench/` | documentation, tests, benchmarks (`bench/browser/compare.mjs`, [docs/benchmarks.md](docs/benchmarks.md); `bench/parity`: the first prototype's) |
 
 ## Configuration
 
