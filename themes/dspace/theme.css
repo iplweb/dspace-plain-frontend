@@ -338,14 +338,6 @@ ul.plain.comcol-list li { margin: 1.5rem 0; }
 .ds-thumb .thumb { width: 100%; height: auto; border: 1px solid var(--border); background: none; padding: 0; }
 .thumbnail-placeholder { display: flex; align-items: center; justify-content: center; aspect-ratio: 210 / 297; padding: .5rem;
   background: var(--light-bg); border: 1px solid var(--border); color: var(--text); font-weight: 700; text-align: center; font-size: 1rem; line-height: 1.5; }
-/* ds-thumbnail while its image loads (theme.js): an A4 box (.outer, 297 / 210) with ds-loading's
-   spinner (.spinner-border, 2rem, .25em, Bootstrap's gray-600, .75s) in the middle; the image hidden */
-.thumb-loading { position: relative; }
-.ds-thumb.thumb-loading { aspect-ratio: 210 / 297; }
-.thumb-loading > img { position: absolute; inset: 0; opacity: 0; }
-.thumb-loading::after { content: ""; position: absolute; top: 50%; left: 50%; width: 2rem; height: 2rem; margin: -1rem 0 0 -1rem;
-  border: .25em solid #6c757d; border-right-color: transparent; border-radius: 50%; animation: ds-spinner-border .75s linear infinite; }
-@keyframes ds-spinner-border { to { transform: rotate(360deg); } }
 .ds-result .card-body { min-width: 0; }
 .ds-result .badge { margin-bottom: 0; vertical-align: top; }
 .card.ds-result h3 { margin: 0; font-size: 1.25rem; font-weight: 300; line-height: 1.5; hyphens: auto; overflow-wrap: break-word; }

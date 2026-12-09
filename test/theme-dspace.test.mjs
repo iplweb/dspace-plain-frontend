@@ -129,17 +129,17 @@ test('home banner as Angular\'s ds-home-news: photo, band, credit; the default t
   assert.match(news, /<small class="credits">/);
 });
 
-test('thumbnails: Angular\'s spinner while an image loads, the placeholder when it does not', async () => {
+test('thumbnails: no spinner while an image loads, the placeholder when it does not', async () => {
   const page = await (await fetch(`${site.base}/t`)).text();
   assert.match(page, /<a class="ds-thumb" href="[^"]+" tabindex="-1" aria-hidden="true"><span class="thumbnail-placeholder">No Thumbnail Available<\/span><\/a>/, 'no thumbnail: no data-placeholder');
   const thumb = await (await fetch(`${site.base}/thumb`)).text();
   assert.match(thumb, /<a class="ds-thumb" href="[^"]+" tabindex="-1" aria-hidden="true" data-placeholder="No Thumbnail Available"><img class="thumb" src="[^"]+" alt=""/);
   const css = /<style>([\s\S]*?)<\/style>/.exec(page)[1];
   assert.match(css, /\.thumbnail-placeholder \{[^}]*aspect-ratio: 210 \/ 297;/);
-  assert.match(css, /\.thumb-loading::after \{[^}]*width: 2rem; height: 2rem;[^}]*border: \.25em solid #6c757d; border-right-color: transparent; border-radius: 50%; animation: ds-spinner-border \.75s linear infinite;/);
+  assert.doesNotMatch(css, /thumb-loading|ds-spinner-border/);
   const src = /<script src="([^"]+\.js)" defer><\/script>/.exec(page)[1];
   const js = await (await fetch(`${site.base}${src}`)).text();
   assert.match(js, /\.ds-thumb > img, \.grid-thumb > img/);
-  assert.match(js, /box\.classList\.add\('thumb-loading'\)/);
+  assert.doesNotMatch(js, /thumb-loading/);
   assert.match(js, /placeholder\.textContent = box\.dataset\.placeholder/);
 });

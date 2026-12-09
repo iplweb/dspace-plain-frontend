@@ -7,8 +7,9 @@
 //  - search filters stay opened or closed as the visitor left them for the rest of
 //    the visit (Angular keeps them in its store); a filter with a value applied is
 //    always open;
-//  - a thumbnail of a result shows Angular's spinner (ds-thumbnail: ds-loading [spinner])
-//    in an A4 box until its image has loaded (theme.css, .thumb-loading);
+//  - a thumbnail that does not load gives way to the placeholder, as in Angular
+//    (ds-thumbnail); no spinner while it loads (the site's choice: the page looks
+//    ready sooner with the image simply appearing);
 //  - content a script swaps in (instant navigation's swap, the live search) fades in
 //    as in Angular (fadeIn, 300 ms; a filter's values: facetLoad, 100 ms): the new
 //    elements get .ds-fade / .ds-facet-load on "plain:load" (theme.css). Only those:
@@ -153,13 +154,12 @@
     }
   };
 
-  // ds-thumbnail: the spinner until the image is there; an image that does not load (a restricted
-  // thumbnail: 403) gives way to the placeholder, as Angular falls back to it. Lazy images keep the
-  // spinner until they are scrolled to and loaded.
+  // ds-thumbnail: an image that does not load (a restricted thumbnail: 403) gives way to the
+  // placeholder, as Angular falls back to it. Angular's spinner while it loads is left out on
+  // purpose: the image simply appears.
   const THUMBS = '.ds-thumb > img, .grid-thumb > img';
   const thumbFailed = (img) => {
     const box = img.parentElement;
-    box.classList.remove('thumb-loading');
     if (!box.dataset.placeholder) {
       return;
     }
@@ -176,9 +176,6 @@
         }
         continue;
       }
-      const box = img.parentElement;
-      box.classList.add('thumb-loading');
-      img.addEventListener('load', () => box.classList.remove('thumb-loading'), { once: true });
       img.addEventListener('error', () => thumbFailed(img), { once: true });
     }
   };
