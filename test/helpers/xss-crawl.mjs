@@ -13,6 +13,15 @@ const SKIP = /\/(logout|download|content)(\/|$|\?)|\.(css|js|mjs|png|jpe?g|gif|s
 // reflected payloads: numbers from here up, so they do not clash with the proxy's
 export const REFLECTED_BASE = 900000;
 
+/** "200: 12, 404: 1": how many answers had each status (Object.groupBy needs Node 21). */
+export function statusCounts(pages) {
+  const counts = new Map();
+  for (const p of pages) {
+    counts.set(p.status, (counts.get(p.status) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => a[0] - b[0]).map(([k, v]) => `${k}: ${v}`).join(', ');
+}
+
 export function pattern(path) {
   const url = new URL(path, 'http://x');
   const names = [...new Set(url.searchParams.keys())].sort().join(',');

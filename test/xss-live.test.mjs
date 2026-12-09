@@ -25,7 +25,7 @@ import config from '../plain.config.mjs';
 import { createServer } from '../src/core/server.mjs';
 import { buildApp } from '../src/main.mjs';
 import { poisonProxy } from './helpers/poison-proxy.mjs';
-import { crawl, pattern, REFLECTED_BASE } from './helpers/xss-crawl.mjs';
+import { crawl, pattern, REFLECTED_BASE, statusCounts } from './helpers/xss-crawl.mjs';
 
 const REST = process.env.REST ?? config.rest;
 let backendUp = false;
@@ -99,7 +99,7 @@ function report(label, pages, reflected) {
     }
   }
   const sorted = [...rows.values()].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'xss' ? -1 : 1));
-  const statuses = Object.entries(Object.groupBy(pages, (p) => p.status)).map(([k, v]) => `${k}: ${v.length}`).join(', ');
+  const statuses = statusCounts(pages);
   const refused = [...new Set(proxy.stats.refused)];
   const lines = [`## ${label}`, '', `${pages.length} answers (${statuses}); ${proxy.registry.entries.length} poisoned values, ${proxy.stats.poisoned} REST answers poisoned.`,
     ...(refused.length ? ['', `Writes refused by the proxy (read only): ${refused.map((r) => `\`${r}\``).join(', ')}`] : []), ''];

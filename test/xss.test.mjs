@@ -12,7 +12,7 @@ import { createServer } from '../src/core/server.mjs';
 import { buildApp } from '../src/main.mjs';
 import { fakeDSpace } from './helpers/fake-dspace.mjs';
 import { poisonJson } from './helpers/poison-proxy.mjs';
-import { crawl } from './helpers/xss-crawl.mjs';
+import { crawl, statusCounts } from './helpers/xss-crawl.mjs';
 import { decodeEntities, findXss, payload, Registry, urlPayload } from './helpers/xss.mjs';
 
 const escapeText = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -141,7 +141,7 @@ describe('reflected XSS (fake DSpace)', () => {
     ];
     const { pages } = await crawl({ base, seeds, maxPages: 400, perPattern: 4 });
     const found = xssOnly(pages);
-    const statuses = Object.entries(Object.groupBy(pages, (p) => p.status)).map(([k, v]) => `${k}: ${v.length}`).join(', ');
+    const statuses = statusCounts(pages);
     t.diagnostic(`${pages.length} pages (${statuses}), ${pages.filter((p) => / \[reflected\]|%3Cxss/.test(p.url) || /xss/.test(p.url)).length} with payloads`);
     assert.ok(pages.length >= seeds.length, `${pages.length} pages`);
     assert.deepEqual(found, [], JSON.stringify(found, null, 2));
