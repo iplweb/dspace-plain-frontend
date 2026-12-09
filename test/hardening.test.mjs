@@ -85,3 +85,27 @@ describe('Creative Commons licence', () => {
     assert.match(page, /class="field license"/);
   });
 });
+
+describe('statistics beacons', () => {
+  let site;
+  before(async () => {
+    site = await actsSite(['../../plugins/statistics/index.mjs']);
+  });
+  after(() => site.close());
+
+  for (const [path, body] of [['/_plain/view', { type: 'item', id: ITEM }], ['/_plain/search-event', { query: 'a', page: { number: 1 } }]]) {
+    it(`${path}: another site cannot count views or searches`, async () => {
+      const post = (headers) => fetch(`${site.base}${path}`, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain', ...headers }, body: JSON.stringify(body),
+      });
+      const before = site.dspace.state.requests.filter((r) => r.method === 'POST').length;
+      const refused = await post({ Origin: 'https://evil.example' });
+      await refused.arrayBuffer();
+      assert.equal(refused.status, 403);
+      assert.equal(site.dspace.state.requests.filter((r) => r.method === 'POST').length, before, 'nothing sent to DSpace');
+      const own = await post({ Origin: site.base });
+      await own.arrayBuffer();
+      assert.notEqual(own.status, 403);
+    });
+  }
+});

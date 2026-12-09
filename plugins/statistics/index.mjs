@@ -182,6 +182,7 @@ export default {
     });
 
     app.endpoint('POST', '/_plain/view', async (req, res, ctx) => {
+      ctx.checkOrigin(); // the page script's beacon: another site must not count views
       let event;
       try {
         event = JSON.parse(await readBody(req, MAX_BODY));
@@ -206,6 +207,7 @@ export default {
     // Search events (Angular's trackSearch): beacon.js posts the event of the
     // search shown (data-search-event), forwarded to DSpace
     app.endpoint('POST', '/_plain/search-event', async (req, res, ctx) => {
+      ctx.checkOrigin(); // the page script's beacon: another site must not count views
       let body;
       try {
         body = searchEventBody(JSON.parse(await readBody(req, MAX_SEARCH_BODY)));
