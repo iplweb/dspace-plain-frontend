@@ -106,7 +106,7 @@ def login(page):
 
 
 def start_submission(page, entity_label, collection_name):
-    """MyDSpace (plugins/mydspace): New submission -> entity type -> collection -> /submit."""
+    """MyDSpace (plugins/mydspace): New submission -> entity type -> collection -> /submit -> Start."""
     page.goto(f"{PLAIN}/mydspace")
     page.get_by_role("link", name="New submission").click()
     choice = page.locator("main .ui-select-list").get_by_role("link", name=entity_label, exact=True)
@@ -116,6 +116,8 @@ def start_submission(page, entity_label, collection_name):
     search.fill(collection_name)
     search.press("Enter")
     page.get_by_role("link", name=collection_name).click()
+    # /submit asks first: opening the address creates nothing (a link from another site)
+    page.get_by_role("button", name="Start the submission").click()
     expect(page.locator(".subm-collection")).to_contain_text(collection_name)
     return int(page.url.split("/workspaceitems/")[1].split("/")[0])
 

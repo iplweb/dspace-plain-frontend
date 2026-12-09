@@ -37,7 +37,7 @@ unless marked opt-in. Details per package: [status/](status/).
 
 | Feature | Effort | State |
 |---|---|---|
-| New submission: choose collection (and entity type) | S | ✅ (`/submit`, `/submit/select`, `/mydspace/new-submission`) |
+| New submission: choose collection (and entity type) | S | ✅ (`/submit`, `/submit/select`, `/mydspace/new-submission`); unlike Angular, `/submit?collection=` asks before it creates the submission (a link from another site creates nothing) |
 | Submission form from `submissionforms` config: input types (onebox, textarea, date, dropdown, list, name, lookup, tag, series, qualdrop, relation), repeatable fields, type-bind, required/validation | L | ✅ (`plugins/submission`: 15 of 15 input types; `group` and `inline-group` both edited as rows in place, see [status/subm.md](status/subm.md)) |
 | Authority/vocabulary lookups (controlled vocabularies, ORCID, SHERPA, external sources, live import from PubMed/arXiv/CrossRef…) | L | ✅ (`…/edit/vocabulary`, `…/edit/lookup`, `/import-external`; importing into a relation offers the local matches or a new entity, as Angular's import modal) |
 | Upload step: upload, file metadata, access conditions/embargo, primary file | M | ✅ (`…/edit/files/<uuid>`) |

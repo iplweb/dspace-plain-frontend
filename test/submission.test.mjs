@@ -426,12 +426,32 @@ test('deposit: only without errors, as a uri-list to workflowitems', async () =>
   assert.match(dep.text.trim(), /\/api\/submission\/workspaceitems\/7$/);
 });
 
-test('start: /submit creates the workspace item in the collection', async () => {
+test('start: /submit asks, its form creates the workspace item in the collection', async () => {
   const cookie = await login();
-  const r = await get(`/submit?collection=${COLLECTION}&entityType=Publication`, cookie);
-  assert.equal(r.status, 302);
+  dspace.on(`GET /api/core/collections/${COLLECTION}`, () => ({ json: { uuid: COLLECTION, type: 'collection', name: 'Articles' } }));
+  const before = requests('POST', '/api/submission/workspaceitems').length;
+  // opening the address (a link, also from another site) creates nothing
+  const ask = await get(`/submit?collection=${COLLECTION}&entityType=Publication`, cookie);
+  assert.equal(ask.status, 200);
+  const page = await ask.text();
+  assert.match(page, /Start a new submission in the collection Articles\?/);
+  assert.match(page, new RegExp(`<form class="ui-form [^"]*" method="post" action="/submit\\?collection=${COLLECTION}&amp;entityType=Publication">`));
+  assert.equal(requests('POST', '/api/submission/workspaceitems').length, before);
+  // a post from another site, or without the token, creates nothing either
+  for (const [origin, token] of [['https://evil.example', tokenOf(page)], [site.base, 'forged']]) {
+    const refused = await fetch(`${site.base}/submit?collection=${COLLECTION}&entityType=Publication`, {
+      method: 'POST', redirect: 'manual', headers: { Origin: origin, Cookie: cookie }, body: new URLSearchParams({ _token: token }),
+    });
+    await refused.arrayBuffer();
+    assert.equal(refused.status, 403, origin);
+  }
+  assert.equal(requests('POST', '/api/submission/workspaceitems').length, before);
+  const r = await fetch(`${site.base}/submit?collection=${COLLECTION}&entityType=Publication`, {
+    method: 'POST', redirect: 'manual', headers: { Origin: site.base, Cookie: cookie }, body: new URLSearchParams({ _token: tokenOf(page) }),
+  });
+  assert.equal(r.status, 303);
   assert.equal(r.headers.get('location'), '/workspaceitems/8/edit?new=1');
-  const [create] = requests('POST', '/api/submission/workspaceitems');
+  const [create] = requests('POST', '/api/submission/workspaceitems').slice(before);
   assert.equal(create.query.get('owningCollection'), COLLECTION);
   assert.equal(create.query.get('entityType'), 'Publication');
   const pick = await get('/submit', cookie);

@@ -1,7 +1,9 @@
 // Starting a submission and choosing its collection, as dspace-angular does:
 //
-//   /submit?collection=<uuid>[&entityType=<type>]  creates the workspace item
-//       (SubmissionSubmitComponent: POST workspaceitems, then /workspaceitems/<id>/edit)
+//   /submit?collection=<uuid>[&entityType=<type>]  asks, and its form (POST, with the
+//       session's _token) creates the workspace item (SubmissionSubmitComponent: POST
+//       workspaceitems, then /workspaceitems/<id>/edit). Angular creates it on opening
+//       the address; here a link from another site cannot create one for the visitor.
 //   /submit/select     the collection selector (CreateItemParentSelectorComponent:
 //       collections/search/findSubmitAuthorized[ByEntityType], 10 per page)
 //   /<kind>/<id>/edit/collection   changing the collection of a submission
@@ -68,7 +70,7 @@ function pageNumber(ctx) {
 }
 
 export function registerStart(app) {
-  // creates the workspace item and opens it
+  // asks; the form creates the workspace item and opens it
   app.route('/submit', async (ctx) => {
     ctx.requireLogin();
     const { t } = ctx;
@@ -82,14 +84,34 @@ export function registerStart(app) {
     if (!/^[0-9a-f-]{36}$/i.test(collection)) {
       ctx.fail(404);
     }
+    if (ctx.req.method !== 'POST') {
+      const target = await ctx.api.get(`/api/core/collections/${collection}`);
+      if (!target.ok) {
+        ctx.fail(target.status === 404 ? 404 : 403);
+      }
+      const title = t('ng:mydspace.new-submission');
+      return {
+        title,
+        cacheable: false,
+        head: html`<meta name="robots" content="noindex">`,
+        body: html`<h1>${title}</h1>
+${ctx.c.uiForm({
+    action: `/submit?${new URLSearchParams({ collection, ...(entityType ? { entityType } : {}) })}`,
+    body: html`<p>${t('subm.start.question', { collection: target.body?.name ?? collection })}</p>`,
+    submit: t('subm.start.submit'),
+    cancel: mydspaceUrl(ctx),
+  })}`,
+      };
+    }
+    await ctx.readForm(); // from this site, with the session's _token
     const r = await createWorkspaceItem(ctx.api, { collection, entityType });
     if (!r.ok || !r.body?.id) {
       ctx.flash(t('ng:submission.general.cannot_submit'), 'info');
       ctx.redirect(mydspaceUrl(ctx), 302);
     }
-    ctx.redirect(`${editUrl('workspaceitems', r.body.id)}?new=1`, 302);
+    ctx.redirect(`${editUrl('workspaceitems', r.body.id)}?new=1`, 303);
     return null;
-  }, { cache: false });
+  }, { cache: false, methods: ['POST'] });
 
   // the collection selector (Angular's modal)
   app.route('/submit/select', async (ctx) => {
