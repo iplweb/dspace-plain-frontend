@@ -29,6 +29,7 @@ import path from 'node:path';
 
 import { siteDir } from '../../../src/core/catalog.mjs';
 import { html, raw } from '../../../src/core/html.mjs';
+import { envFlag } from '../../../src/core/settings.mjs';
 import { useAngularMessages } from '../../../plugins/common/i18n.mjs';
 import { LANGUAGE_LABELS } from '../../../plugins/common/site-admin.mjs';
 
@@ -284,7 +285,7 @@ export default {
         warn(`cannot read the image dimensions of ${logo.file}`);
       }
       log(`logo from ${logo.file}`);
-      const withName = env.SITE_LOGO_NAME === '1';
+      const withName = envFlag(false, env.SITE_LOGO_NAME);
       app.component('header', (ctx, chrome, next) => {
         const img = html`<img class="site-logo" src="${app.assetUrl(url)}" alt="${withName ? '' : ctx.config.siteName}"${size ? html` width="${size.w}" height="${size.h}"` : ''}>`;
         const out = String(next(ctx, chrome));

@@ -3,6 +3,8 @@
 // config.geospatial from the environment (README, "Maps"); values missing
 // there fall back to these.
 
+import { envFlag } from '../../src/core/settings.mjs';
+
 export const GEOSPATIAL_DEFAULTS = {
   // spatialMetadataFields: fields read as WKT points (search map; plain also uses them on item pages)
   fields: ['dcterms.spatial'],
@@ -21,7 +23,7 @@ export const GEOSPATIAL_DEFAULTS = {
   centre: [41.015137, 28.97953],
 };
 
-const flag = (value) => /^(1|on|true|yes)$/i.test(String(value ?? '').trim());
+const flag = (value) => envFlag(false, value);
 
 /** "41.0, 28.9" -> [41, 28.9]; null when it is not two numbers within range. */
 export function parseCentre(text) {

@@ -3,12 +3,9 @@
 
 import os from 'node:os';
 
-const flag = (value, fallback) => {
-  if (value === undefined || value === '') {
-    return fallback;
-  }
-  return !/^(0|off|false|no)$/i.test(String(value).trim());
-};
+import { envFlag } from '../../src/core/settings.mjs';
+
+const flag = (value, fallback) => envFlag(fallback, value);
 const int = (value, fallback) => {
   const number = Number.parseInt(String(value ?? ''), 10);
   return Number.isFinite(number) && number >= 0 ? number : fallback;

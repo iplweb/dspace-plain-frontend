@@ -5,6 +5,7 @@
 // local/, contrib/ or the core plugins/ and themes/ (src/core/catalog.mjs).
 
 import { splitList } from './src/core/catalog.mjs';
+import { envFlag } from './src/core/settings.mjs';
 import { geospatialFromEnv } from './plugins/geospatial/settings.mjs';
 
 const env = process.env;
@@ -92,11 +93,14 @@ export default {
   session: { idleMs: Number(env.SESSION_IDLE_MS ?? 8 * 60 * 60 * 1000) },
   // Send logged-in users who have not accepted the end user agreement to it
   // first (dspace-angular's info.enableEndUserAgreement, on by default there).
-  endUserAgreement: (env.END_USER_AGREEMENT ?? '1') === '1',
+  // (Also dspace-angular's name, DSPACE_INFO_ENABLEENDUSERAGREEMENT; booleans
+  // take 1/true/yes/on and 0/false/no/off, empty means the default.)
+  endUserAgreement: envFlag(true, env.END_USER_AGREEMENT, env.DSPACE_INFO_ENABLEENDUSERAGREEMENT),
   // "Cookie settings" and the consent notice (dspace-angular's
   // info.enableCookieConsentPopup, on by default there). Off: no analytics
   // either, as nobody can consent (plugins/cookies).
-  cookieConsent: (env.COOKIE_CONSENT ?? '1') === '1',
+  // (Also DSPACE_INFO_ENABLECOOKIECONSENTPOPUP.)
+  cookieConsent: envFlag(true, env.COOKIE_CONSENT, env.DSPACE_INFO_ENABLECOOKIECONSENTPOPUP),
   // Matomo tracker URL instead of the backend's matomo.tracker.url
   // (dspace-angular's matomo.trackerUrl).
   matomoTrackerUrl: env.MATOMO_TRACKER_URL ?? '',
@@ -108,7 +112,7 @@ export default {
   },
   // Mark the session cookie Secure (behind HTTPS; also set automatically when
   // a proxy sends X-Forwarded-Proto: https).
-  secureCookies: env.SECURE_COOKIES === '1',
+  secureCookies: envFlag(false, env.SECURE_COOKIES),
 
   // First language is the default.
   languages: splitList(setting('LANGUAGES')),
@@ -145,7 +149,7 @@ export default {
   // in front of it) are retried after Retry-After (or 1, 2… s), within these
   // limits; then the visitor gets the 503 page. RATE_LIMIT_RETRY=0 turns it off.
   rateLimitRetry: {
-    enabled: (env.RATE_LIMIT_RETRY ?? '1') === '1',
+    enabled: envFlag(true, env.RATE_LIMIT_RETRY, env.DSPACE_RATELIMITRETRY_ENABLED),
     maxRetries: Number(env.RATE_LIMIT_MAX_RETRIES ?? 2),
     maxWaitMs: Number(env.RATE_LIMIT_MAX_WAIT_MS ?? 2000),
     totalWaitMs: Number(env.RATE_LIMIT_TOTAL_WAIT_MS ?? 3000),
@@ -153,7 +157,7 @@ export default {
 
   // Put the stylesheet inside every page (saves one round trip on the first
   // visit; the CSS is small) instead of a separate cached file.
-  inlineCss: (env.INLINE_CSS ?? '1') === '1',
+  inlineCss: envFlag(true, env.INLINE_CSS),
 
   // Submission autosave (dspace-angular's submission.autosave): the metadata
   // fields whose change saves the submission at once (comma-separated, e.g.
@@ -184,7 +188,8 @@ export default {
   // Markdown (with inline HTML) and edited with the Markdown editor; off,
   // CMS texts and the agreement are HTML and get the HTML editor
   // (plugins/common/markdown.mjs). Angular's markdown.mathjax is not supported.
-  markdown: { enabled: env.MARKDOWN_ENABLED === '1' },
+  // (Also DSPACE_MARKDOWN_ENABLED.)
+  markdown: { enabled: envFlag(false, env.MARKDOWN_ENABLED, env.DSPACE_MARKDOWN_ENABLED) },
 
   // Maps (plugins/geospatial; dspace-angular's geospatialMapViewer): GEO_BROWSE_MAP,
   // GEO_ITEM_PAGE, GEO_SEARCH_VIEW (0/1, off as in Angular), GEO_FIELDS,

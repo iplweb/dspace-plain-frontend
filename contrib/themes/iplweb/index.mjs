@@ -38,6 +38,7 @@ import zlib from 'node:zlib';
 
 import { siteDir as siteDirectory } from '../../../src/core/catalog.mjs';
 import { html, raw } from '../../../src/core/html.mjs';
+import { envFlag } from '../../../src/core/settings.mjs';
 import { setupDesigner } from '../../plugins/iplweb-appearance-designer/index.mjs';
 import { FONTS, fontById } from './engine/fonts.mjs';
 import { parseThemeJson, validateTheme } from './engine/validate.mjs';
@@ -349,7 +350,7 @@ export default {
     };
 
     // the appearance designer (/admin/appearance), unless switched off
-    if (options.designer !== false && process.env.APPEARANCE_DESIGNER !== '0') {
+    if (options.designer !== false && envFlag(true, process.env.APPEARANCE_DESIGNER)) {
       setupDesigner(app);
     }
   },

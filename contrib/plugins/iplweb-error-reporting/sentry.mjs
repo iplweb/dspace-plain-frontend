@@ -7,6 +7,8 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import os from 'node:os';
 
+import { envFlag } from '../../../src/core/settings.mjs';
+
 const PACKAGE = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'));
 export const SDK = { name: 'dspace-plain-frontend.error-reporting', version: PACKAGE.version };
 
@@ -92,7 +94,7 @@ export function errorReportingSettings(env) {
     environment: firstNonBlank(env.SENTRY_ENVIRONMENT, 'production'),
     release,
     serverName: serverName || os.hostname(),
-    browser: firstNonBlank(env.SENTRY_BROWSER, '1') !== '0',
+    browser: envFlag(true, env.SENTRY_BROWSER),
     browserSampleRate: rate(env.SENTRY_BROWSER_SAMPLE_RATE, 1),
     browserRateLimit: Math.max(0, Number.parseInt(env.SENTRY_BROWSER_RATE_LIMIT ?? '10', 10) || 0),
     browserGlobalLimit: Math.max(0, Number.parseInt(env.SENTRY_BROWSER_GLOBAL_LIMIT ?? '60', 10) || 0),
