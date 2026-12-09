@@ -93,9 +93,15 @@ export class Redirect extends Error {
   }
 }
 
-/** A local path to come back to after login (never another site). */
+/**
+ * A local path to come back to (after login, a language switch, a form):
+ * never another site. Browsers read "/\host" as "//host" and drop tabs and
+ * line breaks from addresses ("/\t/host"), so a backslash or a control
+ * character anywhere makes the value unsafe.
+ */
 export function safeNext(next, fallback = '/') {
-  return typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\')
+  // eslint-disable-next-line no-control-regex
+  return typeof next === 'string' && /^\/(?![/\\])/.test(next) && !/[\\\u0000-\u001f\u007f]/.test(next)
     ? next : fallback;
 }
 

@@ -215,6 +215,7 @@ export default {
 
     app.endpoint('POST', '/_plain/request-a-copy', async (req, res, ctx) => {
       const { t } = ctx;
+      ctx.checkOrigin(); // DSpace e-mails the request: not from a form on another site
       let form;
       try {
         form = await readForm(req);

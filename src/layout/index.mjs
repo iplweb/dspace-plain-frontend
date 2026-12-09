@@ -4,6 +4,7 @@
 
 import { isBackendDown, list, meta, metaAll } from '../core/api.mjs';
 import { Html, escape, html, raw } from '../core/html.mjs';
+import { safeNext } from '../core/server.mjs';
 import { safeHtml } from '../../plugins/common/sanitize.mjs';
 import messages from './messages.mjs';
 import { dsoUrl, itemTitle, metaLang, withQuery } from './util.mjs';
@@ -67,10 +68,7 @@ export default {
     // Language switch: /_plain/lang?l=pl&next=/items/…
     app.endpoint('GET', '/_plain/lang', (req, res, ctx) => {
       const lang = ctx.query.get('l');
-      let next = ctx.query.get('next') ?? '/';
-      if (!next.startsWith('/') || next.startsWith('//')) {
-        next = '/';
-      }
+      const next = safeNext(ctx.query.get('next'));
       const headers = { Location: next, 'Cache-Control': 'no-store' };
       if (ctx.config.languages.includes(lang)) {
         headers['Set-Cookie'] = `plain_lang=${lang}; Path=/; Max-Age=31536000; SameSite=Lax`;
@@ -83,10 +81,7 @@ export default {
     // now: forget the cookie and go back, the page then renders without
     // placeholders (the search's filters; a <noscript> link points here)
     app.endpoint('GET', '/_plain/nojs', (req, res, ctx) => {
-      let next = ctx.query.get('next') ?? '/';
-      if (!next.startsWith('/') || next.startsWith('//')) {
-        next = '/';
-      }
+      const next = safeNext(ctx.query.get('next'));
       res.writeHead(303, { Location: next, 'Cache-Control': 'no-store', 'Set-Cookie': 'plain_js=; Path=/; Max-Age=0; SameSite=Lax' });
       res.end();
     });

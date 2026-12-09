@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 
 import config from '../plain.config.mjs';
-import { createServer } from '../src/core/server.mjs';
+import { createServer, safeNext } from '../src/core/server.mjs';
 import { buildApp } from '../src/main.mjs';
 import { fakeDSpace } from './helpers/fake-dspace.mjs';
 import { poisonJson } from './helpers/poison-proxy.mjs';
@@ -230,6 +230,39 @@ describe('stored XSS (fake DSpace)', () => {
       assert.match(text, /&lt;xss-\d+&gt;|javascript:xss/, 'the poisoned data is on the page');
       const found = findXss(text).filter((f) => f.severity === 'xss').map((f) => `${f.kind} ${registry.get(f.n)?.where}: ${f.detail}`);
       assert.deepEqual(found, []);
+    });
+  }
+});
+
+describe('redirects stay on this site; e-mailing forms only from this site', () => {
+  it('safeNext: backslashes and control characters (browsers read "/\\host" and "/\\t/host" as "//host")', () => {
+    for (const bad of ['//evil.example', '/\\evil.example', '/\t/evil.example', '/\n/evil.example', '/a\\b', 'https://evil.example', '', undefined]) {
+      assert.equal(safeNext(bad), '/', JSON.stringify(bad));
+    }
+    assert.equal(safeNext('/items/1?x=2&next=/a'), '/items/1?x=2&next=/a');
+  });
+  for (const path of ['/_plain/lang?l=en&next=', '/_plain/nojs?next=']) {
+    it(`${path.split('?')[0]}: no redirect to another site`, async () => {
+      for (const next of ['/\\evil.example', '/%09/evil.example', '//evil.example', 'https://evil.example']) {
+        const response = await fetch(`${base}${path}${next}`, { redirect: 'manual' });
+        assert.equal(response.status, 303);
+        assert.equal(response.headers.get('location'), '/', next);
+      }
+      const ok = await fetch(`${base}${path}${encodeURIComponent('/search?query=a')}`, { redirect: 'manual' });
+      assert.equal(ok.headers.get('location'), '/search?query=a');
+    });
+  }
+  for (const path of ['/_plain/request-a-copy', '/_plain/feedback']) {
+    it(`${path}: a post from another site is refused`, async () => {
+      const response = await fetch(`${base}${path}`, {
+        method: 'POST', redirect: 'manual',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: 'https://evil.example' },
+        body: new URLSearchParams({ name: 'x', email: 'x@example.org', message: 'spam', item: ITEM }),
+      });
+      await response.arrayBuffer();
+      assert.equal(response.status, 403);
+      const requests = dspace.state.requests.filter((r) => r.method === 'POST' && /itemrequests|feedbacks/.test(r.path));
+      assert.deepEqual(requests, []);
     });
   }
 });

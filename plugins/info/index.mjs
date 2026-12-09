@@ -136,6 +136,7 @@ try{if(i.value==="auto"){localStorage.removeItem(k);delete document.documentElem
 
     app.endpoint('POST', '/_plain/feedback', async (req, res, ctx) => {
       const { t } = ctx;
+      ctx.checkOrigin(); // DSpace e-mails the feedback: not from a form on another site
       let form;
       try {
         form = await readForm(req);
