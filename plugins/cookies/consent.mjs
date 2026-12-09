@@ -20,28 +20,67 @@ export const CONSENT_MAX_AGE_S = 365 * 24 * 60 * 60;
 
 export const GOOGLE_ANALYTICS = 'google-analytics';
 export const MATOMO = 'matomo';
+/** Angular's CORRELATION_ID_OREJIME_KEY and CORRELATION_ID_COOKIE. */
+export const CORRELATION_ID = 'correlation-id';
+export const CORRELATION_ID_COOKIE = 'CORRELATION-ID';
 
 /**
  * The apps of Angular's Orejime configuration this frontend has, in its order.
- * Required apps are always on; the optional ones are offered only when
- * configured (Angular's filterConfigApps). Angular's correlation-id,
- * google-recaptcha and accessibility apps are left out: plain sets none of
- * those cookies (no correlation id, no reCAPTCHA, the colour scheme lives in
- * localStorage).
+ * Required apps are always on. Angular's filterConfigApps hides only
+ * google-analytics (no google.analytics.key), matomo (matomo.enabled not
+ * true) and google-recaptcha (registration.verification.enabled not true);
+ * every other app is always offered, so correlation-id (statistical) makes
+ * the notice list "Functional, Statistical" on every site.
+ * correlation-id: with consent the browser keeps a random id in the
+ * CORRELATION-ID cookie and REST requests carry it as X-CORRELATION-ID
+ * (Angular's CorrelationIdService and LogInterceptor), for the backend logs.
+ * Left out: google-recaptcha (plain has no reCAPTCHA) and accessibility
+ * (Angular's dsAccessibilityCookie keeps its two time-out settings, which
+ * plain does not have; its colour scheme lives in localStorage).
  */
 export const APPS = [
   { name: 'authentication', purpose: 'functional', required: true },
   { name: 'preferences', purpose: 'functional', required: true },
   { name: 'acknowledgement', purpose: 'functional', required: true },
+  { name: CORRELATION_ID, purpose: 'statistical', required: false },
   { name: MATOMO, purpose: 'statistical', required: false },
   { name: GOOGLE_ANALYTICS, purpose: 'statistical', required: false },
 ];
 
-/** The apps to show: the required ones and the optional ones that are configured. */
+/** The apps to show: all but the analytics that are not configured (Angular's filterConfigApps). */
 export function offeredApps(analytics) {
-  return APPS.filter((app) => app.required
-    || (app.name === GOOGLE_ANALYTICS && analytics?.google)
-    || (app.name === MATOMO && analytics?.matomo));
+  return APPS.filter((app) => (app.name === GOOGLE_ANALYTICS ? Boolean(analytics?.google)
+    : app.name === MATOMO ? Boolean(analytics?.matomo) : true));
+}
+
+/** Purposes of a list of apps, each once, in the order of the apps (Orejime's getPurposes). */
+export const purposesOf = (apps) => [...new Set(apps.map((app) => app.purpose))];
+
+/** A correlation id as the browser makes it (a UUID); anything else is not passed on. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The X-CORRELATION-ID header for this visitor's REST requests (Angular's
+ * LogInterceptor): only with consent to correlation-id and a valid
+ * CORRELATION-ID cookie; else no header.
+ */
+export function correlationHeader(cookies, user) {
+  const id = cookies[CORRELATION_ID_COOKIE];
+  return consentOf(cookies, user)?.[CORRELATION_ID] === true && UUID.test(id ?? '') ? { 'X-CORRELATION-ID': id } : {};
+}
+
+/**
+ * Set-Cookie values for the CORRELATION-ID cookie after a choice: a new id
+ * when correlation-id is accepted and the visitor has none (a session
+ * cookie, as Angular's CookieService sets it), its removal when declined
+ * (Orejime deletes the cookies of declined apps), else none.
+ */
+export function correlationCookies(consent, current, newId, { secure = false } = {}) {
+  const tail = `; Path=/; SameSite=Lax${secure ? '; Secure' : ''}`;
+  if (consent[CORRELATION_ID] === true) {
+    return UUID.test(current ?? '') ? [] : [`${CORRELATION_ID_COOKIE}=${newId}${tail}`];
+  }
+  return current === undefined ? [] : [`${CORRELATION_ID_COOKIE}=; Max-Age=0${tail}`];
 }
 
 /** The optional apps of a list (those that need a choice). */

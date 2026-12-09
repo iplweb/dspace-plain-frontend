@@ -49,6 +49,7 @@ export function createApp(config) {
   const plugins = [];
   const hooks = new Map();
   const interceptors = [];
+  const restHeaderFns = [];
   const staticAssets = createStaticAssets();
 
   const app = {
@@ -92,6 +93,20 @@ export function createApp(config) {
      */
     hook(name, fn) {
       hooks.set(name, [...(hooks.get(name) ?? []), fn]);
+    },
+
+    /**
+     * Adds headers to every REST request made while answering a request:
+     * fn(req, session) -> { header: value } (synchronous; session is null for
+     * anonymous visitors). E.g. plugins/cookies: X-CORRELATION-ID.
+     */
+    restHeaders(fn) {
+      restHeaderFns.push(fn);
+    },
+
+    /** The headers app.restHeaders callbacks give for a request. */
+    restHeadersFor(req, session) {
+      return Object.assign({}, ...restHeaderFns.map((fn) => fn(req, session)));
     },
 
     /**

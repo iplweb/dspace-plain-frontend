@@ -13,6 +13,9 @@
 //   - Google Analytics / Matomo: started only when accepted, once per page
 //     (as dspace-angular's GoogleAnalyticsService and MatomoService); their
 //     cookies removed when not;
+//   - correlation-id: with consent a random id in the CORRELATION-ID cookie
+//     (a session cookie; the server sends it to REST as X-CORRELATION-ID),
+//     as Angular's CorrelationIdService; removed when declined;
 //   - Matomo: downloads carry the visitor id (?trackerId=, as Angular's
 //     bitstream download page), so the backend can link them to the visit.
 //   - instant navigation (plugins/instant, swap mode): the notice of each new
@@ -130,9 +133,31 @@
     });
   }
 
+  // a random UUID (version 4); crypto.randomUUID needs a secure context, getRandomValues does not
+  function uuid() {
+    var b = crypto.getRandomValues(new Uint8Array(16));
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    var h = Array.prototype.map.call(b, function (x) { return (x + 0x100).toString(16).slice(1); }).join('');
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
+
+  // CorrelationIdService.setCorrelationId: keep the id there is, else make one
+  function correlation() {
+    if (apps.indexOf('correlation-id') < 0) {
+      return;
+    }
+    if (!allowed('correlation-id')) {
+      removeCookies(/^CORRELATION-ID$/);
+    } else if (!readCookie('CORRELATION-ID')) {
+      document.cookie = 'CORRELATION-ID=' + uuid() + '; Path=/; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
+    }
+  }
+
   // Orejime's applyConsents: an app starts once when allowed; when not, its
   // cookies go (and a tracker already running in this page is told to stop)
   function apply() {
+    correlation();
     var gaOff = 'ga-disable-' + data.ga;
     if (data.ga && allowed('google-analytics')) {
       if (started.ga) {

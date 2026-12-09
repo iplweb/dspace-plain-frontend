@@ -232,6 +232,7 @@ export function createServer(app) {
     const url = fragment === null ? requestUrl : new URL(requestUrl);
     url.searchParams.delete(FRAGMENT_PARAM);
     let publicApi = null;
+    const restHeaders = app.restHeadersFor(req, session);
     let features = null;
     let menus = null;
     const ctx = {
@@ -247,6 +248,7 @@ export function createServer(app) {
       api: createApi({
         rest: config.rest,
         publicRest: config.publicRest,
+        headers: restHeaders,
         token: session?.jwt,
         csrf: session?.csrf,
         onBehalfOf: impersonating?.uuid,
@@ -255,7 +257,7 @@ export function createServer(app) {
       /** REST as an anonymous visitor (may use the shared cache), also on logged-in pages. */
       get publicApi() {
         publicApi ??= session ? createApi({
-          rest: config.rest, publicRest: config.publicRest, rateLimitRetry: config.rateLimitRetry,
+          rest: config.rest, publicRest: config.publicRest, headers: restHeaders, rateLimitRetry: config.rateLimitRetry,
         }) : ctx.api;
         return publicApi;
       },

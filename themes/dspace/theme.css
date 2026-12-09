@@ -582,6 +582,73 @@ table.full-meta td:last-child { white-space: nowrap; width: 1%; }
 .grid-card .grid-view { margin: .5rem 0 0; text-align: center; }
 .grid-card .grid-view .button { padding: 6px 12px; }
 
+/* ---- cookie consent (plugins/cookies): Orejime 2.3's own theme (orejime/dist/orejime.scss, which Angular
+   imports in src/styles/_vendor.scss) with Angular's changes (src/styles/_global-styles.scss: the save
+   buttons #1c710a, white links in the modal). Orejime resets its elements (normal weight, no margins,
+   inherited size, arrow cursor), so the purposes are not bold and the buttons show no hand ---- */
+.cookie-consent, .cookie-dialog { --oj-bg: #333; --oj-border: #555; --oj-text: #eee; --oj-light: #aaa; --oj-blue: #057eb6; --oj-green: #1c710a;
+  --oj-shadow: 0 4px 6px 0 rgba(0, 0, 0, .2), 5px 5px 10px 0 rgba(0, 0, 0, .19); }
+/* the notice (.orejime-Notice): a dark box 300 px wide, 20 px from the bottom right corner, .8em;
+   the width of the window at the bottom below 990 px */
+.cookie-consent { z-index: 1000; left: auto; right: 0; bottom: 0; width: 100%; padding: 0; font-size: .8rem; line-height: 1.5;
+  background: var(--oj-bg); color: var(--oj-text); border: 0; border-radius: 0; box-shadow: none; }
+@media (min-width: 990px) {
+  .cookie-consent { right: 20px; bottom: 20px; max-width: 300px; border-radius: 4px; box-shadow: var(--oj-shadow); }
+}
+.cookie-consent > form.container { max-width: none; margin: 0; padding: 1em; }
+.cookie-consent p { margin: 0; }
+.cookie-consent .cookie-consent-description { margin-bottom: .5em; }
+.cookie-consent .cookie-consent-purposes { font-weight: 400; }
+.cookie-consent .cookie-consent-update { margin-bottom: .5em; font-weight: 700; }
+.cookie-consent .cookie-actions { display: flex; flex-wrap: wrap; gap: .5em 0; }
+/* .orejime-Button: 6px 10px, 4px corners; --save green, --decline grey, --info blue */
+.cookie-consent .cookie-actions :is(.button, a), .cookie-dialog .cookie-actions .button {
+  margin: 0 .5em 0 0; padding: 6px 10px; font-size: inherit; font-weight: 400; line-height: 1.5; color: #fff;
+  border: 1px solid transparent; border-radius: 4px; box-shadow: none; cursor: default; text-decoration: none; }
+.cookie-consent .cookie-accept, .cookie-consent .cookie-accept:hover,
+.cookie-dialog .cookie-save, .cookie-dialog .cookie-save:hover,
+.cookie-dialog .cookie-enable-all, .cookie-dialog .cookie-enable-all:hover { background: var(--oj-green); color: #fff; border-color: transparent; }
+.cookie-consent .cookie-decline, .cookie-consent .cookie-decline:hover { background: #666; color: #fff; border-color: transparent; }
+.cookie-consent .cookie-learn-more, .cookie-consent .cookie-learn-more:hover,
+.cookie-dialog .cookie-disable-all, .cookie-dialog .cookie-disable-all:hover { background: var(--oj-blue); color: #fff; border-color: transparent; }
+.cookie-consent .cookie-actions :is(.button, a):focus-visible, .cookie-dialog .cookie-actions .button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* the settings over the page (.orejime-Modal): 640 px, header / body / footer split by #555 lines */
+.cookie-dialog { width: 640px; max-width: 100%; max-height: 100%; padding: 0; overflow: auto; font-size: 1rem; line-height: 1.5;
+  background: var(--oj-bg); color: var(--oj-text); border: 0; border-radius: 4px; box-shadow: var(--oj-shadow); }
+.cookie-dialog::backdrop { background: rgba(0, 0, 0, .5); }
+.cookie-dialog .cookie-settings { max-width: none; }
+.cookie-dialog p { margin: 0; }
+.cookie-dialog a, .cookie-dialog a:hover { color: #fff; text-decoration: underline; }
+.cookie-dialog a:hover { text-decoration: none; }
+.cookie-dialog-close { position: absolute; top: 1em; right: 1em; float: none; padding: 0; font-size: 1.25rem; line-height: 1;
+  color: inherit; background: none; border: 0; box-shadow: none; }
+.cookie-dialog-close:hover { background: none; color: inherit; }
+.cookie-dialog .cookie-settings-header { padding: 1em; border-bottom: 1px solid var(--oj-border); }
+.cookie-dialog h1 { margin: 0; padding-right: 20px; font-size: 2em; font-weight: 700; line-height: 1.5; color: inherit; }
+.cookie-dialog .cookie-settings-body { padding: 1em; }
+.cookie-dialog .cookie-settings-footer { padding: 1em; border-top: 1px solid var(--oj-border); }
+.cookie-dialog .cookie-actions { display: flex; flex-wrap: wrap; gap: .5em 0; }
+.cookie-dialog .cookie-toggles { margin-bottom: 1em; }
+.cookie-dialog .cookie-actions .button[disabled] { opacity: .75; }
+/* the purposes (.orejime-CategorizedAppList) and their apps (.orejime-AppItem with its switch) */
+.cookie-dialog fieldset { margin: 0 0 1em; padding: 0; border: 0; border-radius: 0; }
+.cookie-dialog legend { padding: 0; font-size: 1.2em; font-weight: 700; }
+.cookie-dialog .cookie-apps { margin: .5em 0 0 1em; }
+.cookie-dialog .cookie-app { position: relative; min-height: 40px; margin-top: .7em; padding-left: 60px; line-height: 1.25; }
+.cookie-dialog .cookie-app:first-child { margin-top: 0; }
+.cookie-dialog .cookie-app label { display: block; margin: 0; font-weight: 400; }
+.cookie-dialog .cookie-app strong { font-weight: 600; }
+.cookie-dialog .cookie-app label .muted { padding-left: .2em; font-size: .8em; color: var(--oj-light); }
+.cookie-dialog .cookie-app p { margin: 0; font-size: .8em; color: inherit; }
+.cookie-dialog .cookie-app p:last-child { margin: 0; color: var(--oj-light); }
+.cookie-dialog .cookie-app input[type=checkbox] { position: absolute; top: 0; left: 0; width: 50px; height: 30px; margin: 0;
+  appearance: none; border-radius: 30px; border: 2px solid transparent; box-shadow: var(--oj-shadow); transition: background .4s;
+  background: radial-gradient(circle at 13px 50%, #fff 9.5px, #555 10px, #555 10.5px, transparent 11px) #aaa; }
+.cookie-dialog .cookie-app input[type=checkbox]:checked {
+  background: radial-gradient(circle at 33px 50%, #fff 9.5px, #555 10px, #555 10.5px, transparent 11px) var(--oj-blue); }
+.cookie-dialog .cookie-app input[type=checkbox]:disabled { opacity: .5; }
+.cookie-dialog .cookie-app input[type=checkbox]:focus-visible { outline: 0; border-color: #fff; }
+
 /* ---- motion: dspace-angular 10.1's animations (src/app/shared/animations), same durations;
    Angular gives no easing, which is linear in the Web Animations API ---- */
 :root { interpolate-size: allow-keywords; } /* height: auto can be animated (Chrome; elsewhere it just snaps) */

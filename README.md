@@ -273,6 +273,9 @@ loaded only after the visitor accepts them in the consent notice or in the
 cookie settings (a dialog, or `/info/cookies` without JavaScript). As in
 Angular, the notice asks on the first visit even when only the required
 cookies exist.
+Also as in Angular, the notice offers "Correlation ID": accepted, the
+visitor's REST requests carry `X-CORRELATION-ID` (a random id kept in the
+`CORRELATION-ID` session cookie) for the backend logs.
 The choice is dspace-angular's (cookie `orejime-anonymous`, or
 `orejime-<uuid>` plus the EPerson field `dspace.agreements.cookies` for
 logged-in users). Download statistics are sent by the backend itself
