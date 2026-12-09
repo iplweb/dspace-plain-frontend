@@ -591,6 +591,14 @@ the plugins exist. Not done. Since then plain also covers the admin pages,
 submission and MyDSpace ([parity-authenticated.md](parity-authenticated.md)),
 so the route split may not be needed.
 
+**Done in dspace-iplweb (stack 0.3.0):** `FRONTEND=plain|angular` picks the
+frontend at configuration time; plain runs as the `plain` service with the
+settings mapped from the stack's `.env` (its `docs/frontend.md`). The
+Cronicle panel's login bridge (`cron-auth`) recognises a plain login through
+`contrib/plugins/iplweb-session-info`: it calls
+`http://plain:4000/_iplweb/session-info` inside the stack's network with the
+visitor's `plain_session` cookie and lets in only site administrators.
+
 #### X2. Session hand-over with Angular — S (auth owner)
 
 Backend patch 13469 (`rest.authn.login.allow-auth-cookie=true`, plus the plain

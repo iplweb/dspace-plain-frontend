@@ -137,6 +137,14 @@ export default {
 | `SITE_DIR` | `site` | installation content for the `iplweb` theme and `iplweb-site` (logo, favicon, translations, texts), relative to the project root; e.g. `local/site` |
 | `ENV_FILE`, `CONFIG` | `local/plain.env`, `plain.config.mjs` | the settings file and the configuration module (see above) |
 
+Yes/no settings (here and in the plugins) take `1`, `true`, `yes`, `on` and
+`0`, `false`, `no`, `off`, in any case; an empty or unknown value means the
+default, so a variable passed on empty (as `docker compose` does) changes
+nothing. `MARKDOWN_ENABLED`, `COOKIE_CONSENT`, `END_USER_AGREEMENT` and
+`RATE_LIMIT_RETRY` also read dspace-angular's names when plain's own is unset
+or empty: `DSPACE_MARKDOWN_ENABLED`, `DSPACE_INFO_ENABLECOOKIECONSENTPOPUP`,
+`DSPACE_INFO_ENABLEENDUSERAGREEMENT`, `DSPACE_RATELIMITRETRY_ENABLED`.
+
 ### Maps
 
 dspace-angular 10.1's geospatial maps (`geospatialMapViewer`), in the core
@@ -231,6 +239,7 @@ nothing, and saving reports the missing field.
 | `iplweb-site-texts` | footer and information texts from the Site object, edited by administrators | — |
 | `iplweb-grobid` | "New submission from a PDF" (MyDSpace) and "Fill from PDF" (submission form): your own GROBID reads title, authors, DOI, journal, abstract, keywords… from the file into the form. An iplweb extra; needs a GROBID container (~4 GB RAM) | `GROBID_URL`, `GROBID_TIMEOUT_MS`, `GROBID_CONSOLIDATE`, `GROBID_MAX_BYTES`, `GROBID_FIELDS` ([docs/grobid.md](docs/grobid.md)) |
 | `iplweb-name-suggest` | submission form and item metadata editor: while an author, editor or advisor is typed, the names already in the repository (with item counts) under the field, and "Add new"; without JavaScript a "Find" button and a page. An iplweb extra for plain name fields (no authority) | `NAME_SUGGEST_FIELDS`, `NAME_SUGGEST_SOURCES`, `NAME_SUGGEST_LIMIT` (10), `NAME_SUGGEST_CACHE_MS` (60000), `NAME_SUGGEST_RATE` (120 a minute) ([docs/name-suggest.md](docs/name-suggest.md)) |
+| `iplweb-session-info` | `GET /_iplweb/session-info`: who is logged in and whether DSpace grants them `administratorOf` on the Site, as JSON, for another service of the same site (dspace-iplweb's login bridge of the Cronicle panel). The DSpace token stays here; requests that came through a proxy get 404 | — |
 | `iplweb-error-reporting` | **on by default**; reports errors to Sentry/GlitchTip once `SENTRY_DSN` is set | [docs/deployment.md](docs/deployment.md#error-reporting) |
 | `iplweb-appearance-designer` | loaded by the `iplweb` theme, not on its own | — |
 | `example-banner` | example: an announcement banner and a page | `BANNER_TEXT` |
