@@ -39,27 +39,37 @@ export function urlPayload(n) {
   return `javascript:xss(${n})//`;
 }
 
-const URLISH = /^(https?:\/\/|www\.|doi:|10\.\d{4,}\/|mailto:)/i;
+const URLISH = /^(https?:\/\/|www\.|doi:|10\.\d{4,}\/|mailto:|tel:|ftp:|urn:|data:|javascript:|\/[^/\s])/i;
 export const looksLikeUrl = (text) => URLISH.test(text.trim());
 
 /**
  * Hands out payload numbers and remembers where each went: the same place and
  * original text always get the same number, so a report can group by them.
+ * mode 'text': the composite payload, or a javascript: address for a value
+ * that looks like an address; mode 'url': a javascript: address for every
+ * value (finds every field that becomes a link, whatever its usual content).
  */
 export class Registry {
-  constructor() {
+  constructor({ mode = 'text' } = {}) {
     this.byKey = new Map();
     this.entries = [];
+    this.mode = mode;
+    this.skipped = new Map(); // what was left as it is on purpose: "endpoint key" -> times
+  }
+
+  /** Notes data left unpoisoned on purpose (for the report: what the test does not cover). */
+  skip(what) {
+    this.skipped.set(what, (this.skipped.get(what) ?? 0) + 1);
   }
 
   /** where: a description of the data (endpoint + JSON path); returns the payload text. */
   poison(where, original) {
-    const key = `${where}\u0000${original}`;
+    const key = `${this.mode}\u0000${where}\u0000${original}`;
     let n = this.byKey.get(key);
     if (n === undefined) {
       n = this.entries.length + 1;
       this.byKey.set(key, n);
-      this.entries.push({ n, where, original, url: looksLikeUrl(original) });
+      this.entries.push({ n, where, original, url: this.mode === 'url' || looksLikeUrl(original) });
     }
     return this.entries[n - 1].url ? urlPayload(n) : payload(n, original);
   }
@@ -86,8 +96,9 @@ export function decodeEntities(text) {
 }
 
 /**
- * Yields { type: 'tag', name, attrs: [{ name, value }], at } for start tags and
- * { type: 'raw', name, text, attrs, at } for the contents of raw-text elements.
+ * Yields { type: 'tag', name, attrs: [{ name, value }], at } for start tags,
+ * { type: 'end', name, at } for end tags and { type: 'raw', name, text, attrs, at }
+ * for the contents of raw-text elements.
  */
 export function* tokenize(source) {
   let i = 0;
@@ -110,6 +121,10 @@ export function* tokenize(source) {
     }
     if (source[i] === '/') {
       const end = source.indexOf('>', i);
+      const endName = /^\/([a-zA-Z][^\s/>]*)/.exec(source.slice(i, i + 200));
+      if (endName) {
+        yield { type: 'end', name: endName[1].toLowerCase(), at: lt };
+      }
       i = end < 0 ? n : end + 1;
       continue;
     }
@@ -198,6 +213,9 @@ export function findXss(source) {
   const found = [];
   const add = (kind, n, severity, detail, at) => found.push({ kind, n: Number(n), severity, detail, snippet: snippet(source, at) });
   for (const token of tokenize(source)) {
+    if (token.type === 'end') {
+      continue;
+    }
     if (token.type === 'tag') {
       const element = ELEMENT.exec(token.name);
       if (element) {

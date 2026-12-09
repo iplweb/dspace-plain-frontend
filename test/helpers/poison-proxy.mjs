@@ -47,6 +47,9 @@ export function poisonJson(body, registry, where, rewrite = (s) => s) {
     const type = typeof node.type === 'string' ? node.type.toLowerCase() : ctx.type;
     for (const [k, v] of Object.entries(node)) {
       if (SKIP_UNDER.has(k)) {
+        if (k !== '_links') {
+          registry.skip(`${where} ${k}`);
+        }
         node[k] = k === '_links' ? walk(v, `${path}.${k}`, node, k, { ...ctx, skip: true }) : v;
         continue;
       }
@@ -57,7 +60,9 @@ export function poisonJson(body, registry, where, rewrite = (s) => s) {
             continue;
           }
           for (const entry of values) {
-            if (typeof entry?.value === 'string' && !ctx.skip && !FIXED_FIELDS.test(field) && !NOT_TEXT.test(entry.value.trim()) && entry.value) {
+            if (FIXED_FIELDS.test(field)) {
+              registry.skip(`${where} metadata ${field}`);
+            } else if (typeof entry?.value === 'string' && !ctx.skip && !NOT_TEXT.test(entry.value.trim()) && entry.value) {
               entry.value = registry.poison(`${where} ${type ?? ''} metadata ${field}`, entry.value);
             }
           }

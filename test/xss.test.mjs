@@ -12,7 +12,7 @@ import { createServer, safeNext } from '../src/core/server.mjs';
 import { buildApp } from '../src/main.mjs';
 import { fakeDSpace } from './helpers/fake-dspace.mjs';
 import { poisonJson } from './helpers/poison-proxy.mjs';
-import { crawl, statusCounts } from './helpers/xss-crawl.mjs';
+import { crawl, links, statusCounts } from './helpers/xss-crawl.mjs';
 import { decodeEntities, findXss, payload, Registry, urlPayload } from './helpers/xss.mjs';
 
 const escapeText = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -56,6 +56,25 @@ describe('detector', () => {
   });
   it('entities in attribute values', () => {
     assert.equal(decodeEntities('a&quot;b&#39;c&#x3c;&lt;&amp;lt;'), 'a"b\'c<<&lt;');
+  });
+});
+
+describe('crawler: what it follows and how it fills in forms', () => {
+  it('links in any quoting, link rel=next, area, iframe', () => {
+    const { hrefs } = links(`<a href="/a">x</a><a href='/b'>x</a><a href=/c>x</a><a class=x href = "/d?x=1&amp;y=2">x</a>
+<link rel="next" href="/e"><link rel="stylesheet" href="/f.css"><area href="/g"><iframe src="/h"></iframe>`);
+    assert.deepEqual(hrefs, ['/a', '/b', '/c', '/d?x=1&y=2', '/e', '/g', '/h']);
+  });
+  it('GET forms with the values the page gives; POST forms are left alone', () => {
+    const { forms } = links(`<form action=/search><input type=hidden name=configuration value=person>
+<input name='query' value="a b"><select name="sort"><option value="x">X</option><option value="y" selected>Y</option></select>
+<input type="checkbox" name="exact"><input type="checkbox" name="own" checked><textarea name="note">hi</textarea>
+<button name="go">Go</button><input type="submit" name="s"></form>
+<form method="post" action="/login"><input name="email"></form><form method=get><input name=q></form>`);
+    assert.deepEqual(forms.map((f) => [f.action, Object.fromEntries(f.fields)]), [
+      ['/search', { configuration: 'person', query: 'a b', sort: 'y', exact: null, own: 'on', note: 'hi' }],
+      ['', { q: '' }],
+    ]);
   });
 });
 

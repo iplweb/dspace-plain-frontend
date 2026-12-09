@@ -1,17 +1,22 @@
 // Walks a running plain site (GET only) and runs the XSS detector on every
-// HTML answer: links found on pages, live-search fragments, and for every GET
-// form on a page the same form with each field set to a payload (reflected
-// XSS). Addresses are grouped by pattern (/items/<uuid> -> /items/:id, the
-// names of the query parameters) and only a few of each are visited, so a
-// big repository is sampled, not read whole.
+// HTML answer: links found on pages (<a>, <area>, <link rel=next|prev|alternate>,
+// <iframe>, any quoting), live-search fragments, and every GET form on a page
+// again with a payload in each field in turn, the others as the page fills
+// them in, then in all at once (reflected XSS). Addresses are grouped by
+// pattern (/items/<uuid> -> /items/:id, the names of the query parameters)
+// and only a few of each are visited, so a big repository is sampled, not
+// read whole: a clean run means "nothing found on the pages visited", and
+// what runs only in a browser (scripts changing the page) is not seen here.
 
-import { findXss, payload } from './xss.mjs';
+import { findXss, payload, tokenize } from './xss.mjs';
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 // never visited: files, logout, and anything that looks like it changes data
-const SKIP = /\/(logout|download|content)(\/|$|\?)|\.(css|js|mjs|png|jpe?g|gif|svg|ico|woff2?|pdf|xml|json|txt|map)(\?|$)|\/(delete|withdraw|reinstate|private|public|toggle|reset|claim|register-doi)(\/|$|\?)/i;
+const SKIP = /\/(logout|download|content)(\/|$|\?)|\.(css|js|mjs|png|jpe?g|gif|ico|woff2?|pdf|json|txt|map)(\?|$)|\/(delete|withdraw|reinstate|private|public|toggle|reset|claim|register-doi)(\/|$|\?)/i;
 // reflected payloads: numbers from here up, so they do not clash with the proxy's
 export const REFLECTED_BASE = 900000;
+// fields of one form tried one by one (more are rare: admin filters)
+const MAX_FORM_FIELDS = 40;
 
 /** "200: 12, 404: 1": how many answers had each status (Object.groupBy needs Node 21). */
 export function statusCounts(pages) {
@@ -29,23 +34,76 @@ export function pattern(path) {
   return names ? `${p}?${names}` : p;
 }
 
-/** href values of <a>, <link rel=next|prev> and GET <form>s with their fields. */
-function links(html) {
-  const out = [];
+/**
+ * Addresses to follow (<a>, <area>, <link rel=next|prev|alternate>, <iframe>)
+ * and GET forms with their fields and the values the page gives them, read
+ * with the detector's tokenizer (any quoting, entities decoded).
+ */
+export function links(source) {
+  const hrefs = [];
   const forms = [];
-  for (const m of html.matchAll(/<a\b[^>]*?\shref="([^"]*)"/gi)) {
-    out.push(m[1]);
-  }
-  for (const m of html.matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/gi)) {
-    const attrs = m[1];
-    if (/method="post"/i.test(attrs)) {
+  let form = null;
+  let select = null;
+  const attr = (token, name) => token.attrs.find((a) => a.name === name)?.value;
+  for (const token of tokenize(source)) {
+    if (token.type === 'end') {
+      if (token.name === 'form' && form) {
+        forms.push(form);
+        form = null;
+      } else if (token.name === 'select') {
+        select = null;
+      }
       continue;
     }
-    const action = /action="([^"]*)"/i.exec(attrs)?.[1] ?? '';
-    const fields = [...m[2].matchAll(/<(?:input|select|textarea)\b[^>]*?\sname="([^"]+)"/gi)].map((f) => f[1]);
-    forms.push({ action, fields: [...new Set(fields)] });
+    if (token.type === 'raw') {
+      if (token.name === 'textarea' && form) {
+        const name = attr(token, 'name');
+        if (name && !form.fields.has(name)) {
+          form.fields.set(name, token.text);
+        }
+      }
+      continue;
+    }
+    const { name } = token;
+    if ((name === 'a' || name === 'area') && attr(token, 'href') !== undefined) {
+      hrefs.push(attr(token, 'href'));
+    } else if (name === 'link' && /\b(next|prev|alternate)\b/i.test(attr(token, 'rel') ?? '') && attr(token, 'href')) {
+      hrefs.push(attr(token, 'href'));
+    } else if (name === 'iframe' && attr(token, 'src')) {
+      hrefs.push(attr(token, 'src'));
+    } else if (name === 'form') {
+      if (form) {
+        forms.push(form); // a form not closed before the next one
+      }
+      form = (attr(token, 'method') ?? 'get').toLowerCase() === 'post' ? null : { action: attr(token, 'action') ?? '', fields: new Map() };
+    } else if (form && (name === 'input' || name === 'select' || name === 'button')) {
+      const field = attr(token, 'name');
+      const type = (attr(token, 'type') ?? '').toLowerCase();
+      if (!field || ['submit', 'image', 'reset', 'file'].includes(type) || name === 'button') {
+        continue;
+      }
+      if (name === 'select') {
+        select = { field, first: true };
+        if (!form.fields.has(field)) {
+          form.fields.set(field, '');
+        }
+      } else if (!form.fields.has(field) && (!['checkbox', 'radio'].includes(type) || attr(token, 'checked') !== undefined)) {
+        form.fields.set(field, attr(token, 'value') ?? (type === 'checkbox' ? 'on' : ''));
+      } else if (!form.fields.has(field)) {
+        form.fields.set(field, null); // an unchecked box: not sent unless changed
+      }
+    } else if (form && name === 'option' && select) {
+      const value = attr(token, 'value') ?? '';
+      if (select.first || attr(token, 'selected') !== undefined) {
+        form.fields.set(select.field, value);
+        select.first = false;
+      }
+    }
   }
-  return { hrefs: out.map((h) => h.replaceAll('&amp;', '&')), forms };
+  if (form) {
+    forms.push(form);
+  }
+  return { hrefs, forms };
 }
 
 /**
@@ -103,24 +161,39 @@ export async function crawl({
 
   const reflectForm = (form, page) => {
     const action = new URL(form.action || page, base);
-    const key = pattern(action.pathname);
-    if (!reflect || reflectedForms.has(key) || action.origin !== origin) {
+    const names = [...form.fields.keys()];
+    // one form = its address and its fields (the same address can take different forms)
+    const key = `${pattern(action.pathname)}|${[...names].sort().join(',')}`;
+    if (!reflect || reflectedForms.has(key) || action.origin !== origin || !names.length) {
       return;
     }
     reflectedForms.add(key);
-    // every field at once, then the main one alone (a value that fails validation can hide the others)
-    const all = new URLSearchParams();
-    for (const field of form.fields) {
+    // the form as the page fills it in: a payload in one field, the others valid
+    // (a value that fails validation could hide a later field), then all at once
+    const baseline = () => {
+      const params = new URLSearchParams();
+      for (const [name, value] of form.fields) {
+        if (value !== null) {
+          params.append(name, value);
+        }
+      }
+      return params;
+    };
+    const fill = (params, name) => {
       const n = nextReflected++;
-      reflected.set(n, { url: action.pathname, field });
-      all.append(field, payload(n));
+      reflected.set(n, { url: action.pathname, field: name });
+      params.set(name, payload(n));
+    };
+    for (const name of names.slice(0, MAX_FORM_FIELDS)) {
+      const params = baseline();
+      fill(params, name);
+      enqueue(`${action.pathname}?${params}`, base, { reflected: true, force: true });
+    }
+    const all = baseline();
+    for (const name of names.slice(0, MAX_FORM_FIELDS)) {
+      fill(all, name);
     }
     enqueue(`${action.pathname}?${all}`, base, { reflected: true, force: true });
-    for (const field of form.fields.slice(0, 6)) {
-      const n = nextReflected++;
-      reflected.set(n, { url: action.pathname, field });
-      enqueue(`${action.pathname}?${new URLSearchParams({ [field]: payload(n) })}`, base, { reflected: true, force: true });
-    }
   };
 
   for (const seed of seeds) {

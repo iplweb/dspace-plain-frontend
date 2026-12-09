@@ -14,7 +14,9 @@
 //   XSS_PER_PATTERN=3    pages of one kind (/items/:id, /search?query, ...)
 //   XSS_USER, XSS_PASSWORD  also crawl logged in (edit forms, MyDSpace, admin); GET only
 //   XSS_PLUGINS=a,b      plugins added to the default ones (e.g. contrib iplweb-*)
-//   XSS_REPORT=file.md   write the report there
+//   XSS_MODES=text,url   payloads: text (composite; addresses as javascript:), url (every value
+//                        a javascript: address); default both, one crawl each
+//   XSS_REPORT=file.md   write the report there, with what was left unpoisoned
 // The proxy lets through no writes to DSpace but logging in and out.
 
 import assert from 'node:assert/strict';
@@ -116,16 +118,29 @@ function report(label, pages, reflected) {
 }
 
 const reports = [];
+// text: the composite payload (a javascript: address for values that look like one);
+// url: every value a javascript: address (any field that becomes a link)
+const MODES = (process.env.XSS_MODES ?? 'text,url').split(',').map((m) => m.trim()).filter(Boolean);
+
+/** Crawls once per mode; fails on any XSS found in any of them. */
+async function crawlModes(t, label, options) {
+  const found = [];
+  for (const mode of MODES) {
+    proxy.registry.mode = mode;
+    const { pages, reflected } = await crawl({ base, maxPages: MAX, perPattern: PER, ...options });
+    const r = report(`${label}, payloads: ${mode}`, pages, reflected);
+    reports.push(r.text);
+    t.diagnostic(`${mode}: ${r.text.split('\n')[2]}`);
+    for (const x of r.rows) {
+      t.diagnostic(`${mode}: ${x.severity} ${x.kind} on ${x.where}: ${x.source} (${x.count}×)`);
+    }
+    found.push(...r.xss.map((x) => `${mode}: ${x.kind} on ${x.where}: ${x.source}`));
+  }
+  assert.deepEqual(found, []);
+}
 
 test('anonymous: no poisoned data becomes markup or script', { skip, timeout: 30 * 60000 }, async (t) => {
-  const { pages, reflected } = await crawl({ base, seeds: SEEDS, maxPages: MAX, perPattern: PER });
-  const r = report('Anonymous', pages, reflected);
-  reports.push(r.text);
-  t.diagnostic(r.text.split('\n')[2]);
-  for (const x of r.rows) {
-    t.diagnostic(`${x.severity} ${x.kind} on ${x.where}: ${x.source} (${x.count}×)`);
-  }
-  assert.deepEqual(r.xss.map((x) => `${x.kind} on ${x.where}: ${x.source}`), []);
+  await crawlModes(t, 'Anonymous', { seeds: SEEDS });
 });
 
 const loggedIn = process.env.XSS_USER && process.env.XSS_PASSWORD ? skip : 'XSS_USER / XSS_PASSWORD not set';
@@ -135,18 +150,19 @@ test('logged in: no poisoned data becomes markup or script', { skip: loggedIn, t
     '/access-control/epeople', '/access-control/groups', '/admin/registries/metadata', '/admin/registries/bitstream-formats',
     '/admin/system-wide-alert', '/admin/reports/collections', '/admin/reports/queries', '/admin/ldn', '/notifications/suggestion-targets',
     '/auditlogs', '/submit/select', '/admin/curation-tasks'];
-  const { pages, reflected } = await crawl({ base, seeds, cookie, maxPages: MAX, perPattern: PER });
-  const r = report('Logged in', pages, reflected);
-  reports.push(r.text);
-  t.diagnostic(r.text.split('\n')[2]);
-  for (const x of r.rows) {
-    t.diagnostic(`${x.severity} ${x.kind} on ${x.where}: ${x.source} (${x.count}×)`);
-  }
-  assert.deepEqual(r.xss.map((x) => `${x.kind} on ${x.where}: ${x.source}`), []);
+  await crawlModes(t, 'Logged in', { seeds, cookie });
 });
+
+/** What the proxy left unpoisoned on purpose: the test says nothing about these. */
+function skippedReport() {
+  const rows = [...proxy.registry.skipped].sort((a, b) => b[1] - a[1]);
+  return ['## Not poisoned (not covered by this test)', '',
+    'Configuration, fixed names and fields that steer the program, left as they are so that pages work:', '',
+    ...rows.map(([what, n]) => `- \`${what}\` (${n}×)`), ''].join('\n');
+}
 
 after(async () => {
   if (process.env.XSS_REPORT && reports.length) {
-    await writeFile(process.env.XSS_REPORT, `# XSS with poisoned data\n\nREST: ${REST}\n\n${reports.join('\n')}`);
+    await writeFile(process.env.XSS_REPORT, `# XSS with poisoned data\n\nREST: ${REST}\n\n${reports.join('\n')}\n${skippedReport()}`);
   }
 });
