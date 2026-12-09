@@ -4,7 +4,7 @@
 NODE ?= node
 IMAGE ?= dspace-plain-frontend
 
-.PHONY: help configure deps run serve test xss docker
+.PHONY: help configure deps run serve test xss xss-browser docker
 
 help: ## this list
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -26,6 +26,9 @@ test: ## unit tests (with REST=… also smoke tests against a live DSpace)
 
 xss: ## XSS with poisoned data from a live DSpace (REST=…; XSS_USER/XSS_PASSWORD also logged in; test/xss-live.test.mjs)
 	$(NODE) --test test/xss-live.test.mjs
+
+xss-browser: ## the same in Chromium and Firefox (Playwright via uv, slow; test/xss-browser.test.mjs)
+	XSS_BROWSER=1 $(NODE) --test test/xss-browser.test.mjs
 
 docker: ## build the Docker image (IMAGE=dspace-plain-frontend)
 	docker build -t $(IMAGE) .
