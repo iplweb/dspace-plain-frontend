@@ -11,7 +11,8 @@
 //
 // Components it changes (wrapping, so other plugins' changes survive where
 // the markup allows): brand (the logo), languageSwitch (a globe menu),
-// header (the system-wide alert above it, a menu button for phones), itemCard,
+// header (the system-wide alert above it, a menu button for phones, Angular's
+// label of the browse menu), itemCard,
 // dsoCard and typeBadge (Angular's list elements), field (keywords on one
 // line), pagination (Angular's). The rest is CSS (theme.css).
 
@@ -126,6 +127,8 @@ export default {
       const toggle = html`<button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="main-nav" aria-label="${ctx.t('ng:nav.toggle')}">${raw(ICON.bars)}</button>`;
       const header = String(next(ctx, chrome))
         .replace('<nav class="main-nav"', '<nav class="main-nav" id="main-nav"')
+        // the browse menu's label: Angular's BrowseMenuProvider top section (menu.section.browse_global)
+        .replace(/(<details class="menu"><summary>)[^<]*(<\/summary>)/, (_, open, close) => `${open}${escape(ctx.t('ng:menu.section.browse_global'))}${close}`)
         .replace(/(<div class="tools">[\s\S]*)(<\/div>\s*<\/div>\s*<\/header>)$/, (_, tools, end) => `${tools}${toggle}${end}`);
       return html`${alerts}${raw(header)}`;
     });

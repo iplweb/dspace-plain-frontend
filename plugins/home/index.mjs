@@ -41,6 +41,8 @@ export default {
       const from = p.number * p.size + 1;
       const to = Math.min(p.totalElements, from + top.length - 1);
       const pageLink = (n) => (n === 1 ? '/' : `/?tl.page=${n}`);
+      // ds-search-form: the placeholder is also the field's aria-label, the button "Search" (search.form.search)
+      const placeholder = t('ng:home.search-form.placeholder');
       return {
         title: t('ng:home.title'),
         head: inbox.head,
@@ -48,7 +50,7 @@ export default {
         body: html`
 ${header ? html`<div class="home-header cms">${markdownViewer(ctx, header)}</div>` : ''}
 ${ctx.c.homeNews(news)}
-<div class="home-search">${ctx.c.searchForm({ placeholder: t('ng:home.search-form.placeholder') })}</div>
+<div class="home-search">${ctx.c.searchForm({ placeholder, inputLabel: placeholder, label: t('ng:search.form.search') })}</div>
 ${ctx.slot('home.top')}
 <section class="top-communities">
   <h2>${t('ng:home.top-level-communities.head')}</h2>

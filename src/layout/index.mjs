@@ -396,10 +396,17 @@ ${thumb}
         : shown.map((v) => html`<div class="value">${one(v)}</div>`)}</div>`;
     });
 
-    app.component('searchForm', (ctx, { query = '', scope = '', placeholder } = {}) => html`<form class="search-form" action="/search" role="search">
+    /**
+     * The search box. Options: query, scope, placeholder, label (the
+     * button's text; default "Search"), inputLabel (the field's aria-label;
+     * default "Search").
+     */
+    app.component('searchForm', (ctx, {
+      query = '', scope = '', placeholder, label, inputLabel,
+    } = {}) => html`<form class="search-form" action="/search" role="search">
 ${scope ? html`<input type="hidden" name="scope" value="${scope}">` : ''}
-<input type="search" name="query" value="${query}" data-quick-search placeholder="${placeholder ?? ctx.t('search.placeholder')}" aria-label="${ctx.t('search')}">
-<button type="submit">${ctx.t('search')}</button>
+<input type="search" name="query" value="${query}" data-quick-search placeholder="${placeholder ?? ctx.t('search.placeholder')}" aria-label="${inputLabel ?? ctx.t('search')}">
+<button type="submit">${label ?? ctx.t('search')}</button>
 </form>`);
   },
 };

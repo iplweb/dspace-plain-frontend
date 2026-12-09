@@ -35,6 +35,7 @@ before(async () => {
     pageSize: 10, plugins: [],
   });
   await app.use(new URL('../src/layout/index.mjs', import.meta.url).href);
+  await app.use(new URL('../plugins/home/index.mjs', import.meta.url).href);
   app.slot('header.tools', () => html`<a id="tools-slot" href="/login">Log in</a>`);
   await app.use(new URL('../themes/dspace/index.mjs', import.meta.url).href);
   app.route('/t', (ctx) => ({
@@ -67,6 +68,22 @@ test('header: DSpace logo in the brand link, a globe language menu, slots kept, 
   assert.match(page, /<button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="main-nav"/);
   assert.match(page, /classList\.add\("ds-js"\)/);
   assert.match(page, /font-family: Nunito|--font: Nunito/);
+});
+
+test('header: the browse menu is labelled as Angular\'s (menu.section.browse_global)', async () => {
+  const en = await (await fetch(`${site.base}/t`, { headers: { 'Accept-Language': 'en' } })).text();
+  assert.match(en, /<details class="menu"><summary>All of DSpace<\/summary>/);
+  // Polish: dspace-iplweb's fix of the upstream text ("Wszystko na DSpace"), merged into angular-messages.mjs
+  const pl = await (await fetch(`${site.base}/t`, { headers: { 'Accept-Language': 'pl' } })).text();
+  assert.match(pl, /<details class="menu"><summary>Przeglądaj wg<\/summary>/);
+  assert.equal((pl.match(/<summary>Przeglądaj wg<\/summary>/g) ?? []).length, 1, 'only the browse menu');
+});
+
+test('home: the search box right under the banner, as Angular\'s ds-search-form', async () => {
+  const page = await (await fetch(`${site.base}/`, { headers: { 'Accept-Language': 'pl' } })).text();
+  assert.match(page, /<\/div>\n<div class="home-search"><form class="search-form" action="\/search" role="search">\n\n<input type="search" name="query" value="" data-quick-search placeholder="Przeszukaj repozytorium\.\.\." aria-label="Przeszukaj repozytorium\.\.\.">\n<button type="submit">Wyszukaj<\/button>/);
+  const banner = page.indexOf('<div class="home-news">');
+  assert.ok(banner > 0 && banner < page.indexOf('<div class="home-search">'), 'after the banner');
 });
 
 test('lists, pagination and keywords as in Angular', async () => {
