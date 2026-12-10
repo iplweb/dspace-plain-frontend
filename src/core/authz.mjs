@@ -117,13 +117,10 @@ export async function siteUuid(publicApi, sharedOpts) {
 export async function isAuthorized(ctx, feature, objectPath = null) {
   let path = objectPath;
   if (!path && ctx.session && ctx.app.siteFeatureNames().includes(feature)) {
-    const site = await ctx.features(); // the one site-features request
-    if (!site.failed) {
-      return site.has(feature);
-    }
+    return (await ctx.features()).has(feature); // the site-features request (per feature if it fails)
   }
   if (!path) {
-    const uuid = await siteUuid(ctx.publicApi, ctx.shared);
+    const uuid = await siteUuid(ctx.api, ctx.shared); // the visitor's client: the layout's request
     if (!uuid) {
       return false;
     }

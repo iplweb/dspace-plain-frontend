@@ -9,7 +9,7 @@ import { after, before, beforeEach, test } from 'node:test';
 import { THUMBNAIL_CONCURRENCY, attachThumbnails, clearSharedCache, createApi, setSharedCacheMax, sharedCacheSize } from '../src/core/api.mjs';
 import { createApp } from '../src/core/app.mjs';
 import { featureOfAuthorizationId, objectFeatures } from '../src/core/authz.mjs';
-import { createServer } from '../src/core/server.mjs';
+import { createServer, siteFeatures } from '../src/core/server.mjs';
 import { ANN, PASSWORD, fakeDSpace } from './helpers/fake-dspace.mjs';
 
 const A = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
@@ -147,7 +147,7 @@ before(async () => {
     limits: { formBytes: 1024 * 1024, fileBytes: 10 * 1024 * 1024 },
   });
   for (const p of ['../src/layout/index.mjs', '../src/ui/index.mjs', '../plugins/auth/index.mjs',
-    '../plugins/chrome/index.mjs', '../plugins/home/index.mjs', '../plugins/statistics/index.mjs']) {
+    '../plugins/chrome/index.mjs', '../plugins/home/index.mjs', '../plugins/statistics/index.mjs', '../plugins/search/index.mjs', '../plugins/communities/index.mjs']) {
     await app.use(new URL(p, import.meta.url).href);
   }
   // a guard a test can hold, to see what starts before the guards finish
@@ -208,8 +208,10 @@ test('a logged-in page: site features in one request, the site and alerts throug
     assert.equal(calls[0].user, null, `${path} through the public client`);
   }
   // the Site as the user (metadata hidden from others may be shown to administrators), once
-  const sites = seen.filter((q) => q.path === '/api/core/sites' && q.user);
-  assert.equal(sites.length, 1);
+  // (the login plugin's own anonymous /api/core/sites for its registration check is not this one)
+  const sites = seen.filter((q) => q.path === '/api/core/sites' && q.query.get('projection') === 'allLanguages');
+  assert.equal(sites.length, 1, 'layout and site features share one request');
+  assert.ok(sites[0].user);
 });
 
 test('the layout\'s requests start before the guards finish', async () => {
@@ -252,10 +254,12 @@ test('the shared cache: at most its limit, the oldest dropped first; failures no
     await createApi({ rest: dspace.rest, publicRest: dspace.rest }).get(`/api/core/items/${A}/thumbnail`, { shared: 60000 });
     assert.equal(since(n).length, 1, 'the oldest was dropped');
     dspace.on('GET /api/core/items/9/thumbnail', () => ({ status: 503, json: {} }));
-    const before = sharedCacheSize();
-    await createApi({ rest: dspace.rest, publicRest: dspace.rest, rateLimitRetry: { enabled: false } }).get('/api/core/items/9/thumbnail', { shared: 60000 });
+    const fresh = () => createApi({ rest: dspace.rest, publicRest: dspace.rest, rateLimitRetry: { enabled: false } });
+    await fresh().get('/api/core/items/9/thumbnail', { shared: 60000 });
     await new Promise((r) => { setImmediate(r); });
-    assert.ok(sharedCacheSize() <= before);
+    const m = dspace.state.requests.length;
+    await fresh().get('/api/core/items/9/thumbnail', { shared: 60000 });
+    assert.equal(since(m).length, 1, 'a failure is asked again, not kept');
   } finally {
     dspace.off('GET /api/core/items/9/thumbnail');
     setSharedCacheMax(5000);
@@ -263,21 +267,72 @@ test('the shared cache: at most its limit, the oldest dropped first; failures no
   }
 });
 
+test('siteFeatures: a rejected or failed combined request falls back to one request per feature', async () => {
+  const asked = [];
+  const api = {
+    async get(path) {
+      const features = new URL(path, 'http://x').searchParams.getAll('feature');
+      asked.push(features);
+      if (features.length > 1) {
+        throw new Error('connection reset'); // the request itself fails
+      }
+      if (features[0] === 'broken') {
+        return { status: 500, ok: false, body: {} };
+      }
+      return { status: 200, ok: true, body: { _embedded: { authorizations: [{ id: `${B}_${features[0]}_core.site_1` }] } } };
+    },
+  };
+  const original = console.error;
+  console.error = () => {};
+  let granted;
+  try {
+    granted = await siteFeatures(api, '1', ['administratorOf', 'broken', 'canSubmit']);
+  } finally {
+    console.error = original;
+  }
+  assert.deepEqual([...granted].sort(), ['administratorOf', 'canSubmit']);
+  assert.equal(granted.failed, undefined);
+  assert.deepEqual(asked[0], ['administratorOf', 'broken', 'canSubmit']);
+  assert.equal(asked.length, 4);
+});
+
 test('a failed site-features request: the statistics menu asks its feature on its own', async () => {
   const cookie = await login();
-  dspace.on('GET /api/authz/authorizations/search/objects', () => ({ status: 500, json: { message: 'one evaluator failed' } }));
-  dspace.on('GET /api/authz/authorizations/search/object', (req, q) => ({
-    json: q.query.get('feature') === 'canViewUsageStatistics' && q.user
-      ? { _embedded: { authorizations: [{ id: `${q.user}_canViewUsageStatistics_core.site_1` }] }, page: { totalElements: 1 } }
-      : { _embedded: { authorizations: [] }, page: { totalElements: 0 } },
-  }));
+  // DSpace fails the whole request when one of the asked features' checks fails
+  dspace.on('GET /api/authz/authorizations/search/objects', (req, q) => {
+    const asked = q.query.getAll('feature');
+    if (asked.length > 1 || asked[0] === 'coarNotifyEnabled') {
+      return { status: 500, json: { message: 'one evaluator failed' } };
+    }
+    const granted = asked.filter((f) => dspace.state.features.has(f));
+    return { json: { _embedded: { authorizations: granted.map((f) => ({ id: `${q.user}_${f}_core.site_1` })) }, page: { totalElements: granted.length } } };
+  });
+  const errors = [];
+  const original = console.error;
+  console.error = (...args) => errors.push(args);
   try {
+    const n = dspace.state.requests.length;
     const page = await (await fetch(`${site.base}/`, { headers: { 'Accept-Language': 'en', Cookie: cookie } })).text();
     assert.match(page, /<a href="\/statistics">Statistics<\/a>/);
+    const asked = since(n).filter((q) => q.path === '/api/authz/authorizations/search/objects').map((q) => q.query.getAll('feature').length);
+    assert.equal(asked.filter((k) => k > 1).length, 1, 'the combined request once');
+    assert.ok(asked.filter((k) => k === 1).length >= 2, 'then one per feature');
   } finally {
+    console.error = original;
     dspace.off('GET /api/authz/authorizations/search/objects');
-    dspace.off('GET /api/authz/authorizations/search/object');
   }
+});
+
+test('a community page: the browse indexes once, with the layout, through the public client', async () => {
+  dspace.on(`GET /api/core/communities/${C}`, () => ({ json: { uuid: C, type: 'community', name: 'A community', metadata: { 'dc.title': [{ value: 'A community' }] }, _links: {} } }));
+  clearSharedCache();
+  const cookie = await login();
+  const n = dspace.state.requests.length;
+  const r = await fetch(`${site.base}/communities/${C}`, { headers: { 'Accept-Language': 'en', Cookie: cookie } });
+  assert.equal(r.status, 200);
+  const browses = since(n).filter((q) => q.path === '/api/discover/browses');
+  assert.equal(browses.length, 1);
+  assert.equal(browses[0].user, null);
 });
 
 test('a form post does not start the layout\'s requests', async () => {

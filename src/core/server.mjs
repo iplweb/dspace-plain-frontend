@@ -141,6 +141,29 @@ export function clientRunsJs(req) {
   return parseCookies(req.headers.cookie)[JS_COOKIE] === '1';
 }
 
+/**
+ * The site features of a visitor in one request. DSpace fails the whole
+ * request when one feature's check fails (or the request may fail): then each
+ * feature is asked on its own, so one broken check does not deny the others.
+ * @returns {Promise<Set<string>>}
+ */
+export async function siteFeatures(api, uuid, names) {
+  let all = null;
+  try {
+    all = await objectFeatures(api, 'core.sites', uuid, names);
+  } catch (error) {
+    console.error('site features', error);
+  }
+  if (all && !all.failed) {
+    return all;
+  }
+  const one = await Promise.all(names.map((name) => objectFeatures(api, 'core.sites', uuid, [name]).catch((error) => {
+    console.error('site feature', name, error);
+    return new Set();
+  })));
+  return new Set(one.flatMap((granted) => (granted.failed ? [] : [...granted])));
+}
+
 export function createServer(app) {
   const { config } = app;
   const cache = createPageCache(config.cache);
@@ -393,9 +416,10 @@ export function createServer(app) {
        */
       features() {
         if (!features) {
+          // the Site through the visitor's client: the same request as the layout's loadChrome
           features = session
-            ? siteUuid(ctx.publicApi, ctx.shared).then((uuid) => (uuid
-              ? objectFeatures(ctx.api, 'core.sites', uuid, app.siteFeatureNames())
+            ? siteUuid(ctx.api, ctx.shared).then((uuid) => (uuid
+              ? siteFeatures(ctx.api, uuid, app.siteFeatureNames())
               : new Set()))
             : Promise.resolve(new Set());
         }
