@@ -38,7 +38,7 @@ unless marked opt-in. Details per package: [status/](status/).
 | Feature | Effort | State |
 |---|---|---|
 | New submission: choose collection (and entity type) | S | ✅ (`/submit`, `/submit/select`, `/mydspace/new-submission`); unlike Angular, `/submit?collection=` asks before it creates the submission (a link from another site creates nothing) |
-| Submission form from `submissionforms` config: input types (onebox, textarea, date, dropdown, list, name, lookup, tag, series, qualdrop, relation), repeatable fields, type-bind, required/validation | L | ✅ (`plugins/submission`: 15 of 15 input types; `group` and `inline-group` both edited as rows in place, see [status/subm.md](status/subm.md)) |
+| Submission form from `submissionforms` config: input types (onebox, textarea, date, dropdown, list, name, lookup, tag, series, qualdrop, relation), repeatable fields, type-bind, required/validation | L | ✅ (`plugins/submission`: 15 of 15 input types; `group` and `inline-group` both edited as rows in place, a cell with a vocabulary has its lookup or tree page as in Angular's group dialog; unlike Angular, a group that holds relationship (virtual) values is read-only: DSpace skips virtual values when the lists are written again, so the related values, aligned by place, would shift to other rows; see [status/subm.md](status/subm.md)) |
 | Authority/vocabulary lookups (controlled vocabularies, ORCID, SHERPA, external sources, live import from PubMed/arXiv/CrossRef…) | L | ✅ (`…/edit/vocabulary`, `…/edit/lookup`, `/import-external`; importing into a relation offers the local matches or a new entity, as Angular's import modal) |
 | Upload step: upload, file metadata, access conditions/embargo, primary file | M | ✅ (`…/edit/files/<uuid>`) |
 | License, Creative Commons, SHERPA/RoMEO, identifiers, COAR notify, access (item-level) steps | M | ✅ (all 12 section types; only license checked against a backend, the others unit-tested) |
@@ -55,7 +55,7 @@ unless marked opt-in. Details per package: [status/](status/).
 | Abstract (`dc.description.abstract`) with `markdown.enabled`: Angular renders it as Markdown on the item page, edits it in a textarea | S | ✅ the Markdown editor (toolbar, shortcuts, Preview tab rendered by the server) in the metadata tab and the submission form, only with `MARKDOWN_ENABLED=1` ([editors.md](editors.md)) |
 | Status tab: withdraw/reinstate, make private/public, move to another collection, delete, register DOI, identifiers | M | ✅ (`plugins/edit-item`) |
 | Bitstreams tab: bundles, upload, reorder, delete, edit bitstream (name, description, format, primary, embargo) | L | ✅ (`plugins/edit-item`, `plugins/edit-bitstream`) |
-| Relationships tab (entities): add/remove relationships with lookups | M | ✅ |
+| Relationships tab (entities): add/remove relationships with lookups | M | ✅ (10 per type with a pager; name variants of a Person or OrgUnit, chosen or typed, sent as `leftwardValue`/`rightwardValue` and optionally saved in `dc.title.alternative`, also in the submission's relation lookup) |
 | Version history: create version (summary), list, delete, edit summary | M | ✅ |
 | Collection mapper: map/unmap to other collections | M | ✅ |
 | Curate tab: run curation tasks | S | ✅ |
@@ -82,7 +82,7 @@ All admin plugins are loaded by `plugins/admin-all`.
 | Feature | Effort | State |
 |---|---|---|
 | Admin sidebar/menu (by features administratorOf, isCommunityAdmin…) | S | ✅ (`plugins/admin-menu`; every entry has a local page) |
-| Registries: metadata schemas and fields, bitstream formats | M | ✅ (`plugins/admin-registries`) |
+| Registries: metadata schemas and fields, bitstream formats | M | ✅ (`plugins/admin-registries`; with JavaScript a selection survives paging, as in Angular: also processes, mappers, bulk access) |
 | Access control: e-people (search, create, edit, delete, reset password), groups (members, subgroups), bulk access | M | ✅ (`plugins/admin-access`) |
 | Processes: list, start a script with parameters, logs, output files, delete | L | ✅ (`plugins/admin-processes`) |
 | Batch import/export: metadata CSV (with preview), SAF zip | M | ✅ (`plugins/admin-processes`) |
