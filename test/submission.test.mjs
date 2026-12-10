@@ -821,3 +821,15 @@ test('autosave: removals of previous custom URLs (by index) wait for a button', 
   assert.deepEqual(ops(false), [{ op: 'remove', path: '/sections/url/redirected-urls/1' }]);
   assert.deepEqual(ops(true), []);
 });
+
+test('import-external: without an entity type, the one with sources, else "none" (as Angular)', async () => {
+  const cookie = await login();
+  let types = [{ label: 'Publication' }, { label: 'none' }];
+  dspace.on('GET /api/core/entitytypes/search/findAllByAuthorizedExternalSource', () => ({ json: { _embedded: { entitytypes: types } } }));
+  let r = await get('/import-external', cookie);
+  assert.equal(r.status, 302);
+  assert.equal(r.headers.get('location'), '/import-external?entity=none');
+  types = [{ label: 'Publication' }];
+  r = await get('/import-external', cookie);
+  assert.equal(r.headers.get('location'), '/import-external?entity=Publication');
+});

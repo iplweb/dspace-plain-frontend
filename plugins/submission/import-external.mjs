@@ -1,8 +1,8 @@
 // "Import metadata from an external source" (dspace-angular's
 // SubmissionImportExternalComponent), /import-external?entity=&sourceId=&query=
 //
-//   /import-external                    entity types with external sources
-//       (entitytypes/search/findAllByAuthorizedExternalSource), one → straight on
+//   /import-external                    the one entity type with external sources
+//       (entitytypes/search/findAllByAuthorizedExternalSource), else "none" (as Angular)
 //   ?entity=X                           sources for X (externalsources/search/findByEntityType)
 //   ?entity=X&sourceId=S&query=Q        the entries (externalsources/S/entries)
 //   …&entry=<id>                        the preview of one entry, then the collection
@@ -12,7 +12,7 @@
 import { html } from '../../src/core/html.mjs';
 import { createFromExternal } from './rest.mjs';
 import { editUrl, mydspaceUrl } from './edit.mjs';
-import { entityLabel, submitCollections, submitEntityTypes } from './start.mjs';
+import { submitCollections, submitEntityTypes } from './start.mjs';
 
 const PAGE = 10;
 
@@ -58,19 +58,12 @@ export function registerImport(app) {
     const heading = title.startsWith('ng:') ? t('ng:submission.import-external.title') : title;
     const crumbs = ctx.c.breadcrumbs([{ href: mydspaceUrl(ctx), label: t('ng:mydspace.title') }, { label: heading }]);
 
-    // 1. the entity type
+    // 1. the entity type: MyDSpace's "Import" button asks when there are
+    // several (as Angular's dropdown) and links here with one; without it
+    // Angular searches the sources of no entity type ("none"), so does this page
     if (!entity) {
       const types = await submitEntityTypes(ctx, { external: true });
-      if (types.length === 1) {
-        ctx.redirect(`/import-external?entity=${encodeURIComponent(types[0].label)}`, 302);
-      }
-      return {
-        title: heading,
-        body: html`${crumbs}<h1>${heading}</h1>
-${types.length ? html`<ul class="ui-select-list">${types.map((x) => html`<li><a href="/import-external?entity=${encodeURIComponent(x.label)}">${entityLabel(ctx, x.label)}</a></li>`)}</ul>`
-    : html`<p class="empty">${t('ng:submission.general.cannot_submit')}</p>`}`,
-        ui: true,
-      };
+      ctx.redirect(`/import-external?entity=${encodeURIComponent(types.length === 1 ? types[0].label : 'none')}`, 302);
     }
 
     const sources = await sourcesFor(ctx, entity);
