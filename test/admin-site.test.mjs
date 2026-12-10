@@ -142,6 +142,13 @@ test('system-wide alert: create (POST), then update (PUT of the whole alert) wit
     alertId: 1, message: 'Down soon', allowSessions: 'all', countdownTo: '2099-05-01T10:00:00.000Z', active: false, type: 'systemwidealert',
   });
   assert.match(await (await get('/', cookie)).text(), /successfully updated/);
+
+  // the switch saves at once (Angular's setActive) and stays on the page
+  assert.match(page, /name="toggle" value="off"/);
+  r = await post('/admin/system-wide-alert', cookie, { _token: token, message: 'Maintenance', active: 'true', toggle: 'off', tz: '0' });
+  assert.equal(r.status, 303);
+  assert.equal(r.headers.get('location'), '/admin/system-wide-alert');
+  assert.equal(JSON.parse(sent('PUT', '/api/system/systemwidealerts/1').at(-1).text).active, false);
 });
 
 test('CMS metadata: choose a field, one text per language, Angular operations', async () => {

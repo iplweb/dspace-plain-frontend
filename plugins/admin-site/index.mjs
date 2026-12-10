@@ -222,9 +222,13 @@ ${ctx.c.uiForm({
     submit: t('ng:system-wide-alert.form.save'),
     actions: html`<div class="ui-actions"><a class="button secondary" href="/">${t('ng:system-wide-alert.form.cancel')}</a>
 <button type="submit" class="button">${t('ng:system-wide-alert.form.save')}</button></div>`,
-    body: html`${ctx.c.uiCheckbox({
-      name: 'active', value: 'true', checked: v.active, label: t('ng:system-wide-alert.form.label.active'),
-    })}
+    // Angular's switch saves the form at once and stays on the page (setActive):
+    // here a submit button that posts the form with the state switched
+    // (Enter in a field submits with the first button: that must be "Save")
+    body: html`<button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true">${t('ng:system-wide-alert.form.save')}</button>
+<div class="ui-field alert-active"><input type="hidden" name="active" value="${v.active ? 'true' : 'false'}">
+<strong class="badge">${t(v.active ? 'ng:system-wide-alert.form.label.active' : 'ng:system-wide-alert.form.label.inactive')}</strong>
+<button type="submit" class="button small${v.active ? ' secondary' : ''}" name="toggle" value="${v.active ? 'off' : 'on'}">${t(v.active ? 'alert.deactivate' : 'alert.activate')}</button></div>
 <div class="ui-field${errors.message ? ' has-error' : ''}">${htmlEditor(ctx, {
       name: 'message', id: fieldId('message'), label: t('ng:system-wide-alert.form.label.message'), value: v.message, rows: 5,
       preview: false,
@@ -411,7 +415,7 @@ ${healthPage(ctx, healthBody, infoBody, tab)}`,
       const tz = Number.isFinite(tzRaw) && Math.abs(tzRaw) <= 14 * 60 ? tzRaw : serverOffset();
       const values = {
         message: lf(form.get('message')).trim() ? lf(form.get('message')) : '',
-        active: form.get('active') === 'true',
+        active: form.has('toggle') ? form.get('toggle') === 'on' : form.get('active') === 'true',
         countdown: form.get('countdown') === 'true',
         date: (form.get('date') ?? '').trim(),
         time: (form.get('time') ?? '').trim(),
@@ -447,7 +451,8 @@ ${healthPage(ctx, healthBody, infoBody, tab)}`,
       }
       forgetSiteData(ctx);
       ctx.flash(t(`${prefix}.success`), 'success');
-      ctx.redirect('/'); // Angular goes to the home page after saving
+      // Angular goes to the home page after saving, and stays after the switch
+      ctx.redirect(form.has('toggle') ? '/admin/system-wide-alert' : '/');
       return null;
     }, { methods: ['POST'], cache: false });
 
