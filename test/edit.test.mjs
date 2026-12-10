@@ -286,6 +286,11 @@ test('collection item mapper: map by uri-list, unmap by DELETE', async () => {
   assert.match(map.text, new RegExp(`/api/core/collections/${COL}$`));
   assert.equal((await post(path, cookie, { op: 'browse', id: ITEM })).status, 303);
   assert.equal(sent('DELETE', `/api/core/items/${ITEM}/mappedCollections/${COL}`).length, 1);
+  // a tab of the collection's edit page, as in Angular
+  dspace.on(`GET /api/core/collections/${COL}/mappedItems`, () => ({ json: { _embedded: { mappedItems: [] }, page: { number: 0, totalPages: 1 } } }));
+  const page = await (await get(path, cookie)).text();
+  assert.match(page, /<a href="[^"]*\/edit\/mapper" data-tab="mapper" aria-current="page">/);
+  assert.match(page, /data-tab="source"/);
 });
 
 test('delete a collection: the object-deletion script', async () => {

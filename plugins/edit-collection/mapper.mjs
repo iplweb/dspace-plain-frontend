@@ -8,7 +8,7 @@ import { html, raw } from '../../src/core/html.mjs';
 import { dsoUrl, isUuid } from '../../src/layout/util.mjs';
 import { nameOf, purgePages } from '../edit-item/common.mjs';
 import { eachWithSummary, pager, selectList } from '../edit-item/mapper.mjs';
-import { loadComcol } from '../edit-community/comcol.mjs';
+import { comcolEditPage, loadComcol } from '../edit-community/comcol.mjs';
 
 const PAGE_SIZE = 10;
 
@@ -19,7 +19,7 @@ export function itemMapperQuery(collectionId, query) {
 }
 
 async function mapperPage(ctx) {
-  const { dso } = await loadComcol(ctx, 'collection');
+  const { dso, can } = await loadComcol(ctx, 'collection');
   const { t } = ctx;
   const tab = ctx.query.get('tab') === 'map' ? 'map' : 'browse';
   const query = (ctx.query.get('query') ?? '').trim();
@@ -56,11 +56,11 @@ async function mapperPage(ctx) {
     });
   }
   const tabs = [['browse', 'ng:collection.edit.item-mapper.tabs.browse'], ['map', 'ng:collection.edit.item-mapper.tabs.map']];
-  return {
-    title: t('ng:collection.edit.tabs.item-mapper.title'),
-    bodyClass: 'page-edit-comcol',
-    body: html`${ctx.c.breadcrumbs([{ href: dsoUrl(dso), label: dso.name }, { label: t('ng:collection.edit.tabs.mapper.head') }])}
-<h1>${t('ng:collection.edit.item-mapper.head')}</h1>
+  // a tab of the collection's edit page, as in Angular (edit-collection-page/mapper)
+  return comcolEditPage(ctx, 'collection', dso, can, {
+    tab: 'mapper',
+    titleKey: 'ng:collection.edit.tabs.item-mapper.title',
+    body: html`<h2>${t('ng:collection.edit.item-mapper.head')}</h2>
 <p>${raw(t('ng:collection.edit.item-mapper.collection', { name: html`${dso.name}` }))}</p>
 <p>${t('ng:collection.edit.item-mapper.description')}</p>
 <nav class="ui-tabs sub-tabs"><ul>${tabs.map(([key, label]) => html`<li><a href="${ctx.url.pathname}${key === 'map' ? '?tab=map' : ''}"${key === tab ? raw(' aria-current="page"') : ''}>${t(label)}</a></li>`)}</ul></nav>
@@ -68,7 +68,7 @@ ${tab === 'map' ? html`<form method="get" action="${ctx.url.pathname}" class="se
 <input type="search" name="query" value="${query}" placeholder="${t('ng:collection.edit.item-mapper.search-form.placeholder')}" aria-label="${t('ng:collection.edit.item-mapper.search-form.placeholder')}">
 <button type="submit" class="button">${t('search')}</button></form>` : ''}
 ${body}`,
-  };
+  });
 }
 
 export function registerItemMapper(app) {

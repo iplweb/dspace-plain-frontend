@@ -36,7 +36,7 @@ import { accessForm, curateForm, runAccessControl, runCurate } from '../edit-ite
 
 export const KINDS = {
   community: { path: 'communities', rest: 'core.communities', tabs: ['metadata', 'roles', 'curate', 'access-control', 'authorizations'] },
-  collection: { path: 'collections', rest: 'core.collections', tabs: ['metadata', 'roles', 'source', 'curate', 'access-control', 'authorizations'] },
+  collection: { path: 'collections', rest: 'core.collections', tabs: ['metadata', 'roles', 'source', 'curate', 'access-control', 'authorizations', 'mapper'] },
 };
 
 /** The form fields of comcol-form (community-form.component.ts, collection-form.models.ts). */
@@ -137,7 +137,7 @@ export function comcolEditPage(ctx, kind, dso, can, o) {
   const conf = KINDS[kind];
   const base = `/${conf.path}/${dso.uuid}`;
   return {
-    title: `${t(`ng:${kind}.edit.tabs.${o.tab}.title`)}: ${dso.name}`,
+    title: `${t(o.titleKey ?? `ng:${kind}.edit.tabs.${o.tab}.title`)}: ${dso.name}`,
     status: o.status,
     bodyClass: 'page-edit-comcol',
     scripts: o.scripts,
