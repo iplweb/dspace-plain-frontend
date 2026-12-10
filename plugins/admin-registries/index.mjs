@@ -87,7 +87,7 @@ function flashDeleted(ctx, { ok, failed }, okText, failedText) {
 function selectableTable(ctx, {
   action, columns, rows, page, empty, selectLabel, buttons,
 }) {
-  return html`<form method="post" action="${action}" class="registry-list"${keepSelection(ctx, action)}>
+  return html`<form method="post" action="${action}" class="registry-list"${keepSelection(ctx, String(action).split("?")[0])}>
 <input type="hidden" name="_token" value="${ctx.session.formToken}">
 <input type="hidden" name="action" value="delete">
 ${ctx.c.uiTable({

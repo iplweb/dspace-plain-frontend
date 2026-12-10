@@ -33,3 +33,7 @@ tr.row-highlight td { background: rgb(13 110 253 / .08); }
 /* processes: Angular's trash button marks a row for deletion (a checkbox here) */
 .trash-toggle { display: inline-flex; gap: .25rem; align-items: center; cursor: pointer; white-space: nowrap; }
 .ui-table tr:has(.trash-toggle input:checked) td { background: color-mix(in srgb, var(--danger, #c0392b) 12%, transparent); }
+
+/* system-wide alert: state and the switch button in one line */
+.ui-field.alert-active { display: flex; flex-direction: row; align-items: center; gap: .6rem; }
+.ui-field.alert-active > * { flex: 0 0 auto; width: auto; margin: 0; }
