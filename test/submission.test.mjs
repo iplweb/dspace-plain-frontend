@@ -833,3 +833,15 @@ test('import-external: without an entity type, the one with sources, else "none"
   r = await get('/import-external', cookie);
   assert.equal(r.headers.get('location'), '/import-external?entity=Publication');
 });
+
+test('upload: the collection policy notice, with or without access options (as Angular)', async () => {
+  const cookie = await login();
+  let page = await (await get('/workspaceitems/7/edit', cookie)).text();
+  assert.match(page, /class="subm-alert warning">Please note that uploaded files in the [^<]* collection will be accessible, in addition/);
+  dspace.on('GET /api/config/submissionuploads/upload', () => ({ json: { ...UPLOAD_CONFIG, accessConditionOptions: [] } }));
+  clearConfigCache();
+  page = await (await get('/workspaceitems/7/edit', cookie)).text();
+  assert.match(page, /class="subm-alert warning">Uploaded files in the [^<]* collection will be accessible according to the following group\(s\):</);
+  dspace.on('GET /api/config/submissionuploads/upload', () => ({ json: UPLOAD_CONFIG }));
+  clearConfigCache();
+});

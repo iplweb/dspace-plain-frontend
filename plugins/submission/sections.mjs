@@ -167,7 +167,7 @@ ${s.readOnly ? '' : html`<input type="hidden" name="up.${s.id}.shown" value="1">
 <input type="file" name="file" id="subm-file" multiple data-max-bytes="${ctx.limits.fileBytes}" data-too-large="${t('ui.file.too-large', { size: formatBytes(ctx.limits.fileBytes) })}">
 <button type="submit" class="button secondary" name="_action" value="upload" formnovalidate>${t('subm.upload')}</button>
 </div>`}
-${options.length && files.length ? html`<div class="subm-alert warning">${t('ng:submission.sections.upload.header.policy.default.withlist', { collectionName: env.collection?.name ?? '' })}</div>` : ''}
+${files.length ? html`<div class="subm-alert warning">${t(`ng:submission.sections.upload.header.policy.default.${options.length ? 'withlist' : 'nolist'}`, { collectionName: env.collection?.name ?? '' })}</div>` : ''}
 ${files.length ? html`<p class="subm-files-head"><strong>${t('ng:bitstream.edit.form.primaryBitstream.label')}</strong></p>
 <ul class="subm-files">${files.map((file) => {
     const title = fileTitle(s, file);
