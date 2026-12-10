@@ -49,6 +49,8 @@ export function nameOf(item) {
   return itemTitle(item) || item?.name || item?.uuid || '';
 }
 
+const CRUMBS_EMBED = 'embed=owningCollection%2FparentCommunity%2FparentCommunity';
+
 /**
  * The item to edit and the granted features, in parallel. Fails with 404
  * for a bad id or missing item, 403 without one of `need` (any of them).
@@ -61,8 +63,10 @@ export async function loadItem(ctx, { need = [], query = 'projection=allLanguage
   if (!isUuid(id)) {
     ctx.fail(404);
   }
+  // the owning collection and its communities: the breadcrumbs (itemCrumbs)
+  const q = [...query.split('&').filter((p) => p && p !== 'embed=owningCollection'), CRUMBS_EMBED].join('&');
   const [found, can] = await Promise.all([
-    ctx.api.get(`/api/core/items/${id}${query ? `?${query}` : ''}`),
+    ctx.api.get(`/api/core/items/${id}?${q}`),
     itemFeatures(ctx.api, id, features),
   ]);
   if (found.status === 401 || found.status === 403) {
@@ -77,9 +81,16 @@ export async function loadItem(ctx, { need = [], query = 'projection=allLanguage
   return { item: found.body, can };
 }
 
-/** Breadcrumbs of an edit page: the item, "Edit item", then the page. */
+/** Breadcrumbs of an edit page: communities, collection, the item, "Edit item", then the page (as Angular). */
 export function itemCrumbs(ctx, item, extra = []) {
+  const collection = item._embedded?.owningCollection;
+  const parents = [];
+  for (let c = collection?._embedded?.parentCommunity; c; c = c._embedded?.parentCommunity) {
+    parents.unshift({ href: dsoUrl({ ...c, type: 'community' }), label: c.name });
+  }
   return ctx.c.breadcrumbs([
+    ...parents,
+    ...(collection ? [{ href: dsoUrl({ ...collection, type: 'collection' }), label: collection.name }] : []),
     { href: dsoUrl(item), label: nameOf(item) },
     { href: `/items/${item.uuid}/edit`, label: ctx.t('ng:item.edit.head') },
     ...extra,

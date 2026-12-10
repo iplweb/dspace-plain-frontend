@@ -335,6 +335,12 @@ test('item status: withdraw PATCHes /withdrawn, move PUTs owningCollection', asy
   dspace.on(`PATCH /api/core/items/${ITEM}`, () => ({ json: item({ withdrawn: true }) }));
   dspace.on(`PUT /api/core/items/${ITEM}/owningCollection`, () => ({ json: {} }));
   const cookie = await login();
+  // breadcrumbs as Angular's: community, collection, item, "Edit item"
+  const withParent = { ...collection(), _embedded: { parentCommunity: { uuid: COM, type: 'community', name: 'Faculty' } } };
+  dspace.on(`GET /api/core/items/${ITEM}`, (req, q) => ({ json: item(q.query.get('embed') === 'owningCollection/parentCommunity/parentCommunity' ? { _embedded: { owningCollection: withParent } } : {}) }));
+  const status = await (await get(`/items/${ITEM}/edit/status`, cookie)).text();
+  assert.match(status, new RegExp(`href="/communities/${COM}">Faculty</a>[\\s\\S]*href="/collections/${COL}">Col</a>[\\s\\S]*>Paper</a>`));
+  dspace.on(`GET /api/core/items/${ITEM}`, () => ({ json: item({ _embedded: { owningCollection: collection() } }) }));
   const r = await post(`/items/${ITEM}/edit/withdraw`, cookie, {});
   assert.equal(r.headers.get('location'), `/items/${ITEM}/edit/status`);
   assert.deepEqual(JSON.parse(sent('PATCH', `/api/core/items/${ITEM}`)[0].text), [{ op: 'replace', path: '/withdrawn', value: true }]);
