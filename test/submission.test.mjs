@@ -714,6 +714,57 @@ test('relation lookup: an external entry can be related to a local match instead
   }
 });
 
+test('relation lookup: name variants of a Person (nameVariants on), saved as the relationship value', async () => {
+  const PERSON = '55555555-5555-5555-5555-555555555555';
+  const REL_FORM = {
+    rows: [{ fields: [{ label: 'Author', selectableRelationship: { relationshipType: 'isAuthorOfPublication', searchConfiguration: 'person', nameVariants: 'true' } }] }],
+  };
+  const person = {
+    uuid: PERSON, name: 'Lee, Ann',
+    metadata: { 'dspace.entity.type': [{ value: 'Person' }], 'person.familyName': [{ value: 'Lee' }], 'person.givenName': [{ value: 'Ann' }], 'dc.title.alternative': [{ value: 'A. Lee' }] },
+  };
+  dspace.on('GET /api/config/submissionforms/two', () => ({ json: REL_FORM }));
+  try {
+    item = withGroupSection({});
+    item._embedded.item.metadata['dspace.entity.type'] = [{ value: 'Publication' }];
+    dspace.on('GET /api/core/relationshiptypes', () => ({
+      json: { _embedded: { relationshiptypes: [{ id: 5, leftwardType: 'isAuthorOfPublication', rightwardType: 'isPublicationOfAuthor', _links: { leftType: link('/api/core/entitytypes/1'), rightType: link('/api/core/entitytypes/2') } }] } },
+    }));
+    dspace.on('GET /api/core/entitytypes/1', () => ({ json: { id: 1, label: 'Publication' } }));
+    dspace.on('GET /api/core/entitytypes/2', () => ({ json: { id: 2, label: 'Person' } }));
+    dspace.on('GET /api/discover/search/objects', () => ({
+      json: { _embedded: { searchResult: { _embedded: { objects: [{ _embedded: { indexableObject: person } }] }, page: { number: 0, totalPages: 1 } } } },
+    }));
+    dspace.on(`GET /api/core/items/${PERSON}`, () => ({ json: person }));
+    dspace.on(`PATCH /api/core/items/${PERSON}`, () => ({ json: person }));
+    dspace.on('POST /api/core/relationships', () => ({ status: 201, json: { id: 99 } }));
+    const cookie = await login();
+    const base = '/workspaceitems/7/edit/lookup?section=two&field=relation.isAuthorOfPublication';
+    const page = await (await get(`${base}&tab=local&query=Lee`, cookie)).text();
+    assert.match(page, new RegExp(`name="variant\\.${PERSON}" value="Lee, Ann" list="variant-${PERSON}"`));
+    assert.match(page, /<option value="A\. Lee"><\/option>/);
+    assert.match(page, /name="saveVariants"/);
+    const post = (fields) => fetch(`${site.base}${base}&tab=local`, {
+      method: 'POST', redirect: 'manual', headers: { Origin: site.base, Cookie: cookie },
+      body: new URLSearchParams({ _token: tokenOf(page), entity: PERSON, done: '1', ...fields }),
+    });
+    // the default name: nothing extra is sent
+    assert.equal((await post({ [`variant.${PERSON}`]: 'Lee, Ann' })).status, 303);
+    assert.equal(requests('POST', '/api/core/relationships').at(-1).query.get('rightwardValue'), null);
+    // a suggestion: the relationship's value on the related (right) side
+    await post({ [`variant.${PERSON}`]: 'A. Lee' });
+    assert.equal(requests('POST', '/api/core/relationships').at(-1).query.get('rightwardValue'), 'A. Lee');
+    assert.equal(requests('PATCH', `/api/core/items/${PERSON}`).length, 0);
+    // a typed name, saved in the person's record when asked
+    await post({ [`variant.${PERSON}`]: 'Ann Lee', saveVariants: 'on' });
+    assert.equal(requests('POST', '/api/core/relationships').at(-1).query.get('rightwardValue'), 'Ann Lee');
+    assert.deepEqual(JSON.parse(requests('PATCH', `/api/core/items/${PERSON}`).at(-1).text),
+      [{ op: 'add', path: '/metadata/dc.title.alternative/-', value: { value: 'Ann Lee', language: null } }]);
+  } finally {
+    dspace.on('GET /api/config/submissionforms/two', () => ({ json: GROUP_FORM }));
+  }
+});
+
 // ---- autosave ----------------------------------------------------------------
 
 const autosave = (body, cookie, headers = {}) => fetch(`${site.base}/_subm/save/workspaceitems/7`, {

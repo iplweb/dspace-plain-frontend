@@ -417,3 +417,32 @@ test('item metadata tab: the switch for fields with levels, from /api/core/secur
     op: 'replace', path: '/metadata/person.birthDate/0', value: { securityLevel: 1, value: '1990', language: null, authority: null, confidence: -1 },
   }]);
 });
+
+test('item relationships: a pager per type; adding a Person with a name variant', async () => {
+  const PERSON = '88888888-8888-8888-8888-888888888888';
+  dspace.state.features = new Set(['canEditItem', 'canManageRelationships']);
+  dspace.on(`GET /api/core/items/${ITEM}`, () => ({ json: item({ metadata: { 'dc.title': [{ value: 'Paper' }], 'dspace.entity.type': [{ value: 'Publication' }] } }) }));
+  dspace.on('GET /api/core/relationshiptypes/search/byEntityType', () => ({
+    json: { _embedded: { relationshiptypes: [{ id: 5, leftwardType: 'isAuthorOfPublication', rightwardType: 'isPublicationOfAuthor', rightMaxCardinality: null, _embedded: { leftType: { id: 1, label: 'Publication' }, rightType: { id: 2, label: 'Person' } } }] } },
+  }));
+  dspace.on('GET /api/core/entitytypes', () => ({ json: { _embedded: { entitytypes: [{ id: 1, label: 'Publication' }, { id: 2, label: 'Person' }] } } }));
+  dspace.on('GET /api/core/relationships/search/byLabel', () => ({
+    json: { _embedded: { relationships: [] }, page: { number: 1, size: 10, totalPages: 3, totalElements: 25 } },
+  }));
+  const person = { uuid: PERSON, type: 'item', name: 'Lee, Ann', metadata: { 'dspace.entity.type': [{ value: 'Person' }], 'person.familyName': [{ value: 'Lee' }], 'person.givenName': [{ value: 'Ann' }] } };
+  dspace.on(`GET /api/core/items/${PERSON}`, () => ({ json: person }));
+  dspace.on('GET /api/discover/search/objects', () => ({ json: { _embedded: { searchResult: { _embedded: { objects: [{ _embedded: { indexableObject: person } }] }, page: { number: 0, totalPages: 1 } } } } }));
+  dspace.on('GET /api/integration/externalsources/search/findByEntityType', () => ({ json: { _embedded: { externalsources: [] } } }));
+  dspace.on('POST /api/core/relationships', () => ({ status: 201, json: { id: 1 } }));
+  const cookie = await login();
+  const tab = await (await get(`/items/${ITEM}/edit/relationships?rel0=2`, cookie)).text();
+  assert.match(tab, /href="[^"]*rel0=3"/);
+  const list = sent('GET', '/api/core/relationships/search/byLabel').at(-1);
+  assert.equal(list.query.get('page'), '1');
+  assert.equal(list.query.get('size'), '10');
+  const add = `/items/${ITEM}/edit/relationships/add?type=5&side=left`;
+  const page = await (await get(add, cookie)).text();
+  assert.match(page, new RegExp(`name="variant\\.${PERSON}" value="Lee, Ann"`));
+  assert.equal((await post(add, cookie, { id: PERSON, [`variant.${PERSON}`]: 'Ann Lee' })).status, 303);
+  assert.equal(sent('POST', '/api/core/relationships').at(-1).query.get('rightwardValue'), 'Ann Lee');
+});

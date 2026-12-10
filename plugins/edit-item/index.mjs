@@ -24,6 +24,7 @@ import { registerCurate } from './curate.mjs';
 import { useEditMessages } from './i18n.mjs';
 import { registerMapper } from './mapper.mjs';
 import messages from './messages.mjs';
+import { useNameVariants } from '../common/name-variants.mjs';
 import { registerMetadata } from './metadata.mjs';
 import { registerOrcid } from './orcid.mjs';
 import { registerRelationships } from './relationships.mjs';
@@ -47,6 +48,7 @@ export default {
   setup(app) {
     useEditMessages(app);
     app.messages(messages);
+    useNameVariants(app);
     app.style(new URL('./toolbar.css', import.meta.url), { scope: 'user' });
     app.style(new URL('./edit.css', import.meta.url), { scope: 'user' });
     app.pageScript('edit-access', new URL('./access.js', import.meta.url));

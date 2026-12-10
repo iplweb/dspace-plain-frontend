@@ -27,6 +27,7 @@ import { useMarkdownEditor } from '../common/markdown-editor/index.mjs';
 import { proxy } from '../common/rest.mjs';
 import angular from './angular-messages.mjs';
 import messages from './messages.mjs';
+import { useNameVariants } from '../common/name-variants.mjs';
 import {
   AUTOSAVE_PATH, KINDS_PATTERN, editPage, handleAutosavePost, handleEditPost, loadEnv,
 } from './edit.mjs';
@@ -43,6 +44,7 @@ export default {
     useMarkdownEditor(app);
     app.messages(angular);
     app.messages(messages);
+    useNameVariants(app);
     app.style(new URL('./submission.css', import.meta.url), { scope: 'user' });
     app.script(new URL('./submission.js', import.meta.url), { scope: 'user' });
     app.script(new URL('./autosave.js', import.meta.url), { scope: 'user' });

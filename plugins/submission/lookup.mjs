@@ -22,6 +22,9 @@ import { fieldValues, isVirtual, virtualId } from './model.mjs';
 import { config, relative } from './rest.mjs';
 import { editUrl, loadEnv, mydspaceUrl } from './edit.mjs';
 import { submitCollections } from './start.mjs';
+import {
+  postedVariant, relationshipQuery, saveVariant, saveVariantsField, usesNameVariants, variantField,
+} from '../common/name-variants.mjs';
 
 const PAGE = 10;
 
@@ -80,13 +83,13 @@ export function otherEntityType(match) {
   return match ? (match.switched ? match.type.leftLabel : match.type.rightLabel) : null;
 }
 
-/** Creates the relationship between the submitted item and another one. */
-export async function addRelationship(api, match, item, other) {
+/** Creates the relationship between the submitted item and another one (with the other's name variant, if chosen). */
+export async function addRelationship(api, match, item, other, variant = null) {
   const uris = [api.objectUri(`/core/items/${item.uuid}`), api.objectUri(`/core/items/${other.uuid}`)];
   if (match.switched) {
     uris.reverse();
   }
-  return api.uriList('POST', `/api/core/relationships?relationshipType=${match.type.id}`, uris);
+  return api.uriList('POST', `/api/core/relationships?${relationshipQuery(match.type.id, variant, !match.switched)}`, uris);
 }
 
 function entityLine(item) {
@@ -145,7 +148,15 @@ export function registerLookup(app) {
             failed.push(t('subm.relation.no-type', { type: label }));
             continue;
           }
-          const r = await addRelationship(ctx.api, exact, item, { uuid });
+          // the name variant (Person with nameVariants, OrgUnit), as Angular's lookup
+          let variant = null;
+          if (!local && usesNameVariants(meta(other.body, 'dspace.entity.type'), rel.nameVariants)) {
+            variant = postedVariant(form, other.body);
+            if (variant?.custom && form.get('saveVariants') === 'on') {
+              await saveVariant(ctx, other.body, variant);
+            }
+          }
+          const r = await addRelationship(ctx.api, exact, item, { uuid }, variant);
           if (r.ok) {
             added += 1;
             if (local) {
@@ -200,7 +211,9 @@ export function registerLookup(app) {
         const already = new Set(selected.map((x) => x.uuid));
         content = html`<form method="post" class="ui-form wide">
 <input type="hidden" name="_token" value="${ctx.session.formToken}">
-${objects.length ? html`<ul class="subm-lookup-list">${objects.map((o, i) => html`<li><label for="ent-${i}"><input type="checkbox" name="entity" id="ent-${i}" value="${o.uuid}"${already.has(o.uuid) ? raw(' checked disabled') : ''}> ${entityLine(o)}</label></li>`)}</ul>`
+${objects.length ? html`<ul class="subm-lookup-list">${objects.map((o, i) => html`<li><label for="ent-${i}"><input type="checkbox" name="entity" id="ent-${i}" value="${o.uuid}"${already.has(o.uuid) ? raw(' checked disabled') : ''}> ${entityLine(o)}</label>
+${!already.has(o.uuid) && usesNameVariants(meta(o, 'dspace.entity.type'), rel.nameVariants) ? variantField(ctx, o) : ''}</li>`)}</ul>
+${objects.some((o) => usesNameVariants(meta(o, 'dspace.entity.type'), rel.nameVariants)) ? saveVariantsField(ctx) : ''}`
     : html`<p class="empty">${t('ng:vocabulary-treeview.search.no-result')}</p>`}
 ${ctx.c.pagination({ page: result?.page?.number ?? 0, totalPages: result?.page?.totalPages ?? 0 })}
 <div class="ui-actions"><button type="submit" class="button" name="done" value="1"${match ? '' : raw(' disabled')}>${t('subm.relation.add')}</button>

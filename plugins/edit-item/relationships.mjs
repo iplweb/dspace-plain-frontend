@@ -5,7 +5,8 @@
 //   types     /api/core/relationshiptypes/search/byEntityType?type=<entity>&size=100, /api/core/entitytypes
 //   list      /api/core/relationships/search/byLabel?relatedEntityType=<type>&label=<label>&dso=<item>
 //   remove    DELETE /api/core/relationships/<id>?copyVirtualMetadata=all|left|right|none
-//   add       POST /api/core/relationships?relationshipType=<id> (uri-list: left item, right item)
+//   add       POST /api/core/relationships?relationshipType=<id>[&leftwardValue=|&rightwardValue=<name variant>]
+//             (uri-list: left item, right item); name variants: plugins/common/name-variants.mjs
 //   lookup    /api/discover/search/objects?configuration=<related type, lower case>, excluding the item
 //   external  /api/integration/externalsources/search/findByEntityType?entityType=<related type>,
 //             …/<source>/entries?query=; import POST /api/core/items?owningCollection=<id> (uri-list: the entry),
@@ -16,8 +17,13 @@ import { html, raw } from '../../src/core/html.mjs';
 import { dsoUrl, isUuid } from '../../src/layout/util.mjs';
 import { failure, itemEditPage, itemSubPage, loadItem, nameOf, purgePages } from './common.mjs';
 import { excludeQuery, pager } from './mapper.mjs';
+import {
+  postedVariant, relationshipQuery, saveVariant, saveVariantsField, usesNameVariants, variantField,
+} from '../common/name-variants.mjs';
 
 const PAGE_SIZE = 10;
+/** Relationships per type on the tab (Angular: 5 per page, with a pager). */
+const LIST_SIZE = 10;
 
 /** Relationship types of the entity type, each with the side(s) the item is on. */
 export async function sidesOf(ctx, entityType) {
@@ -88,11 +94,15 @@ export function copyVirtualMetadata(keepLeft, keepRight) {
   return keepRight ? 'right' : 'none';
 }
 
-async function relationshipsOf(ctx, item, side) {
-  const r = await ctx.api.get(`/api/core/relationships/search/byLabel?relatedEntityType=${encodeURIComponent(side.related)}&label=${encodeURIComponent(side.label)}&dso=${item.uuid}&size=100&embed=leftItem&embed=rightItem`);
+/** One page of the item's relationships on this side: { rels, page } (page: DSpace's page info). */
+async function relationshipsOf(ctx, item, side, { page = 0, size = 100 } = {}) {
+  const r = await ctx.api.get(`/api/core/relationships/search/byLabel?relatedEntityType=${encodeURIComponent(side.related)}&label=${encodeURIComponent(side.label)}&dso=${item.uuid}&page=${page}&size=${size}&embed=leftItem&embed=rightItem`);
   const rels = list(r.body, 'relationships').filter((rel) => idOf(rel._links?.[side.isLeft ? 'leftItem' : 'rightItem']) === item.uuid);
-  return resolveRelationships(ctx, rels);
+  return { rels: await resolveRelationships(ctx, rels), page: r.body?.page ?? null };
 }
+
+/** Page number (0-based) of one side's list: ?rel<n>=<page from 1>. */
+const listPage = (ctx, i) => Math.max(0, (Number.parseInt(ctx.query.get(`rel${i}`) ?? '1', 10) || 1) - 1);
 
 async function relationshipsTab(ctx) {
   const { item, can } = await loadItem(ctx, { need: ['canManageRelationships'] });
@@ -126,7 +136,7 @@ async function relationshipsTab(ctx) {
     return itemEditPage(ctx, item, can, { tab: 'relationships', body: html`<div class="ui-alert">${t('ng:item.edit.relationships.no-entity-type')}</div>` });
   }
   const sides = await sidesOf(ctx, entityType);
-  const lists = await Promise.all(sides.map((side) => relationshipsOf(ctx, item, side)));
+  const lists = await Promise.all(sides.map((side, i) => relationshipsOf(ctx, item, side, { page: listPage(ctx, i), size: LIST_SIZE })));
   const buttons = html`<div class="ui-actions"><a class="button secondary" href="${ctx.url.pathname}">${t('ng:item.edit.relationships.discard-button')}</a>
 <button type="submit" class="button">${t('ng:item.edit.relationships.save-button')}</button></div>`;
   const body = html`<form method="post" class="item-relationships">
@@ -135,7 +145,7 @@ ${buttons}
 ${sides.map((side, i) => html`<section class="relationship-list">
 <h2 class="h4">${sideTitle(ctx, entityType, side)}
 <a class="button small" href="/items/${item.uuid}/edit/relationships/add?type=${side.type.id}&amp;side=${side.isLeft ? 'left' : 'right'}">+ ${t('ng:item.edit.relationships.edit.buttons.add')}</a></h2>
-${lists[i].length ? html`<ul class="plain relationship-rows">${lists[i].map((rel) => {
+${lists[i].rels.length ? html`<ul class="plain relationship-rows">${lists[i].rels.map((rel) => {
     const related = side.isLeft ? rel._embedded.rightItem : rel._embedded.leftItem;
     const relatedName = nameOf(related);
     return html`<li class="relationship-row">
@@ -147,20 +157,21 @@ ${lists[i].length ? html`<ul class="plain relationship-rows">${lists[i].map((rel
 <label><input type="checkbox" name="keep${side.isLeft ? 'Right' : 'Left'}.${rel.id}"> ${relatedName}</label></span>
 </li>`;
   })}</ul>` : html`<p>${t('ng:item.edit.relationships.no-relationships')}</p>`}
+${ctx.c.pagination({ page: lists[i].page?.number ?? 0, totalPages: lists[i].page?.totalPages ?? 0, param: `rel${i}` })}
 </section>`)}
 ${buttons}
 </form>`;
   return itemEditPage(ctx, item, can, { tab: 'relationships', body });
 }
 
-async function addRelationships(ctx, item, side, uuids, isRepeatable) {
+async function addRelationships(ctx, item, side, uuids, isRepeatable, variants = new Map()) {
   const { t } = ctx;
   const failed = [];
   for (const uuid of isRepeatable ? uuids : uuids.slice(0, 1)) {
     const self = ctx.api.objectUri(`/core/items/${item.uuid}`);
     const other = ctx.api.objectUri(`/core/items/${uuid}`);
     const [leftUri, rightUri] = side.isLeft ? [self, other] : [other, self];
-    const r = await ctx.api.uriList('POST', `/api/core/relationships?relationshipType=${side.type.id}`, `${leftUri} \n ${rightUri}`);
+    const r = await ctx.api.uriList('POST', `/api/core/relationships?${relationshipQuery(side.type.id, variants.get(uuid), side.isLeft)}`, `${leftUri} \n ${rightUri}`);
     if (!r.ok) {
       failed.push(failure(ctx, r, 'ng:item.edit.relationships.notifications.failed.title'));
     }
@@ -187,7 +198,9 @@ async function addPage(ctx) {
   const back = `/items/${item.uuid}/edit/relationships`;
   const max = side.isLeft ? side.type.rightMaxCardinality : side.type.leftMaxCardinality;
   const repeatable = max === null || max === undefined || max > 1;
-  const existing = await relationshipsOf(ctx, item, side);
+  const { rels: existing } = await relationshipsOf(ctx, item, side);
+  // Angular's relationship editor turns name variants on (Person; OrgUnit always)
+  const withVariants = usesNameVariants(side.related, 'true');
   const related = new Set(existing.map((rel) => (side.isLeft ? rel._embedded.rightItem?.uuid : rel._embedded.leftItem?.uuid)));
   if (ctx.req.method === 'POST') {
     const form = await ctx.readForm();
@@ -212,7 +225,21 @@ async function addPage(ctx) {
       ctx.flash(t('edit.nochanges'));
       ctx.redirect(ctx.url.pathname + ctx.url.search);
     }
-    await addRelationships(ctx, item, side, uuids, repeatable);
+    const variants = new Map();
+    if (withVariants) {
+      for (const uuid of uuids) {
+        const found = await ctx.api.get(`/api/core/items/${uuid}`);
+        const variant = found.ok ? postedVariant(form, found.body) : null;
+        if (variant) {
+          variants.set(uuid, variant);
+          if (variant.custom && form.get('saveVariants') === 'on') {
+            await saveVariant(ctx, found.body, variant);
+            purgePages(ctx, uuid);
+          }
+        }
+      }
+    }
+    await addRelationships(ctx, item, side, uuids, repeatable, variants);
     ctx.redirect(back);
   }
   const tab = ctx.query.get('source') ?? 'local';
@@ -239,7 +266,9 @@ async function addPage(ctx) {
 <input type="hidden" name="_token" value="${ctx.session.formToken}">
 ${rows.length ? html`<div class="ui-table-wrap"><table class="ui-table"><tbody>${rows.map((dso) => html`<tr>
 <td class="check"><input type="${repeatable ? 'checkbox' : 'radio'}" name="id" value="${dso.uuid}" id="rel-${dso.uuid}"${related.has(dso.uuid) ? raw(' checked disabled') : ''}></td>
-<td><label for="rel-${dso.uuid}">${nameOf(dso)}</label> <a class="muted" href="${dsoUrl(dso)}" aria-label="${nameOf(dso)}">↗</a></td></tr>`)}</tbody></table></div>
+<td><label for="rel-${dso.uuid}">${nameOf(dso)}</label> <a class="muted" href="${dsoUrl(dso)}" aria-label="${nameOf(dso)}">↗</a></td>
+${withVariants ? html`<td>${related.has(dso.uuid) ? '' : variantField(ctx, dso)}</td>` : ''}</tr>`)}</tbody></table></div>
+${withVariants ? saveVariantsField(ctx) : ''}
 ${pager(ctx, result?.page)}
 <div class="ui-actions"><a class="button secondary" href="${back}">${t('ng:form.cancel')}</a>
 <button type="submit" class="button">${t('ng:item.edit.relationships.edit.buttons.add')}</button></div>` : html`<p class="ui-alert">${t('ng:search.results.empty')}</p>`}
