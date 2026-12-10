@@ -6,6 +6,7 @@
 import { list } from '../../src/core/api.mjs';
 import { html, raw } from '../../src/core/html.mjs';
 import { dsoUrl } from '../../src/layout/util.mjs';
+import { keepSelection } from '../../src/ui/index.mjs';
 import { itemEditPage, loadItem, purgePages } from './common.mjs';
 
 const PAGE_SIZE = 10;
@@ -27,7 +28,7 @@ export function excludeQuery(query, ids) {
  */
 export function selectList(ctx, o) {
   const { t } = ctx;
-  return html`<form method="post" action="${ctx.url.pathname}${ctx.url.search}" class="dso-select">
+  return html`<form method="post" action="${ctx.url.pathname}${ctx.url.search}" class="dso-select"${keepSelection(ctx, `${ctx.url.pathname}#${o.key}`)}>
 <input type="hidden" name="_token" value="${ctx.session.formToken}">
 <input type="hidden" name="op" value="${o.key}">
 ${o.rows.length ? html`<div class="ui-table-wrap"><table class="ui-table"><tbody>

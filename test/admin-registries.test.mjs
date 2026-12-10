@@ -95,6 +95,8 @@ test('metadata schemas: list, create, validation, edit (PUT of the whole schema)
   assert.ok(since(n).some((q) => q.path === '/api/core/metadataschemas' && q.query.get('size') === '25' && q.query.get('page') === '0'));
   assert.match(page, /Metadata Registry/);
   assert.match(page, /href="\/admin\/registries\/metadata\/plaintestx"/);
+  // the selection survives paging (src/ui/ui.js)
+  assert.match(page, /class="registry-list" data-keep-selection="\/admin\/registries\/metadata" data-selection-field="id"/);
   const token = tokenOf(page);
 
   let r = await post('/admin/registries/metadata', cookie, { _token: token, action: 'save', namespace: 'http://x', name: 'bad name' });

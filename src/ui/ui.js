@@ -85,4 +85,130 @@
       input.reportValidity();
     }
   });
+  // Selections that survive paging (keepSelection in index.mjs): a form with
+  // data-keep-selection="<key>" remembers its checked boxes (name: the form's
+  // data-selection-field) while the visitor pages through the list. POST forms
+  // keep them per tab in sessionStorage and post the ones checked on other
+  // pages as hidden fields; GET forms (the selection travels in the URL) put
+  // the current boxes into the links inside the form (the pager). Without
+  // JavaScript a selection covers one page.
+  const selectionStore = (form) => `plain:selection:${form.dataset.keepSelection}`;
+  const selectionBoxes = (form) => [...form.querySelectorAll('input[type=checkbox]')]
+    .filter((box) => box.name === form.dataset.selectionField);
+  const isGet = (form) => (form.getAttribute('method') || 'get').toLowerCase() === 'get';
+  const readSelection = (form) => {
+    try {
+      return new Set(JSON.parse(sessionStorage.getItem(selectionStore(form)) || '[]'));
+    } catch (error) {
+      if (error instanceof SyntaxError) {
+        return new Set(); // a broken stored value: start again
+      }
+      throw error;
+    }
+  };
+  const showSelection = (form, selected) => {
+    let note = form.querySelector('[data-selection-note]');
+    if (!note) {
+      note = document.createElement('p');
+      note.className = 'ui-selection-note';
+      note.dataset.selectionNote = '';
+      note.setAttribute('role', 'status');
+      const text = document.createElement('span');
+      const clear = document.createElement('button');
+      clear.type = 'button';
+      clear.className = 'button small secondary';
+      clear.dataset.selectionClear = '';
+      clear.textContent = form.dataset.selectionClearText;
+      note.append(text, ' ', clear);
+      form.prepend(note);
+    }
+    note.hidden = selected.size === 0;
+    note.firstChild.textContent = form.dataset.selectionText.replace('{count}', String(selected.size));
+  };
+  const saveSelection = (form, selected) => {
+    sessionStorage.setItem(selectionStore(form), JSON.stringify([...selected]));
+    showSelection(form, selected);
+  };
+  const currentSelection = (form) => {
+    if (!isGet(form)) {
+      return readSelection(form);
+    }
+    const selected = new Set([...form.querySelectorAll('input[type=hidden]')]
+      .filter((input) => input.name === form.dataset.selectionField).map((input) => input.value));
+    for (const box of selectionBoxes(form)) {
+      if (box.checked) {
+        selected.add(box.value);
+      }
+    }
+    return selected;
+  };
+  const onPage = window.plain?.onPage ?? ((init) => init(document));
+  onPage((root) => {
+    for (const form of root.querySelectorAll('form[data-keep-selection]')) {
+      if (isGet(form)) {
+        continue;
+      }
+      const selected = readSelection(form);
+      for (const box of selectionBoxes(form)) {
+        if (selected.has(box.value)) {
+          box.checked = true;
+        } else if (box.checked) {
+          selected.add(box.value);
+        }
+      }
+      saveSelection(form, selected);
+    }
+  });
+  document.addEventListener('change', (event) => {
+    const form = event.target.form;
+    if (!form?.matches('[data-keep-selection]') || isGet(form) || event.target.name !== form.dataset.selectionField) {
+      return;
+    }
+    const selected = readSelection(form);
+    if (event.target.checked) {
+      selected.add(event.target.value);
+    } else {
+      selected.delete(event.target.value);
+    }
+    saveSelection(form, selected);
+  });
+  document.addEventListener('click', (event) => {
+    const clear = event.target.closest('[data-selection-clear]');
+    const form = event.target.closest('form[data-keep-selection]');
+    if (clear && form) {
+      for (const box of selectionBoxes(form)) {
+        box.checked = false;
+      }
+      saveSelection(form, new Set());
+      return;
+    }
+    const link = event.target.closest('a[href]');
+    if (link && form && isGet(form)) {
+      const url = new URL(link.href, location.href);
+      if (url.origin === location.origin && url.pathname === location.pathname) {
+        url.searchParams.delete(form.dataset.selectionField);
+        for (const value of currentSelection(form)) {
+          url.searchParams.append(form.dataset.selectionField, value);
+        }
+        link.href = url.href;
+      }
+    }
+  });
+  document.addEventListener('submit', (event) => {
+    const form = event.target;
+    if (!form.matches('[data-keep-selection]') || isGet(form)) {
+      return;
+    }
+    const shown = new Set(selectionBoxes(form).map((box) => box.value));
+    for (const value of readSelection(form)) {
+      if (!shown.has(value)) {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = form.dataset.selectionField;
+        input.value = value;
+        form.appendChild(input);
+      }
+    }
+    sessionStorage.removeItem(selectionStore(form));
+  });
 })();

@@ -6,7 +6,7 @@
 import { html, raw } from '../../src/core/html.mjs';
 import { withQuery } from '../../src/layout/util.mjs';
 import { proxy } from '../common/rest.mjs';
-import { formatBytes } from '../../src/ui/index.mjs';
+import { formatBytes, keepSelection } from '../../src/ui/index.mjs';
 import { confirmed } from '../../src/ui/forms.mjs';
 import {
   ADMIN, adminHeader, embeddedList, getOrFail, idParam, processIdOf, startScript, tokenField,
@@ -120,7 +120,7 @@ ${pager(ctx, table.key, r.body?.page)}
   return {
     title: t('ng:process.overview.title'),
     body: html`${adminHeader(ctx, t('ng:process.overview.title'))}
-<form method="post" action="/processes/delete"${active ? html` data-admin-refresh="${REFRESH_MS}"` : ''}>${tokenField(ctx)}
+<form method="post" action="/processes/delete"${keepSelection(ctx, 'processes')}${active ? html` data-admin-refresh="${REFRESH_MS}"` : ''}>${tokenField(ctx)}
 ${buttons}
 ${tables}
 ${buttons}

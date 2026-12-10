@@ -102,6 +102,7 @@ test('processes overview: four status tables by byProperty, user names, bulk del
   const cookie = await login();
   const n = dspace.state.requests.length;
   const page = await (await get('/processes', cookie)).text();
+  assert.match(page, /data-keep-selection="processes" data-selection-field="id"/);
   const calls = since(n).filter((q) => q.path.endsWith('byProperty')).map((q) => `${q.query.get('processStatus')} ${q.query.get('sort')} ${q.query.get('size')}`);
   assert.deepEqual(calls.sort(), ['COMPLETED endTime,DESC 5', 'FAILED endTime,DESC 5', 'RUNNING creationTime,DESC 5', 'SCHEDULED creationTime,DESC 5']);
   assert.match(page, /Succeeded processes/);

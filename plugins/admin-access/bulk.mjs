@@ -7,6 +7,7 @@
 
 import { html } from '../../src/core/html.mjs';
 import { withQuery } from '../../src/layout/util.mjs';
+import { keepSelection } from '../../src/ui/index.mjs';
 import {
   ADMIN, adminHeader, embeddedList, pageOf, processIdOf, startScript, tokenField,
 } from '../admin-common/lib.mjs';
@@ -17,9 +18,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_SELECTED = 100;
 const SEARCH_SIZE = 10;
 
-/** Selected UUIDs (unique, valid, at most MAX_SELECTED). */
+/** Selected UUIDs (unique, valid). */
+function allSelected(params) {
+  return [...new Set(params.getAll('sel').filter((v) => UUID.test(v)))];
+}
+
+/** The selection used: at most MAX_SELECTED (it travels in the URL); the page says when more were chosen. */
 function selection(params) {
-  return [...new Set(params.getAll('sel').filter((v) => UUID.test(v)))].slice(0, MAX_SELECTED);
+  return allSelected(params).slice(0, MAX_SELECTED);
 }
 
 /** "2026-05-31" -> "2026-05-31T00:00:00Z" (Angular's dateToISOFormat of a picked day), else null. */
@@ -159,7 +165,7 @@ ${error ? html`<div class="ui-errors" role="alert"><p>${error}</p></div>` : ''}
 <section class="admin-section">
 <h2>${t('ng:admin.access-control.bulk-access-browse.header')}</h2>
 <h3>${t('ng:admin.access-control.bulk-access-browse.search.header')}</h3>
-<form class="bulk-browse" method="get" action="${PATH}">
+<form class="bulk-browse" method="get" action="${PATH}"${keepSelection(ctx, PATH, 'sel')}>
 <div class="admin-search">
 ${ctx.c.uiText({ name: 'query', type: 'search', value: query, attrs: { 'aria-label': t('ng:admin.access-control.bulk-access-browse.search.header') } })}
 <button type="submit" class="button">${t('search')}</button></div>
@@ -176,6 +182,7 @@ ${pager(ctx, result?.page ?? pageOf(null), 'page')}
 <div class="ui-actions"><button type="submit" class="button secondary">${t('access.bulk.apply-selection')}</button></div>
 </form>
 <h3>${t('ng:admin.access-control.bulk-access-browse.selected.header', { number: selected.length })}</h3>
+${allSelected(ctx.query).length > MAX_SELECTED ? html`<p class="ui-alert" role="alert">${t('access.bulk.too-many', { max: MAX_SELECTED, count: allSelected(ctx.query).length })}</p>` : ''}
 ${selected.length ? html`<ul class="bulk-selected">${selected.map((u) => {
     const o = names.get(u);
     return html`<li>${o ? html`<span class="badge">${typeLabel(o)}</span> ${o.name}` : u} <a href="${withQuery(ctx.url, { sel: selected.filter((x) => x !== u) })}" aria-label="${t('ng:form.remove')}: ${o?.name ?? u}">${t('ng:form.remove')}</a></li>`;

@@ -16,6 +16,7 @@
 
 import { html } from '../../src/core/html.mjs';
 import { confirmed, validate } from '../../src/ui/forms.mjs';
+import { keepSelection } from '../../src/ui/index.mjs';
 import { withQuery } from '../../src/layout/util.mjs';
 import { useAdminCommon } from '../admin-common/index.mjs';
 import {
@@ -86,7 +87,7 @@ function flashDeleted(ctx, { ok, failed }, okText, failedText) {
 function selectableTable(ctx, {
   action, columns, rows, page, empty, selectLabel, buttons,
 }) {
-  return html`<form method="post" action="${action}" class="registry-list">
+  return html`<form method="post" action="${action}" class="registry-list"${keepSelection(ctx, action)}>
 <input type="hidden" name="_token" value="${ctx.session.formToken}">
 <input type="hidden" name="action" value="delete">
 ${ctx.c.uiTable({

@@ -7,6 +7,7 @@ export default {
     'access.bulk.apply-selection': 'Update selection',
     'access.bulk.no-selection': 'Select at least one object first (step 1).',
     'access.bulk.nothing': 'Switch on the item or the bitstream changes.',
+    'access.bulk.too-many': '{count} objects were selected; one run takes at most {max}: only the first {max} are used. Run the rest afterwards.',
   },
   pl: {
     'access.add': 'Dodaj',
@@ -14,5 +15,6 @@ export default {
     'access.bulk.apply-selection': 'Zaktualizuj wybór',
     'access.bulk.no-selection': 'Najpierw wybierz co najmniej jeden obiekt (krok 1).',
     'access.bulk.nothing': 'Włącz zmiany dla rekordu albo dla plików.',
+    'access.bulk.too-many': 'Wybrano {count} obiektów; jedno uruchomienie obejmuje najwyżej {max}: użyte zostanie tylko pierwsze {max}. Resztę uruchom potem.',
   },
 };

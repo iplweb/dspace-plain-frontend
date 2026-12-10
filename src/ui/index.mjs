@@ -65,6 +65,15 @@ function optionList(options) {
   });
 }
 
+/**
+ * Attributes of a form whose checkbox selection survives paging (ui.js):
+ * key names the list (one selection per key and browser tab), field the
+ * checkboxes' name. The page works without them: then a selection covers one page.
+ */
+export function keepSelection(ctx, key, field = 'id') {
+  return html` data-keep-selection="${key}" data-selection-field="${field}" data-selection-text="${ctx.t('ui.selection.count')}" data-selection-clear-text="${ctx.t('ui.selection.clear')}"`;
+}
+
 export default {
   name: 'ui',
   setup(app) {
