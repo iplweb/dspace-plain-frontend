@@ -22,9 +22,23 @@ export async function objectFeatures(api, type, uuid, features) {
     return new Set();
   }
   const params = features.map((f) => `&feature=${encodeURIComponent(f)}`).join('');
+  // no embed=feature (DSpace spends about a quarter of the request on it):
+  // the feature is part of the authorization id ([<eperson>_]<feature>_<type>_<uuid>)
   const r = await api.get(`/api/authz/authorizations/search/objects?type=${type}&uuid=${uuid}${params}`
-    + `&embed=feature&size=${features.length}`);
-  return grantedFrom(r.body);
+    + `&size=${features.length}`);
+  return grantedFromIds(r.body, features);
+}
+
+function grantedFromIds(body, features) {
+  const granted = new Set();
+  for (const a of list(body, 'authorizations')) {
+    const parts = String(a.id).split('_');
+    const id = a._embedded?.feature?.id ?? features.find((f) => parts.includes(f));
+    if (id) {
+      granted.add(id);
+    }
+  }
+  return granted;
 }
 
 /**
@@ -75,6 +89,9 @@ export async function siteUuid(publicApi, sharedOpts) {
  */
 export async function isAuthorized(ctx, feature, objectPath = null) {
   let path = objectPath;
+  if (!path && ctx.session && ctx.app.siteFeatureNames().includes(feature)) {
+    return (await ctx.features()).has(feature); // answered by the one site-features request
+  }
   if (!path) {
     const uuid = await siteUuid(ctx.publicApi, ctx.shared);
     if (!uuid) {

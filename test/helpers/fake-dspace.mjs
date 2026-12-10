@@ -110,7 +110,13 @@ export async function fakeDSpace() {
       const asked = url.searchParams.getAll('feature');
       const granted = user ? asked.filter((f) => state.features.has(f)) : [];
       send(200, {
-        _embedded: { authorizations: granted.map((f) => ({ id: `${user}_${f}_x`, _embedded: { feature: { id: f } } })) },
+        // as DSpace: the feature embedded only when asked (embed=feature), else only in the id
+        _embedded: {
+          authorizations: granted.map((f) => ({
+            id: `${user}_${f}_core.sites_x`,
+            ...(url.searchParams.getAll('embed').includes('feature') ? { _embedded: { feature: { id: f } } } : {}),
+          })),
+        },
         page: { totalElements: granted.length },
       });
       return;

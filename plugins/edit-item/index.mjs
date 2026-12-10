@@ -53,6 +53,11 @@ export default {
     app.style(new URL('./edit.css', import.meta.url), { scope: 'user' });
     app.pageScript('edit-access', new URL('./access.js', import.meta.url));
 
+    // the item's features, asked for together with the item (same request as item.loaded below)
+    app.prefetch((ctx) => {
+      const m = /^\/(?:items|entities\/[^/]+)\/([0-9a-f-]{36})(?:\/full)?\/?$/i.exec(ctx.url.pathname);
+      return m && ctx.user ? itemFeatures(ctx.api, m[1]) : null;
+    });
     // Item pages: which actions this user has (only for logged-in users), one request.
     app.hook('item.loaded', async (ctx, data) => {
       if (!ctx.user) {

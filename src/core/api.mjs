@@ -463,3 +463,28 @@ export function list(body, name) {
 export function dsoName(dso) {
   return dso?.name || meta(dso, 'dc.title') || meta(dso, 'person.familyName') || dso?.uuid || '';
 }
+
+/**
+ * Thumbnails of listed items, fetched in parallel (GET
+ * /api/core/items/<uuid>/thumbnail each) and set as
+ * item._embedded.thumbnail, null when an item has none.
+ *
+ * Used instead of embed=thumbnail on the list request: DSpace resolves that
+ * embed for one item after another, which about doubles the time of a list.
+ * Anonymous answers go to the shared cache (sharedOpts), so a list seen
+ * before costs nothing; per-user answers are never shared (see get()).
+ * Objects that are not items (communities, collections) are left as they are.
+ * @param {ReturnType<typeof createApi>} api
+ * @param {object[]} objects
+ * @param {{shared?: number}} [sharedOpts]
+ * @returns {Promise<object[]>} the same array
+ */
+export async function attachThumbnails(api, objects, sharedOpts = {}) {
+  const items = objects.filter((o) => o?.uuid && (o.type === 'item' || o.type === undefined));
+  const answers = await Promise.all(items.map((o) => api.get(`/api/core/items/${o.uuid}/thumbnail`, sharedOpts)));
+  items.forEach((o, i) => {
+    const r = answers[i];
+    o._embedded = { ...o._embedded, thumbnail: r.status === 200 ? r.body : null };
+  });
+  return objects;
+}

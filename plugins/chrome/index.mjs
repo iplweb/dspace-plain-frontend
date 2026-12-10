@@ -40,6 +40,10 @@ export default {
   setup(app) {
     useAngularMessages(app);
     app.style(new URL('./chrome.css', import.meta.url));
+    // the alerts are the same for everybody (public client, shared cache);
+    // the two features come with the layout's one site-features request
+    app.prefetch((ctx) => ctx.publicApi.get('/api/system/systemwidealerts/search/active', ctx.shared));
+    app.siteFeatures('canSendFeedback', 'coarNotifyEnabled');
     // dspace-angular's src/assets/images/n-coar.svg (footer COAR Notify link)
     app.asset('/_plugin/chrome/n-coar.svg', new URL('./n-coar.svg', import.meta.url));
 
@@ -47,7 +51,7 @@ export default {
       // as Angular's footer: isAuthorized(canSendFeedback) and
       // NotifyInfoService.isCoarConfigEnabled() = isAuthorized(coarNotifyEnabled), both on the Site
       const [alerts, feedback, coarNotify] = await Promise.all([
-        ctx.api.get('/api/system/systemwidealerts/search/active', ctx.shared),
+        ctx.publicApi.get('/api/system/systemwidealerts/search/active', ctx.shared),
         siteFeature(ctx, 'canSendFeedback'),
         siteFeature(ctx, 'coarNotifyEnabled'),
       ]);

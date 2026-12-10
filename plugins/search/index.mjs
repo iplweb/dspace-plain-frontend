@@ -19,7 +19,7 @@
 // Administrators get Angular's "Export search results as CSV" button on
 // /search and on the related-items tabs (export-csv.mjs).
 
-import { list } from '../../src/core/api.mjs';
+import { attachThumbnails, list } from '../../src/core/api.mjs';
 import { html, raw } from '../../src/core/html.mjs';
 import { searchObjects, searchPage, withQuery } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
@@ -224,7 +224,6 @@ export async function searchView(ctx, o) {
   const resultParams = new URLSearchParams(common);
   resultParams.set('page', page - 1);
   resultParams.set('size', size);
-  resultParams.set('embed', 'thumbnail');
   const view = currentViewMode(ctx);
   if (view.id === 'grid') {
     resultParams.append('embed', 'logo'); // community / collection cards show their logo
@@ -251,7 +250,7 @@ export async function searchView(ctx, o) {
     communities, scopeName: scopeObject?.name ?? null,
     // Angular's searchConfig: the configuration only when one is chosen (route, ?configuration=)
     csv: csv && { state: csv, configuration: o.configuration || ctx.query.get('configuration') || '', fixed: o.fixed ?? [] },
-    objects: searchObjects(results.body),
+    objects: await attachThumbnails(ctx.api, searchObjects(results.body), ctx.shared),
     page: searchPage(results.body),
     lazy,
     facetConfigs: facets,

@@ -73,6 +73,19 @@ const get = (path, cookie) => fetch(`${site.base}${path}`, {
 });
 const since = (n) => dspace.state.requests.slice(n);
 const sitePath = '/core/sites/site-1';
+/**
+ * A feature on the Site: anonymous visitors are asked per feature
+ * (search/object), logged-in ones in the layout's one site-features request
+ * (search/objects, the fake's state.features).
+ */
+function grantSite(feature, who) {
+  grants.set(`${feature} ${sitePath}`, who);
+  if (who === 'all' || who === 'user') {
+    dspace.state.features.add(feature);
+  } else {
+    dspace.state.features.delete(feature);
+  }
+}
 
 function partsOf(record) {
   const boundary = /boundary=(.+)$/.exec(record.headers['content-type'])[1];
@@ -190,7 +203,7 @@ test('search export: starts the script with the search as parameters, then the p
 
 test('statistics menu: per object and per user, as StatisticsMenuProvider', async () => {
   // the site's statistics only for logged-in users, the item's for everybody
-  grants.set(`canViewUsageStatistics ${sitePath}`, 'user');
+  grantSite('canViewUsageStatistics', 'user');
   grants.set(`canViewUsageStatistics /core/items/${ITEM}`, 'all');
   const statsLink = /<a href="([^"]*\/statistics[^"]*)">Statistics<\/a>/;
   assert.doesNotMatch(await (await get('/')).text(), statsLink);
@@ -214,7 +227,7 @@ test('statistics pages: guarded by canViewUsageStatistics on the Site, with the 
   const cookie = await login();
   assert.equal((await get('/statistics', cookie)).status, 403);
   // granted to logged-in users only
-  grants.set(`canViewUsageStatistics ${sitePath}`, 'user');
+  grantSite('canViewUsageStatistics', 'user');
   const page = await get(`/statistics/items/${ITEM}`, cookie);
   assert.equal(page.status, 200);
   const text = await page.text();
@@ -222,7 +235,7 @@ test('statistics pages: guarded by canViewUsageStatistics on the Site, with the 
   assert.match(text, /<td class="num">7<\/td>/);
   assert.equal((await get(`/statistics/items/${ITEM}`)).status, 303);
   // granted to everybody; reports REST refuses for the object: Angular's "No data available"
-  grants.set(`canViewUsageStatistics ${sitePath}`, 'all');
+  grantSite('canViewUsageStatistics', 'all');
   const open = await get(`/statistics/entities/publication/${ITEM}`);
   assert.equal(open.status, 200);
   assert.match(await open.text(), /No data available/);
@@ -240,7 +253,7 @@ test('COAR Notify off: no footer link, no inbox links, /info/coar-notify-support
 });
 
 test('COAR Notify on (coarNotifyEnabled): footer link, support page with the inbox, inbox links on home and item pages', async () => {
-  grants.set(`coarNotifyEnabled ${sitePath}`, 'all');
+  grantSite('coarNotifyEnabled', 'all');
   const home = await get('/');
   const text = await home.text();
   assert.match(text, /<a href="\/info\/coar-notify-support"><img src="\/_plugin\/chrome\/n-coar.svg\?v=[^"]+" alt="Repository logo" height="20">\s*COAR Notify<\/a>/);

@@ -4,7 +4,7 @@
 // recent submissions and a link to all of them. When COAR Notify is on, the
 // LDN inbox is announced in the head and the Link header (HomeCoarComponent).
 
-import { list, meta } from '../../src/core/api.mjs';
+import { attachThumbnails, list, meta } from '../../src/core/api.mjs';
 import { html } from '../../src/core/html.mjs';
 import { loadChrome } from '../../src/layout/index.mjs';
 import { metaLang, searchObjects } from '../../src/layout/util.mjs';
@@ -31,9 +31,10 @@ export default {
         loadChrome(ctx),
         ctx.api.get(`/api/core/communities/search/top?page=${page - 1}&size=${COMMUNITIES}&sort=dc.title,ASC`, ctx.shared),
         recentSize > 0 ? ctx.api.get(`/api/discover/search/objects?sort=dc.date.accessioned,DESC&page=0&size=${recentSize}`
-          + '&dsoType=ITEM&embed=thumbnail') : null,
+          + '&dsoType=ITEM') : null,
         inboxLinks(ctx),
       ]);
+      const recentObjects = recent ? await attachThumbnails(ctx.api, searchObjects(recent.body), ctx.shared) : [];
       const header = metaLang(chrome.site, 'dspace.cms.home-header', ctx.lang);
       const news = metaLang(chrome.site, 'dspace.cms.home-news', ctx.lang);
       const top = list(communities.body, 'communities');
@@ -65,7 +66,7 @@ ${ctx.slot('home.top')}
 </section>
 ${recent ? html`<section class="recent">
   <h2>${t('ng:home.recent-submissions.head')}</h2>
-  ${ctx.c.resultList(searchObjects(recent.body))}
+  ${ctx.c.resultList(recentObjects)}
   <p><a class="button secondary" href="/search?sort=dc.date.accessioned,DESC">${t('ng:vocabulary-treeview.load-more')} …</a></p>
 </section>` : ''}
 ${ctx.slot('home.bottom')}`,

@@ -86,6 +86,10 @@ export default {
 
     // a collection page: "New submission" into this collection, for those who
     // may submit there (the feature is asked before the page renders: slots are synchronous)
+    app.prefetch((ctx) => { // started with the page; the guard below gets the same request
+      const m = ctx.user ? /^\/collections\/([0-9a-f-]{36})(?:\/|$)/i.exec(ctx.url.pathname) : null;
+      return m ? objectFeatures(ctx.api, 'core.collections', m[1], ['canSubmit']) : null;
+    });
     app.guard(async (ctx) => {
       if (!ctx.user) {
         return;

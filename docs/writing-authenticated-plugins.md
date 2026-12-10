@@ -37,6 +37,13 @@ app.route('/admin/thing', async (ctx) => {
   `impersonatedBy`), and `ctx.realUser` is the administrator.
 - `app.guard(async (ctx, route) => …)` runs before every page handler. It can
   redirect or fail. The end user agreement gate is a guard.
+- `app.prefetch((ctx) => promise | null)` starts, for a logged-in visitor's
+  GET page (not forms, not fragments), a REST request that the page will make
+  anyway, at the start of the request. It then runs alongside the guards and
+  the handler instead of after them. Call the same client with the same URL
+  as the code that needs the answer: a client answers a repeated URL from the
+  first call. Return `null` when the page does not need it. Errors are
+  logged and seen again by that code.
 - `app.intercept((req, url) => path | null)` runs for anonymous page requests
   *before the page cache* (guards do not run for cached pages). Keep it
   synchronous and cheap, e.g. a cookie test. The external login uses it to

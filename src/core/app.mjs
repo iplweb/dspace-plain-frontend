@@ -43,6 +43,7 @@ export function createApp(config) {
   const userStyles = [];
   const userScripts = [];
   const guards = [];
+  const prefetchers = [];
   const menus = new Map();
   const siteFeatureNames = new Set();
   const endpoints = [];
@@ -328,6 +329,25 @@ export function createApp(config) {
         throw new Error(`Unknown component: ${name}`);
       }
       return render(ctx, ...args);
+    },
+
+    /**
+     * Starts, for a logged-in visitor, a request the page will make anyway, at
+     * the start of the request, so it runs alongside the guards and the
+     * handler instead of after them. `fn(ctx)` must call the same client
+     * with the same URL as the code that needs the answer: the client of a
+     * request answers a repeated URL from the first call. Errors are logged
+     * here and seen again by that code.
+     * @param {(ctx: object) => Promise<unknown>|null} fn
+     */
+    prefetch(fn) {
+      prefetchers.push(fn);
+    },
+    runPrefetch(ctx) {
+      for (const fn of prefetchers) {
+        // awaited again (and its error handled) by the code that needs it
+        Promise.resolve(fn(ctx)).catch((error) => console.error('prefetch', error.message));
+      }
     },
 
     async runGuards(ctx, route) {

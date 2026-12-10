@@ -140,6 +140,7 @@ export default {
   setup(app) {
     useAngularMessages(app);
     app.style(new URL('./statistics.css', import.meta.url));
+    app.siteFeatures('canViewUsageStatistics'); // in the layout's one site-features request
     app.script(new URL('./beacon.js', import.meta.url));
     app.messages({
       en: {

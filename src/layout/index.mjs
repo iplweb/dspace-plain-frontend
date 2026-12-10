@@ -12,8 +12,8 @@ import { dsoUrl, itemTitle, metaLang, withQuery } from './util.mjs';
 /** Site object and browse indexes: same for every visitor, kept in memory. */
 export async function loadChrome(ctx) {
   const [sites, browses] = await Promise.all([
-    ctx.api.get('/api/core/sites?projection=allLanguages', ctx.shared),
-    ctx.api.get('/api/discover/browses', ctx.shared),
+    ctx.publicApi.get('/api/core/sites?projection=allLanguages', ctx.shared),
+    ctx.publicApi.get('/api/discover/browses', ctx.shared),
   ]);
   return {
     site: list(sites.body, 'sites')[0] ?? null,
@@ -63,6 +63,8 @@ export default {
   setup(app) {
     app.messages(messages);
     app.style(new URL('./layout.css', import.meta.url));
+    // site, browse indexes and site features: needed by every page's layout
+    app.prefetch((ctx) => Promise.all([loadChrome(ctx), ctx.features()]));
     app.script(new URL('./client.js', import.meta.url));
 
     // Language switch: /_plain/lang?l=pl&next=/items/…

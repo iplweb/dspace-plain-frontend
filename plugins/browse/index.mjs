@@ -4,7 +4,7 @@
 //   hierarchical (srsc):             Angular's vocabulary tree view (taxonomy.mjs)
 // ?scope=<community or collection uuid> limits any of them.
 
-import { list } from '../../src/core/api.mjs';
+import { attachThumbnails, list } from '../../src/core/api.mjs';
 import { html } from '../../src/core/html.mjs';
 import { pageParam, withQuery } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
@@ -72,7 +72,6 @@ export async function browseView(ctx, id, fixedScope = null) {
   if (value || def.browseType === 'flatBrowse') {
     const params = new URLSearchParams(common);
     params.set('sort', `default,${direction}`);
-    params.set('embed', 'thumbnail');
     if (value) {
       params.set('filterValue', value);
     }
@@ -82,7 +81,7 @@ export async function browseView(ctx, id, fixedScope = null) {
     }
     content = html`${value ? html`<h2>${t('browse.items-for', { value })}</h2><p><a href="${withQuery(ctx.url, { value: null, page: null })}">← ${t('browse.back')}</a></p>` : ''}
 ${value ? '' : html`<div class="browse-tools">${startsWithNav(ctx, def)}${sortToggle(ctx, direction)}</div>`}
-${ctx.c.resultList(list(items.body, 'items'))}
+${ctx.c.resultList(await attachThumbnails(ctx.api, list(items.body, 'items'), ctx.shared))}
 ${ctx.c.pagination({ page: items.body.page.number, totalPages: items.body.page.totalPages })}`;
   } else {
     const params = new URLSearchParams(common);

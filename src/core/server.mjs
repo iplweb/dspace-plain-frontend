@@ -481,6 +481,11 @@ export function createServer(app) {
     ctx.route = match?.route ?? null;
     ctx.clientJs = Boolean(ctx.route?.varyClient) && clientRunsJs(req);
     const t0 = performance.now();
+    // what the page will ask anyway, started now (logged-in visitors: anonymous
+    // pages come from the shared cache); not for forms, fragments or unknown paths
+    if (session && match && (req.method === 'GET' || req.method === 'HEAD') && ctx.fragment === null) {
+      app.runPrefetch(ctx);
+    }
     let page;
     try {
       if (!match) {

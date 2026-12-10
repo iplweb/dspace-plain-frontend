@@ -522,6 +522,11 @@ export function registerComcol(app, kind) {
   // Edit context menu on the community/collection page: its features, fetched
   // before the page (logged-in users only), shown at the top of the page.
   const pagePattern = new RegExp(`^${base}/([0-9a-f-]{36})(/(search|browse/[^/]+|subcoms-cols))?/?$`, 'i');
+  // started with the page, before the guards (which run one after another)
+  app.prefetch((ctx) => {
+    const m = ctx.user && ctx.req.method === 'GET' ? pagePattern.exec(ctx.url.pathname) : null;
+    return m ? objectFeatures(ctx.api, KINDS[kind].rest, m[1], COMCOL_FEATURES) : null;
+  });
   app.guard(async (ctx) => {
     if (!ctx.user || ctx.req.method !== 'GET') {
       return;

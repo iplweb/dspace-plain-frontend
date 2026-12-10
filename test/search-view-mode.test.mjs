@@ -45,7 +45,6 @@ before(async () => {
                   'dc.date.issued': [{ value: '2020' }],
                   'dc.description.abstract': [{ value: 'About it.' }],
                 },
-                _embedded: { thumbnail: { _links: { content: { href: `${dspace.rest}/api/core/bitstreams/${THUMB}/content` } } } },
               } } },
               { _embedded: { indexableObject: {
                 type: 'community', uuid: COMMUNITY, name: 'A community',
@@ -57,6 +56,10 @@ before(async () => {
         },
       },
     },
+  }));
+  // thumbnails: asked for per item, in parallel, not embedded in the search
+  dspace.on(`GET /api/core/items/${ITEM}/thumbnail`, () => ({
+    json: { _links: { content: { href: `${dspace.rest}/api/core/bitstreams/${THUMB}/content` } } },
   }));
   const facet = (name, values) => () => ({
     json: {
@@ -111,7 +114,10 @@ test('list by default: the switch with "Show as list" current, links to view=lis
   assert.match(page, /<div class="results">/);
   assert.doesNotMatch(page, /<div class="results-grid"/);
   const search = since(n).find((q) => q.path === '/api/discover/search/objects');
-  assert.deepEqual(search.query.getAll('embed'), ['thumbnail']);
+  assert.deepEqual(search.query.getAll('embed'), []);
+  // the item's thumbnail on its own, the community not asked for one
+  const thumbs = since(n).filter((q) => q.path.endsWith('/thumbnail')).map((q) => q.path);
+  assert.deepEqual(thumbs, [`/api/core/items/${ITEM}/thumbnail`]);
   // phones: the switch again above the results, and "Search Tools", a link to the sidebar without JavaScript
   assert.match(page, /<div class="search-controls"><div class="view-mode-switch">/);
   assert.match(page, /<a class="button secondary open-sidebar" href="#search-sidebar" aria-controls="search-sidebar" data-search-tools>[\s\S]*?Search Tools<\/a>/);
@@ -124,7 +130,7 @@ test('grid: cards with thumbnail or placeholder, badge, title, date and authors,
   const n = dspace.state.requests.length;
   const page = await get('/search?query=x&view=grid');
   const search = since(n).find((q) => q.path === '/api/discover/search/objects');
-  assert.deepEqual(search.query.getAll('embed'), ['thumbnail', 'logo']);
+  assert.deepEqual(search.query.getAll('embed'), ['logo']);
   assert.match(page, /<div class="results-grid"><div class="grid-element"><article class="grid-card">/);
   assert.doesNotMatch(page, /<div class="results">/);
   // the thumbnail through this server (plugins/bitstreams), as in the list
