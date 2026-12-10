@@ -73,16 +73,20 @@ export function readComcolForm(kind, form, { entityTypes = [], definitions = [],
     errors['dc.title'] = kind === 'collection' ? 'ng:collection.form.errors.title.required' : 'ng:community.form.errors.title.required';
   }
   if (kind === 'collection') {
+    // Angular's selects start with nothing chosen when the collection has no
+    // value and are not required: an empty choice leaves the field unset
+    // (comcolOperations skips it), so saving the description of a collection
+    // without an entity type does not give it one. A value must be on the list.
     const fixed = meta(current, 'dspace.entity.type');
     const entity = fixed || (form.get('dspace.entity.type') ?? '');
-    if (entityTypes.length && !entityTypes.includes(entity)) {
+    if (entity && entityTypes.length && !entityTypes.includes(entity)) {
       errors['dspace.entity.type'] = 'ng:collection.form.errors.entityType.required';
     }
     if (entityTypes.length) {
       values['dspace.entity.type'] = entity;
     }
     const definition = form.get('dspace.submission.definition') ?? '';
-    if (definitions.length && !definitions.includes(definition)) {
+    if (definition && definitions.length && !definitions.includes(definition)) {
       errors['dspace.submission.definition'] = 'ng:collection.form.errors.submissionDefinition.required';
     }
     if (definitions.length) {
@@ -172,11 +176,11 @@ async function comcolForm(ctx, kind, { dso = null, values = {}, errors = {}, err
     const fixedType = meta(dso, 'dspace.entity.type');
     extra = html`${entityTypes.length ? ctx.c.uiSelect({
       name: 'dspace.entity.type', label: t('ng:collection.form.entityType'), value: fixedType || v('dspace.entity.type'),
-      options: entityTypes, required: true, disabled: Boolean(fixedType), error: e('dspace.entity.type'),
+      options: entityTypes, empty: true, disabled: Boolean(fixedType), error: e('dspace.entity.type'),
     }) : ''}
 ${ctx.c.uiSelect({
-    name: 'dspace.submission.definition', label: t('ng:collection.form.submissionDefinition'), value: v('dspace.submission.definition') || definitions[0],
-    options: definitions, required: true, error: e('dspace.submission.definition'),
+    name: 'dspace.submission.definition', label: t('ng:collection.form.submissionDefinition'), value: v('dspace.submission.definition'),
+    options: definitions, empty: true, error: e('dspace.submission.definition'),
   })}
 ${ctx.c.uiCheckbox({ name: 'dspace.workspace.shared', label: t('ng:collection.form.sharedWorkspace'), checked: v('dspace.workspace.shared') === 'true' })}`;
   }

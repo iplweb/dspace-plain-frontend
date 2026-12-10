@@ -103,7 +103,14 @@ test('comcol form: replace operations for changed fields, validation', () => {
   assert.equal(empty.errors['dc.title'], 'ng:community.form.errors.title.required');
   const col = readComcolForm('collection', new URLSearchParams({ 'dc.title': 'C', 'dspace.submission.definition': 'x' }),
     { entityTypes: ['Publication'], definitions: ['traditional'] });
-  assert.ok(col.errors['dspace.entity.type'] && col.errors['dspace.submission.definition']);
+  assert.ok(!col.errors['dspace.entity.type'] && col.errors['dspace.submission.definition']);
+  // nothing chosen (a collection without these fields): no error, and saving
+  // the other fields does not set them (Angular's selects are not required)
+  const none = readComcolForm('collection', new URLSearchParams({ 'dc.title': 'C', 'dspace.entity.type': '', 'dspace.submission.definition': '' }),
+    { entityTypes: ['Journal', 'Publication'], definitions: ['Dataset', 'traditional'], current: { metadata: { 'dc.title': [{ value: 'C' }] } } });
+  assert.deepEqual(none.errors, {});
+  assert.deepEqual(comcolOperations({ metadata: { 'dc.title': [{ value: 'C' }] } }, none.values),
+    [{ op: 'replace', path: '/metadata/dspace.workspace.shared', value: { value: 'false', language: null } }]);
   // a set entity type cannot change (the select is disabled)
   const fixed = readComcolForm('collection', new URLSearchParams({ 'dc.title': 'C', 'dspace.entity.type': 'Person', 'dspace.submission.definition': 'traditional' }),
     { entityTypes: ['Person', 'Publication'], definitions: ['traditional'], current: { metadata: { 'dspace.entity.type': [{ value: 'Publication' }] } } });
