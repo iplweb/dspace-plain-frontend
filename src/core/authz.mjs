@@ -26,15 +26,42 @@ export async function objectFeatures(api, type, uuid, features) {
   // the feature is part of the authorization id ([<eperson>_]<feature>_<type>_<uuid>)
   const r = await api.get(`/api/authz/authorizations/search/objects?type=${type}&uuid=${uuid}${params}`
     + `&size=${features.length}`);
-  return grantedFromIds(r.body, features);
+  const granted = grantedFromIds(r.body, features);
+  if (!r.ok) {
+    // DSpace fails the whole request when one feature's check fails: not an answer
+    // for any of them (isAuthorized then asks the feature on its own)
+    granted.failed = true;
+  }
+  return granted;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The feature of an authorization id, DSpace's Authorization.getID():
+ * [<eperson uuid>_]<feature>_<object type>_<object id>. The type
+ * (core.item) and id (a UUID or a number) never contain "_"; a feature name may.
+ * @param {string} id
+ * @returns {string|null}
+ */
+export function featureOfAuthorizationId(id) {
+  const parts = String(id).split('_');
+  if (parts.length < 3) {
+    return null;
+  }
+  const head = parts.slice(0, -2);
+  if (head.length > 1 && UUID.test(head[0])) {
+    head.shift();
+  }
+  return head.join('_') || null;
 }
 
 function grantedFromIds(body, features) {
+  const asked = new Set(features);
   const granted = new Set();
   for (const a of list(body, 'authorizations')) {
-    const parts = String(a.id).split('_');
-    const id = a._embedded?.feature?.id ?? features.find((f) => parts.includes(f));
-    if (id) {
+    const id = a._embedded?.feature?.id ?? featureOfAuthorizationId(a.id);
+    if (id && asked.has(id)) {
       granted.add(id);
     }
   }
@@ -90,7 +117,10 @@ export async function siteUuid(publicApi, sharedOpts) {
 export async function isAuthorized(ctx, feature, objectPath = null) {
   let path = objectPath;
   if (!path && ctx.session && ctx.app.siteFeatureNames().includes(feature)) {
-    return (await ctx.features()).has(feature); // answered by the one site-features request
+    const site = await ctx.features(); // the one site-features request
+    if (!site.failed) {
+      return site.has(feature);
+    }
   }
   if (!path) {
     const uuid = await siteUuid(ctx.publicApi, ctx.shared);

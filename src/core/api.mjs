@@ -15,6 +15,38 @@
 import { encodeMultipart } from './multipart.mjs';
 
 const sharedCache = new Map();
+/** At most this many shared responses; past it the expired go first, then the oldest. */
+let sharedCacheMax = 5000;
+
+/** Changes the size limit of the shared cache (tests; a large repository's thumbnails). */
+export function setSharedCacheMax(max) {
+  sharedCacheMax = max;
+}
+
+function rememberShared(url, entry) {
+  sharedCache.delete(url); // re-inserted: the newest
+  sharedCache.set(url, entry);
+  if (sharedCache.size <= sharedCacheMax) {
+    return;
+  }
+  const now = Date.now();
+  for (const [key, value] of sharedCache) {
+    if (value.until <= now) {
+      sharedCache.delete(key);
+    }
+  }
+  for (const key of sharedCache.keys()) {
+    if (sharedCache.size <= sharedCacheMax) {
+      break;
+    }
+    sharedCache.delete(key); // a Map iterates in insertion order: the oldest first
+  }
+}
+
+/** Number of process-wide cached REST responses (for tests). */
+export function sharedCacheSize() {
+  return sharedCache.size;
+}
 
 /** Forgets all process-wide cached REST responses. */
 export function clearSharedCache() {
@@ -277,13 +309,17 @@ export function createApi({
       promise = fetchJson(url);
       if (opts.shared) {
         const entry = { promise, until: Date.now() + opts.shared };
-        sharedCache.set(url, entry);
+        rememberShared(url, entry);
         // do not keep failures for everybody
         promise.then((r) => {
-          if (r.status >= 500 || r.status === 429) {
+          if ((r.status >= 500 || r.status === 429) && sharedCache.get(url) === entry) {
             sharedCache.delete(url);
           }
-        }, () => sharedCache.delete(url));
+        }, () => {
+          if (sharedCache.get(url) === entry) {
+            sharedCache.delete(url);
+          }
+        });
       }
     }
     local.set(url, promise);
@@ -464,10 +500,14 @@ export function dsoName(dso) {
   return dso?.name || meta(dso, 'dc.title') || meta(dso, 'person.familyName') || dso?.uuid || '';
 }
 
+/** Thumbnail requests of one list at a time (a page of 100 results is not 100 requests at once). */
+export const THUMBNAIL_CONCURRENCY = 8;
+
 /**
  * Thumbnails of listed items, fetched in parallel (GET
- * /api/core/items/<uuid>/thumbnail each) and set as
- * item._embedded.thumbnail, null when an item has none.
+ * /api/core/items/<uuid>/thumbnail each, at most THUMBNAIL_CONCURRENCY at a
+ * time) and set as item._embedded.thumbnail, null when an item has none or
+ * its request fails (a missing thumbnail never fails the page).
  *
  * Used instead of embed=thumbnail on the list request: DSpace resolves that
  * embed for one item after another, which about doubles the time of a list.
@@ -481,10 +521,22 @@ export function dsoName(dso) {
  */
 export async function attachThumbnails(api, objects, sharedOpts = {}) {
   const items = objects.filter((o) => o?.uuid && (o.type === 'item' || o.type === undefined));
-  const answers = await Promise.all(items.map((o) => api.get(`/api/core/items/${o.uuid}/thumbnail`, sharedOpts)));
-  items.forEach((o, i) => {
-    const r = answers[i];
-    o._embedded = { ...o._embedded, thumbnail: r.status === 200 ? r.body : null };
-  });
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const item = items[next++];
+      let thumbnail = null;
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        const r = await api.get(`/api/core/items/${item.uuid}/thumbnail`, sharedOpts);
+        thumbnail = r.status === 200 ? r.body : null;
+      } catch (error) {
+        // a timeout or reset: this item shows the placeholder, the page is still rendered
+        console.error('thumbnail', item.uuid, error);
+      }
+      item._embedded = { ...item._embedded, thumbnail };
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(THUMBNAIL_CONCURRENCY, items.length) }, worker));
   return objects;
 }

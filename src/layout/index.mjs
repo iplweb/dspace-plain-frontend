@@ -12,7 +12,8 @@ import { dsoUrl, itemTitle, metaLang, withQuery } from './util.mjs';
 /** Site object and browse indexes: same for every visitor, kept in memory. */
 export async function loadChrome(ctx) {
   const [sites, browses] = await Promise.all([
-    ctx.publicApi.get('/api/core/sites?projection=allLanguages', ctx.shared),
+    // the Site as the visitor: administrators see metadata hidden by metadata.hide.*
+    ctx.api.get('/api/core/sites?projection=allLanguages', ctx.shared),
     ctx.publicApi.get('/api/discover/browses', ctx.shared),
   ]);
   return {

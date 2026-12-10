@@ -6,9 +6,9 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 
-import { attachThumbnails } from '../src/core/api.mjs';
+import { THUMBNAIL_CONCURRENCY, attachThumbnails, clearSharedCache, createApi, setSharedCacheMax, sharedCacheSize } from '../src/core/api.mjs';
 import { createApp } from '../src/core/app.mjs';
-import { objectFeatures } from '../src/core/authz.mjs';
+import { featureOfAuthorizationId, objectFeatures } from '../src/core/authz.mjs';
 import { createServer } from '../src/core/server.mjs';
 import { ANN, PASSWORD, fakeDSpace } from './helpers/fake-dspace.mjs';
 
@@ -47,11 +47,13 @@ test('objectFeatures: no embed=feature, the granted features read from the autho
       url = new URL(path, 'http://x');
       return {
         status: 200,
+        ok: true,
         body: {
           _embedded: {
             authorizations: [
-              { id: `canEditItem_core.items_${A}` }, // anonymous: no EPerson part
-              { id: `eperson-1_isCollectionAdmin_core.items_${A}` },
+              { id: `canEditItem_core.item_${A}` }, // anonymous: no EPerson part
+              { id: `${B}_isCollectionAdmin_core.item_${A}` },
+              { id: `${B}_notAsked_core.item_${A}` }, // not asked for: never granted
             ],
           },
         },
@@ -63,10 +65,80 @@ test('objectFeatures: no embed=feature, the granted features read from the autho
   assert.deepEqual(url.searchParams.getAll('embed'), []);
   assert.deepEqual(url.searchParams.getAll('feature'), ['canEditItem', 'isCommunityAdmin', 'isCollectionAdmin']);
   assert.equal(url.searchParams.get('size'), '3');
+  assert.equal(granted.failed, undefined);
+});
+
+test('featureOfAuthorizationId: whole feature names, with or without the EPerson, "_" in a name', () => {
+  assert.equal(featureOfAuthorizationId(`canEditItem_core.item_${A}`), 'canEditItem');
+  assert.equal(featureOfAuthorizationId(`${B}_canEditItem_core.item_${A}`), 'canEditItem');
+  assert.equal(featureOfAuthorizationId(`${B}_can_edit_core.item_${A}`), 'can_edit');
+  assert.equal(featureOfAuthorizationId('can_edit_core.site_1'), 'can_edit');
+  assert.equal(featureOfAuthorizationId('nonsense'), null);
+});
+
+test('objectFeatures: a feature named with "_" is not granted as a part of it; a failed request is marked', async () => {
+  const answer = { status: 200, ok: true, body: { _embedded: { authorizations: [{ id: `${B}_can_edit_core.item_${A}` }] } } };
+  const api = { get: async () => answer };
+  assert.deepEqual([...await objectFeatures(api, 'core.items', A, ['can_edit'])], ['can_edit']);
+  assert.deepEqual([...await objectFeatures(api, 'core.items', A, ['can', 'edit', 'can_edit'])], ['can_edit']);
+  assert.deepEqual([...await objectFeatures(api, 'core.items', A, ['edit'])], []);
+  const failing = { get: async () => ({ status: 500, ok: false, body: { message: 'boom' } }) };
+  const none = await objectFeatures(failing, 'core.items', A, ['canEditItem']);
+  assert.equal(none.size, 0);
+  assert.equal(none.failed, true);
+});
+
+test('attachThumbnails: at most THUMBNAIL_CONCURRENCY at a time; a failed request is a placeholder', async () => {
+  let running = 0;
+  let most = 0;
+  const api = {
+    async get(path) {
+      running++;
+      most = Math.max(most, running);
+      await new Promise((r) => { setImmediate(r); });
+      running--;
+      if (path.includes('/0000000') && path.includes('-0005-')) {
+        throw new Error('socket hang up');
+      }
+      return { status: 200, body: { path } };
+    },
+  };
+  const objects = Array.from({ length: 30 }, (_, i) => ({ type: 'item', uuid: `0000000${i % 10}-0000-0000-${String(i).padStart(4, '0')}-000000000000` }));
+  const errors = [];
+  const original = console.error;
+  console.error = (...args) => errors.push(args);
+  try {
+    await attachThumbnails(api, objects);
+  } finally {
+    console.error = original;
+  }
+  assert.equal(most, THUMBNAIL_CONCURRENCY);
+  assert.equal(objects[5]._embedded.thumbnail, null);
+  assert.equal(errors.length, 1);
+  assert.ok(objects.filter((o, i) => i !== 5).every((o) => o._embedded.thumbnail?.path));
+});
+
+test('a prefetch that throws at once is logged, the page goes on', async () => {
+  const app = createApp({ port: 0, host: '127.0.0.1', rest: 'http://x/server', publicRest: 'http://x/server', languages: ['en'] });
+  app.prefetch(() => {
+    throw new Error('sync');
+  });
+  const errors = [];
+  const original = console.error;
+  console.error = (...args) => errors.push(args);
+  try {
+    assert.doesNotThrow(() => app.runPrefetch({}));
+    await new Promise((r) => { setImmediate(r); });
+  } finally {
+    console.error = original;
+  }
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0][1].message, 'sync');
 });
 
 let dspace;
 let site;
+let holdGuard = null;
 before(async () => {
   dspace = await fakeDSpace();
   const app = createApp({
@@ -78,6 +150,12 @@ before(async () => {
     '../plugins/chrome/index.mjs', '../plugins/home/index.mjs', '../plugins/statistics/index.mjs']) {
     await app.use(new URL(p, import.meta.url).href);
   }
+  // a guard a test can hold, to see what starts before the guards finish
+  app.guard(async () => {
+    if (holdGuard) {
+      await holdGuard;
+    }
+  });
   // a form route of a page (as admin forms): handled by the server's page path
   app.route('/_test/form', (ctx) => {
     ctx.redirect('/');
@@ -123,12 +201,83 @@ test('a logged-in page: site features in one request, the site and alerts throug
   const own = seen.filter((q) => q.path === '/api/authz/authorizations/search/object' && q.query.get('feature') === 'canViewUsageStatistics');
   assert.equal(own.length, 0);
   assert.match(page, /<a href="\/statistics">Statistics<\/a>/);
-  // the same for everybody: without the user's token
+  // the same for everybody: once, without the user's token (cold shared cache)
   for (const path of ['/api/system/systemwidealerts/search/active', '/api/discover/browses']) {
     const calls = seen.filter((q) => q.path === path);
-    assert.ok(calls.every((q) => q.user === null), `${path} through the public client`);
+    assert.equal(calls.length, 1, path);
+    assert.equal(calls[0].user, null, `${path} through the public client`);
   }
-  assert.ok(seen.filter((q) => q.path === '/api/core/sites').every((q) => q.user === null));
+  // the Site as the user (metadata hidden from others may be shown to administrators), once
+  const sites = seen.filter((q) => q.path === '/api/core/sites' && q.user);
+  assert.equal(sites.length, 1);
+});
+
+test('the layout\'s requests start before the guards finish', async () => {
+  const cookie = await login();
+  clearSharedCache();
+  let releaseGuard;
+  holdGuard = new Promise((r) => { releaseGuard = r; });
+  const n = dspace.state.requests.length;
+  const pending = fetch(`${site.base}/`, { headers: { 'Accept-Language': 'en', Cookie: cookie } });
+  let asked = false;
+  try {
+    // the guard holds the page: the site features are asked for meanwhile
+    for (let i = 0; i < 100 && !asked; i++) {
+      // eslint-disable-next-line no-await-in-loop
+      await new Promise((r) => { setTimeout(r, 10); });
+      asked = since(n).some((q) => q.path === '/api/authz/authorizations/search/objects');
+    }
+  } finally {
+    holdGuard = null;
+    releaseGuard();
+  }
+  assert.equal((await pending).status, 200);
+  assert.ok(asked, 'asked while the guard waits');
+});
+
+test('the shared cache: at most its limit, the oldest dropped first; failures not kept', async () => {
+  clearSharedCache();
+  setSharedCacheMax(3);
+  try {
+    const api = createApi({ rest: dspace.rest, publicRest: dspace.rest });
+    for (const id of [A, B, C, '1', '2']) {
+      // eslint-disable-next-line no-await-in-loop
+      await api.get(`/api/core/items/${id}/thumbnail`, { shared: 60000 });
+    }
+    assert.equal(sharedCacheSize(), 3);
+    // the newest are kept: asked again from a new client, no new request
+    const n = dspace.state.requests.length;
+    await createApi({ rest: dspace.rest, publicRest: dspace.rest }).get('/api/core/items/2/thumbnail', { shared: 60000 });
+    assert.equal(since(n).length, 0);
+    await createApi({ rest: dspace.rest, publicRest: dspace.rest }).get(`/api/core/items/${A}/thumbnail`, { shared: 60000 });
+    assert.equal(since(n).length, 1, 'the oldest was dropped');
+    dspace.on('GET /api/core/items/9/thumbnail', () => ({ status: 503, json: {} }));
+    const before = sharedCacheSize();
+    await createApi({ rest: dspace.rest, publicRest: dspace.rest, rateLimitRetry: { enabled: false } }).get('/api/core/items/9/thumbnail', { shared: 60000 });
+    await new Promise((r) => { setImmediate(r); });
+    assert.ok(sharedCacheSize() <= before);
+  } finally {
+    dspace.off('GET /api/core/items/9/thumbnail');
+    setSharedCacheMax(5000);
+    clearSharedCache();
+  }
+});
+
+test('a failed site-features request: the statistics menu asks its feature on its own', async () => {
+  const cookie = await login();
+  dspace.on('GET /api/authz/authorizations/search/objects', () => ({ status: 500, json: { message: 'one evaluator failed' } }));
+  dspace.on('GET /api/authz/authorizations/search/object', (req, q) => ({
+    json: q.query.get('feature') === 'canViewUsageStatistics' && q.user
+      ? { _embedded: { authorizations: [{ id: `${q.user}_canViewUsageStatistics_core.site_1` }] }, page: { totalElements: 1 } }
+      : { _embedded: { authorizations: [] }, page: { totalElements: 0 } },
+  }));
+  try {
+    const page = await (await fetch(`${site.base}/`, { headers: { 'Accept-Language': 'en', Cookie: cookie } })).text();
+    assert.match(page, /<a href="\/statistics">Statistics<\/a>/);
+  } finally {
+    dspace.off('GET /api/authz/authorizations/search/objects');
+    dspace.off('GET /api/authz/authorizations/search/object');
+  }
 });
 
 test('a form post does not start the layout\'s requests', async () => {

@@ -45,7 +45,7 @@ async function loadDso(ctx, kind) {
     : 'embed=logo&embed=parentCommunity%2FparentCommunity%2FparentCommunity';
   const [found, browses] = await Promise.all([
     ctx.api.get(`/api/core/${kind === 'community' ? 'communities' : 'collections'}/${id}?${embeds}`),
-    ctx.api.get('/api/discover/browses', ctx.shared),
+    ctx.publicApi.get('/api/discover/browses', ctx.shared), // the layout's request (same for everybody)
   ]);
   if (found.status === 401 || found.status === 403) {
     ctx.fail(403);

@@ -346,7 +346,7 @@ export function createApp(config) {
     runPrefetch(ctx) {
       for (const fn of prefetchers) {
         // awaited again (and its error handled) by the code that needs it
-        Promise.resolve(fn(ctx)).catch((error) => console.error('prefetch', error.message));
+        Promise.resolve().then(() => fn(ctx)).catch((error) => console.error('prefetch', error));
       }
     },
 

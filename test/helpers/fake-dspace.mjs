@@ -130,6 +130,10 @@ export async function fakeDSpace() {
     on(route, handler) {
       handlers.set(route, handler);
     },
+    /** Drops a handler set with on(): the default answer again. */
+    off(route) {
+      handlers.delete(route);
+    },
     close: () => new Promise((r) => {
       server.closeAllConnections?.();
       server.close(r);
