@@ -246,8 +246,10 @@ function groupBody(ctx, sectionId, field, opts) {
     const shown = isMain ? control : { ...control, languageCodes: [] };
     const security = isMain ? securityControl(ctx, name, control, v) : '';
     // the vocabulary page for this cell (Angular's group modal has the field's
-    // lookup / tree): a stored row, or the new row through its main value
-    const lookup = !control.readOnly && inner.vocabulary && VOCAB_KINDS.includes(inner.kind) && (row.id || isMain) && index !== 'N'
+    // lookup / tree), for a stored row: the form is saved before the page opens,
+    // so a new row would be stored under an id not known yet (type in it instead:
+    // the suggestions come from the same vocabulary)
+    const lookup = !control.readOnly && inner.vocabulary && VOCAB_KINDS.includes(inner.kind) && row.id && index !== 'N'
       ? html` <button type="submit" class="button small secondary" name="_action" value="vocab:${sectionId}:${field.key}|${inner.key}|${row.id}" formnovalidate>${opts.hierarchicalByField?.get(inner.key) ? t('subm.vocab.browse') : t('ng:form.lookup')}</button>`
       : '';
     return html`<div class="subm-group-cell" data-vocab-cell><span class="subm-group-label">${inner.label || inner.metadata[0]}${inner.mandatory ? html` <span class="ui-req" aria-hidden="true">*</span>` : ''}</span>

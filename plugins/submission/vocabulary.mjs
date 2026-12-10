@@ -25,8 +25,7 @@ const PAGE = 20;
 
 /**
  * The field of ?section=&field=: a field of the form, or a cell of a group
- * row, field=<group key>|<inner key>|<row id> (row id empty: a new row,
- * through the group's main value). { s, field, group, row }
+ * row, field=<group key>|<inner key>|<row id> (a stored row). { s, field, group, row }
  */
 function findField(ctx, env) {
   const s = env.sections.find((x) => x.id === ctx.query.get('section') && x.type === 'submission-form');
@@ -37,7 +36,7 @@ function findField(ctx, env) {
     group = field.group ? field : null;
     field = group?.group.find((f) => f.key === innerKey);
     const rows = group ? storedRows(group, s.data) : [];
-    const rowOk = row ? rows.some((r) => r.id === row) : field?.metadata[0] === group?.mandatoryField;
+    const rowOk = Boolean(row) && rows.some((r) => r.id === row);
     if (!group || !rowOk || group.readOnly || hasVirtualValues(group, s.data)) {
       ctx.fail(404);
     }
@@ -48,15 +47,11 @@ function findField(ctx, env) {
   return { s, field, group, row: row ?? null };
 }
 
-/** The group's rows with the chosen value in one cell (a new row when row is empty). */
+/** The group's rows with the chosen value in one cell of a stored row (findField checked it exists). */
 export function groupRowsWith(group, data, field, row, chosen) {
   const m = field.metadata[0];
   const rows = storedRows(group, data);
-  const target = row ? rows.find((r) => r.id === row) : null;
-  if (!target) {
-    rows.push({ id: 'new', cells: { [group.mandatoryField]: { ...chosen, language: null } } });
-    return rows;
-  }
+  const target = rows.find((r) => r.id === row);
   const main = target.cells[group.mandatoryField];
   const previous = target.cells[m];
   // the related values take the main value's language and level, the main one keeps its own
@@ -153,8 +148,13 @@ export function registerVocabulary(app) {
         entries = filter || voc?.scrollable ? (body?._embedded?.entries ?? []) : [];
         pageInfo = body?.page ?? pageInfo;
       }
-      const current = new Set(fieldValues(field, s.data).map((v) => v.value));
-      const base = `${ctx.url.pathname}?section=${encodeURIComponent(s.id)}&field=${encodeURIComponent(field.key)}`;
+      // a group cell: only that row's value is current (another row may use the same entry)
+      const current = new Set(group
+        ? [storedRows(group, s.data).find((r) => r.id === row)?.cells[field.metadata[0]]?.value].filter(Boolean)
+        : fieldValues(field, s.data).map((v) => v.value));
+      // the field as asked (a group cell: group|inner|row), kept by links and the search
+      const fieldParam = ctx.query.get('field') ?? field.key;
+      const base = `${ctx.url.pathname}?section=${encodeURIComponent(s.id)}&field=${encodeURIComponent(fieldParam)}`;
       const title = voc?.hierarchical ? t('ng:vocabulary-treeview.header') : t('ng:form.lookup');
       const descKey = `ng:vocabulary-treeview.tree.description.${field.vocabulary}`;
       const type = repeatable ? 'checkbox' : 'radio';
@@ -164,7 +164,7 @@ export function registerVocabulary(app) {
 <h1>${title}: ${field.label}</h1>
 ${t(descKey) !== descKey ? html`<div class="subm-alert info">${t(descKey)}</div>` : ''}
 <form class="search-form" method="get" role="search">
-<input type="hidden" name="section" value="${s.id}"><input type="hidden" name="field" value="${field.key}">
+<input type="hidden" name="section" value="${s.id}"><input type="hidden" name="field" value="${fieldParam}">
 <input type="search" name="filter" value="${filter}" placeholder="${t('ng:vocabulary-treeview.search.form.search-placeholder')}" aria-label="${t('ng:vocabulary-treeview.search.form.search-placeholder')}">
 <button type="submit">${t('ng:vocabulary-treeview.search.form.search')}</button>
 ${filter || node ? html`<a class="button secondary" href="${base}">${t('ng:vocabulary-treeview.search.form.reset')}</a>` : ''}

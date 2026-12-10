@@ -17,6 +17,7 @@ import { html, raw } from '../../src/core/html.mjs';
 import { dsoUrl, isUuid } from '../../src/layout/util.mjs';
 import { failure, itemEditPage, itemSubPage, loadItem, nameOf, purgePages } from './common.mjs';
 import { excludeQuery, pager } from './mapper.mjs';
+import { keepSelection } from '../../src/ui/index.mjs';
 import {
   postedVariant, relationshipQuery, saveVariant, saveVariantsField, usesNameVariants, variantField,
 } from '../common/name-variants.mjs';
@@ -139,7 +140,8 @@ async function relationshipsTab(ctx) {
   const lists = await Promise.all(sides.map((side, i) => relationshipsOf(ctx, item, side, { page: listPage(ctx, i), size: LIST_SIZE })));
   const buttons = html`<div class="ui-actions"><a class="button secondary" href="${ctx.url.pathname}">${t('ng:item.edit.relationships.discard-button')}</a>
 <button type="submit" class="button">${t('ng:item.edit.relationships.save-button')}</button></div>`;
-  const body = html`<form method="post" class="item-relationships">
+  // removals marked on other pages of the lists are kept (ui.js), as Angular's pending updates
+  const body = html`<form method="post" class="item-relationships"${keepSelection(ctx, `${ctx.url.pathname}#remove`, 'remove')}>
 <input type="hidden" name="_token" value="${ctx.session.formToken}">
 ${buttons}
 ${sides.map((side, i) => html`<section class="relationship-list">

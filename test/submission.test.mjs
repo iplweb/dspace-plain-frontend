@@ -793,6 +793,10 @@ test('group: a cell with a vocabulary has its lookup page; the chosen entry goes
     const field = encodeURIComponent(value.split(':')[2]);
     const lookup = await (await get(`/workspaceitems/7/edit/vocabulary?section=two&field=${field}&filter=Org`, cookie)).text();
     assert.match(lookup, /type="radio"/, 'one value per cell');
+    // the search and the links keep the cell (group|inner|row)
+    assert.match(lookup, new RegExp(`name="field" value="${value.split(':')[2].replace(/[|.]/g, '\\$&')}"`));
+    // a new row has no lookup (it is stored only by the form)
+    assert.doesNotMatch(page, /\|"/);
     dspace.state.requests.length = 0;
     const r = await fetch(`${site.base}/workspaceitems/7/edit/vocabulary?section=two&field=${field}`, {
       method: 'POST', redirect: 'manual', headers: { Origin: site.base, Cookie: cookie },
