@@ -765,6 +765,51 @@ test('relation lookup: name variants of a Person (nameVariants on), saved as the
   }
 });
 
+test('group: a cell with a vocabulary has its lookup page; the chosen entry goes into that row', async () => {
+  const VOCAB_GROUP = {
+    ...AUTHOR_GROUP,
+    rows: [{
+      fields: [
+        AUTHOR_GROUP.rows[0].fields[0],
+        { input: { type: 'onebox' }, label: 'Affiliation', selectableMetadata: [{ metadata: 'oairecerif.author.affiliation', controlledVocabulary: 'orgs' }] },
+      ],
+    }],
+  };
+  dspace.on('GET /api/config/submissionforms/two', () => ({ json: { rows: [{ fields: [VOCAB_GROUP] }] } }));
+  dspace.on('GET /api/submission/vocabularies/orgs', () => ({ json: { name: 'orgs', hierarchical: false } }));
+  dspace.on('GET /api/submission/vocabularies/orgs/entries', () => ({
+    json: { _embedded: { entries: [{ value: 'Org X', display: 'Org X', authority: 'org-x' }] }, page: { number: 0, totalPages: 1 } },
+  }));
+  clearConfigCache();
+  try {
+    item = withGroupSection({
+      'dc.contributor.author': [mv('Lee, Ann', 0), mv('Kim, Bo', 1)],
+      'oairecerif.author.affiliation': [mv('Org A', 0), mv('#PLACEHOLDER_PARENT_METADATA_VALUE#', 1)],
+    });
+    const cookie = await login();
+    const page = await (await get('/workspaceitems/7/edit', cookie)).text();
+    const value = 'vocab:two:dc.contributor.author|dc.contributor.author/oairecerif.author.affiliation|1';
+    assert.match(page, new RegExp(`name="_action" value="${value.replace(/[|.]/g, '\\$&')}"`));
+    const field = encodeURIComponent(value.split(':')[2]);
+    const lookup = await (await get(`/workspaceitems/7/edit/vocabulary?section=two&field=${field}&filter=Org`, cookie)).text();
+    assert.match(lookup, /type="radio"/, 'one value per cell');
+    dspace.state.requests.length = 0;
+    const r = await fetch(`${site.base}/workspaceitems/7/edit/vocabulary?section=two&field=${field}`, {
+      method: 'POST', redirect: 'manual', headers: { Origin: site.base, Cookie: cookie },
+      body: new URLSearchParams({ _token: tokenOf(lookup), entry: 'org-x\u001fOrg X' }),
+    });
+    assert.equal(r.status, 303);
+    const ops = JSON.parse(requests('PATCH', '/api/submission/workspaceitems/7')[0].text);
+    const aff = ops.find((o) => o.path === '/sections/two/oairecerif.author.affiliation');
+    assert.deepEqual(aff.value.map((v) => [v.value, v.authority ?? null]), [['Org A', null], ['Org X', 'org-x']]);
+    // a row that does not exist: no page
+    assert.equal((await get(`/workspaceitems/7/edit/vocabulary?section=two&field=${encodeURIComponent('dc.contributor.author|dc.contributor.author/oairecerif.author.affiliation|9')}`, cookie)).status, 404);
+  } finally {
+    dspace.on('GET /api/config/submissionforms/two', () => ({ json: GROUP_FORM }));
+    clearConfigCache();
+  }
+});
+
 // ---- autosave ----------------------------------------------------------------
 
 const autosave = (body, cookie, headers = {}) => fetch(`${site.base}/_subm/save/workspaceitems/7`, {

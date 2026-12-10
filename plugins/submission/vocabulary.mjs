@@ -16,19 +16,53 @@
 import { html, raw } from '../../src/core/html.mjs';
 import { fieldValues } from './model.mjs';
 import { metadataOps } from './patch.mjs';
+import { groupOps, hasVirtualValues, storedRows } from './group.mjs';
 import { patchSubmission, vocabulary, vocabularyEntries } from './rest.mjs';
 import { editUrl, loadEnv, mydspaceUrl } from './edit.mjs';
 
 const SEP = '\u001f';
 const PAGE = 20;
 
+/**
+ * The field of ?section=&field=: a field of the form, or a cell of a group
+ * row, field=<group key>|<inner key>|<row id> (row id empty: a new row,
+ * through the group's main value). { s, field, group, row }
+ */
 function findField(ctx, env) {
   const s = env.sections.find((x) => x.id === ctx.query.get('section') && x.type === 'submission-form');
-  const field = s?.parsed.fields.find((f) => f.key === ctx.query.get('field'));
+  const [key, innerKey, row] = String(ctx.query.get('field') ?? '').split('|');
+  let field = s?.parsed.fields.find((f) => f.key === key);
+  let group = null;
+  if (field && innerKey !== undefined) {
+    group = field.group ? field : null;
+    field = group?.group.find((f) => f.key === innerKey);
+    const rows = group ? storedRows(group, s.data) : [];
+    const rowOk = row ? rows.some((r) => r.id === row) : field?.metadata[0] === group?.mandatoryField;
+    if (!group || !rowOk || group.readOnly || hasVirtualValues(group, s.data)) {
+      ctx.fail(404);
+    }
+  }
   if (!s || !field || !field.vocabulary || field.readOnly || s.readOnly) {
     ctx.fail(404);
   }
-  return { s, field };
+  return { s, field, group, row: row ?? null };
+}
+
+/** The group's rows with the chosen value in one cell (a new row when row is empty). */
+export function groupRowsWith(group, data, field, row, chosen) {
+  const m = field.metadata[0];
+  const rows = storedRows(group, data);
+  const target = row ? rows.find((r) => r.id === row) : null;
+  if (!target) {
+    rows.push({ id: 'new', cells: { [group.mandatoryField]: { ...chosen, language: null } } });
+    return rows;
+  }
+  const main = target.cells[group.mandatoryField];
+  const previous = target.cells[m];
+  // the related values take the main value's language and level, the main one keeps its own
+  const like = m === group.mandatoryField ? previous : main;
+  target.cells[m] = { ...chosen, language: like?.language ?? null, securityLevel: like?.securityLevel ?? null };
+  return rows;
 }
 
 async function treeLevel(ctx, name, node, page) {
@@ -54,10 +88,11 @@ export function registerVocabulary(app) {
       ctx.requireLogin();
       const { t } = ctx;
       const env = await loadEnv(ctx, kind, ctx.params.id, { query: new URLSearchParams() });
-      const { s, field } = findField(ctx, env);
+      const { s, field, group, row } = findField(ctx, env);
       const voc = await vocabulary(ctx.api, field.vocabulary);
       const back = `${editUrl(kind, env.id)}#section_${s.id}`;
-      const repeatable = field.repeatable || field.kind === 'tag';
+      // a group cell holds one value
+      const repeatable = !group && (field.repeatable || field.kind === 'tag');
 
       if (ctx.req.method === 'POST') {
         const form = await ctx.readForm();
@@ -69,7 +104,17 @@ export function registerVocabulary(app) {
         if (free && !field.closed) {
           chosen.push({ value: free, authority: null, confidence: -1 });
         }
-        if (chosen.length) {
+        if (chosen.length && group) {
+          const ops = groupOps(s.id, group, s.data, groupRowsWith(group, s.data, field, row, chosen[0]));
+          if (ops.length) {
+            const r = await patchSubmission(ctx.api, kind, env.id, ops);
+            if (!r.ok) {
+              ctx.flash(r.error.formMessage(t), 'error');
+              ctx.redirect(ctx.url.pathname + ctx.url.search);
+            }
+          }
+          ctx.flash(t('ng:submission.sections.general.save_success_notice'), 'success');
+        } else if (chosen.length) {
           const metadata = field.metadata[0];
           const stored = fieldValues(field, s.data).filter((v) => v.metadata === metadata);
           const plain = stored.filter((v) => !String(v.authority ?? '').startsWith('virtual::'));

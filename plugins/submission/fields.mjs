@@ -159,6 +159,9 @@ function virtualValues(ctx, sectionId, field, virtuals, readOnly) {
   return html`<ul class="subm-relations">${virtuals.map((v) => html`<li><span class="subm-chip">${v.display ?? v.value}</span>${readOnly ? '' : html` <button type="submit" class="button small secondary" name="_action" value="relremove:${virtualId(v)}" formnovalidate aria-label="${ctx.t('ng:form.remove')} ${v.value}">${ctx.t('ng:form.remove')}</button>`}</li>`)}</ul>`;
 }
 
+
+/** Field kinds that get the vocabulary page (lookup or tree). */
+const VOCAB_KINDS = ['onebox', 'tag', 'lookup', 'lookup-name', 'qualdrop'];
 /**
  * One field of a submission form.
  * opts: { values (stored), errors: [text], entries (vocabulary entries for
@@ -180,7 +183,7 @@ export function renderField(ctx, sectionId, field, opts = {}) {
   const note = html`<div class="ui-note" id="${id}-note">${errors.map((e) => html`<span class="ui-error">${e}</span>`)}${field.hints ? html`<span class="ui-hint">${raw(field.hints.replace(/&nbsp;/g, ' ').replace(/[<>]/g, ''))}</span>` : ''}</div>`;
   // lookup buttons: vocabulary page (tree or search) and relationships
   const buttons = [];
-  if (!field.readOnly && field.vocabulary && ['onebox', 'tag', 'lookup', 'lookup-name', 'qualdrop'].includes(field.kind)) {
+  if (!field.readOnly && field.vocabulary && VOCAB_KINDS.includes(field.kind)) {
     buttons.push(html`<button type="submit" class="button small secondary" name="_action" value="vocab:${sectionId}:${field.key}" formnovalidate>${opts.hierarchical ? t('subm.vocab.browse') : t('ng:form.lookup')}</button>`);
   }
   if (!field.readOnly && field.relationship) {
@@ -242,8 +245,13 @@ function groupBody(ctx, sectionId, field, opts) {
     const isMain = inner === main;
     const shown = isMain ? control : { ...control, languageCodes: [] };
     const security = isMain ? securityControl(ctx, name, control, v) : '';
+    // the vocabulary page for this cell (Angular's group modal has the field's
+    // lookup / tree): a stored row, or the new row through its main value
+    const lookup = !control.readOnly && inner.vocabulary && VOCAB_KINDS.includes(inner.kind) && (row.id || isMain) && index !== 'N'
+      ? html` <button type="submit" class="button small secondary" name="_action" value="vocab:${sectionId}:${field.key}|${inner.key}|${row.id}" formnovalidate>${opts.hierarchicalByField?.get(inner.key) ? t('subm.vocab.browse') : t('ng:form.lookup')}</button>`
+      : '';
     return html`<div class="subm-group-cell" data-vocab-cell><span class="subm-group-label">${inner.label || inner.metadata[0]}${inner.mandatory ? html` <span class="ui-req" aria-hidden="true">*</span>` : ''}</span>
-${rowControls(ctx, sectionId, shown, v, index, { entries: opts.entriesByField?.get(inner.key) ?? [], pattern: inner.regex ? patternAttr(inner.regex) : null })}${control.readOnly ? '' : rowSlot(ctx, opts, sectionId, control, v, index, true)}${security}</div>`;
+${rowControls(ctx, sectionId, shown, v, index, { entries: opts.entriesByField?.get(inner.key) ?? [], pattern: inner.regex ? patternAttr(inner.regex) : null })}${lookup}${control.readOnly ? '' : rowSlot(ctx, opts, sectionId, control, v, index, true)}${security}</div>`;
   };
   const buttons = (row, i, count) => {
     if (readOnly || !row.id) {
@@ -279,6 +287,7 @@ export function renderFormFields(ctx, sectionId, parsed, data, opts = {}) {
     values: fieldValues(field, data),
     data,
     entriesByField: opts.entriesByField,
+    hierarchicalByField: opts.hierarchicalByField,
     errors: opts.errorsByField?.get(field.key) ?? [],
     autosave: opts.autosaveByField?.get(field.key),
     entries: opts.entriesByField?.get(field.key),
