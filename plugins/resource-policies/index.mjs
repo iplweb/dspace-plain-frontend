@@ -202,7 +202,7 @@ async function policiesTable(ctx, { base, resource, type, name }) {
 <a class="button small" href="${base}/create?policyTargetId=${resource}&amp;targetType=${type}" title="${t(`ng:resource-policies.add.for.${type}`)}">+ ${t('ng:resource-policies.add.button')}</a>
 </span></caption>
 ${policies.length ? html`<thead><tr>
-<th scope="col"><span class="visually-hidden">${t('ng:resource-policies.table.headers.select')}</span></th>
+<th scope="col"><input type="checkbox" class="js-only" data-select-all="policy" aria-label="${t('ui.select-all')}" title="${t('ui.select-all')}"><span class="visually-hidden">${t('ng:resource-policies.table.headers.select')}</span></th>
 <th scope="col">${t('ng:resource-policies.table.headers.id')}</th><th scope="col">${t('ng:resource-policies.table.headers.name')}</th>
 <th scope="col">${t('ng:resource-policies.table.headers.policyType')}</th><th scope="col">${t('ng:resource-policies.table.headers.action')}</th>
 <th scope="col">${t('ng:resource-policies.table.headers.eperson')}</th><th scope="col">${t('ng:resource-policies.table.headers.group')}</th>

@@ -78,6 +78,16 @@
   // file inputs: say at once when a file is larger than the limit
   document.addEventListener('change', (event) => {
     const input = event.target;
+    // "select all" (data-select-all="<checkbox name>"): every such box of the form
+    if (input.matches?.('input[type=checkbox][data-select-all]') && input.form) {
+      for (const box of input.form.querySelectorAll('input[type=checkbox]')) {
+        if (box.name === input.dataset.selectAll && !box.disabled && box.checked !== input.checked) {
+          box.checked = input.checked;
+          box.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }
+      return;
+    }
     if (input.matches?.('input[type=file][data-max-bytes]')) {
       const max = Number(input.dataset.maxBytes);
       const big = [...input.files].some((f) => f.size > max);
