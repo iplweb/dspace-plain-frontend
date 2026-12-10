@@ -29,3 +29,7 @@
 tr.row-highlight td { background: rgb(13 110 253 / .08); }
 .ui-table td.num, .ui-table th.num { text-align: right; }
 .ui-table td.check, .ui-table th.check { width: 2rem; }
+
+/* processes: Angular's trash button marks a row for deletion (a checkbox here) */
+.trash-toggle { display: inline-flex; gap: .25rem; align-items: center; cursor: pointer; white-space: nowrap; }
+.ui-table tr:has(.trash-toggle input:checked) td { background: color-mix(in srgb, var(--danger, #c0392b) 12%, transparent); }

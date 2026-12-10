@@ -103,15 +103,15 @@ async function overview(ctx) {
     return html`<details class="admin-section" id="${table.key}"${total > 0 ? raw(' open') : ''}>
 <summary>${t(`ng:process.overview.table.${status}.title`)} <span class="badge">${total}</span></summary>
 <div class="ui-table-wrap"><table class="ui-table">
-<thead><tr><th scope="col" class="check"><span class="visually-hidden">${t('ng:process.overview.delete-process')}</span></th>
-<th scope="col">${t('ng:process.overview.table.id')}</th><th scope="col">${t('ng:process.overview.table.name')}</th>
-<th scope="col">${t('ng:process.overview.table.user')}</th><th scope="col">${t(`ng:process.overview.table.${status}.info`)}</th></tr></thead>
+<thead><tr><th scope="col">${t('ng:process.overview.table.id')}</th><th scope="col">${t('ng:process.overview.table.name')}</th>
+<th scope="col">${t('ng:process.overview.table.user')}</th><th scope="col">${t(`ng:process.overview.table.${status}.info`)}</th>
+<th scope="col" class="check"><span class="visually-hidden">${t('ng:process.overview.delete-process')}</span></th></tr></thead>
 <tbody>${rows.length ? rows.map((p) => html`<tr${String(p.processId) === highlight ? raw(' class="row-highlight"') : ''}>
-<td class="check"><input type="checkbox" name="id" value="${p.processId}" aria-label="${t('ng:process.overview.delete-process')} ${p.processId}"></td>
 <td><a href="/processes/${p.processId}">${p.processId}</a></td>
 <td><a href="/processes/${p.processId}">${p.scriptName}</a></td>
 <td>${names.get(p.userId) ?? t('ng:process.overview.unknown.user')}</td>
-<td>${utc(p[table.info])}</td></tr>`)
+<td>${utc(p[table.info])}</td>
+<td class="check"><label class="trash-toggle" title="${t('ng:process.overview.delete-process')}"><input type="checkbox" name="id" value="${p.processId}" aria-label="${t('ng:process.overview.delete-process')} ${p.processId}"> <span aria-hidden="true">🗑</span></label></td></tr>`)
     : html`<tr><td colspan="5" class="empty">${r.ok ? t('ng:process.overview.table.empty') : r.error?.message ?? r.status}</td></tr>`}</tbody>
 </table></div>
 ${pager(ctx, table.key, r.body?.page)}
