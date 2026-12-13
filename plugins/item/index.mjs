@@ -21,13 +21,21 @@
 // Angular's enableMarkdown), thumbnail, files, date, authors, related (relation, label),
 // collections, uri (fields shown as links), license, orcid, full-link,
 // extended-files (Angular's paginated "Bitstreams" table of the Dataset page),
-// slot (ctx.slot(name, data): a place other plugins fill, e.g. item.places).
+// slot (ctx.slot(name, data): a place other plugins fill, e.g. item.places),
+// alternative-titles (dc.title.alternative labelled by language: "English title").
+//
+// Fields show the values in the visitor's language when the item has any,
+// with the untagged ones and vocabulary terms (valuesIn, src/core/languages.mjs):
+// the English page shows the English abstract and keywords. The title stays
+// the original one (dc.title) in every language; the full record shows every
+// value with its language.
 //
 // Related items are read from the item's relation.<name> metadata and fetched
 // with one search request for all relations of the page.
 
 import { list, meta, metaAll } from '../../src/core/api.mjs';
 import { html, raw } from '../../src/core/html.mjs';
+import { metaAllIn, metaIn, valueLanguage } from '../../src/core/languages.mjs';
 import { dsoUrl, formatSize, isUuid, itemTitle, searchObjects, siteOrigin } from '../../src/layout/util.mjs';
 import { inboxLinks, joinLinks } from '../common/coar.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
@@ -73,6 +81,7 @@ export const DEFAULT_TYPE = {
     { label: 'ng:item.page.doi', fields: ['dc.identifier.doi', 'dc.relation.hasversion'] },
   ],
   main: [
+    { kind: 'alternative-titles' },
     // Angular's ds-item-page-abstract-field: Markdown when markdown.enabled
     { label: 'ng:item.page.abstract', fields: ['dc.description.abstract'], long: true, markdown: true },
     { label: 'ng:item.page.description', fields: ['dc.description'], long: true },
@@ -120,7 +129,7 @@ function citationTags(ctx, item, files) {
     add('citation_pdf_url', [`${origin}/bitstreams/${pdf.uuid}/download`]);
   }
   add('citation_abstract_html_url', [`${origin}${dsoUrl(item)}`]);
-  const abstract = meta(item, 'dc.description.abstract');
+  const abstract = metaIn(item, 'dc.description.abstract', ctx.lang);
   if (abstract) {
     tags.push(html`<meta name="description" content="${abstract.slice(0, 300)}">`);
   }
@@ -300,8 +309,46 @@ function extendedFileSection(ctx, efs) {
 ${ctx.c.pagination({ page: efs.page, totalPages: efs.totalPages, param: `${EFS}.page` })}</section>`;
 }
 
-function valuesOf(item, fields) {
-  return fields.flatMap((f) => metaAll(item, f));
+/** The values of fields a visitor in lang sees (all of them without lang). */
+function valuesOf(item, fields, lang) {
+  return fields.flatMap((f) => (lang ? metaAllIn(item, f, lang) : metaAll(item, f)));
+}
+
+/**
+ * dc.title.alternative labelled by its language: "English title" for a
+ * translation tagged en, "Alternative title" for an untagged one. Shown in
+ * every interface language (the title itself stays the original one).
+ */
+function alternativeTitles(ctx, item) {
+  const { t } = ctx;
+  const groups = new Map();
+  for (const v of item.metadata?.['dc.title.alternative'] ?? []) {
+    if (v.value) {
+      const lang = valueLanguage(v);
+      groups.set(lang, [...(groups.get(lang) ?? []), v.value]);
+    }
+  }
+  const label = (lang) => {
+    if (!lang) {
+      return t('item.title.alternative');
+    }
+    const key = `item.title.${lang}`;
+    if (t(key) !== key) {
+      return t(key);
+    }
+    let name = lang;
+    try {
+      name = new Intl.DisplayNames([ctx.lang], { type: 'language' }).of(lang) ?? lang;
+    } catch (error) {
+      if (!(error instanceof RangeError)) {
+        throw error;
+      }
+      // not a language code: shown as it is
+    }
+    return t('item.title.in', { language: name });
+  };
+  return [...groups].map(([lang, values]) => html`<div class="field alternative-title"><h3>${label(lang)}</h3>${values
+    .map((v) => html`<div class="value"${lang ? html` lang="${lang}"` : ''}>${v}</div>`)}</div>`);
 }
 
 /** Authors: plain values link to the author index, related Person entities to their pages. */
@@ -372,7 +419,7 @@ function license(ctx, item) {
   const { t } = ctx;
   const fields = Object.keys(item.metadata ?? {})
     .filter((k) => k !== 'dc.rights.uri' && (k === 'dc.rights' || k.startsWith('dc.rights.')));
-  const licenses = valuesOf(item, fields).filter(Boolean);
+  const licenses = valuesOf(item, fields, ctx.lang).filter(Boolean);
   const uris = metaAll(item, 'dc.rights.uri').filter(Boolean);
   if (!licenses.length && !uris.length) {
     return '';
@@ -410,13 +457,15 @@ function section(ctx, data, s) {
         ? ctx.c.field(t('ng:item.page.collections'), data.collections.map((c) => ({ href: `/collections/${c.uuid}`, label: c.name })))
         : '';
     case 'uri': {
-      const values = valuesOf(item, s.fields);
+      const values = valuesOf(item, s.fields, ctx.lang);
       return values.length
         ? ctx.c.field(t(s.label), values.map((v) => (/^https?:\/\//.test(v) ? { href: v, label: v } : v)), { field: s.fields[0] })
         : '';
     }
     case 'license':
       return license(ctx, item);
+    case 'alternative-titles':
+      return alternativeTitles(ctx, item);
     case 'orcid': {
       const orcid = meta(item, 'person.identifier.orcid');
       return orcid
@@ -430,7 +479,7 @@ function section(ctx, data, s) {
     case 'full-link':
       return html`<p><a class="button secondary" href="${dsoUrl(item)}/full">${t('ng:item.page.link.full')}</a></p>`;
     default: {
-      const values = valuesOf(item, s.fields);
+      const values = valuesOf(item, s.fields, ctx.lang);
       if (!values.length) {
         return '';
       }

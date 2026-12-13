@@ -6,8 +6,9 @@
 // homeNews, homeCommunities, homeRecent). When COAR Notify is on, the
 // LDN inbox is announced in the head and the Link header (HomeCoarComponent).
 
-import { attachThumbnails, list, meta } from '../../src/core/api.mjs';
+import { attachThumbnails, list } from '../../src/core/api.mjs';
 import { html } from '../../src/core/html.mjs';
+import { metaIn } from '../../src/core/languages.mjs';
 import { loadChrome } from '../../src/layout/index.mjs';
 import { metaLang, searchObjects } from '../../src/layout/util.mjs';
 import { inboxLinks } from '../common/coar.mjs';
@@ -35,7 +36,7 @@ export default {
   <h2>${t('ng:home.top-level-communities.head')}</h2>
   <p class="lead">${t('ng:home.top-level-communities.help')}</p>
   ${p.totalElements ? html`<p class="showing">${t('ng:pagination.showing.label')}${t('ng:pagination.showing.detail', { range: `${from} - ${to}`, total: p.totalElements })}</p>` : ''}
-  <ul class="plain comcol-list">${top.map((c) => html`<li><a href="/communities/${c.uuid}">${c.name}</a>${meta(c, 'dc.description.abstract') ? html`<br><span class="muted">${meta(c, 'dc.description.abstract')}</span>` : ''}</li>`)}</ul>
+  <ul class="plain comcol-list">${top.map((c) => html`<li><a href="/communities/${c.uuid}">${c.name}</a>${metaIn(c, 'dc.description.abstract', ctx.lang) ? html`<br><span class="muted">${metaIn(c, 'dc.description.abstract', ctx.lang)}</span>` : ''}</li>`)}</ul>
   ${p.totalPages > 1 ? html`<nav class="pagination" aria-label="${t('pagination')}">
     ${page > 1 ? html`<a class="prev" href="${pageLink(page - 1)}">«</a>` : ''}
     ${Array.from({ length: p.totalPages }, (_, i) => (i + 1 === page ? html`<span class="current" aria-current="page">${i + 1}</span>` : html`<a href="${pageLink(i + 1)}">${i + 1}</a>`))}

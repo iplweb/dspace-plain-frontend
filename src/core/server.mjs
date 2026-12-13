@@ -286,11 +286,12 @@ export function createServer(app) {
         csrf: session?.csrf,
         onBehalfOf: impersonating?.uuid,
         rateLimitRetry: config.rateLimitRetry,
+        lang,
       }),
       /** REST as an anonymous visitor (may use the shared cache), also on logged-in pages. */
       get publicApi() {
         publicApi ??= session ? createApi({
-          rest: config.rest, publicRest: config.publicRest, headers: restHeaders, rateLimitRetry: config.rateLimitRetry,
+          rest: config.rest, publicRest: config.publicRest, headers: restHeaders, rateLimitRetry: config.rateLimitRetry, lang,
         }) : ctx.api;
         return publicApi;
       },

@@ -11,6 +11,8 @@ export default {
     'item.and-more': 'and {n} more',
     'access.embargo': 'Embargo until', 'access.restricted': 'Restricted access', 'access.metadata.only': 'Metadata only',
     'access.open.access': 'Open access',
+    'item.title.alternative': 'Alternative title', 'item.title.en': 'English title', 'item.title.pl': 'Polish title',
+    'item.title.in': 'Title in {language}',
   },
   pl: {
     'item.date': 'Data', 'item.authors': 'Autorzy', 'item.editors': 'Redaktorzy', 'item.type': 'Typ',
@@ -24,5 +26,7 @@ export default {
     'item.and-more': 'i {n} więcej',
     'access.embargo': 'Embargo do', 'access.restricted': 'Dostęp ograniczony', 'access.metadata.only': 'Tylko metadane',
     'access.open.access': 'Otwarty dostęp',
+    'item.title.alternative': 'Tytuł alternatywny', 'item.title.en': 'Tytuł w języku angielskim', 'item.title.pl': 'Tytuł w języku polskim',
+    'item.title.in': 'Tytuł w języku: {language}',
   },
 };
