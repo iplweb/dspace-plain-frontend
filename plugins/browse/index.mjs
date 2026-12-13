@@ -110,12 +110,14 @@ export default {
         'browse.year': 'year', 'browse.go': 'Go', 'browse.order.ASC': 'Ascending', 'browse.order.DESC': 'Descending',
         'browse.items-for': 'Items for “{value}”', 'browse.back': 'Back to the list',
         'browse.none': 'No entries.',
+        'browse.hierarchy.empty': 'Nothing to browse yet: no item has a category of this vocabulary.',
       },
       pl: {
         'browse.title': 'Przeglądaj {name}', 'browse.jump': 'Przejdź do:', 'browse.starts': 'albo wpisz początek',
         'browse.year': 'rok', 'browse.go': 'Idź', 'browse.order.ASC': 'Rosnąco', 'browse.order.DESC': 'Malejąco',
         'browse.items-for': 'Pozycje dla „{value}”', 'browse.back': 'Wróć do listy',
         'browse.none': 'Brak pozycji.',
+        'browse.hierarchy.empty': 'Na razie nie ma czego przeglądać: żadna pozycja nie ma kategorii z tego słownika.',
       },
     });
 
