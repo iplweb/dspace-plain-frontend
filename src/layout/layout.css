@@ -21,10 +21,11 @@ img { max-width: 100%; height: auto; }
 /* header */
 .site-header { background: var(--header-bg); color: var(--header-text); }
 .site-header a, .site-header summary { color: var(--header-text); text-decoration: none; }
-.bar { display: flex; flex-wrap: nowrap; align-items: center; gap: .6rem 1.4rem; min-height: 3.6rem; }
+/* wrap: a search that cannot keep its minimum width moves down instead of shrinking away */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.4rem; min-height: 3.6rem; padding-block: .4rem; }
 .bar > * { flex: none; }
 .brand { font-weight: 700; font-size: 1.25rem; }
-.main-nav { display: flex; gap: 1.2rem; align-items: center; }
+.main-nav { display: flex; flex: 0 1 auto; min-width: 0; flex-wrap: wrap; gap: .4rem 1.2rem; align-items: center; }
 .menu { position: relative; }
 .menu summary { cursor: pointer; list-style: none; }
 .menu summary::after { content: " ▾"; font-size: .8em; }
@@ -33,7 +34,7 @@ img { max-width: 100%; height: auto; }
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
 .menu ul a { display: block; padding: .35rem 1rem; color: var(--text); }
 .menu ul a:hover { background: var(--muted-bg); }
-.quick-search { flex: 1 1 auto; min-width: 0; max-width: 24rem; margin-left: auto; }
+.quick-search { flex: 1 1 12rem; min-width: min(12rem, 100%); max-width: 24rem; margin-left: auto; }
 .quick-search input { width: 100%; padding: .45rem .7rem; border-radius: var(--radius); border: 1px solid transparent;
   background: var(--header-input-bg, rgba(255,255,255,.15)); color: var(--header-text); }
 .quick-search input::placeholder { color: var(--header-text); opacity: .75; }
@@ -42,6 +43,15 @@ img { max-width: 100%; height: auto; }
 .scheme { display: inline-flex; align-items: center; justify-content: center; padding: 0; background: none;
   border: 1px solid currentColor; color: var(--header-text); border-radius: 50%; width: 1.9rem; height: 1.9rem; cursor: pointer; }
 .scheme svg { width: 1.1rem; height: 1.1rem; }
+/* The header measures its own width, not the window's: the admin sidebar takes
+   15rem of a wide window. When the bar is too narrow for the search to keep a usable
+   width next to the links, the search gets a row of its own (as on a phone). */
+.site-header { container: site-header / inline-size; }
+@container site-header (max-width: 63rem) {
+  .bar { flex-wrap: wrap; padding-bottom: .5rem; }
+  .tools { margin-left: auto; }
+  .quick-search { order: 5; max-width: none; flex-basis: 100%; }
+}
 
 /* width: a .container flex item with auto margins would otherwise shrink to its content */
 main { flex: 1 0 auto; width: 100%; padding-top: 1rem; padding-bottom: 2.5rem; }

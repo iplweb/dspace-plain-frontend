@@ -184,7 +184,7 @@ main > .system-alert { display: none; }
 .tools .menu > ul, .tools .menu > .dropdown { position: absolute; right: 0; left: auto; top: calc(100% + .125rem); z-index: 1000; }
 .site-header summary { padding: .375rem 0; border: 1px solid transparent; border-radius: var(--radius); cursor: pointer; }
 /* header search: an icon that opens into a field (Angular's ds-search-navbar) */
-.site-header .quick-search { flex: 0 0 auto; max-width: none; margin-left: auto; position: relative; order: 0; }
+.site-header .quick-search { flex: 0 0 auto; min-width: 0; max-width: none; margin-left: auto; position: relative; order: 0; }
 .site-header .main-nav { order: 0; font-size: 1rem; }
 .site-header .quick-search input[type=search] { width: 37px; height: 38px; padding: .375rem; color: var(--text); cursor: pointer;
   border: 1px solid transparent; background: transparent no-repeat center / 20px 20px; box-shadow: none; transition: width .3s ease-in-out;
