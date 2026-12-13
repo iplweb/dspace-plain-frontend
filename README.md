@@ -256,7 +256,9 @@ The submission form's labels, hints and "required" messages from the REST
 form configuration are translated as in Angular, with the text itself as the
 key: `"Journal or book": "Czasopismo lub książka"` in a catalogue or in the
 site's `i18n/pl.json` (`iplweb-site`) gives the Polish label; without one the
-REST text stays ([docs/status/subm.md](docs/status/subm.md)).
+REST text stays ([docs/status/subm.md](docs/status/subm.md)). With
+dspace-iplweb's overrides in the catalogue the whole stock form is in Polish,
+including the type and language lists.
 
 | URL | |
 |---|---|

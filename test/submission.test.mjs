@@ -299,15 +299,30 @@ test('form texts: the label, hint and messages are their own keys in the UI lang
   assert.equal(labelParts('Title', t), null);
 });
 
-test('form texts: dspace-iplweb\'s Polish labels of its form fields are in the catalogue', () => {
+test('form texts: dspace-iplweb\'s Polish texts of the stock form are in the catalogue', () => {
   const app = createApp({ languages: ['en', 'pl'] });
   useAngularMessages(app);
   const pl = formTexts({ t: app.translator('pl') });
+  // the rows dspace-iplweb adds
   assert.equal(pl('Journal or book'), 'Czasopismo lub książka');
   assert.equal(pl('Editor'), 'Redaktor');
   assert.equal(pl('First page'), 'Pierwsza strona');
-  assert.equal(pl('Author'), 'Author', 'upstream form labels: no Polish text in dspace-angular');
+  // upstream's form (traditionalpageone/two, bitstream-metadata) and its value pairs
+  assert.equal(pl('Author'), 'Autor');
+  assert.equal(pl('Title'), 'Tytuł');
+  assert.equal(pl('Date of Issue'), 'Data wydania');
+  assert.equal(pl('You must enter at least the year.'), 'Musisz podać co najmniej rok.');
+  assert.equal(pl('Subject Keywords'), 'Słowa kluczowe');
+  assert.equal(pl('Enter the name of the file.'), 'Wpisz nazwę pliku.');
+  assert.deepEqual(labelParts('Series/Report No.', pl), ['Seria', 'Nr raportu']);
+  assert.equal(pl('Book chapter'), 'Rozdział w książce');
+  assert.equal(pl('German'), 'Niemiecki');
+  assert.equal(pl("Gov't Doc #"), 'Nr dokumentu urzędowego');
+  // a hint with a line break, as REST serves it (trimmed, the break and indentation kept)
+  assert.match(pl("Please give the date of previous publication or public distribution.\n                        You can leave out the day and/or month if they aren't applicable."), /^Podaj datę/);
+  assert.equal(pl('ISBN'), 'ISBN', 'acronyms: no entry');
   assert.equal(formTexts({ t: app.translator('en') })('Journal or book'), 'Journal or book');
+  assert.equal(formTexts({ t: app.translator('en') })('Date of Issue'), 'Date of Issue');
 });
 
 test('model: posted parts become metadata values', () => {
@@ -383,37 +398,42 @@ test('edit page: login required, then every section', async () => {
   assert.equal((await get('/workspaceitems/abc/edit', cookie)).status, 404);
 });
 
-test('edit page in Polish: form labels, hints, required messages and value pairs translated, others as from REST', async () => {
-  site.app.messages({
-    pl: {
-      'ng:Title': 'Tytuł',
-      'ng:Enter the main title of the item.': 'Wpisz główny tytuł pozycji.',
-      'ng:You must enter a main title for this item.': 'Musisz wpisać główny tytuł pozycji.',
-      'ng:Book': 'Książka',
-      'ng:ISSN': 'ISSN czasopisma',
-    },
-  });
+test('edit page in Polish: the stock form\'s labels, hints, required messages and value pairs from the catalogue, a site\'s keys over them', async () => {
+  site.app.messages({ pl: { 'ng:ISSN': 'ISSN czasopisma' } });
   const title = FORM.rows[1].fields[0];
   title.hints = 'Enter the main title of the item.';
+  const langField = { fields: [{ input: { type: 'dropdown' }, label: 'Language', selectableMetadata: [{ metadata: 'dc.language.iso', controlledVocabulary: 'common_iso_languages', closed: true }] }] };
+  FORM.rows.push(langField);
+  dspace.on('GET /api/submission/vocabularies/common_iso_languages', () => ({ json: { name: 'common_iso_languages', hierarchical: false } }));
+  dspace.on('GET /api/submission/vocabularies/common_iso_languages/entries', () => ({
+    json: { _embedded: { entries: [['English', 'en'], ['German', 'de']].map(([d, v]) => ({ display: d, value: v, authority: null })) }, page: { totalElements: 2 } },
+  }));
   item.errors.push({ message: 'error.validation.required', paths: ['/sections/one/dc.title'] });
   try {
     const cookie = await login();
     const page = await (await fetch(`${site.base}/workspaceitems/7/edit`, { headers: { Cookie: cookie, 'Accept-Language': 'pl' } })).text();
+    assert.match(page, /<span class="subm-label" id="[^"]*-label">Autor</);
     assert.match(page, /<span class="subm-label" id="[^"]*-label">Tytuł <span class="ui-req"/);
+    assert.match(page, /<span class="subm-label" id="[^"]*-label">Data wydania </);
+    assert.match(page, /<span class="subm-label" id="[^"]*-label">Język</);
     assert.match(page, /<span class="ui-hint">Wpisz główny tytuł pozycji\.<\/span>/);
-    assert.match(page, /<span class="ui-error">Musisz wpisać główny tytuł pozycji\.<\/span>/);
+    assert.match(page, /<span class="ui-error">Musisz podać główny tytuł tej pozycji\.<\/span>/);
     assert.match(page, /<option value="\u001fBook" selected>Książka<\/option>/, 'the stored value keeps its option');
-    assert.match(page, /<option value="\u001fArticle">Article<\/option>/, 'no translation: the REST text');
-    assert.match(page, />ISSN czasopisma<\/option>/);
-    assert.match(page, /<span class="subm-label" id="[^"]*-label">Date of Issue </, 'no translation: the REST label');
+    assert.match(page, /<option value="\u001fArticle">Artykuł<\/option>/);
+    assert.match(page, /<option value="\u001fde">Niemiecki<\/option>/, 'a language name in Polish, the ISO code stored');
+    assert.match(page, />ISSN czasopisma<\/option>/, 'a site\'s own key');
+    assert.match(page, />ISBN<\/option>/, 'no translation: the REST text');
     assert.match(page, />Dodaj<\/button>/, 'Angular\'s "Add more" in Polish');
     const english = await (await fetch(`${site.base}/workspaceitems/7/edit`, { headers: { Cookie: cookie, 'Accept-Language': 'en' } })).text();
     assert.match(english, /-label">Title </);
+    assert.match(english, /-label">Date of Issue </);
     assert.match(english, /<option value="\u001fBook" selected>Book<\/option>/);
+    assert.match(english, /<option value="\u001fde">German<\/option>/);
     assert.match(english, /<span class="ui-error">You must enter a main title for this item\.<\/span>/);
     assert.equal(requests('GET', '/api/config/submissionforms/one').length, 1, 'one (cached) form configuration for both languages: no extra REST call');
   } finally {
     delete title.hints;
+    FORM.rows.splice(FORM.rows.indexOf(langField), 1);
   }
 });
 
