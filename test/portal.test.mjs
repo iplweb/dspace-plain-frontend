@@ -99,8 +99,8 @@ test('every part, as configured', async () => {
   assert.match(page, /<section class="home-hero portal-hero">/);
   assert.match(page, /<h1 class="portal-title">Wiedza<br>w otwartym dostępie<\/h1>/);
   // the text box first (placeholder without "DOI"), then the button and the scope select as one control
-  assert.match(page, /<form class="portal-search"[^>]*>\s*<input type="search" name="query" data-quick-search placeholder="Szukaj: tytuł, autor, słowo kluczowe…"[^>]*>\s*<div class="portal-search-go"><button type="submit">[\s\S]*?Szukaj<\/button><span class="portal-scope" style="--scope-ch: 32"><label for="portal-search-scope">Szukaj w<\/label><select id="portal-search-scope" name="scope"><option value="">W całym repozytorium<\/option><option value="c0000000-0000-4000-8000-000000000001" title="Wydawnictwo Akademii Pożarniczej">Wydawnictwo Akademii Pożarniczej<\/option>[\s\S]*?<\/select><\/span><\/div>\s*<\/form>/);
-  // the scope is named by its visible label only (no aria-label: not read twice); sized for the longest name (in characters)
+  assert.match(page, /<form class="portal-search"[^>]*>\s*<input type="search" name="query" data-quick-search placeholder="Szukaj: tytuł, autor, słowo kluczowe…"[^>]*>\s*<div class="portal-search-go"><button type="submit">[\s\S]*?Szukaj w:<\/button><span class="portal-scope" style="--scope-ch: 32"><label class="portal-sr" for="portal-search-scope">Zakres wyszukiwania<\/label><select id="portal-search-scope" name="scope"><option value="">całym repozytorium<\/option><option value="c0000000-0000-4000-8000-000000000001" title="Wydawnictwo Akademii Pożarniczej">Wydawnictwo Akademii Pożarniczej<\/option>[\s\S]*?<\/select><\/span><\/div>\s*<\/form>/);
+  // read as "Szukaj w: całym repozytorium"; the select named by a hidden label; sized for the longest name (in characters)
   assert.match(page, /<a class="portal-tag" href="\/search\?query=po%C5%BCary%20las%C3%B3w">pożary lasów<\/a>/);
   assert.match(page, /<a class="portal-advanced" href="\/search">Wyszukiwanie zaawansowane<\/a>/);
   // statistics (downloads from the statistics core)
@@ -130,7 +130,7 @@ test('every part, as configured', async () => {
   // English
   const en = await (await fetch(`${base}/`, { headers: { Cookie: 'plain_lang=en' } })).text();
   assert.match(en, /Repository<small>Open science<\/small>/);
-  assert.match(en, /<label for="portal-search-scope">Search in<\/label><select id="portal-search-scope" name="scope"><option value="">In the whole repository<\/option><option value="c0000000-0000-4000-8000-000000000001" title="Fire University Press">Fire University Press<\/option>/);
+  assert.match(en, /<label class="portal-sr" for="portal-search-scope">Search scope<\/label><select id="portal-search-scope" name="scope"><option value="">the whole repository<\/option><option value="c0000000-0000-4000-8000-000000000001" title="Fire University Press">Fire University Press<\/option>/);
   assert.match(en, /<dt>items in the repository<\/dt>/);
   assert.match(en, /<b>412<\/b> items/);
 });
@@ -399,11 +399,19 @@ test('nav.search false: no search box in the header on any page (the home page h
   assert.doesNotMatch(stock, /<nav class="main-nav"[^>]*data-portal-no-search/, 'the search box stays by default');
 });
 
+test('hero search: "Szukaj w:" before the scope, plain "Szukaj" without one', async () => {
+  const withScope = await (await fetch(`${await startSite(FULL())}/`, { headers: { Cookie: 'plain_lang=en' } })).text();
+  assert.match(withScope, /<\/svg>Search in:<\/button><span class="portal-scope"/);
+  const without = await (await fetch(`${await startSite({ hero: { scope: false } })}/`)).text();
+  assert.match(without, /<div class="portal-search-go"><button type="submit">[\s\S]*?<\/svg>Szukaj<\/button><\/div>/);
+  assert.ok(!without.includes('portal-search-scope'));
+});
+
 test('the iplweb theme checks the contrast of the portal colours', () => {
   const names = contrastPairs(presetById('dspace').theme, 'light').map((p) => p.what);
   for (const what of ['utility bar text', 'banner eyebrow (portal)', 'open-access badges', 'generated covers (4)', 'call-to-action box button',
     'banner-coloured parts: text (portal)', 'banner-coloured parts: utility bar buttons (portal)', 'banner-coloured parts: box button (portal)',
-    'banner search scope select (portal)', 'banner search scope label "Search in" (portal)', 'banner search button and scope focus ring (portal)', 'banner search scope options (portal)']) {
+    'banner search scope select (portal)', 'banner search button and scope focus ring (portal)', 'banner search scope options (portal)']) {
     assert.ok(names.includes(what), what);
   }
 });

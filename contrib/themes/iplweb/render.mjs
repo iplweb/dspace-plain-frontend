@@ -112,8 +112,6 @@ function portalColors(theme, c, { fill, fillText, bannerFlat, cardBg, dark }) {
     heroMuted: readableHsl(mix(heroText, heroBg, 0.15), heroBg),
     searchBtn,
     searchBtnText: textOn(searchBtn),
-    // "Search in" before the scope, a little softer than the button's text
-    searchLabel: readableHsl(mix(textOn(searchBtn), searchBtn, 0.18), searchBtn),
     oaBg,
     oaText: readableHsl(dark ? '#86efac' : '#14532d', oaBg),
     covers: [fill, ...COVER_COLORS].map((bg) => [bg, textOn(bg)]),
@@ -239,7 +237,6 @@ export function contrastPairs(theme, mode) {
   add('banner search button (portal)', d.searchBtnText, d.searchBtn);
   // the scope select joined to the button: its text, the focus ring inside both, the open list
   add('banner search scope select (portal)', d.searchBtnText, d.searchBtn);
-  add('banner search scope label "Search in" (portal)', d.searchLabel, d.searchBtn);
   add('banner search button and scope focus ring (portal)', d.searchBtnText, d.searchBtn, 3);
   add('banner search scope options (portal)', c.text, d.inputBg);
   add('banner search box edge to the button (portal)', d.searchBtn, d.inputBg, 3);
@@ -350,7 +347,6 @@ function modeVars(theme, c, mode) {
     '--ap-hero-muted': d.heroMuted,
     '--ap-search-btn': d.searchBtn,
     '--ap-search-btn-text': d.searchBtnText,
-    '--ap-search-label': d.searchLabel,
     '--ap-oa-bg': d.oaBg,
     '--ap-oa-text': d.oaText,
     ...Object.fromEntries(d.covers.flatMap(([bg, fg], i) => [[`--ap-cover-${i + 1}`, bg], [`--ap-cover-text-${i + 1}`, fg]])),
