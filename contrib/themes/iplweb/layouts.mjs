@@ -128,6 +128,8 @@ ${H('compact')} .site-header .quick-search input { padding: .3rem .6rem; }`);
 @media ${LG} {
   ${H('side')} { --ap-vw: calc(100vw - var(--ap-side-width)); }
   ${H('side')} body { display: grid; grid-template-columns: var(--ap-side-width) minmax(0, 1fr); grid-template-rows: 1fr auto; }
+  /* a column, not a bar: the core's narrow-header rules (container site-header) do not apply */
+  ${H('side')} .site-header { container-type: normal; }
   ${H('side')} .site-header { grid-column: 1; grid-row: 1 / span 2; position: sticky; top: 0; align-self: start; height: 100vh;
     overflow-y: auto; z-index: 5; border-bottom: 0; box-shadow: var(--ap-shadow);
     border-right: var(--ap-accent-bar) solid var(--ap-accent); }
