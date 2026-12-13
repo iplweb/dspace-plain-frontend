@@ -164,6 +164,9 @@ export default {
             return marked;
           });
         }
+        if (nav?.login === 'button') {
+          out = out.replace('<details class="menu login-menu">', '<details class="menu login-menu portal-login-button">');
+        }
         if (nav?.home) {
           // aria-current before href: the theme's own marking leaves it alone
           const here = ctx.url.pathname === '/';

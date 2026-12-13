@@ -8,7 +8,8 @@
 .portal-topbar > .container { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .25rem 1.4rem;
   min-height: 2.4rem; padding-top: .2rem; padding-bottom: .2rem; }
 .portal-topbar a { color: inherit; text-decoration: none; }
-.portal-topbar a:hover { text-decoration: underline; }
+/* the bar's own colour under the mouse and pressed too (a theme's a:hover link colour would land on the bar) */
+:root .portal-topbar a:is(:hover, :focus, :active) { color: inherit; text-decoration: underline; }
 .portal-topbar-tools, .portal-topbar-links { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.4rem; }
 .portal-topbar-tools { gap: .5rem; }
 .portal-topbar .portal-chip { display: inline-flex; align-items: center; justify-content: center; min-height: 1.5rem; padding: .15rem .65rem;
@@ -47,6 +48,24 @@ html[data-text-size="2"] body { zoom: 1.25; }
   .site-header .main-nav[data-portal-nav] > .portal-home { display: none; }
   .site-header .main-nav[data-portal-nav] { gap: .3rem 1rem; }
 }
+
+/* nav.login "button": the login menu as a filled button. The iplweb theme's
+   primary button colours at rest, under the mouse and pressed (checked for
+   contrast with the primary buttons'); other themes keep --primary and underline.
+   The ring of keyboard focus is the header's (--ap-focus-header). */
+:root .site-header .login-menu.portal-login-button > summary { display: inline-block; padding: .55rem 1.1rem; border-radius: var(--ap-btn-radius, var(--radius, 4px));
+  font-weight: 600; background: var(--primary); color: var(--primary-text); text-decoration: none; }
+:root .site-header .login-menu.portal-login-button > summary::after { content: none; }
+:root .site-header .login-menu.portal-login-button > summary:hover { background: var(--ap-primary-hover, var(--primary)); color: var(--ap-primary-hover-text, var(--primary-text));
+  text-decoration: underline; }
+:root .site-header .login-menu.portal-login-button:is([open], :active) > summary, :root .site-header .login-menu.portal-login-button > summary:active {
+  background: var(--ap-primary-active, var(--primary)); color: var(--ap-primary-active-text, var(--primary-text)); }
+
+/* the focus ring in the bar's and the banner's own text colour (contrast-checked against them) */
+.portal-topbar { --ap-focus: var(--ap-topbar-text, currentColor); }
+:root .portal-topbar :focus-visible { outline-color: var(--ap-focus); }
+:root .portal-hero.portal-hero { --ap-focus: var(--ap-hero-text, currentColor); }
+.portal-cta { --ap-focus: var(--ap-cta-text, currentColor); }
 
 /* ---- brand block ---------------------------------------------------------- */
 .portal-brand { display: flex; align-items: center; gap: 1.1rem; min-width: 0; }

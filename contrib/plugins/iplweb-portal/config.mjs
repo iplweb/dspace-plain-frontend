@@ -146,6 +146,8 @@ export function validatePortal(data) {
     }
     config.nav = {
       home: flag(nav.home, false), hide, search: flag(nav.search, true), links: nav.links === undefined ? [] : links(nav.links, 'nav.links', errors),
+      // "button": the login menu as a filled button (primary colours with their hover and pressed states)
+      login: oneOf(nav.login, ['link', 'button'], 'nav.login', errors),
     };
   }
 
