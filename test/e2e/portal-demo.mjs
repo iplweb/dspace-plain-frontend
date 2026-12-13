@@ -41,8 +41,8 @@ export const ITEMS = [
   ['SILVANUS. Zintegrowane technologie zapobiegania pożarom lasów — wyniki projektu', 'Technical Report', '2025',
     ['Zespół projektu SILVANUS'], [], 'Akademia Pożarnicza', 'metadata.only'],
 ].map(([title, type, date, authors, editors, publisher, access], i) => ({
-  uuid: `i0000000-0000-4000-8000-00000000000${i + 1}`,
-  id: `i0000000-0000-4000-8000-00000000000${i + 1}`,
+  uuid: `d0000000-0000-4000-8000-00000000000${i + 1}`,
+  id: `d0000000-0000-4000-8000-00000000000${i + 1}`,
   handle: `123456789/10${i}`,
   type: 'item',
   name: title,
@@ -53,6 +53,23 @@ export const ITEMS = [
     ...(editors.length ? { 'dc.contributor.editor': editors } : {}),
   }),
 }));
+
+// the first item as a real record looks on its full page (/items/<id>/full): long field
+// names, a long abstract, a long URL and values with a language (test/e2e/full_record.py)
+Object.assign(ITEMS[0].metadata, {
+  ...md({
+    'dc.date.accessioned': '2026-12-13T18:46:16Z',
+    'dc.date.available': '2026-12-13T18:46:16Z',
+    'dc.description.provenance': 'Submitted by Anna Nowak (anna.nowak@example.org) on 2026-12-13T18:40:02Z workflow start=Step: reviewstep - action:claimaction. No. of bitstreams: 1 Nowak_Problematyka-ochrony-przeciwpozarowej_2026.pdf: 4931012 bytes, checksum: 3f1c2a0b9e8d7c6b5a4f3e2d1c0b9a8f (MD5)',
+    'dc.identifier.uri': 'https://repozytorium.example.org/handle/123456789/100',
+    'dc.identifier.doi': 'https://doi.org/10.70402/apoz.2026.mw.9788398070416-problematyka-ochrony-przeciwpozarowej',
+    'dc.identifier.isbn': '978-83-980704-1-6',
+    'oaire.citation.startPage': '1',
+    'oaire.citation.endPage': '312',
+  }),
+  'dc.description.abstract': [{ value: 'Monografia koncentruje się na problematyce ochrony przeciwpożarowej oraz na dynamicznych sieciach jako mechanizmie organizującym współdziałanie w warunkach zmienności, nieciągłości i niepewności. Uwaga zostaje przesunięta z pytania „jak działa instytucja?” na pytanie „jak działa układ relacji i procesów współpracy?”. Celem monografii jest opracowanie i uzasadnienie konceptualnego modelu w całym cyklu zarządzania bezpieczeństwem (od zapobiegania i przygotowania, przez reagowanie, po odbudowę i doskonalenie).', place: 0, language: 'pl' }],
+  'dc.language.iso': [{ value: 'pl', place: 0, language: 'en_US' }],
+});
 
 const BROWSES = [
   { id: 'dateissued', browseType: 'flatBrowse', dataType: 'date', type: 'browse' },

@@ -11,3 +11,25 @@
 .extended-files { margin-top: 1.5rem; }
 .extended-files-table td, .extended-files-table th { overflow-wrap: anywhere; }
 .extended-files-table td:last-child { text-align: center; }
+
+/* Full item page (/items/<id>/full): field | value | language.
+   The core gives every table.meta cell overflow-wrap: anywhere; in an automatic table
+   layout that makes each cell's min-content width one character, so a long value (an
+   abstract) took all the width and the field names were squeezed to ~3 characters a
+   line. Here the field name never wraps and its column is as wide as the longest name
+   (the dspace theme keeps its 37%); the value wraps anywhere (long URLs, DOIs); the
+   language column is as narrow as its content. Below 600px a row is stacked: the name
+   above the value. test/full-record.test.mjs, test/e2e/full_record.py. */
+table.full-meta { table-layout: auto; }
+table.full-meta td { overflow-wrap: normal; word-break: normal; }
+table.full-meta td.field-name { width: 1%; white-space: nowrap; }
+table.full-meta td:nth-child(2) { overflow-wrap: anywhere; }
+table.full-meta td:nth-child(3) { width: 1%; white-space: nowrap; }
+@media (max-width: 600px) {
+  table.full-meta, table.full-meta tbody, table.full-meta tr { display: block; }
+  table.full-meta tr { border-bottom: 1px solid var(--border); }
+  .item-page.full table.full-meta td { display: block; width: auto; border-bottom: 0; padding: .1rem .5rem .45rem; }
+  .item-page.full table.full-meta td.field-name { width: auto; padding: .45rem .5rem .1rem; white-space: normal; overflow-wrap: anywhere; font-weight: 600; }
+  .item-page.full table.full-meta td:nth-child(3) { margin-top: -.35rem; font-size: .85em; }
+  .item-page.full table.full-meta td:nth-child(3):empty { display: none; }
+}

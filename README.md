@@ -410,6 +410,16 @@ may change it but should leave at least 1rem, and must not pull the footer up
 with a negative margin. `test/footer-gap.test.mjs` checks the stylesheets of
 every theme and iplweb layout, `test/e2e/footer_gap.py` measures it in a browser.
 
+The full item page (`/items/<id>/full`) is a table of field name, value and
+language (`table.full-meta`, `plugins/item/item.css`): the field name stays on
+one line and its column is as wide as the longest name, the value wraps
+anywhere (long URLs), the language column is as narrow as its code; below
+600px each row is stacked, the name above the value. A theme may widen the name
+column (`themes/dspace` keeps DSpace's 37%) but must not let the name wrap on
+a wide screen (`white-space`, `overflow-wrap`, `max-width`) or fix the table
+layout. `test/full-record.test.mjs` checks the stylesheets of every theme and
+iplweb layout, `test/e2e/full_record.py` measures it in a browser.
+
 Dark mode follows the system; the switch in the header stores the choice in
 `localStorage` and a tiny inline script applies it before the first paint, so
 the same cached HTML serves every visitor. More: [docs/writing-plugins.md](docs/writing-plugins.md#themes).
