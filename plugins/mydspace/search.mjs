@@ -16,6 +16,7 @@
 
 import { list } from '../../src/core/api.mjs';
 import { html } from '../../src/core/html.mjs';
+import { hierarchyLabel } from '../../src/layout/util.mjs';
 import { dsLoading } from '../common/loading.mjs';
 
 export const PAGE_SIZES = [1, 5, 10, 20, 40, 60, 80, 100];
@@ -40,7 +41,7 @@ function compact(ctx, n) {
 function valueLabel(ctx, filter, value) {
   const key = `ng:search.filters.${filter}.${value}`;
   const text = ctx.t(key);
-  return text === key ? value : text;
+  return text === key ? hierarchyLabel(value) : text;
 }
 
 function facetHead(ctx, name) {

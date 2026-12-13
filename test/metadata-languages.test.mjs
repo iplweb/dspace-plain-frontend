@@ -12,6 +12,7 @@ import { after, before, describe, test } from 'node:test';
 import {
   allLanguagesUrl, localizeNames, metaAllIn, metaIn, nameIn, valueLanguage, valuesIn,
 } from '../src/core/languages.mjs';
+import { hierarchyLeaf, hierarchyPath } from '../src/core/hierarchy.mjs';
 import { actsSite } from './helpers/acts-site.mjs';
 import {
   ABSTRACT, COLLECTION, COLLECTION_TITLES, COMMUNITY, COMMUNITY_TITLES, DISCIPLINE, ENGLISH_TITLE, ITEM, KEYWORDS,
@@ -174,9 +175,11 @@ describe('pages', () => {
   test('the full record shows every value with its language, in both interface languages', async () => {
     for (const lang of ['en', 'pl']) {
       const full = await page(`/items/${ITEM}/full`, lang);
-      for (const text of [ABSTRACT.pl, ABSTRACT.en, ...KEYWORDS.pl, ...KEYWORDS.en, DISCIPLINE, ENGLISH_TITLE]) {
+      for (const text of [ABSTRACT.pl, ABSTRACT.en, ...KEYWORDS.pl, ...KEYWORDS.en, ENGLISH_TITLE]) {
         assert.ok(full.includes(text), `${lang}: ${text}`);
       }
+      // a discipline: its last segment, the whole path as the tooltip (test/hierarchy.test.mjs)
+      assert.ok(full.includes(`title="${hierarchyPath(DISCIPLINE)}">${hierarchyLeaf(DISCIPLINE)}</span>`), `${lang}: ${DISCIPLINE}`);
       assert.match(full, /<td>en<\/td>/);
       assert.match(full, /<td>pl<\/td>/);
     }

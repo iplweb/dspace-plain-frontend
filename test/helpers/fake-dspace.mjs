@@ -100,6 +100,11 @@ export async function fakeDSpace(port = 0) {
     const handler = handlers.get(key) ?? [...handlers.entries()].find(([k]) => k.endsWith('*') && key.startsWith(k.slice(0, -1)))?.[1];
     if (handler) {
       const out = await handler(req, { ...record, json: () => JSON.parse(record.text) });
+      if (out.body !== undefined) {
+        res.writeHead(out.status ?? 200, out.headers ?? {});
+        res.end(out.body);
+        return;
+      }
       send(out.status ?? 200, out.json, out.headers);
       return;
     }

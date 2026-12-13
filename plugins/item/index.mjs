@@ -36,7 +36,7 @@
 import { list, meta, metaAll } from '../../src/core/api.mjs';
 import { html, raw } from '../../src/core/html.mjs';
 import { metaAllIn, metaIn, valueLanguage } from '../../src/core/languages.mjs';
-import { dsoUrl, formatSize, isUuid, itemTitle, searchObjects, siteOrigin } from '../../src/layout/util.mjs';
+import { dsoUrl, formatSize, hierarchyLeaf, isUuid, itemTitle, searchObjects, siteOrigin } from '../../src/layout/util.mjs';
 import { inboxLinks, joinLinks } from '../common/coar.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { isSafeUrl } from '../common/sanitize.mjs';
@@ -78,7 +78,6 @@ export const DEFAULT_TYPE = {
     { label: 'ng:item.page.journal-issn', fields: ['journal.identifier.issn'] },
     { label: 'ng:item.page.volume-title', fields: ['journalvolume.identifier.name'] },
     { label: 'ng:item.page.publisher', fields: ['dc.publisher'] },
-    { label: 'ng:item.page.doi', fields: ['dc.identifier.doi', 'dc.relation.hasversion'] },
   ],
   main: [
     { kind: 'alternative-titles' },
@@ -88,7 +87,11 @@ export const DEFAULT_TYPE = {
     { label: 'ng:item.page.subject', fields: ['dc.subject'], link: 'subject' },
     { label: 'ng:item.page.citation', fields: ['dc.identifier.citation'] },
     PLACES,
+    // the DOI in the wide column (Angular has it in the narrow one, where a long DOI broke over several lines)
+    { label: 'ng:item.page.doi', fields: ['dc.identifier.doi', 'dc.relation.hasversion'] },
     { kind: 'uri', label: 'ng:item.page.uri', fields: ['dc.identifier.uri'] },
+    // the record of the publication in BPP (the bibliography of the institution's output), a link when it is http(s)
+    { label: 'item.bpp', fields: ['dc.identifier.bpp'] },
     { kind: 'collections' },
     { kind: 'uri', label: 'ng:item.page.endorsement', fields: ['coar.notify.endorsedBy'] },
     { kind: 'uri', label: 'ng:item.page.review', fields: ['datacite.relation.isReviewedBy'] },
@@ -122,7 +125,7 @@ function citationTags(ctx, item, files) {
   add('citation_journal_title', metaAll(item, 'dc.relation.ispartof'));
   add('citation_volume', metaAll(item, 'oaire.citation.volume'));
   add('citation_issue', metaAll(item, 'oaire.citation.issue'));
-  add('citation_keywords', [metaAll(item, 'dc.subject').join('; ')]);
+  add('citation_keywords', [metaAll(item, 'dc.subject').map(hierarchyLeaf).join('; ')]);
   add('citation_language', metaAll(item, 'dc.language.iso'));
   const pdf = files.find((f) => f.mimetype === 'application/pdf');
   if (pdf) {

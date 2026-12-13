@@ -453,6 +453,31 @@ a wide screen (`white-space`, `overflow-wrap`, `max-width`) or fix the table
 layout. `test/full-record.test.mjs` checks the stylesheets of every theme and
 iplweb layout, `test/e2e/full_record.py` measures it in a browser.
 
+The simple item page shows the DOI, the URI and the publication's record in
+BPP (`dc.identifier.bpp`, "Record in BPP", a link when it is an http(s)
+address) in the wide column; long identifier links break only after "/" and
+".". The cover in the narrow column is as wide as the column (never wider than
+the image itself). `test/hierarchy.test.mjs`.
+
+Values a hierarchical vocabulary stored with their path (DSpace's
+`hierarchy.store`, e.g. a discipline in `dc.subject`:
+`Dziedzina nauk inżynieryjno-technicznych::inżynieria bezpieczeństwa`) are
+shown as their last segment with the whole path as the tooltip: on the item
+page, in the full record, in search filters and their chips, in value browse
+lists, in the quick search, in `citation_keywords` and in exported citations.
+Links and filters keep the stored value, so searching finds the items. Any
+value with `::` between non-empty segments of text counts, of any field
+(`src/core/hierarchy.mjs`). `test/hierarchy.test.mjs`.
+
+Every state of the header's controls must read: the iplweb theme's hover
+colours of header links are in `:where()`, so a site's own CSS for a header
+control (the login menu painted as a button) keeps its colours under the
+mouse; focus rings are solid colours checked for 3:1 against the header, its
+menus, the page and the portal's bars; the contrast pairs include them and
+the button states. `test/header-states.test.mjs` checks the stylesheets of
+every iplweb layout, `test/e2e/header_states.py` hovers, focuses and presses
+every control of the header and the utility bar in a browser, light and dark.
+
 Dark mode follows the system; the switch in the header stores the choice in
 `localStorage` and a tiny inline script applies it before the first paint, so
 the same cached HTML serves every visitor. More: [docs/writing-plugins.md](docs/writing-plugins.md#themes).
