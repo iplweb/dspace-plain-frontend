@@ -36,6 +36,7 @@ with and without JavaScript; puts the Site theme and the history back),
 | A2 history & files | history list with restore, export of the draft as `theme-<name>.json`, import of a JSON file (validated, problems listed) |
 | A2 without JS | one form; every button posts (POST-redirect-GET), the frame reloads with the draft. With `designer.js` (page script, 6 KB, not in the shared bundle): changes are posted in the background and the frame is restyled in place (new stylesheet, attributes) without reloading |
 | A3 imitate | `imitate/ssrf.mjs` and `extract.mjs` generated from dspace-iplweb (http/https only, ports 80/443/8080/8443, no credentials, private / special IPv4 and IPv6 ranges blocked, the checked address is the one connected to, redirects re-checked (3), 8 s, 1.5 MB page, 6 stylesheets of 1 MB); rate limit 20 per 10 minutes per user and address; in the designer (apply all / colours only / fonts only) and as dspace-iplweb's endpoint `POST /appearance-api/imitate` (`X-Requested-With: dspace-appearance`, same-origin, administrators, JSON `{ok, url, proposal, found, notes}` / `{ok: false, error}`) |
+| Portal parts | colours of contrib `iplweb-portal` ([../portal.md](../portal.md)): utility bar, banner eyebrow/lead/search button by banner variant, open-access badges, generated covers, call-to-action box (`portalColors` in `render.mjs`, `--ap-topbar-*`, `--ap-hero-*`, `--ap-oa-*`, `--ap-cover-*`, `--ap-cta-*`), in `contrastPairs`; home parts of other plugins placed with `data-ap-after` |
 
 ## Differences from dspace-iplweb, and why
 

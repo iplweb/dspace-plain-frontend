@@ -74,6 +74,45 @@ export function modeColors(theme, c, mode) {
     mark,
     markText: textOn(mark, c.text, '#ffffff'),
     secondaryHover: away(c.surface, c.text, 0.08),
+    ...portalColors(theme, c, { fill, fillText: textOn(fill), bannerFlat, cardBg, dark }),
+  };
+}
+
+/** Dark backgrounds of the generated covers of items without a thumbnail (contrib/plugins/iplweb-portal). */
+export const COVER_COLORS = ['#7a1f2b', '#2f4a3a', '#3b4a63'];
+
+/**
+ * Colours of the home page parts of contrib/plugins/iplweb-portal (utility
+ * bar, the banner with eyebrow, lead and quick-search chips, open-access
+ * badges, generated covers, the call-to-action box), derived like the rest.
+ */
+function portalColors(theme, c, { fill, fillText, bannerFlat, cardBg, dark }) {
+  // the banner the portal's text sits on: the theme's banner variant
+  const banner = theme.home.banner;
+  const heroBg = banner === 'image' || banner === 'tall' ? bannerFlat : banner === 'split' ? c.surface : fill;
+  const heroText = banner === 'image' || banner === 'tall' ? c.bannerText : banner === 'split' ? c.text : fillText;
+  const chip = shade(fill, 0.12);
+  const oaBg = flatten(withAlpha('#16a34a', dark ? 0.28 : 0.16), cardBg);
+  const searchBtn = solidFill(c.link);
+  return {
+    topbarBg: fill,
+    topbarText: fillText,
+    topbarChip: chip,
+    topbarChipText: readableHsl(fillText, chip),
+    heroBg,
+    heroText: readableHsl(heroText, heroBg),
+    heroEyebrow: readableHsl(c.accent, heroBg),
+    heroMuted: readableHsl(mix(heroText, heroBg, 0.15), heroBg),
+    searchBtn,
+    searchBtnText: textOn(searchBtn),
+    oaBg,
+    oaText: readableHsl(dark ? '#86efac' : '#14532d', oaBg),
+    covers: [fill, ...COVER_COLORS].map((bg) => [bg, textOn(bg)]),
+    ctaBg: fill,
+    ctaTitle: readableHsl(c.accent, fill),
+    ctaText: readableHsl(mix(fillText, fill, 0.15), fill),
+    ctaButton: fillText,
+    ctaButtonText: readableHsl(fill, fillText),
   };
 }
 
@@ -149,6 +188,18 @@ export function contrastPairs(theme, mode) {
   add('badges, filter chips, notices', d.accentText, d.accentBg);
   add('search highlights', d.markText, d.mark);
   add('light/dark switch icon', c.headerText, c.headerBg, 3);
+  // contrib/plugins/iplweb-portal
+  add('utility bar text', d.topbarText, d.topbarBg);
+  add('utility bar buttons', d.topbarChipText, d.topbarChip);
+  add('banner text (portal)', d.heroText, d.heroBg);
+  add('banner eyebrow (portal)', d.heroEyebrow, d.heroBg);
+  add('banner lead and "Popular" (portal)', d.heroMuted, d.heroBg);
+  add('banner search button (portal)', d.searchBtnText, d.searchBtn);
+  add('open-access badges', d.oaText, d.oaBg);
+  for (const [i, [bg, fg]] of d.covers.entries()) add(`generated covers (${i + 1})`, fg, bg);
+  add('call-to-action box title', d.ctaTitle, d.ctaBg);
+  add('call-to-action box text', d.ctaText, d.ctaBg);
+  add('call-to-action box button', d.ctaButtonText, d.ctaButton);
   for (const [what, fg, bg, min] of adminContrastPairs(adminColors(theme, c, mode))) add(what, fg, bg, min);
   return out;
 }
@@ -232,6 +283,24 @@ function modeVars(theme, c, mode) {
     '--ap-banner-plain-text': d.fillText,
     '--ap-focus': withAlpha(c.primary, 0.35),
     '--ap-toggle-icon': c.headerText,
+    // contrib/plugins/iplweb-portal
+    '--ap-topbar-bg': d.topbarBg,
+    '--ap-topbar-text': d.topbarText,
+    '--ap-topbar-chip': d.topbarChip,
+    '--ap-topbar-chip-text': d.topbarChipText,
+    '--ap-hero-text': d.heroText,
+    '--ap-hero-eyebrow': d.heroEyebrow,
+    '--ap-hero-muted': d.heroMuted,
+    '--ap-search-btn': d.searchBtn,
+    '--ap-search-btn-text': d.searchBtnText,
+    '--ap-oa-bg': d.oaBg,
+    '--ap-oa-text': d.oaText,
+    ...Object.fromEntries(d.covers.flatMap(([bg, fg], i) => [[`--ap-cover-${i + 1}`, bg], [`--ap-cover-text-${i + 1}`, fg]])),
+    '--ap-cta-bg': d.ctaBg,
+    '--ap-cta-title': d.ctaTitle,
+    '--ap-cta-text': d.ctaText,
+    '--ap-cta-button': d.ctaButton,
+    '--ap-cta-button-text': d.ctaButtonText,
     // administrator sidebar (plugins/admin-menu)
     '--ap-admin-bg': admin.bg,
     '--ap-admin-text': admin.text,

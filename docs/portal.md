@@ -1,0 +1,88 @@
+# Portal home page (`iplweb-portal`)
+
+`contrib/plugins/iplweb-portal` turns the home page into a repository portal:
+a utility bar above the header, a brand block, a banner with a search box and
+"Popular:" chips, a bar of counters, community cards, recent items with
+badges and generated covers, a "Browse" box, a call-to-action box and footer
+columns. Each part is off until it is configured, so an installation that
+enables the plugin without a configuration file sees no change.
+
+Made for the iplweb theme (`THEME=iplweb`): its banner variant, home section
+order and palette apply, and the colours of every part are derived from the
+palette in light and dark mode and checked for contrast like the rest of the
+theme (`portalColors` and `contrastPairs` in `contrib/themes/iplweb/render.mjs`,
+WCAG AA; `test/look.test.mjs` runs them for every set and layout × palette).
+With other themes the parts fall back on plain's colours; the `dspace` theme
+replaces the home banner with its own, so `hero` has no effect there.
+
+## Enable
+
+```sh
+PLUGINS=…,iplweb-portal      # e.g. after iplweb-site
+```
+
+and write `<SITE_DIR>/portal.json` (`PORTAL_FILE=<path>` for another file,
+relative to the project root). The file is read at start: restart after a
+change. Problems are reported in the log (`portal: …`) and the faulty part is
+left out.
+
+## The file
+
+Texts are a string (all languages) or `{ "pl": "…", "en": "…" }` (the
+reader's language, else the default language's). Links are
+`{ "label": text, "href": "/path" | "https://…" | "mailto:…", "external": bool }`;
+`http(s)` links are external unless `"external": false` (marked ↗, with a
+note for screen readers). Keys starting with `$` or `_` are comments.
+
+| Key | What | Options (default) |
+|---|---|---|
+| `topbar` | bar above the header | `languages` (true): language menu, the header's own switch hidden; `textSize` (true): an "A+" button (100 → 112.5 → 125 %, remembered in the browser; needs JavaScript, hidden without it); `scheme` (true): the light/dark switch (moved from the header); `links`: links on the right |
+| `brand` | logo, divider and a two-line name in the header | `title`, `subtitle` (texts) |
+| `nav` | header menu | `home` (false): "Home" first; `links`: more entries after "Browse" |
+| `hero` | the home banner (the theme's `home.banner` variant paints it) | `eyebrow`, `title` (`\n` = line break), `lead`, `placeholder` (texts); `scope` (true): a select of the top communities. The Site's home news (`dspace.cms.home-news`), when an administrator wrote one, replaces eyebrow, title and lead. The home page's own search box and the header search are hidden on the home page |
+| `popular` | chips under the search box | `queries`: texts (each searches for itself); `advanced` (true): the "Advanced search" link (`/search`, or another link) |
+| `stats` | counters under the banner | `counters` (`["items","authors","fulltext"]`): `items` (anonymously visible items), `authors` (entries of the `author` browse index), `fulltext` (items with files, `has_content_in_original_bundle`), `downloads` (file downloads this year, needs `solr`); `minimum` (1): a number or `{ "counter": n }`, a counter below it is hidden; `labels`: own labels (`{year}`); `solr`: DSpace's Solr address as this server reaches it (`http://solr:8983/solr` in the dspace-iplweb stack), `solrCore` (`statistics`) |
+| `communities` | top-level communities as cards | `title`; `icons`: `{ "<uuid, handle or name>": "<icon>" }`; `defaultIcon` (`folder`, `""` for none); `size` (6) per page; `counts` (true); `descriptions` (true) |
+| `recent` | recent items (`HOME_RECENT` of them) | `title`; `typeBadge` (true): `dc.type`, labelled with the submission form's translation (`Book` → "Książka") or `types: { "<value>": text }`; `openAccess` (true): "Open access" when the item's access status is `open.access`; `covers` (`{}`): items without a thumbnail get a coloured cover with `label` (default: the site name's initials) and the year, `false` for an empty box |
+| `browse` | "Browse" box next to the recent items | `indexes` (`["author","title","dateissued","subject"]`); `counts` (true): entries of value indexes, items of title indexes, the year range of date indexes |
+| `authors` | call-to-action box under it | `title`, `text`, `button` (a link) |
+| `footer` | footer columns above the footer links | `columns`: `[{ "logo": bool, "title", "lines": [texts], "links": [links] }]` (the logo is `site/branding/logo.*` on a white plate); `copyright` (`{year}`) |
+
+Icons: `book`, `open-book`, `presentation`, `document`, `people`, `archive`,
+`folder`, `flask`, `graduation`, `image`, `journal`, `globe`, `flame`,
+`shield`, `data`.
+
+A complete example (the classic variant of a university repository) is in
+`test/portal.test.mjs` (`FULL`); `test/e2e/portal-demo.mjs` serves matching
+demo data.
+
+## Cost
+
+Everything is read anonymously through the shared REST cache
+(`SHARED_TTL_MS`): about ten small requests (`size=1` searches and browse
+pages, the access status of the recent items, a search per community when
+DSpace does not count `archivedItemsCount`) at most once per that time, and
+the home page is cached whole on top of it. The downloads counter asks the
+statistics Solr core once an hour (3 s timeout; when it fails, the counter is
+hidden and asked again after 5 minutes). Browser JavaScript: about 600 bytes
+(the A+ button), only with `topbar.textSize`.
+
+## For other plugins
+
+The plugin uses hooks that any plugin can use: the `home.loaded` hook (more
+data for the home page, also in `ctx.home`), the `homeCommunities` and
+`homeRecent` components, and `data-ap-after="<section>"` (the iplweb theme
+keeps such an element right after that home section in its order). See
+[writing-plugins.md](writing-plugins.md).
+
+## Screenshots
+
+```sh
+node test/e2e/portal-demo.mjs 4499 &
+REST=http://127.0.0.1:4499/server PUBLIC_REST=http://127.0.0.1:4499/server PORT=4498 \
+  SITE_DIR=<a site directory with portal.json> THEME=iplweb PLUGINS=iplweb-site,iplweb-portal node src/main.mjs &
+PLAIN_URL=http://localhost:4498 SHOTS=/tmp/portal uv run python -I test/e2e/portal_shots.py
+```
+
+1440 and 375 px, light and dark, without JavaScript; checks the width, the
+switches and that nothing is loaded from other hosts.

@@ -22,10 +22,11 @@ export const ANN = {
 };
 
 /**
+ * @param {number} [port] where to listen (0: any free port)
  * @returns {Promise<{ rest: string, state: object, on(route: string, handler), close() }>}
  *   handler(req, { url, body, json, csrfOk, auth, user }) -> { status, json?, body?, headers? }
  */
-export async function fakeDSpace() {
+export async function fakeDSpace(port = 0) {
   // state.authenticate: the WWW-Authenticate header of /api/authn/status (login methods)
   const state = {
     csrf: 'T1', tokens: new Map(), requests: [], person: structuredClone(ANN), features: new Set(),
@@ -123,7 +124,7 @@ export async function fakeDSpace() {
     }
     send(200, { _embedded: { browses: [], sites: [], authorizations: [], systemwidealerts: [] }, page: { totalElements: 0 } });
   });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  await new Promise((r) => server.listen(port, '127.0.0.1', r));
   return {
     rest: `http://127.0.0.1:${server.address().port}/server`,
     state,
