@@ -4,7 +4,11 @@
 // file lives in plugins/common/sanitize.mjs (sanitizeNewsHtml).
 //
 // Storage: the repeatable Site metadata field "dspace.cms.news", one value
-// per item, each a JSON object {id,title,date,html,lang,pinned,hidden,slug},
+// per item, each a JSON object {id,title,date,html,lang,pinned,hidden,slug}
+// plus the optional "unlisted": true (an item reachable at /news/<slug> but
+// left out of the home page block and the /news archive, e.g. an info page
+// linked from the menu or the footer; written only when true). Keys this
+// model does not know are kept as they are on save (item.extra). Values are
 // stored without a metadata language (the item's own "lang" says which UI
 // language shows it; '' = every language). The Site object is sent with
 // every page, hence the size limits.
@@ -31,6 +35,9 @@ const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const LANG_RE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/;
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** The keys of a stored item this model reads; any other key is kept in item.extra. */
+const KNOWN_KEYS = new Set(['id', 'title', 'date', 'html', 'lang', 'pinned', 'hidden', 'unlisted', 'slug']);
 
 /** Whether a string is a real calendar date written yyyy-mm-dd. */
 export function isIsoDate(date) {
@@ -143,8 +150,13 @@ export function parseNewsValue(value) {
     lang: str(raw.lang),
     pinned: raw.pinned === true,
     hidden: raw.hidden === true,
+    unlisted: raw.unlisted === true,
     slug: str(raw.slug),
   };
+  const extra = Object.fromEntries(Object.entries(raw).filter(([key]) => !KNOWN_KEYS.has(key)));
+  if (Object.keys(extra).length) {
+    item.extra = extra; // written back unchanged by serializeNewsItem
+  }
   if (!item.slug && item.title) {
     item.slug = slugify(item.title) || item.id.toLowerCase();
   }
@@ -175,8 +187,13 @@ export function siteNews(site) {
   return parseNews((site?.metadata?.[NEWS_FIELD] ?? []).map((v) => v.value));
 }
 
-/** The stored form of an item (fixed key order, so unchanged items stay byte-identical). */
+/**
+ * The stored form of an item (fixed key order, so unchanged items stay
+ * byte-identical): "unlisted" only when true, then the unknown keys of the
+ * stored value (item.extra), unchanged.
+ */
 export function serializeNewsItem(item) {
+  const extra = Object.fromEntries(Object.entries(item.extra ?? {}).filter(([key]) => !KNOWN_KEYS.has(key)));
   return JSON.stringify({
     id: item.id,
     title: item.title.trim(),
@@ -186,6 +203,8 @@ export function serializeNewsItem(item) {
     pinned: !!item.pinned,
     hidden: !!item.hidden,
     slug: item.slug,
+    ...(item.unlisted ? { unlisted: true } : {}),
+    ...extra,
   });
 }
 
@@ -202,9 +221,12 @@ export function sortNews(items) {
     || a.title.localeCompare(b.title));
 }
 
-/** What visitors see in a UI language: not hidden, for that language or for all; sorted. */
+/**
+ * What visitors see listed (home page block, /news) in a UI language: not
+ * hidden, not unlisted, for that language or for all; sorted.
+ */
 export function visibleNews(items, lang) {
-  return sortNews(items.filter((item) => !item.hidden && (item.lang === '' || item.lang === lang)));
+  return sortNews(items.filter((item) => !item.hidden && !item.unlisted && (item.lang === '' || item.lang === lang)));
 }
 
 /** One page of a list (page numbers start at 1; out of range → the nearest page). */

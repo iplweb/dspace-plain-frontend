@@ -6,7 +6,7 @@ the `site/` directory. Plugins (all opt-in, add them to `PLUGINS`):
 `plugins/common/site-admin.mjs`, documented in
 [../writing-authenticated-plugins.md](../writing-authenticated-plugins.md#writing-to-the-site-object).
 
-Tests: `test/cms.test.mjs` (12 tests, fake DSpace);
+Tests: `test/cms.test.mjs` (18 tests, fake DSpace);
 `test/e2e/cms_news.py`, `test/e2e/cms_site_texts.py` (Playwright, restore the
 Site fields they touch).
 
@@ -20,6 +20,7 @@ Site fields they touch).
 | C1 | slot `news.actions` ({ item, url }) in the item's title row, for the share button (WP2) | same |
 | C2 | `/admin/news`: list with pin/unpin, hide/show, delete (confirmation page without JS), size counter, invalid stored values counted and kept | same |
 | C2 | editor `/admin/news/new`, `/admin/news/:id`: title, date, language, address (follows the title while typing; "make from the title" button works without JS), pinned, hidden, shared HTML editor with size counter; validation as dspace-iplweb (`news.model.ts` port) | `model.mjs`, `admin.js` |
+| C2+ | **Not listed** (dspace-plain extra): `"unlisted": true` in the item's JSON (written only when true, so other items stay byte-identical). The item is reachable at `/news/<slug>` (own title, description, Share; `og:type=website`, no date, no breadcrumb or back link to the archive), but left out of the home block, `/news` and their counts; the admin list shows a "Not listed" badge and a "Leave off the list / Show on the list" button, the editor a checkbox. Meant for info pages linked from the menu or the footer ("About the repository", accessibility statement…). Keys of a stored item that the model does not know are kept on every save (`item.extra`) | `model.mjs`, `index.mjs` |
 | C2 | storage identical to dspace-iplweb: `dspace.cms.news`, one JSON value per item, language null, remove + add of the whole field built from a fresh Site, invalid values kept at the end | `plugins/common/site-admin.mjs` |
 | C3 | footer: `dspace.cms.footer` (reader's language only, as upstream) + `dspace.cms.footer-bottom` (reader's → no language → default → en; `{year}`, `#cookie-settings` links point at `/info/cookies` (plugins/cookies; removed with `COOKIE_CONSENT=0`), list = one line of links), else the standard bar (+ feedback link) | `contrib/plugins/iplweb-site-texts/index.mjs` |
 | C3 | `/info/privacy`, `/info/end-user-agreement`: Site text (`dspace.cms.privacy-statement`, `dc.rights`, iplweb order) → `site/texts` file → built-in text | same |
