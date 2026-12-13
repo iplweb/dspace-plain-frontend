@@ -23,7 +23,7 @@ URLS = [u for u in os.environ.get("PLAIN_URLS", "http://localhost:4498").split("
 PAGES = [p for p in os.environ.get("PAGES", ",".join([
     "/communities/c0000000-0000-4000-8000-000000000001",
     "/search", "/", "/community-list", "/browse/title", "/login",
-    "/items/i0000000-0000-4000-8000-000000000001",
+    "/items/d0000000-0000-4000-8000-000000000001",
 ])).split(",") if p]
 WIDTHS = [int(w) for w in os.environ.get("WIDTHS", "1440,375").split(",") if w]
 MODES = [m for m in os.environ.get("MODES", "light,dark").split(",") if m]
