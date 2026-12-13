@@ -101,6 +101,7 @@ export function validatePortal(data) {
       textSize: flag(topbar.textSize, true),
       scheme: flag(topbar.scheme, true),
       links: topbar.links === undefined ? [] : links(topbar.links, 'topbar.links', errors),
+      linksOnPhone: flag(topbar.linksOnPhone, false),
     };
   }
 
@@ -116,7 +117,14 @@ export function validatePortal(data) {
 
   const nav = part('nav');
   if (nav) {
-    config.nav = { home: flag(nav.home, false), links: nav.links === undefined ? [] : links(nav.links, 'nav.links', errors) };
+    let hide = nav.hide ?? [];
+    if (!Array.isArray(hide) || !hide.every((h) => typeof h === 'string' && h.startsWith('/'))) {
+      errors.push('nav.hide must be a list of paths ("/statistics")');
+      hide = [];
+    }
+    config.nav = {
+      home: flag(nav.home, false), hide, links: nav.links === undefined ? [] : links(nav.links, 'nav.links', errors),
+    };
   }
 
   const hero = part('hero');
@@ -218,6 +226,7 @@ export function validatePortal(data) {
       ...texts(browse, ['title'], 'browse', errors),
       indexes: Array.isArray(indexes) ? indexes.filter((i) => typeof i === 'string' && /^[\w-]+$/.test(i)) : BROWSE_DEFAULT,
       counts: flag(browse.counts, true),
+      minimum: Number.isFinite(browse.minimum) && browse.minimum >= 0 ? browse.minimum : 0,
     };
   }
 

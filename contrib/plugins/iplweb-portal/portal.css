@@ -30,8 +30,14 @@
 html[data-text-size="1"] body { zoom: 1.125; }
 html[data-text-size="2"] body { zoom: 1.25; }
 
-/* more menu entries: they wrap on narrow screens */
+/* more menu entries: they wrap on narrow screens; on a phone the logo leads home,
+   the links of the utility bar are in the footer (topbar.linksOnPhone keeps them) */
 @media (max-width: 800px) { .site-header .main-nav[data-portal-nav] { flex: 1 1 100%; min-width: 0; flex-wrap: wrap; row-gap: .35rem; } }
+@media (max-width: 767.98px) { .portal-topbar-links.wide-only { display: none; } }
+@media (max-width: 575.98px) {
+  .site-header .main-nav[data-portal-nav] > .portal-home { display: none; }
+  .site-header .main-nav[data-portal-nav] { gap: .3rem 1rem; }
+}
 
 /* ---- brand block ---------------------------------------------------------- */
 .portal-brand { display: flex; align-items: center; gap: 1.1rem; min-width: 0; }
@@ -41,7 +47,9 @@ html[data-text-size="2"] body { zoom: 1.25; }
 .portal-brand-name small { display: block; margin-top: .25rem; font-family: var(--font, inherit); font-weight: 500; font-size: .75rem;
   letter-spacing: .12em; text-transform: uppercase; }
 @media (max-width: 575.98px) {
-  .portal-brand { gap: .7rem; }
+  .portal-brand { gap: .6rem; }
+  .portal-brand img { max-height: 2.6rem; width: auto; }
+  .portal-brand-sep { max-height: 2.2rem; }
   .portal-brand-name { font-size: 1.05rem; }
   .portal-brand-name small { font-size: .65rem; letter-spacing: .08em; }
 }
@@ -79,9 +87,13 @@ html[data-text-size="2"] body { zoom: 1.25; }
 /* the banner has the search box: the home page's own one and the header's are not needed */
 main:has(> .portal-hero .portal-search) > .home-search { display: none; }
 body:has(> main > .portal-hero .portal-search) .site-header .quick-search { display: none; }
+/* a portal menu is longer than the stock one: the header's search box takes the
+   row under it, so that the login button stays next to the menu */
+.site-header:has(.main-nav[data-portal-nav]) .quick-search { order: 5; flex: 1 1 100%; max-width: none; margin: 0 0 .4rem; }
 :root main:has(> .portal-hero) { padding-top: 0; }
 /* rings in the corner of the banner (decoration) */
-.portal-hero::after { content: ""; position: absolute; z-index: 0; right: -7.5rem; top: -10rem; width: 35rem; height: 35rem; border-radius: 50%;
+/* sticks out past the text column, never past the window (100vw: with a scrollbar's room) */
+.portal-hero::after { content: ""; position: absolute; z-index: 0; right: max(-7.5rem, calc((100% - 100vw) / 2 + 1.25rem)); top: -10rem; width: 35rem; height: 35rem; border-radius: 50%;
   border: 4.4rem solid color-mix(in srgb, var(--ap-accent, currentColor) 10%, transparent); pointer-events: none; }
 .portal-hero:has(> .cms)::after { display: none; }
 /* the home page's own box (no banner) with chips under it */
