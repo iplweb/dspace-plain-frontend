@@ -81,7 +81,7 @@ export function modeColors(theme, c, mode) {
     mark,
     markText: textOn(mark, c.text, '#ffffff'),
     secondaryHover: away(c.surface, c.text, 0.08),
-    ...portalColors(theme, c, { fill, fillText: textOn(fill), bannerFlat, cardBg, dark, inputBg }),
+    ...portalColors(theme, c, { fill, fillText: textOn(fill), bannerFlat, cardBg, dark }),
   };
 }
 
@@ -93,7 +93,7 @@ export const COVER_COLORS = ['#7a1f2b', '#2f4a3a', '#3b4a63'];
  * bar, the banner with eyebrow, lead and quick-search chips, open-access
  * badges, generated covers, the call-to-action box), derived like the rest.
  */
-function portalColors(theme, c, { fill, fillText, bannerFlat, cardBg, dark, inputBg }) {
+function portalColors(theme, c, { fill, fillText, bannerFlat, cardBg, dark }) {
   // the banner the portal's text sits on: the theme's banner variant
   const banner = theme.home.banner;
   const heroBg = banner === 'image' || banner === 'tall' ? bannerFlat : banner === 'split' ? c.surface : fill;
@@ -101,9 +101,6 @@ function portalColors(theme, c, { fill, fillText, bannerFlat, cardBg, dark, inpu
   const chip = shade(fill, 0.12);
   const oaBg = flatten(withAlpha('#16a34a', dark ? 0.28 : 0.16), cardBg);
   const searchBtn = solidFill(c.link);
-  // the scope select of the banner's search box: a tint of the primary colour
-  // inside the box, with an edge of its own, so that it reads as a separate control
-  const scopeBg = flatten(withAlpha(c.primary, dark ? 0.26 : 0.16), inputBg);
   return {
     topbarBg: fill,
     topbarText: fillText,
@@ -115,9 +112,6 @@ function portalColors(theme, c, { fill, fillText, bannerFlat, cardBg, dark, inpu
     heroMuted: readableHsl(mix(heroText, heroBg, 0.15), heroBg),
     searchBtn,
     searchBtnText: textOn(searchBtn),
-    scopeBg,
-    scopeText: readableHsl(c.text, scopeBg, 7),
-    scopeBorder: readableHsl(c.primary, inputBg, 3),
     oaBg,
     oaText: readableHsl(dark ? '#86efac' : '#14532d', oaBg),
     covers: [fill, ...COVER_COLORS].map((bg) => [bg, textOn(bg)]),
@@ -241,8 +235,11 @@ export function contrastPairs(theme, mode) {
   add('banner eyebrow (portal)', d.heroEyebrow, d.heroBg);
   add('banner lead and "Popular" (portal)', d.heroMuted, d.heroBg);
   add('banner search button (portal)', d.searchBtnText, d.searchBtn);
-  add('banner search scope select (portal)', d.scopeText, d.scopeBg);
-  add('banner search scope select edge (portal)', d.scopeBorder, d.inputBg, 3);
+  // the scope select joined to the button: its text, the focus ring inside both, the open list
+  add('banner search scope select (portal)', d.searchBtnText, d.searchBtn);
+  add('banner search button and scope focus ring (portal)', d.searchBtnText, d.searchBtn, 3);
+  add('banner search scope options (portal)', c.text, d.inputBg);
+  add('banner search box edge to the button (portal)', d.searchBtn, d.inputBg, 3);
   add('open-access badges', d.oaText, d.oaBg);
   for (const [i, [bg, fg]] of d.covers.entries()) add(`generated covers (${i + 1})`, fg, bg);
   add('call-to-action box title', d.ctaTitle, d.ctaBg);
@@ -350,9 +347,6 @@ function modeVars(theme, c, mode) {
     '--ap-hero-muted': d.heroMuted,
     '--ap-search-btn': d.searchBtn,
     '--ap-search-btn-text': d.searchBtnText,
-    '--ap-search-scope-bg': d.scopeBg,
-    '--ap-search-scope-text': d.scopeText,
-    '--ap-search-scope-border': d.scopeBorder,
     '--ap-oa-bg': d.oaBg,
     '--ap-oa-text': d.oaText,
     ...Object.fromEntries(d.covers.flatMap(([bg, fg], i) => [[`--ap-cover-${i + 1}`, bg], [`--ap-cover-text-${i + 1}`, fg]])),
