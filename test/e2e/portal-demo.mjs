@@ -12,6 +12,20 @@
 
 import { fakeDSpace } from '../helpers/fake-dspace.mjs';
 
+// search events of the last 90 days (the query facet of the statistics core):
+// spellings that differ only in case, spaces or diacritics count together;
+// one-off, short and wildcard queries and one that finds nothing are left out
+export const SEARCH_QUERIES = [
+  ['ewakuacja', 14], ['pożary lasów', 9], ['Ewakuacja', 4], ['wentylacja pożarowa', 6], ['pozary lasow', 2],
+  ['xyzzy', 5], ['*', 30], ['ab', 7], ['ochrona  ludności', 3], ['jednorazowe zapytanie', 1],
+];
+export const NO_RESULTS = ['xyzzy'];
+// [value, count] of the subject facet; "::": a discipline of the vocabulary
+export const SUBJECTS = [
+  ['Dziedzina nauk inżynieryjno-technicznych::inżynieria bezpieczeństwa', 41], ['ewakuacja', 30], ['taktyka gaśnicza', 22],
+  ['Dziedzina nauk społecznych::nauki o bezpieczeństwie', 19], ['ratownictwo medyczne', 12], ['wentylacja pożarowa', 11], ['symulacje CFD', 8],
+];
+
 const md = (fields) => Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, (Array.isArray(v) ? v : [v]).map((value, place) => ({ value, place, language: null }))]));
 
 export const COMMUNITIES = [
@@ -114,6 +128,9 @@ export async function portalDemo(port = 0, { empty = false } = {}) {
     if (query.get('f.has_content_in_original_bundle')) {
       return { json: result([], n(6412)) };
     }
+    if (NO_RESULTS.includes(query.get('query'))) {
+      return { json: result([], 0) };
+    }
     const scope = COMMUNITIES.find((c) => c.uuid === query.get('scope'));
     return { json: result([], n(scope ? scope.archivedItemsCount : 7582)) };
   });
@@ -132,7 +149,19 @@ export async function portalDemo(port = 0, { empty = false } = {}) {
     json: { _embedded: { authorizations: [] }, page: { totalElements: query.get('feature') === 'canViewUsageStatistics' ? 1 : 0 } },
   }));
   // DSpace's statistics Solr core (the "downloads" counter): "stats": { "solr": "<REST without /server>/solr" }
-  dspace.on('GET /solr/statistics/select', () => ({ json: { response: { numFound: n(184300), start: 0, docs: [] } } }));
+  // and its search events (the "Popular:" chips): the query facet, as Solr's flat list
+  dspace.on('GET /solr/statistics/select', (req, { query }) => (query.get('facet.field') === 'query'
+    ? { json: { response: { numFound: 0, start: 0, docs: [] }, facet_counts: { facet_fields: { query: empty ? [] : SEARCH_QUERIES.flat() } } } }
+    : { json: { response: { numFound: n(184300), start: 0, docs: [] } } }));
+  // the subject facet of the search sidebar; DSpace indexes only the last part of a
+  // discipline (skipFirstNodeLevel), a prefix lookup finds the whole value
+  dspace.on('GET /api/discover/facets/subject', (req, { query }) => {
+    const prefix = query.get('prefix')?.toLowerCase();
+    const values = prefix
+      ? SUBJECTS.filter(([v]) => v.toLowerCase().split('::').some((part) => part.startsWith(prefix)) || v.toLowerCase().startsWith(prefix))
+      : SUBJECTS.map(([v, c]) => [v.split('::').pop(), c]);
+    return { json: { name: 'subject', facetType: 'hierarchical', _embedded: { values: empty ? [] : values.map(([label, count]) => ({ label, count, type: 'discover' })) }, page: { number: 0, size: 20 } } };
+  });
   return dspace;
 }
 
