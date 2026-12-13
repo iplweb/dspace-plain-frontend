@@ -105,6 +105,32 @@ test('groups: items, authors (persons first, names without duplicates), containe
   assert.deepEqual(containers.results.map((r) => r.href), ['/communities/c1', '/collections/c2']);
 });
 
+test('groups in the visitor\'s language: subjects tagged with another one left out, names of communities and collections', () => {
+  const tagged = (uuid, type, titles) => ({ _embedded: { indexableObject: { uuid, type, name: titles[0][0], metadata: { 'dc.title': titles.map(([value, language]) => ({ value, language })) } } } });
+  const answers = {
+    containers: objects(tagged('c1', 'community', [['Wydawnictwo Akademii Pożarniczej', 'pl'], ['Fire University Press', 'en']])),
+    subjects: facet(['pożary lasów', 5], ['forest fires', 4], ['pożarnictwo', 3], ['nauki o bezpieczeństwie', 2], ['pożar CFD', 1]),
+    subjectFacts: {
+      'pożary lasów': { language: 'pl', whole: null },
+      'forest fires': { language: 'en', whole: null },
+      'pożarnictwo': { language: '', whole: null },
+      'nauki o bezpieczeństwie': { language: '', whole: 'Dziedzina nauk społecznych::nauki o bezpieczeństwie' },
+      // 'pożar CFD': not looked up (failed): shown
+    },
+  };
+  const pl = Object.fromEntries(buildGroups(answers, 'po', 10, '', 'pl').map((g) => [g.id, g.results]));
+  assert.deepEqual(pl.containers.map((r) => r.label), ['Wydawnictwo Akademii Pożarniczej']);
+  assert.deepEqual(pl.subjects.map((r) => r.label), ['pożary lasów', 'pożarnictwo', 'pożar CFD', 'nauki o bezpieczeństwie']);
+  const discipline = pl.subjects.find((r) => r.label === 'nauki o bezpieczeństwie');
+  assert.equal(discipline.href, `/search?f.subject=${encodeURIComponent('Dziedzina nauk społecznych::nauki o bezpieczeństwie').replace(/%20/g, '+')}%2Cequals`);
+  assert.equal(discipline.detail.map((x) => x.text).join(''), 'Dziedzina nauk społecznych', 'the field under the discipline');
+  const en = Object.fromEntries(buildGroups(answers, 'po', 10, '', 'en-GB').map((g) => [g.id, g.results]));
+  assert.deepEqual(en.containers.map((r) => r.label), ['Fire University Press']);
+  assert.deepEqual(en.subjects.map((r) => r.label), ['pożarnictwo', 'pożar CFD', 'forest fires', 'nauki o bezpieczeństwie'], 'in the order of the query ("po")');
+  // without facts (an older caller): every value
+  assert.equal(buildGroups({ subjects: answers.subjects }, 'po', 10).find((g) => g.id === 'subjects').results.length, 5);
+});
+
 // ---- endpoint -------------------------------------------------------------------
 
 let dspace;
@@ -382,4 +408,28 @@ test('while it searches: dspace-iplweb\'s small spinner at the end of the field,
   assert.doesNotMatch(css, /linear-gradient/, 'no shimmer over the field');
   assert.match(js, /el\('span', 'qs-spinner'\)/);
   assert.match(js, /spinner\.setAttribute\('aria-hidden', 'true'\)/);
+});
+
+test('endpoint: subjects in the visitor\'s language, each value looked up once, a cache per language', async () => {
+  const SUBJECTS = { 'pożary lasów': 'pl', 'forest fires': 'en', 'pożarnictwo': null };
+  dspace.on('GET /api/discover/facets/subject', () => ({ json: facet(['pożary lasów', 5], ['forest fires', 4], ['pożarnictwo', 3]) }));
+  dspace.on('GET /api/discover/search/objects', (req, { query }) => {
+    const f = query.get('f.subject')?.replace(/,equals$/, '');
+    if (f) {
+      assert.equal(query.get('projection'), 'allLanguages');
+      return { json: { _embedded: { searchResult: { _embedded: { objects: [{ _embedded: { indexableObject: {
+        uuid: 'i1', type: 'item', metadata: { 'dc.subject': [{ value: 'inne', language: 'pl' }, { value: f, language: SUBJECTS[f] }] },
+      } } }] } } } } };
+    }
+    return { json: objects(dso('i1', 'item', { 'dc.title': 'Pożary' })) };
+  });
+  const lookups = () => dspace.state.requests.filter((r) => r.query?.get('f.subject')).length;
+  const subjectsOf = (body) => [...body.matchAll(/href="\/search\?f\.subject=([^"&]*)/g)].map((m) => decodeURIComponent(m[1].replace(/\+/g, ' ')).replace(/,equals$/, ''));
+  const pl = await (await fetch(`${site.base}/_iplweb/quick-search?q=po`, { headers: { Cookie: 'plain_lang=pl' } })).text();
+  assert.deepEqual(subjectsOf(pl), ['pożary lasów', 'pożarnictwo']);
+  assert.equal(lookups(), 3);
+  const en = await fetch(`${site.base}/_iplweb/quick-search?q=po`, { headers: { Cookie: 'plain_lang=en' } });
+  assert.equal(en.headers.get('x-quick-search-cache'), 'miss', 'not the Polish answer');
+  assert.deepEqual(subjectsOf(await en.text()), ['pożarnictwo', 'forest fires']);
+  assert.equal(lookups(), 3, 'the languages of the values are remembered');
 });

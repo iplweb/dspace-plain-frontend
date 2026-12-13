@@ -32,9 +32,10 @@ import zlib from 'node:zlib';
 
 import { isBackendDown } from '../../../src/core/api.mjs';
 import { html } from '../../../src/core/html.mjs';
+import { valueLanguages } from '../../../plugins/common/value-language.mjs';
 import messages from './messages.mjs';
 import {
-  MAX_QUERY_LENGTH, buildGroups, isSearchable, quickSearchRequests, quickSearchSettings, readScope,
+  MAX_QUERY_LENGTH, buildGroups, facetValues, isSearchable, quickSearchRequests, quickSearchSettings, rankFacetValues, readScope,
 } from './model.mjs';
 
 export const ENDPOINT = '/_iplweb/quick-search';
@@ -98,7 +99,7 @@ async function read(api, path) {
  * The five requests of one query, in parallel. A group whose request fails
  * stays empty; `complete` is false then (the answer is not cached).
  */
-export async function runSearch(api, query, size, scope = '') {
+export async function runSearch(api, query, size, scope = '', { lang = '', lookUp = null, get } = {}) {
   const answers = {};
   let complete = true;
   await Promise.all(quickSearchRequests(query, size, scope).map(async (r) => {
@@ -117,7 +118,13 @@ export async function runSearch(api, query, size, scope = '') {
       }
     }
   }));
-  return { groups: buildGroups(answers, query, size, scope), complete };
+  if (lookUp && answers.subjects) {
+    // the subject facet has no language: each value shown is looked up once (remembered for an hour)
+    const values = rankFacetValues(facetValues(answers.subjects), query);
+    const facts = await Promise.all(values.map((v) => lookUp(api, 'subject', v.label, { get })));
+    answers.subjectFacts = Object.fromEntries(values.map((v, i) => [v.label, facts[i]]));
+  }
+  return { groups: buildGroups(answers, query, size, scope, lang), complete };
 }
 
 /** The query of a request: trimmed, at most MAX_QUERY_LENGTH characters. */
@@ -219,6 +226,7 @@ export default {
     app.pageScript('iplweb-quick-search', new URL('./qs.js', import.meta.url));
     const cache = createSearchCache({ max: settings.cacheMax, ttlMs: settings.cacheMs });
     app.quickSearchCache = cache;
+    const lookUp = valueLanguages(); // the languages of subject values, remembered for an hour
 
     // The header field: still a plain form to /search. form[data-qs] carries the
     // endpoint, the script and the texts for every marked field of the page.
@@ -237,11 +245,13 @@ export default {
         const size = settings.resultsPerGroup;
         if (ctx.user) {
           // with the visitor's token: may find what only they can see, never shared
-          ({ groups } = await runSearch(ctx.api, query, size, scope));
+          ({ groups } = await runSearch(ctx.api, query, size, scope, { lang: ctx.lang, lookUp }));
           state = 'private';
         } else {
           let value;
-          ({ value, state } = await cache.get(`${size}|${scope}|${query}`, () => runSearch(ctx.api, query, size, scope)));
+          // per language: subjects and the names of communities and collections depend on it
+          ({ value, state } = await cache.get(`${ctx.lang}|${size}|${scope}|${query}`,
+            () => runSearch(ctx.api, query, size, scope, { lang: ctx.lang, lookUp, get: ctx.shared })));
           ({ groups } = value);
         }
       }
