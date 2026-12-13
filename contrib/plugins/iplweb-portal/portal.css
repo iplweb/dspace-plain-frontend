@@ -138,8 +138,12 @@ body:has(> main > .portal-hero .portal-search) .site-header .quick-search { disp
 :root main:has(> .portal-hero) { padding-top: 0; }
 /* rings in the corner of the banner (decoration) */
 /* sticks out past the text column, never past the window (100vw: with a scrollbar's room) */
-.portal-hero::after { content: ""; position: absolute; z-index: 0; right: max(-7.5rem, calc((100% - 100vw) / 2 + 1.25rem)); top: -10rem; width: 35rem; height: 35rem; border-radius: 50%;
-  border: 4.4rem solid color-mix(in srgb, var(--ap-accent, currentColor) 10%, transparent); pointer-events: none; }
+/* a background of the banner's own height: the ring is cut at its edges by
+   itself, the banner clips nothing (quick-search results open out of it) */
+.portal-hero::after { content: ""; position: absolute; z-index: 0; right: max(-7.5rem, calc((100% - 100vw) / 2 + 1.25rem)); top: 0; bottom: 0; width: 35rem;
+  --ring: color-mix(in srgb, var(--ap-accent, currentColor) 10%, transparent);
+  background: radial-gradient(circle at 50% 7.5rem, transparent 13.1rem, var(--ring) calc(13.1rem + .5px), var(--ring) 17.5rem, transparent calc(17.5rem + .5px));
+  pointer-events: none; }
 .portal-hero:has(> .cms)::after { display: none; }
 /* the home page's own box (no banner) with chips under it */
 .home-search .portal-popular { color: var(--muted); }
