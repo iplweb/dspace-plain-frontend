@@ -32,20 +32,21 @@ export const SUBJECTS = [
 const md = (fields) => Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, (Array.isArray(v) ? v : [v]).map((value, place) => ({ value, place, language: null }))]));
 
 export const COMMUNITIES = [
-  ['Wydawnictwo Akademii Pożarniczej', 'Podręczniki, skrypty i publikacje książkowe wydane przez Akademię.', 412],
-  ['Monografie', 'Monografie naukowe pracowników i zespołów badawczych Akademii.', 186],
-  ['Materiały konferencyjne', 'Referaty, abstrakty i prezentacje z konferencji organizowanych przez Akademię.', 94],
-  ['Zeszyty Naukowe SGSP', 'Artykuły z czasopisma naukowego Szkoły Głównej Służby Pożarniczej.', 1238],
-  ['Publikacje pracowników', 'Artykuły, rozdziały i raporty autorstwa pracowników Akademii.', 2547],
-  ['Zbiory archiwalne (LoCloud)', 'Zdigitalizowane fotografie, dokumenty i druki z historii pożarnictwa.', 3105],
-].map(([name, abstract, count], i) => ({
+  ['Wydawnictwo Akademii Pożarniczej', 'Podręczniki, skrypty i publikacje książkowe wydane przez Akademię.', 412, 'Fire University Press'],
+  ['Monografie', 'Monografie naukowe pracowników i zespołów badawczych Akademii.', 186, 'Monographs'],
+  ['Materiały konferencyjne', 'Referaty, abstrakty i prezentacje z konferencji organizowanych przez Akademię.', 94, 'Conference materials'],
+  ['Zeszyty Naukowe SGSP', 'Artykuły z czasopisma naukowego Szkoły Głównej Służby Pożarniczej.', 1238, 'SGSP Scientific Journal'],
+  ['Publikacje pracowników', 'Artykuły, rozdziały i raporty autorstwa pracowników Akademii.', 2547, 'Staff publications'],
+  ['Zbiory archiwalne (LoCloud)', 'Zdigitalizowane fotografie, dokumenty i druki z historii pożarnictwa.', 3105, 'Archival collections (LoCloud)'],
+].map(([name, abstract, count, en], i) => ({
   uuid: `c0000000-0000-4000-8000-00000000000${i + 1}`,
   id: `c0000000-0000-4000-8000-00000000000${i + 1}`,
   handle: `123456789/${i + 1}`,
   type: 'community',
   name,
   archivedItemsCount: count,
-  metadata: md({ 'dc.title': name, 'dc.description.abstract': abstract }),
+  // the title in both languages, as on the APOŻ server (plain names it in the page's)
+  metadata: { ...md({ 'dc.description.abstract': abstract }), 'dc.title': [{ value: name, language: 'pl', place: 0 }, { value: en, language: 'en', place: 1 }] },
 }));
 
 export const ITEMS = [

@@ -251,6 +251,20 @@ export default {
   ${popular.advanced ? html`<a class="portal-advanced" href="${popular.advanced}">${ctx.t('portal.advanced')}</a>` : ''}</p>`;
     }
 
+    /**
+     * The scope part of the joined search button: a visible label ("Search in")
+     * on the left, the select (named by it) with the chosen value on the right.
+     * Wide enough for the longest name (--scope-ch, in characters: field-sizing
+     * is not everywhere); where that does not fit the name is cut with an
+     * ellipsis, the full one in the option's title.
+     */
+    function scopeHtml(ctx, scopes) {
+      const { t } = ctx;
+      const everywhere = t('portal.search.everywhere');
+      const longest = Math.max(everywhere.length, ...scopes.map((c) => String(c.name ?? '').length));
+      return html`<span class="portal-scope" style="--scope-ch: ${Math.min(longest, 60)}"><label for="portal-search-scope">${t('portal.search.scope')}</label><select id="portal-search-scope" name="scope"><option value="">${everywhere}</option>${scopes.map((c) => html`<option value="${c.uuid}" title="${c.name}">${c.name}</option>`)}</select></span>`;
+    }
+
     function heroHtml(ctx, news) {
       const data = ctx.home ?? {};
       const { t } = ctx;
@@ -264,7 +278,7 @@ export default {
   ${hero.lead ? html`<p class="portal-lead">${tx(ctx, hero.lead)}</p>` : ''}`}
   <form class="portal-search" action="/search" role="search">
     <input type="search" name="query" data-quick-search placeholder="${placeholder}" aria-label="${placeholder}">
-    <div class="portal-search-go"><button type="submit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>${t('portal.search.button')}</button>${scopes.length ? html`<select name="scope" aria-label="${t('portal.search.scope')}"><option value="">${t('portal.search.everywhere')}</option>${scopes.map((c) => html`<option value="${c.uuid}">${c.name}</option>`)}</select>` : ''}</div>
+    <div class="portal-search-go"><button type="submit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>${t('portal.search.button')}</button>${scopes.length ? scopeHtml(ctx, scopes) : ''}</div>
   </form>
   ${popularHtml(ctx)}
 </section>`;
