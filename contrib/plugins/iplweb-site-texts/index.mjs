@@ -12,6 +12,9 @@
 //     links to #cookie-settings lead to the cookie settings page of
 //     plugins/cookies, or are left out without it), else the standard bar
 //     (copyright line and links);
+//   - /robots.txt: dspace.cms.robots when set (one text for all languages;
+//     {sitemap} → the backend's sitemap index), else the standard rules of
+//     the core layout; also when the REST API cannot be reached;
 //   - /info/privacy (dspace.cms.privacy-statement) and /info/end-user-agreement
 //     (dc.rights) with dspace-iplweb's language order: reader's language, no
 //     language, default UI language, English; then the site/texts file
@@ -21,7 +24,8 @@
 //     edit-cms-metadata): every text with where it appears, which languages
 //     are filled, "View on site"; one tab per UI language with the shared HTML
 //     editor (the deposit licence: a plain text box); "Insert the standard
-//     bar" for the bottom bar. Saving replaces the field's values by the
+//     bar" for the bottom bar; robots.txt has one text (no language tabs)
+//     and shows the standard rules it replaces. Saving replaces the field's values by the
 //     non-empty texts, one per UI language (as dspace-iplweb), then
 //     invalidates the caches.
 //
@@ -30,7 +34,8 @@
 // as not available and cannot be edited.
 
 import { escape, html } from '../../../src/core/html.mjs';
-import { loadChrome } from '../../../src/layout/index.mjs';
+import { isBackendDown } from '../../../src/core/api.mjs';
+import { loadChrome, sitemapUrl, standardRobotsTxt } from '../../../src/layout/index.mjs';
 import { confirmed } from '../../../src/ui/forms.mjs';
 import { footerCredit } from '../../../plugins/common/footer-credit.mjs';
 import { htmlEditor, useHtmlEditor } from '../../../plugins/common/html-editor/index.mjs';
@@ -51,7 +56,19 @@ export const SITE_TEXT_FIELDS = [
   { key: 'dspace.cms.privacy-statement', format: 'html', link: '/info/privacy' },
   { key: 'dc.rights', format: 'html', link: '/info/end-user-agreement' },
   { key: 'dspace.cms.deposit-license', format: 'text' },
+  // one text for every language (language none); plain text
+  { key: 'dspace.cms.robots', format: 'text', link: '/robots.txt', single: true },
 ];
+
+/** The administrators' robots.txt ('' when not set): the first non-empty value, whatever its language. */
+export function robotsText(site) {
+  return String(values(site, 'dspace.cms.robots')[0]?.value ?? '').replace(/\r\n?/g, '\n').trim();
+}
+
+/** robots.txt from an administrator's text: {sitemap} replaced, one newline at the end. */
+export function robotsTxtFrom(text, sitemap) {
+  return `${text.replace(/\{sitemap\}/g, sitemap)}\n`;
+}
 
 /** Non-empty values of a field. */
 function values(site, key) {
@@ -139,9 +156,10 @@ ${SITE_TEXT_FIELDS.map((field) => html`<li class="site-text">
 <div class="muted">${fieldHint(ctx, field.key)}</div>
 <div class="site-text-langs">${missing.has(field.key)
     ? html`<span class="site-text-lang missing">${t('siteTexts.missing')}</span>`
-    : languages.map((lang) => {
-      const filled = Boolean(exactLanguageText(site, field.key, lang).trim());
-      return html`<span class="site-text-lang${filled ? ' filled' : ''}" title="${t(filled ? 'ng:iplweb.cms.filled' : 'ng:iplweb.cms.empty')}">${lang}: ${t(filled ? 'ng:iplweb.cms.filled' : 'ng:iplweb.cms.empty')}</span>`;
+    : (field.single ? [null] : languages).map((lang) => {
+      const filled = Boolean((field.single ? robotsText(site) : exactLanguageText(site, field.key, lang)).trim());
+      const shown = lang ?? t('siteTexts.all-languages');
+      return html`<span class="site-text-lang${filled ? ' filled' : ''}" title="${t(filled ? 'ng:iplweb.cms.filled' : 'ng:iplweb.cms.empty')}">${shown}: ${t(filled ? 'ng:iplweb.cms.filled' : 'ng:iplweb.cms.empty')}</span>`;
     })} <code>${field.key}</code></div>
 </div>
 <div class="site-text-buttons">
@@ -161,8 +179,12 @@ function editorPage(ctx, { field, lang, text, error = '', status, feedback = fal
   const title = `${t('ng:admin.edit-cms-metadata.title')}: ${label}`;
   const action = editHref(field.key, lang);
   const isFooterBottom = field.key === 'dspace.cms.footer-bottom';
+  const isRobots = field.key === 'dspace.cms.robots';
   const editor = field.format === 'text'
-    ? ctx.c.uiTextarea({ name: 'text', label: languageLabel(lang), value: text, rows: 20, attrs: { class: 'site-text-plain', spellcheck: 'false' } })
+    ? ctx.c.uiTextarea({
+      name: 'text', label: field.single ? label : languageLabel(lang), value: text, rows: 20,
+      attrs: { class: 'site-text-plain', spellcheck: 'false' },
+    })
     : htmlEditor(ctx, { name: 'text', value: text, label: languageLabel(lang), rows: 16 });
   return {
     title,
@@ -171,12 +193,13 @@ function editorPage(ctx, { field, lang, text, error = '', status, feedback = fal
     body: html`${ctx.c.breadcrumbs([{ href: '/admin/edit-cms-metadata', label: t('ng:admin.edit-cms-metadata.breadcrumbs') }, { label }])}
 <h1>${title}</h1>
 <p class="muted">${fieldHint(ctx, field.key)}${field.link ? html` <a href="${field.link}" target="_blank">${t('ng:iplweb.cms.view-on-site')} ↗</a>` : ''}</p>
-<p class="muted small">${t(field.format === 'text' ? 'ng:iplweb.cms.format.text' : 'ng:iplweb.cms.format.html')} ${t('ng:iplweb.cms.languages-hint')}</p>
+${isRobots ? html`<p class="muted small">${t('siteTexts.robots.format')}</p>
+<details class="site-text-standard"><summary>${t('siteTexts.robots.standard')}</summary><pre>${standardRobotsTxt('{sitemap}')}</pre></details>` : html`<p class="muted small">${t(field.format === 'text' ? 'ng:iplweb.cms.format.text' : 'ng:iplweb.cms.format.html')} ${t('ng:iplweb.cms.languages-hint')}</p>
 ${ctx.c.uiTabs(languages.map((code) => ({
     href: editHref(field.key, code),
     label: html`${languageLabel(code)}${exactLanguageText(site, field.key, code).trim() ? '' : html` <span class="site-text-lang">${t('ng:iplweb.cms.empty')}</span>`}`,
     current: code === lang,
-  })), { label: t('siteTexts.languages') })}
+  })), { label: t('siteTexts.languages') })}`}
 ${ctx.c.uiForm({
     action,
     class: 'wide site-text-form',
@@ -227,6 +250,20 @@ export default {
 </footer>`;
     });
 
+    // ---- robots.txt -------------------------------------------------------------
+    // The administrators' text when set; the standard rules otherwise, and when
+    // the REST API cannot be reached (robots then still get a valid file).
+    app.component('robotsTxt', async (ctx, next) => {
+      const chrome = await loadChrome(ctx).catch((error) => {
+        if (isBackendDown(error)) {
+          return null;
+        }
+        throw error;
+      });
+      const text = robotsText(chrome?.site);
+      return text ? robotsTxtFrom(text, sitemapUrl(ctx.config)) : next(ctx);
+    });
+
     // ---- information pages ------------------------------------------------------
     const PAGES = {
       privacy: { title: 'ng:info.privacy.head', field: 'dspace.cms.privacy-statement', file: 'iplweb.site.privacy', text: 'info.privacy.text' },
@@ -272,7 +309,7 @@ ${ctx.slot(`info.${slug}`)}`,
         .has('canSendFeedback');
       if (!form) {
         return editorPage(ctx, {
-          field, lang, text: exactLanguageText(site, field.key, lang),
+          field, lang, text: field.single ? robotsText(site) : exactLanguageText(site, field.key, lang),
           feedback: field.key === 'dspace.cms.footer-bottom' && await feedbackFeature(),
         });
       }
@@ -297,9 +334,11 @@ ${ctx.slot(`info.${slug}`)}`,
       }
       // the texts of every UI language, the posted one replaced; empty ones dropped (as dspace-iplweb)
       const text = field.format === 'text' ? posted : sanitizeHtml(posted).trim();
-      const next = languages
-        .map((code) => ({ language: code, value: code === lang ? text : exactLanguageText(site, field.key, code) }))
-        .filter((v) => v.value.trim());
+      const next = field.single
+        ? [{ language: null, value: text.trim() }].filter((v) => v.value)
+        : languages
+          .map((code) => ({ language: code, value: code === lang ? text : exactLanguageText(site, field.key, code) }))
+          .filter((v) => v.value.trim());
       const r = await patchSite(ctx, siteFieldOperations(site, field.key, next), { site });
       if (!r.ok) {
         return editorPage(ctx, {

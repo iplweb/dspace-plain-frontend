@@ -22,6 +22,16 @@ async function menuBrowses(ctx, browses) {
   return browses.filter((_, i) => shown[i]);
 }
 
+/** The address of the backend's sitemap index, the Sitemap: line of robots.txt. */
+export function sitemapUrl(config) {
+  return `${config.publicRest}/sitemaps/sitemap_index.xml`;
+}
+
+/** The standard robots.txt: robots may crawl everything but search, plain's own pages and statistics. */
+export function standardRobotsTxt(sitemap) {
+  return `User-agent: *\nDisallow: /search\nDisallow: /_plain/\nDisallow: /statistics/\n\nSitemap: ${sitemap}\n`;
+}
+
 /** Site object and browse indexes: same for every visitor, kept in memory. */
 export async function loadChrome(ctx) {
   const [sites, browses] = await Promise.all([
@@ -102,10 +112,14 @@ export default {
       res.end();
     });
 
-    app.endpoint('GET', '/robots.txt', (req, res, ctx) => {
-      const sitemap = `${ctx.config.publicRest}/sitemaps/sitemap_index.xml`;
-      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'max-age=3600' });
-      res.end(`User-agent: *\nDisallow: /search\nDisallow: /_plain/\nDisallow: /statistics/\n\nSitemap: ${sitemap}\n`);
+    // robots.txt: the text of the robotsTxt component, which a plugin may
+    // replace (e.g. iplweb-site-texts: a text administrators edit). Kept for
+    // a few minutes only, so an edited text reaches robots soon.
+    app.component('robotsTxt', (ctx) => standardRobotsTxt(sitemapUrl(ctx.config)));
+    app.endpoint('GET', '/robots.txt', async (req, res, ctx) => {
+      const text = String(await ctx.c.robotsTxt());
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'max-age=300' });
+      res.end(text.endsWith('\n') ? text : `${text}\n`);
     });
 
     app.component('document', async (ctx, page) => {

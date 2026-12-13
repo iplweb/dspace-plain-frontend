@@ -54,7 +54,7 @@ function applyPatch(metadata, ops) {
 }
 
 const KNOWN_FIELDS = new Set(['dspace.cms.news', 'dspace.cms.footer', 'dspace.cms.footer-bottom', 'dspace.cms.home-header',
-  'dspace.cms.home-news', 'dspace.cms.privacy-statement', 'dspace.cms.deposit-license', 'dc.rights']);
+  'dspace.cms.home-news', 'dspace.cms.privacy-statement', 'dspace.cms.deposit-license', 'dspace.cms.robots', 'dc.rights']);
 
 before(async () => {
   dspace = await fakeDSpace();
@@ -481,6 +481,80 @@ test('site texts admin: list, per-language save, standard bar, missing fields', 
     site.app.invalidate({ all: true });
   }
   assert.equal((await get('/admin/edit-cms-metadata?field=nope', { cookie })).status, 404);
+});
+
+// ---- robots.txt ---------------------------------------------------------------------
+
+test('robots.txt: the standard rules while dspace.cms.robots is empty, else the administrators\' text', async () => {
+  let r = await get('/robots.txt');
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-type'), /^text\/plain/);
+  assert.equal(r.headers.get('cache-control'), 'max-age=300');
+  assert.equal(await r.text(),
+    `User-agent: *\nDisallow: /search\nDisallow: /_plain/\nDisallow: /statistics/\n\nSitemap: ${dspace.rest}/sitemaps/sitemap_index.xml\n`);
+
+  setSite({ 'dspace.cms.robots': [{ value: 'User-agent: *\r\nDisallow: /\r\n\r\nSitemap: {sitemap}\n\n', language: null }] });
+  assert.equal(await (await get('/robots.txt')).text(),
+    `User-agent: *\nDisallow: /\n\nSitemap: ${dspace.rest}/sitemaps/sitemap_index.xml\n`, '{sitemap} replaced, one final newline');
+
+  setSite({ 'dspace.cms.robots': [{ value: 'Disallow: /x', language: 'pl' }] });
+  assert.equal(await (await get('/robots.txt')).text(), 'Disallow: /x\n', 'a value with a language still counts');
+  setSite({ 'dspace.cms.robots': [{ value: '  \n', language: null }] });
+  assert.match(await (await get('/robots.txt')).text(), /^User-agent: \*\nDisallow: \/search\n/, 'blank: the standard rules');
+});
+
+test('robots.txt: the standard rules when the REST API does not answer', async () => {
+  const config = {
+    port: 0, host: '127.0.0.1', rest: 'http://127.0.0.1:9', publicRest: 'https://repo.example/server', siteName: 'T',
+    languages: ['en'], colorScheme: 'light', cache: { max: 10, ttlMs: 1000, staleMs: 1000 }, sharedTtlMs: 1000,
+  };
+  const app = createApp(config);
+  for (const p of ['../src/layout/index.mjs', '../src/ui/index.mjs', '../contrib/plugins/iplweb-site-texts/index.mjs']) {
+    await app.use(new URL(p, import.meta.url).href);
+  }
+  const server = createServer(app);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  try {
+    const r = await fetch(`http://127.0.0.1:${server.address().port}/robots.txt`);
+    assert.equal(r.status, 200);
+    assert.match(await r.text(), /^User-agent: \*\nDisallow: \/search\n[\s\S]*\nSitemap: https:\/\/repo\.example\/server\/sitemaps\/sitemap_index\.xml\n$/);
+  } finally {
+    server.close();
+  }
+});
+
+test('site texts admin: robots.txt is one text for all languages', async () => {
+  dspace.state.features = new Set(['administratorOf']);
+  setSite({ 'dspace.cms.robots': [{ value: 'Disallow: /old', language: null }] });
+  const cookie = await login();
+  let page = await (await get('/admin/edit-cms-metadata', { cookie })).text();
+  assert.match(page, /robots\.txt \(rules for search engines\)/);
+  assert.match(page, /all languages: set/);
+  assert.match(page, /href="\/robots\.txt"/);
+
+  page = await (await get('/admin/edit-cms-metadata?field=dspace.cms.robots&lang=pl', { cookie })).text();
+  assert.match(page, /<textarea[^>]*name="text"[^>]*>Disallow: \/old<\/textarea>/);
+  assert.doesNotMatch(page, /class="ui-tabs/, 'no language tabs');
+  assert.match(page, /Disallow: \/statistics\/\n\nSitemap: \{sitemap\}/, 'the standard rules shown');
+  const token = tokenOf(page);
+
+  let r = await post('/admin/edit-cms-metadata', cookie, {
+    _token: token, field: 'dspace.cms.robots', lang: 'pl', text: 'User-agent: *\r\nDisallow: /\r\n', action: 'save',
+  });
+  assert.equal(r.status, 303);
+  assert.deepEqual(dspace.state.site.metadata['dspace.cms.robots'], [{ value: 'User-agent: *\nDisallow: /', language: null }],
+    'one value without a language, whatever tab was open');
+  assert.equal(await (await get('/robots.txt')).text(), 'User-agent: *\nDisallow: /\n', 'caches invalidated');
+
+  r = await post('/admin/edit-cms-metadata', cookie, { _token: token, field: 'dspace.cms.robots', lang: 'en', text: ' \n ', action: 'save' });
+  assert.equal(r.status, 303);
+  assert.equal(dspace.state.site.metadata['dspace.cms.robots'], undefined, 'emptied: the field removed');
+  assert.match(await (await get('/robots.txt')).text(), /Disallow: \/search/);
+
+  // not an administrator
+  dspace.state.features = new Set();
+  r = await post('/admin/edit-cms-metadata', cookie, { _token: token, field: 'dspace.cms.robots', lang: 'en', text: 'Disallow: /', action: 'save' });
+  assert.equal(r.status, 403);
 });
 
 // ---- site/ directory -------------------------------------------------------------------
