@@ -264,8 +264,7 @@ export default {
   ${hero.lead ? html`<p class="portal-lead">${tx(ctx, hero.lead)}</p>` : ''}`}
   <form class="portal-search" action="/search" role="search">
     <input type="search" name="query" data-quick-search placeholder="${placeholder}" aria-label="${placeholder}">
-    ${scopes.length ? html`<select name="scope" aria-label="${t('portal.search.scope')}"><option value="">${t('portal.search.everywhere')}</option>${scopes.map((c) => html`<option value="${c.uuid}">${c.name}</option>`)}</select>` : ''}
-    <button type="submit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>${t('portal.search.button')}</button>
+    <div class="portal-search-go"><button type="submit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>${t('portal.search.button')}</button>${scopes.length ? html`<select name="scope" aria-label="${t('portal.search.scope')}"><option value="">${t('portal.search.everywhere')}</option>${scopes.map((c) => html`<option value="${c.uuid}">${c.name}</option>`)}</select>` : ''}</div>
   </form>
   ${popularHtml(ctx)}
 </section>`;

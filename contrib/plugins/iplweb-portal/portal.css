@@ -101,18 +101,23 @@ html[data-text-size="2"] body { zoom: 1.25; }
   background: var(--ap-input-bg, var(--bg));
   /* the ring: a dark box on a dark banner (dark mode) keeps its edge */
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ap-hero-text, currentColor) 30%, transparent), 0 18px 40px rgba(0, 0, 0, .25); }
-/* the text first, taking the room; the scope select right of it, before the
-   button: tinted, with an edge of its own, so that it reads as a separate control */
-.portal-search select { flex: none; max-width: 16rem; margin-right: 6px; padding: 0 2.4rem 0 1rem; border: 1px solid var(--ap-search-scope-border, var(--border));
-  border-radius: 4px; font: 500 .9375rem var(--font, inherit);
-  background-color: var(--ap-search-scope-bg, var(--ap-surface, var(--muted-bg))); color: var(--ap-search-scope-text, var(--text)); }
-/* over the theme's colour of form fields */
-:root .portal-search.portal-search select { background-color: var(--ap-search-scope-bg, var(--ap-surface, var(--muted-bg))); color: var(--ap-search-scope-text, var(--text)); }
 :root .portal-search input[type=search] { flex: 1 1 auto; min-width: 0; padding: .9rem 1.1rem; border: 0; font: 400 1.125rem var(--font, inherit);
   background: transparent; color: var(--text); outline-offset: -2px; }
 :root .portal-search.portal-search button { display: inline-flex; align-items: center; gap: .6rem; flex: none; padding: 1rem 1.9rem; border: 0; border-radius: 4px;
   font: 600 1rem var(--font, inherit); background: var(--ap-search-btn, var(--primary)); color: var(--ap-search-btn-text, var(--primary-text)); cursor: pointer; }
 :root .portal-search.portal-search button:hover { filter: brightness(1.08); background: var(--ap-search-btn, var(--primary)); color: var(--ap-search-btn-text, var(--primary-text)); }
+/* the button and the scope select as one control in the button's colour:
+   [search | in: the whole repository ▾], a thin divider between them */
+.portal-search-go { display: flex; flex: none; border-radius: 4px; background: var(--ap-search-btn, var(--primary)); color: var(--ap-search-btn-text, var(--primary-text)); }
+:root .portal-search-go:has(select) button { border-radius: 4px 0 0 4px; }
+:root .portal-search.portal-search .portal-search-go select { flex: 0 1 auto; max-width: 16rem; min-width: 0; margin: 0; padding: 0 1rem; border: 0;
+  border-left: 1px solid color-mix(in srgb, currentColor 45%, transparent); border-radius: 0 4px 4px 0;
+  font: 500 .9375rem var(--font, inherit); background-color: transparent; color: inherit; cursor: pointer; }
+.portal-search-go select:hover { background-color: color-mix(in srgb, currentColor 10%, transparent); }
+/* the list opens in the colours of a form field, readable in both modes */
+:root .portal-search.portal-search .portal-search-go option { background-color: var(--ap-input-bg, var(--bg)); color: var(--text); }
+/* focus inside the joined control: a ring in the button's text colour */
+:root .portal-search-go :is(button, select):focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
 .portal-popular { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin: 1rem 0 0; font-size: .875rem; color: var(--ap-hero-muted, inherit); }
 :root .portal-popular a { color: var(--ap-hero-text, var(--link)); }
 .portal-popular .portal-tag { padding: .25rem .75rem; border: 1px solid currentColor; border-color: color-mix(in srgb, currentColor 35%, transparent);
@@ -141,8 +146,11 @@ body:has(> main > .portal-hero .portal-search) .site-header .quick-search { disp
   .portal-search { flex-wrap: wrap; gap: 6px; }
   /* the text on a row of its own, the scope and the button under it */
   :root .portal-search input[type=search] { flex: 1 1 100%; padding: .7rem .8rem; font-size: 1rem; }
-  .portal-search select { flex: 1 1 0; width: 0; min-width: 0; max-width: none; min-height: 2.6rem; margin-right: 0; }
+  /* the text on a row of its own, the joined button and scope full width under it */
+  .portal-search-go { flex: 1 1 100%; }
+  :root .portal-search.portal-search .portal-search-go select { flex: 1 1 0; width: 0; max-width: none; min-height: 2.6rem; }
   :root .portal-search.portal-search button { padding: .75rem 1rem; }
+  .portal-search-go:not(:has(select)) button { flex: 1 1 auto; justify-content: center; }
   .portal-popular .portal-advanced { margin-left: 0; }
   .portal-hero::after { display: none; }
 }

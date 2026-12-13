@@ -98,8 +98,8 @@ test('every part, as configured', async () => {
   // banner: texts, search with scope, chips; the stock search box hidden by CSS
   assert.match(page, /<section class="home-hero portal-hero">/);
   assert.match(page, /<h1 class="portal-title">Wiedza<br>w otwartym dostępie<\/h1>/);
-  // the text box first (placeholder without "DOI"), the scope select right of it, then the button
-  assert.match(page, /<form class="portal-search"[^>]*>\s*<input type="search" name="query" data-quick-search placeholder="Szukaj: tytuł, autor, słowo kluczowe…"[^>]*>\s*<select name="scope" aria-label="Szukaj w"[^>]*><option value="">W całym repozytorium<\/option><option value="c0000000-0000-4000-8000-000000000001">[\s\S]*?<\/select>\s*<button type="submit">/);
+  // the text box first (placeholder without "DOI"), then the button and the scope select as one control
+  assert.match(page, /<form class="portal-search"[^>]*>\s*<input type="search" name="query" data-quick-search placeholder="Szukaj: tytuł, autor, słowo kluczowe…"[^>]*>\s*<div class="portal-search-go"><button type="submit">[\s\S]*?Szukaj<\/button><select name="scope" aria-label="Szukaj w"[^>]*><option value="">W całym repozytorium<\/option><option value="c0000000-0000-4000-8000-000000000001">[\s\S]*?<\/select><\/div>\s*<\/form>/);
   assert.match(page, /<a class="portal-tag" href="\/search\?query=po%C5%BCary%20las%C3%B3w">pożary lasów<\/a>/);
   assert.match(page, /<a class="portal-advanced" href="\/search">Wyszukiwanie zaawansowane<\/a>/);
   // statistics (downloads from the statistics core)
@@ -401,7 +401,7 @@ test('the iplweb theme checks the contrast of the portal colours', () => {
   const names = contrastPairs(presetById('dspace').theme, 'light').map((p) => p.what);
   for (const what of ['utility bar text', 'banner eyebrow (portal)', 'open-access badges', 'generated covers (4)', 'call-to-action box button',
     'banner-coloured parts: text (portal)', 'banner-coloured parts: utility bar buttons (portal)', 'banner-coloured parts: box button (portal)',
-    'banner search scope select (portal)', 'banner search scope select edge (portal)']) {
+    'banner search scope select (portal)', 'banner search button and scope focus ring (portal)', 'banner search scope options (portal)']) {
     assert.ok(names.includes(what), what);
   }
 });
