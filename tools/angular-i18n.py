@@ -67,8 +67,8 @@ def parse(path):
     out = {}
     text = path.read_text(encoding='utf-8')
     for m in re.finditer(r'^\s*"((?:[^"\\]|\\.)+)"\s*:\s*"((?:[^"\\]|\\.)*)"\s*,?\s*$', text, re.M):
-        key, value = m.group(1), m.group(2)
-        value = json.loads(f'"{value}"')
+        # keys decoded too: a form text with a line break is "…\\n…" in the file
+        key, value = json.loads(f'"{m.group(1)}"'), json.loads(f'"{m.group(2)}"')
         out[key] = re.sub(r'\{\{\s*(\w+)\s*\}\}', r'{\1}', value)
     return out
 

@@ -165,8 +165,15 @@ unsaved changes and autosave.
     language (`t.lookup`), since the REST text is the source text. Unlike
     Angular, the display values of value-pair dropdowns and lists go through
     the same lookup (Angular shows them as they come). Upstream's
-    `traditional` form has no Polish texts in dspace-angular's `pl.json5`:
-    Author, Title, … stay English unless a catalogue or the site adds them.
+    `traditional` form has no Polish texts in dspace-angular's `pl.json5`;
+    dspace-iplweb's overrides translate all of it (labels, hints and
+    messages of `traditionalpageone`, `traditionalpagetwo` and
+    `bitstream-metadata`, the series placeholders "Series" and "Report
+    No.", and the display values of `common_types`, `common_iso_languages`,
+    `common_identifiers` and `audio_video_media_type`), so the catalogue
+    has them. A multi-line hint is its own key with the line breaks and
+    indentation REST keeps; `tools/angular-i18n.py` decodes the keys'
+    escapes for that.
     Plain sends no `Accept-Language` to REST, so localized
     `submission-forms_<lang>.xml` files of the backend are not used.
 
