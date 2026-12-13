@@ -6,10 +6,12 @@
 //   /collections/<id>[/search], /collections/<id>/browse/<index>
 // The header shows the logo, the permanent URI, the introductory text
 // (dc.description), news (dc.description.tableofcontents) and, under the tab
-// content, the copyright text (dc.rights).
+// content, the copyright text (dc.rights). Names and texts are shown in the
+// visitor's language when the object has them in it (src/core/languages.mjs).
 
 import { list, meta } from '../../src/core/api.mjs';
 import { html } from '../../src/core/html.mjs';
+import { metaIn } from '../../src/core/languages.mjs';
 import { isUuid } from '../../src/layout/util.mjs';
 import { browseView } from '../browse/index.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
@@ -24,9 +26,15 @@ function crumbsFor(parent) {
   return crumbs;
 }
 
+/** Communities or collections in the order of their names in the visitor's language. */
+function byName(ctx, objects) {
+  const collator = new Intl.Collator(ctx.lang);
+  return [...objects].sort((a, b) => collator.compare(a.name ?? '', b.name ?? ''));
+}
+
 /** Text fields of a community or collection that hold admin-written HTML. */
-function htmlField(dso, field, title = '') {
-  const value = meta(dso, field);
+function htmlField(ctx, dso, field, title = '') {
+  const value = metaIn(dso, field, ctx.lang);
   return value ? html`<div class="cms">${title ? html`<h2>${title}</h2>` : ''}${safeHtml(value)}</div>` : '';
 }
 
@@ -67,19 +75,20 @@ function page(ctx, kind, { dso, browses }, tab, content, extra = {}) {
     ...browses.map((b) => ({ id: `browse/${b.id}`, href: `${base}/browse/${b.id}`, label: tabLabel(ctx, b.id) })),
   ];
   const uri = meta(dso, 'dc.identifier.uri');
+  const abstract = metaIn(dso, 'dc.description.abstract', ctx.lang);
   return {
     title: dso.name,
     dso,
     bodyClass: `page-${kind}`,
-    head: html`${meta(dso, 'dc.description.abstract') ? html`<meta name="description" content="${meta(dso, 'dc.description.abstract')}">` : ''}${extra.head ?? ''}`,
+    head: html`${abstract ? html`<meta name="description" content="${abstract}">` : ''}${extra.head ?? ''}`,
     body: html`${ctx.c.breadcrumbs([...crumbsFor(e.parentCommunity), { label: dso.name }])}
 <header class="dso-head">
   <div>
     ${ctx.c.titleRow(html`<h1>${dso.name}</h1>`, `${kind}.actions`, dso)}
     ${logo ? html`<img class="logo" src="${localContent(logo)}" alt="${t(`ng:${kind}.logo`)}" loading="lazy">` : ''}
     ${uri ? html`<p class="handle"><span>${t(`ng:${kind}.page.handle`)}</span><br>${isSafeUrl(uri, 'link') ? html`<a href="${uri}">${uri}</a>` : uri}</p>` : ''}
-    ${htmlField(dso, 'dc.description')}
-    ${htmlField(dso, 'dc.description.tableofcontents', t(`ng:${kind}.page.news`))}
+    ${htmlField(ctx, dso, 'dc.description')}
+    ${htmlField(ctx, dso, 'dc.description.tableofcontents', t(`ng:${kind}.page.news`))}
   </div>
 </header>
 ${ctx.slot(`${kind}.sidebar`, dso)}
@@ -88,7 +97,7 @@ ${ctx.slot(`${kind}.sidebar`, dso)}
   <nav class="tabs" role="tablist">${tabs.map((x) => html`<a role="tab" href="${x.href}"${x.id === tab ? html` class="active" aria-selected="true"` : ''}>${x.label}</a>`)}</nav>
   ${content}
 </section>
-${htmlField(dso, 'dc.rights')}
+${htmlField(ctx, dso, 'dc.rights')}
 ${ctx.slot(`${kind}.after`, dso)}`,
   };
 }
@@ -127,9 +136,12 @@ async function listsTab(ctx) {
     ctx.api.get(`/api/core/communities/${id}/subcommunities?size=100`),
     ctx.api.get(`/api/core/communities/${id}/collections?size=100`),
   ]);
-  const item = (dso, kind) => html`<li><a href="/${kind}/${dso.uuid}">${dso.name}</a>${meta(dso, 'dc.description.abstract') ? html`<br><span class="muted">${meta(dso, 'dc.description.abstract')}</span>` : ''}</li>`;
-  const s = list(subs.body, 'subcommunities');
-  const c = list(cols.body, 'collections');
+  const item = (dso, kind) => {
+    const abstract = metaIn(dso, 'dc.description.abstract', ctx.lang);
+    return html`<li><a href="/${kind}/${dso.uuid}">${dso.name}</a>${abstract ? html`<br><span class="muted">${abstract}</span>` : ''}</li>`;
+  };
+  const s = byName(ctx, list(subs.body, 'subcommunities'));
+  const c = byName(ctx, list(cols.body, 'collections'));
   const content = html`${s.length ? html`<h3>${t('ng:community.sub-community-list.head')}</h3><ul class="plain comcol-list">${s.map((x) => item(x, 'communities'))}</ul>` : ''}
 ${c.length ? html`<h3>${t('ng:community.sub-collection-list.head')}</h3><ul class="plain comcol-list">${c.map((x) => item(x, 'collections'))}</ul>` : ''}`;
   return page(ctx, 'community', loaded, 'subcoms-cols', content);
@@ -145,10 +157,10 @@ export default {
       const { t } = ctx;
       const top = await ctx.api.get('/api/core/communities/search/top?size=100&sort=dc.title,ASC'
         + '&embed=subcommunities&embed=collections&embed.size=subcommunities=100&embed.size=collections=100', ctx.shared);
-      const tree = list(top.body, 'communities').map((c) => {
-        const subs = list(c._embedded?.subcommunities, 'subcommunities');
-        const cols = list(c._embedded?.collections, 'collections');
-        const abstract = meta(c, 'dc.description.abstract');
+      const tree = byName(ctx, list(top.body, 'communities')).map((c) => {
+        const subs = byName(ctx, list(c._embedded?.subcommunities, 'subcommunities'));
+        const cols = byName(ctx, list(c._embedded?.collections, 'collections'));
+        const abstract = metaIn(c, 'dc.description.abstract', ctx.lang);
         return html`<li><details><summary><a href="/communities/${c.uuid}">${c.name}</a>${abstract ? html`<br><span class="muted">${abstract}</span>` : ''}</summary>
 <ul>${subs.map((s) => html`<li class="sub"><a href="/communities/${s.uuid}">${s.name}</a></li>`)}${cols.map((s) => html`<li class="col"><a href="/collections/${s.uuid}">${s.name}</a></li>`)}</ul></details></li>`;
       });

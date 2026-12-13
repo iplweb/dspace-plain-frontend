@@ -38,6 +38,15 @@ dependencies in `src/`; a plugin that really needs one keeps its own
 `package.json` inside its directory and loads it with `import()` only when
 enabled.
 
+Metadata comes with every language (`ctx.api` asks DSpace objects with
+`projection=allLanguages`), and communities and collections are named
+(`name`) in the visitor's language. To show a field in that language use
+`metaIn(dso, field, ctx.lang)` (one value: the visitor's language, else
+untagged, else the first) or `metaAllIn(dso, field, ctx.lang)` (the values
+in that language with the untagged ones and vocabulary terms, else all) from
+`src/core/languages.mjs`; `meta()` and `metaAll()` give the stored order and
+every language, as edit pages need.
+
 ## Pages, slots, components
 
 - `app.route(pattern, handler, options)` — a page. `handler(ctx)` returns

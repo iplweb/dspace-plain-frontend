@@ -12,6 +12,7 @@
 // dspace-angular's XSRF interceptor. A logged-in visitor's holder is the one
 // in the session; anonymous writes share one holder per REST base.
 
+import { allLanguagesUrl, localizeNames } from './languages.mjs';
 import { encodeMultipart } from './multipart.mjs';
 
 const sharedCache = new Map();
@@ -245,10 +246,13 @@ export function encodeBody(opts = {}) {
  *   anonymous clients share one per REST base
  * @param {string} [options.onBehalfOf] EPerson UUID an administrator impersonates (X-On-Behalf-Of)
  * @param {object} [options.rateLimitRetry] retrying of reads after HTTP 429 (see RATE_LIMIT_DEFAULTS)
+ * @param {string} [options.lang] the visitor's language: objects are read with every metadata
+ *   language (projection=allLanguages) and communities and collections are named in this one
+ *   (src/core/languages.mjs)
  */
 export function createApi({
   rest, publicRest = rest, timeoutMs = 15000, uploadTimeoutMs = 60 * 60 * 1000, headers = {}, token = null,
-  csrf = null, onBehalfOf = null, rateLimitRetry = RATE_LIMIT_DEFAULTS,
+  csrf = null, onBehalfOf = null, rateLimitRetry = RATE_LIMIT_DEFAULTS, lang = null,
 }) {
   if (token) {
     headers = { ...headers, Authorization: `Bearer ${token}` };
@@ -294,7 +298,10 @@ export function createApi({
    * @returns {Promise<{status: number, ok: boolean, body: any}>}
    */
   function get(path, opts = {}) {
-    const url = path.startsWith('http') ? path : rest + path;
+    let url = path.startsWith('http') ? path : rest + path;
+    if (lang) {
+      url = allLanguagesUrl(url, rest);
+    }
     if (token) {
       opts = {}; // per-user answers must never be shared
     }
@@ -322,8 +329,11 @@ export function createApi({
         });
       }
     }
-    local.set(url, promise);
-    return promise;
+    // lang: communities and collections named in the visitor's language (a
+    // copy: the shared answer serves every language)
+    const answer = lang ? promise.then((r) => (r?.body ? { ...r, body: localizeNames(r.body, lang) } : r)) : promise;
+    local.set(url, answer);
+    return answer;
   }
 
   const holder = csrf ?? anonymousCsrfFor(rest);

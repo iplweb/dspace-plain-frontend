@@ -18,6 +18,7 @@
 
 import { meta, metaAll } from '../../src/core/api.mjs';
 import { escape, html, raw } from '../../src/core/html.mjs';
+import { metaIn } from '../../src/core/languages.mjs';
 import { languageUrl } from '../../src/layout/index.mjs';
 import { dsoUrl, itemTitle, withQuery } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../../plugins/common/i18n.mjs';
@@ -149,7 +150,7 @@ export default {
       const publisher = meta(item, 'dc.publisher');
       const abstract = hl['dc.description.abstract']?.[0]
         ? highlight(`…${hl['dc.description.abstract'][0]}…`)
-        : meta(item, 'dc.description.abstract');
+        : metaIn(item, 'dc.description.abstract', ctx.lang);
       const person = item.entityType === 'Person';
       const sub = person
         ? [meta(item, 'person.jobTitle'), meta(item, 'person.affiliation.name')].filter(Boolean).join(', ')
@@ -203,7 +204,7 @@ ${edge(page - 1, '«', ctx.t('prev'), page > 0)}${numbers}${edge(page + 1, '»',
 
     // Angular's community / collection list element in search results
     app.component('dsoCard', (ctx, dso) => {
-      const description = meta(dso, 'dc.description.abstract') || '';
+      const description = metaIn(dso, 'dc.description.abstract', ctx.lang);
       return html`<article class="card ds-result dso">
 <div class="card-body">
   <span class="badge">${ctx.t(`type.${dso.type}`)}</span>

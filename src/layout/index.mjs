@@ -7,6 +7,7 @@ import { Html, escape, html, raw } from '../core/html.mjs';
 import { safeNext } from '../core/server.mjs';
 import { usedNodes } from '../../plugins/browse/used.mjs';
 import { safeHtml } from '../../plugins/common/sanitize.mjs';
+import { metaIn } from '../core/languages.mjs';
 import messages from './messages.mjs';
 import { dsoUrl, itemTitle, metaLang, withQuery } from './util.mjs';
 
@@ -301,7 +302,7 @@ ${page > 0 ? link(page - 1, ctx.t('prev'), 'prev') : ''}${numbers}${page < total
         ? html`<span class="badge">${ctx.t(`entity.${item.entityType}`)}</span>` : '';
       const abstract = hl['dc.description.abstract']?.[0]
         ? highlight(`…${hl['dc.description.abstract'][0]}…`)
-        : meta(item, 'dc.description.abstract').slice(0, 240);
+        : metaIn(item, 'dc.description.abstract', ctx.lang).slice(0, 240);
       const extra = item.entityType === 'Person'
         ? [meta(item, 'person.jobTitle'), meta(item, 'person.affiliation.name')].filter(Boolean).join(' · ')
         : meta(item, 'dc.publisher');
@@ -318,7 +319,7 @@ ${ctx.c.thumbnail(item, { width: isEntity ? 60 : 90, placeholder: !isEntity })}
     });
 
     app.component('dsoCard', (ctx, dso) => {
-      const description = meta(dso, 'dc.description.abstract') || '';
+      const description = metaIn(dso, 'dc.description.abstract', ctx.lang);
       return html`<article class="card dso">
 <div class="card-body">
   <span class="badge">${ctx.t(`type.${dso.type}`)}</span>
@@ -361,7 +362,7 @@ ${ctx.c.thumbnail(item, { width: isEntity ? 60 : 90, placeholder: !isEntity })}
       if (dso.type === 'item') {
         const hl = dso.hitHighlights ?? {};
         title = hl['dc.title']?.[0] ? highlight(hl['dc.title'][0]) : itemTitle(dso);
-        const first = (field) => meta(dso, field);
+        const first = (field) => metaIn(dso, field, ctx.lang);
         switch (dso.entityType) {
           case 'Person':
             lines = [[first('person.email'), 'muted'], [first('person.jobTitle')]];
@@ -387,7 +388,7 @@ ${ctx.c.thumbnail(item, { width: isEntity ? 60 : 90, placeholder: !isEntity })}
         }
       } else {
         title = dso.name;
-        lines = [[meta(dso, 'dc.description.abstract').replace(/<[^>]+>/g, ''), 'abstract']];
+        lines = [[metaIn(dso, 'dc.description.abstract', ctx.lang).replace(/<[^>]+>/g, ''), 'abstract']];
       }
       return html`<article class="grid-card">
 ${thumb}

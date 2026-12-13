@@ -284,6 +284,39 @@ including the type and language lists.
 | `/sitemap*`, `/opensearch/*` | passed to the backend (sitemaps, RSS/Atom feeds) |
 | `/robots.txt` | the standard rules (search, plain's own pages and statistics closed) with the backend sitemaps; the `robotsTxt` component, which `iplweb-site-texts` replaces by the administrators' text (`dspace.cms.robots`) |
 
+### Metadata in two languages
+
+A repository may keep a field in several languages, each value tagged
+(`dc.title` "Monografie" `pl` and "Monographs" `en`). DSpace's REST API,
+asked without `Accept-Language`, sends only the values in its default locale,
+and an object's `name` is always its first `dc.title`. plain reads every
+value instead (`projection=allLanguages` on items, communities,
+collections, relationships, search results and browse lists) and chooses by
+the interface language (`src/core/languages.mjs`):
+
+- **communities and collections** are named by their `dc.title` in that
+  language, else the untagged one, else the first: in the community list,
+  breadcrumbs, headings and `<title>`, an item's "Collections", search
+  results and the scope selector, the home page and portal blocks; their
+  texts (description, news, copyright, short description) likewise. The
+  community list is sorted by the names shown;
+- an **item** keeps its original title (`dc.title`, also in `citation_title`)
+  in both languages. `dc.title.alternative` is shown on the simple page as a
+  field labelled by its language: "English title" / "Tytuł w języku
+  angielskim" for a value tagged `en`, "Alternative title" when untagged;
+- **other fields** of the simple item page (abstract, keywords, description,
+  rights…) and the abstracts of result lists show the values in the
+  interface language when the item has any, plus the untagged ones and
+  vocabulary terms (values with `::`, e.g. a discipline
+  "Dziedzina nauk społecznych::nauki o bezpieczeństwie" tagged `pl` stays on
+  the English page); a field without values in that language shows them all;
+- the **full record** ("Show full item record") and every edit, submission
+  and workflow page show every value with its language.
+
+The REST API and DSpace are not changed; the page cache already keeps the
+languages apart. `test/metadata-languages.test.mjs`,
+`test/e2e/metadata_languages.py` (against `test/e2e/languages-demo.mjs`).
+
 Around every page (plugins/chrome): the system-wide alert, the Angular footer
 (with the COAR Notify link when the backend has `ldn.enabled`).
 

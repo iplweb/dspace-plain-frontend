@@ -40,6 +40,7 @@ import path from 'node:path';
 import { meta, metaAll } from '../../../src/core/api.mjs';
 import { ROOT, siteDir } from '../../../src/core/catalog.mjs';
 import { html, raw } from '../../../src/core/html.mjs';
+import { metaIn } from '../../../src/core/languages.mjs';
 import { languageUrl } from '../../../src/layout/index.mjs';
 import { dsoUrl, itemTitle } from '../../../src/layout/util.mjs';
 import { useAngularMessages } from '../../../plugins/common/i18n.mjs';
@@ -293,14 +294,16 @@ ${list.map((c) => html`<div class="portal-stat"><dt>${stats.labels[c.id] ? tx(ct
       app.component('homeCommunities', (ctx, data, next) => {
         const { t } = ctx;
         const counts = data.portal?.communityCounts ?? [];
-        const iconOf = (c) => communities.icons[c.uuid] ?? communities.icons[c.handle] ?? communities.icons[c.name] ?? communities.defaultIcon;
+        // by name: the name shown (in the visitor's language) or any other of its titles
+        const iconOf = (c) => communities.icons[c.uuid] ?? communities.icons[c.handle] ?? communities.icons[c.name]
+          ?? metaAll(c, 'dc.title').map((name) => communities.icons[name]).find(Boolean) ?? communities.defaultIcon;
         const p = data.pageInfo;
         const pageLink = (n) => (n === 1 ? '/' : `/?tl.page=${n}`);
         return html`<section class="top-communities portal-collections">
   <div class="portal-head"><h2>${communities.title ? tx(ctx, communities.title) : t('portal.communities')}</h2><a href="/community-list">${t('portal.communities.all')}${ARROW}</a></div>
   <ul class="portal-cards">${data.communities.map((c, i) => {
     const icon = iconOf(c);
-    const description = communities.descriptions ? meta(c, 'dc.description.abstract').replace(/<[^>]+>/g, '') : '';
+    const description = communities.descriptions ? metaIn(c, 'dc.description.abstract', ctx.lang).replace(/<[^>]+>/g, '') : '';
     const n = counts[i];
     return html`<li class="portal-card">
     ${icon ? html`<span class="portal-icon">${raw(iconSvg(icon))}</span>` : ''}
