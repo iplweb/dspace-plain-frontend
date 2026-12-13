@@ -242,6 +242,18 @@ test('topbar: the other language as a flag link, small capitals', async () => {
   assert.match(validatePortal({ topbar: { language: 'emoji' } }).errors.join(), /topbar\.language/);
 });
 
+test('nav.search false: no search box in the header on any page (the home page header everywhere)', async () => {
+  const portal = FULL();
+  portal.nav.search = false;
+  const base = await startSite(portal);
+  for (const path of ['/', '/community-list']) {
+    const page = await (await fetch(`${base}${path}`)).text();
+    assert.match(page, /<nav class="main-nav" data-portal-nav data-portal-no-search/, path);
+  }
+  const stock = await (await fetch(`${await startSite(FULL())}/community-list`)).text();
+  assert.doesNotMatch(stock, /<nav class="main-nav"[^>]*data-portal-no-search/, 'the search box stays by default');
+});
+
 test('the iplweb theme checks the contrast of the portal colours', () => {
   const names = contrastPairs(presetById('dspace').theme, 'light').map((p) => p.what);
   for (const what of ['utility bar text', 'banner eyebrow (portal)', 'open-access badges', 'generated covers (4)', 'call-to-action box button',
