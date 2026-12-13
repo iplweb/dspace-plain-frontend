@@ -25,6 +25,9 @@ export default {
     'info.eua': 'End User Agreement',
     'info.privacy': 'Privacy statement',
     'footer.powered': 'Powered by DSpace · dspace-plain-frontend',
+    // after the DSpace / LYRASIS copyright line (plugins/common/footer-credit.mjs)
+    'footer.credit.plain': 'with the {plain} front end',
+    'footer.credit.iplweb-plain': 'with {iplweb} improvements and the {plain} front end',
     'type.community': 'Community',
     'type.collection': 'Collection',
     'type.item': 'Item',
@@ -75,6 +78,8 @@ export default {
     'info.eua': 'Umowa użytkownika',
     'info.privacy': 'Polityka prywatności',
     'footer.powered': 'Działa na DSpace · dspace-plain-frontend',
+    'footer.credit.plain': 'wraz z front-endem {plain}',
+    'footer.credit.iplweb-plain': 'wraz z poprawkami {iplweb} i front-endem {plain}',
     'type.community': 'Zbiór',
     'type.collection': 'Kolekcja',
     'type.item': 'Pozycja',

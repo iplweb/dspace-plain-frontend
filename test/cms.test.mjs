@@ -18,6 +18,7 @@ import { homeNewsCount } from '../contrib/plugins/iplweb-news/index.mjs';
 import { footerBottomHtml, siteTextFor, standardFooterBottom } from '../contrib/plugins/iplweb-site-texts/index.mjs';
 import { imageSize, uiLanguages } from '../contrib/plugins/iplweb-site/index.mjs';
 import { formTexts } from '../plugins/submission/form-texts.mjs';
+import { footerCredit } from '../plugins/common/footer-credit.mjs';
 import { siteFieldOperations } from '../plugins/common/site-admin.mjs';
 import { ANN, PASSWORD, fakeDSpace } from './helpers/fake-dspace.mjs';
 
@@ -179,6 +180,18 @@ test('site texts helpers: language order, bottom bar, standard bar, JSON Patch',
   assert.match(std, /^<p><a href="https:\/\/www.dspace.org\/">DSpace &lt;software&gt;<\/a> copyright © 2002-\{year\} /);
   assert.match(std, /<li><a href="\/info\/feedback">footer.link.feedback<\/a><\/li><\/ul>$/);
   assert.doesNotMatch(standardFooterBottom(t), /feedback/);
+  assert.match(std, /footer.link.lyrasis<\/a> footer.credit.plain<\/p>/, 'the credit after LYRASIS (key when untranslated)');
+  // the credit: plain always, dspace-iplweb only when configured; text escaped, links put in
+  const tc = (key, vars) => ({
+    'footer.credit.plain': 'with the {plain} <front> end',
+    'footer.credit.iplweb-plain': 'with {iplweb} improvements and the {plain} front end',
+  }[key]?.replace(/\{(\w+)\}/g, (_, name) => vars[name]) ?? t(key, vars));
+  const plainLink = '<a href="https://github.com/iplweb/dspace-plain-frontend" rel="noopener">dspace-plain</a>';
+  const iplwebLink = '<a href="https://dspace.iplweb.pl" rel="noopener">dspace-iplweb</a>';
+  assert.equal(String(footerCredit(tc, {})), `with the ${plainLink} &lt;front&gt; end`);
+  assert.equal(String(footerCredit(tc, { credits: { dspaceIplweb: false } })), `with the ${plainLink} &lt;front&gt; end`);
+  assert.equal(String(footerCredit(tc, { credits: { dspaceIplweb: true } })), `with ${iplwebLink} improvements and the ${plainLink} front end`);
+  assert.match(standardFooterBottom(tc, { config: { credits: { dspaceIplweb: true } } }), new RegExp(`footer.link.lyrasis</a> with ${iplwebLink} improvements`));
   assert.deepEqual(siteFieldOperations({ metadata: { f: [{ value: 'x' }] } }, 'f', [{ value: 'a', language: 'pl' }, { value: 'b' }]), [
     { op: 'remove', path: '/metadata/f' },
     { op: 'add', path: '/metadata/f/-', value: { value: 'a', language: 'pl' } },
@@ -365,6 +378,28 @@ test('news admin: a backend without the field gives a clear error', async () => 
 });
 
 // ---- site texts -------------------------------------------------------------------
+
+test('footer: the dspace-plain credit, and the dspace-iplweb one when configured (pl, en)', async () => {
+  const plainLink = '<a href="https://github.com/iplweb/dspace-plain-frontend" rel="noopener">dspace-plain</a>';
+  const iplwebLink = '<a href="https://dspace.iplweb.pl" rel="noopener">dspace-iplweb</a>';
+  const lyrasis = '<a href="https://www.lyrasis.org/" rel="noopener">LYRASIS</a>';
+  let page = await (await get('/')).text();
+  assert.match(page, new RegExp(`${lyrasis}\\s*<span class="credit">with the ${plainLink} front end</span></p>`));
+  assert.doesNotMatch(page, /dspace\.iplweb\.pl/);
+  site.app.config.credits = { dspaceIplweb: true };
+  try {
+    setSite({});
+    page = await (await get('/')).text();
+    assert.match(page, new RegExp(`${lyrasis}\\s*<span class="credit">with ${iplwebLink} improvements and the ${plainLink} front end</span></p>`));
+    page = await (await get('/', { lang: 'pl' })).text();
+    assert.match(page, new RegExp(`<span class="credit">wraz z poprawkami ${iplwebLink} i front-endem ${plainLink}</span>`));
+  } finally {
+    delete site.app.config.credits;
+    setSite({});
+  }
+  page = await (await get('/', { lang: 'pl' })).text();
+  assert.match(page, new RegExp(`<span class="credit">wraz z front-endem ${plainLink}</span>`));
+});
 
 test('site texts: footer top text (reader language only) and bottom bar', async () => {
   setSite({ 'dspace.cms.footer': [{ value: '<p>Top PL</p>', language: 'pl' }] });

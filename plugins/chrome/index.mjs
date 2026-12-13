@@ -1,7 +1,8 @@
 // What dspace-angular 10.1 shows around every page:
 //  - the system-wide alert above the header (/api/system/systemwidealerts),
 //    with its countdown when it has one;
-//  - the footer: copyright line and the links Accessibility settings, Privacy
+//  - the footer: copyright line (and this frontend's credit after it,
+//    plugins/common/footer-credit.mjs) and the links Accessibility settings, Privacy
 //    policy, End User Agreement, Send Feedback (when the site allows anonymous
 //    feedback), and "COAR Notify" (/info/coar-notify-support) when the
 //    backend grants coarNotifyEnabled (DSpace: ldn.enabled). The site's own
@@ -14,6 +15,7 @@ import { list } from '../../src/core/api.mjs';
 import { isAuthorized } from '../../src/core/authz.mjs';
 import { html } from '../../src/core/html.mjs';
 import { metaLang } from '../../src/layout/util.mjs';
+import { footerCredit } from '../common/footer-credit.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { markdownViewer } from '../common/markdown.mjs';
 import { safeHtml } from '../common/sanitize.mjs';
@@ -72,7 +74,8 @@ ${a.countdownTo ? countdown(ctx, a.countdownTo) : ''}<span class="system-alert-m
   ${ctx.slot('footer')}
   <p class="copyright"><a href="https://www.dspace.org/" rel="noopener">${t('ng:footer.link.dspace')}</a>
   ${t('ng:footer.copyright', { year })}
-  <a href="https://www.lyrasis.org/" rel="noopener">${t('ng:footer.link.lyrasis')}</a></p>
+  <a href="https://www.lyrasis.org/" rel="noopener">${t('ng:footer.link.lyrasis')}</a>
+  <span class="credit">${footerCredit(t, ctx.config)}</span></p>
   <nav class="footer-links">
     ${ctx.slot('footer.links')}
     <a href="/info/accessibility">${t('ng:footer.link.accessibility')}</a>
