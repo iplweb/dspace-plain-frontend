@@ -17,6 +17,7 @@ import {
 import { homeNewsCount } from '../contrib/plugins/iplweb-news/index.mjs';
 import { footerBottomHtml, siteTextFor, standardFooterBottom } from '../contrib/plugins/iplweb-site-texts/index.mjs';
 import { imageSize, uiLanguages } from '../contrib/plugins/iplweb-site/index.mjs';
+import { formTexts } from '../plugins/submission/form-texts.mjs';
 import { siteFieldOperations } from '../plugins/common/site-admin.mjs';
 import { ANN, PASSWORD, fakeDSpace } from './helpers/fake-dspace.mjs';
 
@@ -461,7 +462,10 @@ test('site/ directory: languages, logo, icons, banner, CSS, translations and tex
   writeFileSync(path.join(dir, 'css', 'b.css'), '.b-rule{color:blue}');
   writeFileSync(path.join(dir, 'css', 'a.css'), '.a-rule{color:red}');
   writeFileSync(path.join(dir, 'css', 'c.css.example'), '.example-rule{}');
-  writeFileSync(path.join(dir, 'i18n', 'pl.json'), JSON.stringify({ 'home.title': 'Moje repozytorium', 'pagination.showing.detail': '{{ range }} z {{ total }}', 'plain:search': 'Znajdź' }));
+  writeFileSync(path.join(dir, 'i18n', 'pl.json'), JSON.stringify({
+    'home.title': 'Moje repozytorium', 'pagination.showing.detail': '{{ range }} z {{ total }}', 'plain:search': 'Znajdź',
+    Author: 'Autor', 'Journal or book': 'Czasopismo albo książka',
+  }));
   writeFileSync(path.join(dir, 'i18n', 'en.json'), '{broken');
   writeFileSync(path.join(dir, 'texts', 'privacy.pl.html'), '<p>Prywatność z pliku</p>');
   writeFileSync(path.join(dir, 'texts', 'other.pl.html'), '<p>ignored</p>');
@@ -486,7 +490,7 @@ test('site/ directory: languages, logo, icons, banner, CSS, translations and tex
     }
     const server = createServer(app);
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
-    local = { server, base: `http://127.0.0.1:${server.address().port}`, config };
+    local = { app, server, base: `http://127.0.0.1:${server.address().port}`, config };
   } finally {
     console.error = consoleError;
     console.log = consoleLog;
@@ -513,6 +517,12 @@ test('site/ directory: languages, logo, icons, banner, CSS, translations and tex
     page = await (await g('/info/privacy', 'pl')).text();
     assert.match(page, /Prywatność z pliku/);
     assert.doesNotMatch(await (await g('/')).text(), /rel="manifest"/, 'no PNG icon, no manifest');
+    // submission form texts (the label is the key, as in Angular): the site's file over the catalogue, no fallback
+    const pl = formTexts({ t: local.app.translator('pl') });
+    assert.equal(pl('Author'), 'Autor');
+    assert.equal(pl('Journal or book'), 'Czasopismo albo książka', 'the site file wins over dspace-iplweb\'s catalogue text');
+    assert.equal(pl('Editor'), 'Redaktor', 'the catalogue under the site file');
+    assert.equal(formTexts({ t: local.app.translator('en') })('Author'), 'Author', 'English: the REST text, not the Polish default');
   } finally {
     local.server.close();
   }

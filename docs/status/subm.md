@@ -151,6 +151,24 @@ unsaved changes and autosave.
   Angular's en/pl) and `messages.mjs` (`subm.*`) live in the plugin.
   - Some Angular keys have no Polish text in Angular either (e.g.
     `submission.general.info.invalid`) and show in English, as in Angular.
+  - **Texts of the form configuration** (labels, hints, "required"
+    messages, qualdrop type labels, series placeholders; also the file
+    metadata form and `/workflowitems/<id>/edit`) are translated as Angular
+    does it: the text from REST is itself the key (`model.label | translate`
+    in `ds-dynamic-form-control-container.component.html`), here `ng:<text>`
+    for the UI language (`plugins/submission/form-texts.mjs`). Sources: the
+    catalogues (dspace-angular's, with dspace-iplweb's `pl.overrides.json5`
+    entries such as "Journal or book" → "Czasopismo lub książka", which
+    `tools/angular-i18n.py --overrides` now keeps), with a site's
+    `i18n/<lang>.json` (`iplweb-site`, e.g. `"Author": "Autor"`) over them.
+    Without a key the REST text stays; there is no fallback to the default
+    language (`t.lookup`), since the REST text is the source text. Unlike
+    Angular, the display values of value-pair dropdowns and lists go through
+    the same lookup (Angular shows them as they come). Upstream's
+    `traditional` form has no Polish texts in dspace-angular's `pl.json5`:
+    Author, Title, … stay English unless a catalogue or the site adds them.
+    Plain sends no `Accept-Language` to REST, so localized
+    `submission-forms_<lang>.xml` files of the backend are not used.
 
 ## Tests
 

@@ -575,6 +575,10 @@ sure the plain session cookie and `_token` form field are on the deny list.
 - **Plain mapping:** let `tools/angular-i18n.py` accept override files
   (`--overrides <dir>`) and regenerate. Shared file
   `plugins/common/angular-messages.mjs` — one owner only (O-package).
+- **Done, and since then:** the overrides' own submission form texts (keys
+  that are texts, not dotted keys: "Editor", "Journal or book", their hints)
+  are kept as well; the submission form looks its labels and hints up by
+  their text, as Angular does ([status/subm.md](status/subm.md)).
 
 ### X. Integration with the dspace-iplweb stack (not plugin work)
 

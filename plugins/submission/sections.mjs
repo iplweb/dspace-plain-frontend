@@ -16,6 +16,7 @@ import { safeHtml } from '../common/sanitize.mjs';
 import { autosaveSettings, fieldTriggers } from './autosave.mjs';
 import { renderFormFields } from './fields.mjs';
 import { readGroup } from './group.mjs';
+import { formTexts, translateEntries } from './form-texts.mjs';
 import { fieldValues, parseForm, readField } from './model.mjs';
 import {
   accessConditions, accessConditionsChanged, chosenPrimary, formSectionOps, primaryOps,
@@ -72,7 +73,10 @@ function formFieldErrors(ctx, s) {
 
 const formSection = {
   async load(ctx, env, s) {
-    s.parsed = parseForm(s.config, { scope: env.scope, readOnly: s.readOnly, security: env.security });
+    const translate = formTexts(ctx);
+    s.parsed = parseForm(s.config, {
+      scope: env.scope, readOnly: s.readOnly, security: env.security, translate,
+    });
     s.entries = new Map();
     s.hierarchical = new Map();
     const all = s.parsed.fields.flatMap((f) => [f, ...(f.group ?? [])]);
@@ -80,7 +84,7 @@ const formSection = {
       const voc = await vocabulary(ctx.api, f.vocabulary);
       s.hierarchical.set(f.key, Boolean(voc?.hierarchical));
       if ((f.kind === 'dropdown' || f.kind === 'list') && !voc?.hierarchical) {
-        s.entries.set(f.key, await allEntries(ctx.api, f.vocabulary));
+        s.entries.set(f.key, translateEntries(await allEntries(ctx.api, f.vocabulary), translate));
       }
     }));
   },

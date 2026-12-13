@@ -12,7 +12,9 @@
 //     css/*.css                                  appended to the stylesheet, in name order
 //     i18n/<lang>.json                           translation overrides: dspace-angular keys
 //                                                ("repository.title": …), as the ng:<key> texts here;
-//                                                "plain:<key>" overrides a text of this frontend
+//                                                "plain:<key>" overrides a text of this frontend;
+//                                                submission form texts with the text as the key
+//                                                ("Author": "Autor"), as in Angular
 //     texts/privacy.<lang>.html                  privacy statement when the Site has none
 //     texts/end-user-agreement.<lang>.html       end user agreement when the Site has none
 //   UI_LANGUAGES (e.g. "pl,en"), UI_DEFAULT_LANGUAGE   languages of the UI (default first)
@@ -257,12 +259,15 @@ export default {
         if (!own) {
           return t;
         }
-        return (key, vars) => {
+        const site = (key, vars) => {
           if (!(key in own)) {
             return t(key, vars);
           }
           return vars ? own[key].replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? '') : own[key];
         };
+        // the text in this very language (no fallback): site file first
+        site.lookup = (key) => (Object.hasOwn(own, key) ? own[key] : t.lookup?.(key));
+        return site;
       };
     }
 

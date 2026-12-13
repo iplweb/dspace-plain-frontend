@@ -90,7 +90,7 @@ function rowControls(ctx, sectionId, field, v, index, opts) {
     case 'series': {
       const [p1, p2] = splitParts(field.kind, v.value);
       const labels = field.kind === 'series'
-        ? (field.label.split('/').length === 2 ? field.label.split('/') : [label, ''])
+        ? (field.labelParts ?? [label, ''])
         : [ctx.t('ng:form.last-name'), ctx.t('ng:form.first-name')];
       return html`<span class="subm-pair">
 <input type="text" name="${name('p1')}" id="${id}" value="${p1}" placeholder="${labels[0]}" aria-label="${labels[0] || label}"${ro}${required}${field.kind === 'lookup-name' ? vocab : ''}>
