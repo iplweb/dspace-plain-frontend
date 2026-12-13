@@ -10,6 +10,8 @@
 // into a formatted reference (citation-js with the bundled CSL styles) or into
 // a BibTeX / RIS / CSL-JSON file.
 
+import { hierarchyLeaf } from '../../../src/core/hierarchy.mjs';
+
 const TEXT = 'text/plain;charset=utf-8';
 
 /**
@@ -315,7 +317,8 @@ export function itemToCsl(md, id, url) {
   const uri = values(md, FIELDS.uri).find((u) => /^https?:\/\//i.test(u) && !normalizeDoi(u));
   set('URL', uri ?? url);
   set('abstract', first(md, FIELDS.abstract));
-  const subjects = values(md, FIELDS.subject);
+  // a hierarchical vocabulary's value ("Field::Discipline"): the discipline
+  const subjects = values(md, FIELDS.subject).map(hierarchyLeaf);
   set('keyword', subjects.length ? subjects.join(', ') : undefined);
   set('language', first(md, FIELDS.language));
   if (csl.type === 'article-journal' && !csl['container-title']) {

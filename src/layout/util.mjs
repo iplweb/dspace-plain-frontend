@@ -1,6 +1,10 @@
 // Helpers shared by the layout and plugins.
 
 import { meta } from '../core/api.mjs';
+import { hierarchyLeaf, hierarchyPath } from '../core/hierarchy.mjs';
+import { html } from '../core/html.mjs';
+
+export { HIERARCHY_DELIMITER, hierarchyLeaf, hierarchyPath, hierarchySegments } from '../core/hierarchy.mjs';
 
 /** URL of a DSpace object's page in this frontend. */
 export function dsoUrl(dso) {
@@ -101,4 +105,14 @@ export function siteOrigin(ctx) {
     || (ctx.config.secureCookies ? 'https' : 'http');
   const host = String(headers['x-forwarded-host'] ?? '').split(',')[0].trim() || headers.host || 'localhost';
   return `${proto === 'https' ? 'https' : 'http'}://${host}`;
+}
+
+/**
+ * A value for display: a hierarchical one as its last segment with the
+ * whole path as the tooltip, any other as escaped text. Links and filters
+ * keep using the stored value.
+ */
+export function hierarchyLabel(value) {
+  const path = hierarchyPath(value);
+  return path ? html`<span class="hierarchy" title="${path}">${hierarchyLeaf(value)}</span>` : html`${value}`;
 }

@@ -6,7 +6,7 @@
 
 import { attachThumbnails, list } from '../../src/core/api.mjs';
 import { html } from '../../src/core/html.mjs';
-import { pageParam, withQuery } from '../../src/layout/util.mjs';
+import { hierarchyLabel, hierarchyLeaf, hierarchyPath, pageParam, withQuery } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { taxonomyView } from './taxonomy.mjs';
 
@@ -79,7 +79,7 @@ export async function browseView(ctx, id, fixedScope = null) {
     if (!items.ok) {
       ctx.fail(items.status === 404 ? 404 : 400);
     }
-    content = html`${value ? html`<h2>${t('browse.items-for', { value })}</h2><p><a href="${withQuery(ctx.url, { value: null, page: null })}">← ${t('browse.back')}</a></p>` : ''}
+    content = html`${value ? html`<h2${hierarchyPath(value) ? html` title="${hierarchyPath(value)}"` : ''}>${t('browse.items-for', { value: hierarchyLeaf(value) })}</h2><p><a href="${withQuery(ctx.url, { value: null, page: null })}">← ${t('browse.back')}</a></p>` : ''}
 ${value ? '' : html`<div class="browse-tools">${startsWithNav(ctx, def)}${sortToggle(ctx, direction)}</div>`}
 ${ctx.c.resultList(await attachThumbnails(ctx.api, list(items.body, 'items'), ctx.shared))}
 ${ctx.c.pagination({ page: items.body.page.number, totalPages: items.body.page.totalPages })}`;
@@ -92,10 +92,10 @@ ${ctx.c.pagination({ page: items.body.page.number, totalPages: items.body.page.t
     }
     const values = list(entries.body, 'entries');
     content = html`<div class="browse-tools">${startsWithNav(ctx, def)}${sortToggle(ctx, direction)}</div>
-${values.length ? html`<ul class="entries">${values.map((e) => html`<li><a href="${withQuery(ctx.url, { value: e.value, page: null, startsWith: null })}">${e.value}</a> <span class="count">${e.count}</span></li>`)}</ul>` : html`<p class="empty">${t('browse.none')}</p>`}
+${values.length ? html`<ul class="entries">${values.map((e) => html`<li><a href="${withQuery(ctx.url, { value: e.value, page: null, startsWith: null })}">${hierarchyLabel(e.value)}</a> <span class="count">${e.count}</span></li>`)}</ul>` : html`<p class="empty">${t('browse.none')}</p>`}
 ${ctx.c.pagination({ page: entries.body.page.number, totalPages: entries.body.page.totalPages })}`;
   }
-  return { title: value ? `${title}: ${value}` : title, heading: title, content };
+  return { title: value ? `${title}: ${hierarchyLeaf(value)}` : title, heading: title, content };
 }
 
 export default {

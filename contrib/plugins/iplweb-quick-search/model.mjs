@@ -4,6 +4,8 @@
 // their answers into result groups, highlighting the matched text. The
 // keyboard and recent-search parts live in the browser script (qs.js).
 
+import { hierarchyLeaf, hierarchySegments } from '../../../src/core/hierarchy.mjs';
+
 export const QUICK_SEARCH_DEFAULTS = { enabled: true, resultsPerGroup: 10 };
 /** characters typed before the first search */
 export const MIN_QUERY_LENGTH = 2;
@@ -291,9 +293,10 @@ export function subjectResult(v, query, index, scope = '') {
   return {
     id: `qs-subjects-${index}`,
     group: 'subjects',
-    title: highlight(v.label, query),
-    label: v.label,
-    detail: [],
+    // a hierarchical vocabulary's value ("Field::Discipline"): the discipline, the field under it
+    title: highlight(hierarchyLeaf(v.label), query),
+    label: hierarchyLeaf(v.label),
+    detail: hierarchySegments(v.label) ? highlight(hierarchySegments(v.label).slice(0, -1).join(' › '), query) : [],
     badge: null,
     count: v.count,
     href: searchHref('subject', v.label, scope),

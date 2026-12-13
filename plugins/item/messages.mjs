@@ -2,7 +2,7 @@ export default {
   en: {
     'item.date': 'Date', 'item.authors': 'Authors', 'item.editors': 'Editors', 'item.type': 'Type',
     'item.publisher': 'Publisher', 'item.ispartof': 'Published in', 'item.issn': 'ISSN', 'item.isbn': 'ISBN',
-    'item.doi': 'DOI', 'item.language': 'Language', 'item.abstract': 'Abstract', 'item.description': 'Description',
+    'item.doi': 'DOI', 'item.bpp': 'Record in BPP', 'item.language': 'Language', 'item.abstract': 'Abstract', 'item.description': 'Description',
     'item.subjects': 'Keywords', 'item.citation': 'Citation', 'item.uri': 'URI', 'item.rights': 'Rights',
     'item.rights-uri': 'Licence', 'item.sponsorship': 'Funding', 'item.collections': 'Collections',
     'item.files': 'Files', 'item.full': 'Show full item record', 'item.simple': 'Show simple item record',
@@ -17,7 +17,7 @@ export default {
   pl: {
     'item.date': 'Data', 'item.authors': 'Autorzy', 'item.editors': 'Redaktorzy', 'item.type': 'Typ',
     'item.publisher': 'Wydawca', 'item.ispartof': 'Opublikowano w', 'item.issn': 'ISSN', 'item.isbn': 'ISBN',
-    'item.doi': 'DOI', 'item.language': 'Język', 'item.abstract': 'Streszczenie', 'item.description': 'Opis',
+    'item.doi': 'DOI', 'item.bpp': 'Rekord w BPP', 'item.language': 'Język', 'item.abstract': 'Streszczenie', 'item.description': 'Opis',
     'item.subjects': 'Słowa kluczowe', 'item.citation': 'Cytowanie', 'item.uri': 'URI', 'item.rights': 'Prawa',
     'item.rights-uri': 'Licencja', 'item.sponsorship': 'Finansowanie', 'item.collections': 'Kolekcje',
     'item.files': 'Pliki', 'item.full': 'Pokaż pełny rekord', 'item.simple': 'Pokaż skrócony rekord',

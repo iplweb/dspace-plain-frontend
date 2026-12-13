@@ -21,7 +21,7 @@
 
 import { attachThumbnails, list } from '../../src/core/api.mjs';
 import { html, raw } from '../../src/core/html.mjs';
-import { searchObjects, searchPage, withQuery } from '../../src/layout/util.mjs';
+import { hierarchyLabel, searchObjects, searchPage, withQuery } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { dsLoading } from '../common/loading.mjs';
 import { findByUuid } from '../common/rest.mjs';
@@ -78,7 +78,8 @@ function compact(ctx, n) {
 function valueLabel(ctx, filter, value) {
   const key = `ng:search.filters.${filter}.${value}`;
   const text = ctx.t(key);
-  return text === key ? value : text;
+  // a hierarchical vocabulary's value ("Field::Discipline"): the last segment, the path as the tooltip
+  return text === key ? hierarchyLabel(value) : text;
 }
 
 function facetHead(ctx, name) {

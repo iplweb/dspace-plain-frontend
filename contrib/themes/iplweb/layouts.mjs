@@ -56,6 +56,10 @@ html[data-ap] .container { max-width: var(--width); }
 ${theme.layout.width === 'full' ? 'html[data-ap] .container { padding-left: clamp(1rem, 3vw, 3rem); padding-right: clamp(1rem, 3vw, 3rem); }' : ''}
 html[data-ap] main { padding-top: calc(var(--ap-gap) + .6rem); }
 html[data-ap] :focus-visible { outline: 3px solid var(--ap-focus); outline-offset: 2px; }
+/* the focus ring in the colour that stands out from where it is drawn (contrastPairs: "focus ring …") */
+html[data-ap] .site-header { --ap-focus: var(--ap-focus-header); }
+html[data-ap] .site-header :is(.menu ul, .dropdown) { --ap-focus: var(--ap-focus-nav); }
+html[data-ap] .site-footer { --ap-focus: currentColor; }
 html[data-ap] :is(input, select, textarea):not([type=checkbox], [type=radio], [type=range], [type=color], .quick-search input) {
   background-color: var(--ap-input-bg); color: var(--text); }
 html[data-ap] ::placeholder { color: var(--muted); opacity: 1; }
@@ -76,7 +80,11 @@ html[data-ap] .pagination a:hover { background: var(--ap-surface); color: var(--
 html[data-ap] img.ap-logo { display: block; height: var(--ap-logo-h); width: auto; max-width: min(60vw, 22rem); object-fit: contain; }
 html[data-ap] .site-header { border-bottom: var(--ap-accent-bar) solid var(--ap-accent); }
 html[data-ap] .site-header .bar { min-height: max(3.6rem, calc(var(--ap-logo-h) + 1.25rem)); }
-html[data-ap] .site-header :is(.main-nav > a, .menu > summary):hover { color: var(--ap-header-hover); }
+/* Hover colours of header links. In :where(), so they weigh no more than
+   "html[data-ap] .site-header .main-nav > a": a site's own rule for a header
+   control (customCss painting the login menu as a filled button) keeps its
+   colours under the mouse instead of getting a link colour on its own fill. */
+html[data-ap] .site-header :where(.main-nav > a, .menu > summary):hover { color: var(--ap-header-hover); }
 html[data-ap] .site-header .main-nav [aria-current="page"] { box-shadow: inset 0 -3px 0 currentColor; }
 html[data-ap] .site-header .quick-search input { background: var(--header-input-bg); color: var(--ap-header-input-text); }
 html[data-ap] .site-header .quick-search input::placeholder { color: var(--ap-header-input-text); opacity: .8; }
@@ -113,7 +121,7 @@ html[data-ap-sticky] .site-header { position: sticky; top: 0; z-index: 19; box-s
     border-top: 1px solid transparent;
     border-image: linear-gradient(var(--ap-nav-border) 0 1px, var(--ap-nav-bg) 0) fill 0 / 0 / 0 100vmax; }
   ${H('centered')} .site-header .main-nav :is(a, summary) { color: var(--ap-nav-text); }
-  ${H('centered')} .site-header .main-nav :is(> a, .menu > summary):hover { color: var(--ap-nav-text-hover); }
+  ${H('centered')} .site-header .main-nav :where(> a, .menu > summary):hover { color: var(--ap-nav-text-hover); }
 }`);
       break;
     case 'compact':
@@ -140,7 +148,7 @@ ${H('compact')} .site-header .quick-search input { padding: .3rem .6rem; }`);
   ${H('side')} .site-header .brand { white-space: normal; }
   ${H('side')} .site-header .main-nav { flex-direction: column; align-items: stretch; gap: .15rem; }
   ${H('side')} .site-header .main-nav :is(> a, .menu > summary) { display: block; padding: .55rem .75rem; border-radius: var(--radius); }
-  ${H('side')} .site-header .main-nav :is(> a, .menu > summary):hover { background: var(--ap-nav-bg-hover); color: var(--ap-nav-text-hover); }
+  ${H('side')} .site-header .main-nav :where(> a, .menu > summary):hover { background: var(--ap-nav-bg-hover); color: var(--ap-nav-text-hover); }
   ${H('side')} .site-header .main-nav [aria-current="page"] { box-shadow: inset 3px 0 0 currentColor; font-weight: 600; }
   ${H('side')} .site-header .menu ul { position: static; min-width: 0; margin: 0; padding: 0 0 0 .75rem; border: 0; box-shadow: none;
     background: transparent; }
@@ -163,7 +171,7 @@ ${H('bottom')} .site-header :is(.menu ul, .dropdown) { top: auto; bottom: 100%; 
 @media ${MD} {
   ${H('overlay')}[data-ap-page="home"] body { position: relative; }
   ${H('overlay')}[data-ap-page="home"] .site-header { position: absolute; top: 0; left: 0; right: 0; z-index: 6; border-bottom: 0;
-    background: linear-gradient(rgba(0, 0, 0, .6), rgba(0, 0, 0, 0)); --header-text: #ffffff; --ap-header-hover: #ffffff;
+    background: linear-gradient(rgba(0, 0, 0, .6), rgba(0, 0, 0, 0)); --header-text: #ffffff; --ap-header-hover: #ffffff; --ap-focus-header: #ffffff;
     --ap-toggle-icon: #ffffff; --header-input-bg: rgba(255, 255, 255, .18); --ap-header-input-text: #ffffff; }
   ${H('overlay')}[data-ap-page="home"] main { padding-top: calc(max(3.6rem, calc(var(--ap-logo-h) + 1.25rem)) + 1.5rem); }
 }`);

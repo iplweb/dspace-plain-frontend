@@ -81,6 +81,10 @@ Object.assign(ITEMS[0].metadata, {
     'dc.identifier.uri': 'https://repozytorium.example.org/handle/123456789/100',
     'dc.identifier.doi': 'https://doi.org/10.70402/apoz.2026.mw.9788398070416-problematyka-ochrony-przeciwpozarowej',
     'dc.identifier.isbn': '978-83-980704-1-6',
+    // the publication's record in BPP (the bibliography of the institution's output)
+    'dc.identifier.bpp': 'https://bpp.example.org/bpp/rekord/problematyka-ochrony-przeciwpozarowej-wybrane-zagadnienia-teoretyczne-i-praktyczne/',
+    // disciplines as DSpace's hierarchical vocabulary stores them (field::discipline), and a plain keyword
+    'dc.subject': [SUBJECTS[0][0], SUBJECTS[4][0], SUBJECTS[1][0]],
     'oaire.citation.startPage': '1',
     'oaire.citation.endPage': '312',
   }),
@@ -114,7 +118,13 @@ export async function portalDemo(port = 0, { empty = false } = {}) {
   }));
   dspace.on('GET /api/discover/browses', () => ({ json: { _embedded: { browses: BROWSES }, page: page(BROWSES.length, 20) } }));
   dspace.on('GET /api/discover/browses/author/entries', () => ({ json: { _embedded: { entries: [] }, page: page(n(1946)) } }));
-  dspace.on('GET /api/discover/browses/subject/entries', () => ({ json: { _embedded: { entries: [] }, page: page(n(5310)) } }));
+  dspace.on('GET /api/discover/browses/subject/entries', () => ({
+    json: { _embedded: { entries: empty ? [] : SUBJECTS.map(([value, count]) => ({ value, count, type: 'browseEntry' })) }, page: page(n(5310), 20) },
+  }));
+  // the search page: one filter, subject (values: the facet below)
+  dspace.on('GET /api/discover/search', () => ({
+    json: { filters: [{ filter: 'subject', hasFacets: true, type: 'text', openByDefault: true, pageSize: 5 }], sortOptions: [] },
+  }));
   dspace.on('GET /api/discover/browses/title/items', () => ({ json: { _embedded: { items: items.slice(0, 1) }, page: page(n(7582)) } }));
   dspace.on('GET /api/discover/browses/dateissued/items', (req, { query }) => ({
     json: { _embedded: { items: items.slice(0, 1).map((i) => ({ ...i, metadata: md({ 'dc.date.issued': query.get('sort')?.endsWith('ASC') ? '1979' : '2026' }) })) }, page: page(n(7582)) },
@@ -153,8 +163,19 @@ export async function portalDemo(port = 0, { empty = false } = {}) {
     if (path.endsWith('/thumbnail')) {
       return { status: 204 };
     }
-    return item ? { json: item } : { status: 404, json: { message: 'Not found' } };
+    if (!item) {
+      return { status: 404, json: { message: 'Not found' } };
+    }
+    // the first item has a cover as DSpace makes them (600 × 800, the item page's thumbnail)
+    return { json: item === ITEMS[0] ? { ...item, _embedded: { ...item._embedded, thumbnail: { uuid: 'b0000000-0000-4000-8000-000000000001', type: 'bitstream', _links: { content: { href: `${dspace.rest}/api/core/bitstreams/b0000000-0000-4000-8000-000000000001/content` } } } } } : item };
   });
+  dspace.on('GET /api/core/bitstreams/b0000000-0000-4000-8000-000000000001/content', () => ({
+    headers: { 'Content-Type': 'image/svg+xml' },
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800"><rect width="600" height="800" fill="#12203d"/>'
+      + '<rect x="40" y="40" width="520" height="720" fill="none" stroke="#b99a4b" stroke-width="6"/>'
+      + '<text x="300" y="380" fill="#ffffff" font-family="sans-serif" font-size="44" text-anchor="middle">Problematyka</text>'
+      + '<text x="300" y="440" fill="#b99a4b" font-family="sans-serif" font-size="28" text-anchor="middle">ochrony przeciwpożarowej</text></svg>',
+  }));
   // as on a stock DSpace: everybody may see usage statistics (the header's "Statistics" entry)
   dspace.on('GET /api/authz/authorizations/search/object', (req, { query }) => ({
     json: { _embedded: { authorizations: [] }, page: { totalElements: query.get('feature') === 'canViewUsageStatistics' ? 1 : 0 } },
@@ -164,10 +185,21 @@ export async function portalDemo(port = 0, { empty = false } = {}) {
   dspace.on('GET /solr/statistics/select', (req, { query }) => (query.get('facet.field') === 'query'
     ? { json: { response: { numFound: 0, start: 0, docs: [] }, facet_counts: { facet_fields: { query: empty ? [] : SEARCH_QUERIES.flat() } } } }
     : { json: { response: { numFound: n(184300), start: 0, docs: [] } } }));
-  // the subject facet of the search sidebar: no language, a discipline by its last part
-  dspace.on('GET /api/discover/facets/subject', () => ({
-    json: { name: 'subject', facetType: 'hierarchical', _embedded: { values: empty ? [] : SUBJECTS.map(([v, count]) => ({ label: v.split('::').pop(), count, type: 'discover' })) }, page: { number: 0, size: 100 } },
-  }));
+  // the subject facet. The portal's "Popular:" chips (no configuration): no language, a
+  // discipline by its last part. The search sidebar (configuration=…): the stored values, a
+  // discipline with its path as the APOŻ repository shows them ("Field::Discipline",
+  // test/hierarchy.test.mjs), each with DSpace's link that filters by it.
+  dspace.on('GET /api/discover/facets/subject', (req, { query }) => {
+    if (!query.get('configuration')) {
+      return { json: { name: 'subject', facetType: 'hierarchical', _embedded: { values: empty ? [] : SUBJECTS.map(([v, count]) => ({ label: v.split('::').pop(), count, type: 'discover' })) }, page: { number: 0, size: 100 } } };
+    }
+    const link = (label) => {
+      const search = new URL(`${dspace.rest}/api/discover/search/objects`);
+      search.searchParams.append('f.subject', `${label},equals`);
+      return { search: { href: search.href } };
+    };
+    return { json: { name: 'subject', facetType: 'hierarchical', _embedded: { values: empty ? [] : SUBJECTS.map(([label, count]) => ({ label, count, type: 'discover', _links: link(label) })) }, page: { number: 0, size: 20 } } };
+  });
   return dspace;
 }
 

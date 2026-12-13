@@ -65,6 +65,12 @@ export function modeColors(theme, c, mode) {
     inputBg,
     linkHover: away(c.link, c.background, 0.18),
     primaryInk: readableOnAll(fill, [c.background, c.surface, cardBg]),
+    // keyboard focus rings (3:1 against what is around them, WCAG 1.4.11): the
+    // primary colour on the page and in form fields, a shade of it that stands
+    // out in the header and its drop-down menus
+    focus: readableOnAll(fill, [c.background, c.surface, cardBg, dark ? lighten(c.background, 0.06) : c.background], 3),
+    focusHeader: readableHsl(fill, c.headerBg, 3),
+    focusNav: readableHsl(fill, c.navBg, 3),
     navHoverBg,
     navTextHover: readableHsl(c.navText, navHoverBg),
     navHeading: readableHsl(mix(c.navText, c.navBg, 0.3), c.navBg),
@@ -216,9 +222,21 @@ export function contrastPairs(theme, mode) {
   add('badges, filter chips, notices', d.accentText, d.accentBg);
   add('search highlights', d.markText, d.mark);
   add('light/dark switch icon', c.headerText, c.headerBg, 3);
+  // keyboard focus (the ring) and the header's states: every state a control
+  // can be in must read, not only its resting colours
+  add('focus ring on the page', d.focus, c.background, 3);
+  add('focus ring on surfaces', d.focus, c.surface, 3);
+  add('focus ring on cards', d.focus, d.cardBg, 3);
+  add('focus ring in form fields', d.focus, d.inputBg, 3);
+  add('focus ring in the header', d.focusHeader, c.headerBg, 3);
+  add('focus ring in drop-down menus', d.focusNav, c.navBg, 3);
+  for (const [state, fg, bg] of buttonStates(d.fill)) add(`header login button (portal nav.login "button")${state}`, fg, bg);
   // contrib/plugins/iplweb-portal
   add('utility bar text', d.topbarText, d.topbarBg);
   add('utility bar buttons', d.topbarChipText, d.topbarChip);
+  // the bar's buttons under the mouse and pressed get the primary buttons' states
+  add('utility bar buttons (hover)', buttonStates(d.fill)[1][1], buttonStates(d.fill)[1][2]);
+  add('utility bar focus ring', d.topbarText, d.topbarBg, 3);
   add('banner text (portal)', d.heroText, d.heroBg);
   add('banner eyebrow (portal)', d.heroEyebrow, d.heroBg);
   add('banner lead and "Popular" (portal)', d.heroMuted, d.heroBg);
@@ -235,6 +253,8 @@ export function contrastPairs(theme, mode) {
   add('banner-coloured parts: lead (portal)', d.onBannerMuted, d.onBannerBg);
   add('banner-coloured parts: utility bar buttons (portal)', d.onBannerChipText, d.onBannerChip);
   add('banner-coloured parts: box button (portal)', d.onBannerButtonText, d.onBannerText);
+  add('banner-coloured parts: focus ring (portal)', d.onBannerText, d.onBannerBg, 3);
+  add('banner focus ring (portal)', d.heroText, d.heroBg, 3);
   for (const [what, fg, bg, min] of adminContrastPairs(adminColors(theme, c, mode))) add(what, fg, bg, min);
   return out;
 }
@@ -316,7 +336,9 @@ function modeVars(theme, c, mode) {
     '--ap-banner-link': d.newsLink,
     '--ap-banner-plain-bg': d.fill,
     '--ap-banner-plain-text': d.fillText,
-    '--ap-focus': withAlpha(c.primary, 0.35),
+    '--ap-focus': d.focus,
+    '--ap-focus-header': d.focusHeader,
+    '--ap-focus-nav': d.focusNav,
     '--ap-toggle-icon': c.headerText,
     // contrib/plugins/iplweb-portal
     '--ap-topbar-bg': d.topbarBg,

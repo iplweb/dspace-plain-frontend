@@ -366,7 +366,6 @@ mark { background: var(--mark); color: inherit; padding: 0; }
 .item-page .side-main > aside { grid-column: 1 / span 4; }
 .item-page .side-main > div { grid-column: 5 / span 6; }
 .item-page aside .thumb { display: block; width: auto; max-width: 100%; max-height: none; margin-bottom: 15px; border: 1px solid var(--border); background: none; }
-.item-page aside img.thumb[width] { width: 125px; }
 .field, .field.long, .files { margin-bottom: 15px; }
 .field h3, .files h3 { font-size: 1.25rem; font-weight: 500; line-height: 1.2; color: var(--heading); margin: 0 0 .5rem; }
 .field p, .field .value { margin: 0; }

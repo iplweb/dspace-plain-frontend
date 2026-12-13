@@ -9,7 +9,7 @@ import { usedNodes } from '../../plugins/browse/used.mjs';
 import { safeHtml } from '../../plugins/common/sanitize.mjs';
 import { metaIn } from '../core/languages.mjs';
 import messages from './messages.mjs';
-import { dsoUrl, itemTitle, metaLang, withQuery } from './util.mjs';
+import { dsoUrl, hierarchyLabel, hierarchySegments, itemTitle, metaLang, withQuery } from './util.mjs';
 
 /**
  * The browse indexes of the menu: a hierarchical one (e.g. srsc) only when
@@ -67,20 +67,26 @@ export function languageUrl(lang, here) {
   return `/_plain/lang?l=${lang}&next=${encodeURIComponent(here)}`;
 }
 
+/** A long identifier that may break after "/" and "." (not in the middle of its parts): escaped text with <wbr>. */
+function breakable(text) {
+  return raw(escape(text).replace(/([/.])(?=[^/.])/g, '$1<wbr>'));
+}
+
 /** Values of a metadata field, made into links where they look like identifiers. */
 function metadataValue(ctx, field, value) {
   const text = String(value);
   if (/^10\.\d{4,9}\//.test(text) || field === 'dc.identifier.doi') {
     const doi = text.replace(/^https?:\/\/(dx\.)?doi\.org\//, '');
-    return html`<a href="https://doi.org/${doi}" rel="noopener">${text}</a>`;
+    return html`<a href="https://doi.org/${doi}" rel="noopener">${breakable(text)}</a>`;
   }
   if (/^https?:\/\/\S+$/.test(text)) {
-    return html`<a href="${text}" rel="noopener">${text}</a>`;
+    return html`<a href="${text}" rel="noopener">${breakable(text)}</a>`;
   }
   if (/^hdl:|^\d+(\.\d+)*\/\S+$/.test(text) && field.includes('identifier')) {
     return html`<a href="https://hdl.handle.net/${text.replace(/^hdl:/, '')}" rel="noopener">${text}</a>`;
   }
-  return text;
+  // a hierarchical vocabulary's value: its last segment, the whole path as the tooltip
+  return hierarchySegments(text) ? hierarchyLabel(text) : text;
 }
 
 export default {
@@ -415,7 +421,8 @@ ${thumb}
         return '';
       }
       const one = (v) => (typeof v === 'object' && !(v instanceof Html)
-        ? html`<a href="${v.href}">${v.label}</a>`
+        ? html`<a href="${v.href}">${v.label instanceof Html ? v.label
+          : /^https?:\/\/\S+$/.test(v.label) ? breakable(v.label) : hierarchyLabel(v.label)}</a>`
         : ctx.c.metadataValue(field, v));
       return html`<div class="field"><h3>${label}</h3>${inline
         ? html`<p>${shown.map((v, i) => html`${i ? '; ' : ''}${one(v)}`)}</p>`
