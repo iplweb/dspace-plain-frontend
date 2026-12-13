@@ -149,7 +149,9 @@ export default {
         let out = String(next(ctx, chrome));
         if (nav) {
           out = out.replace(/<nav class="main-nav"[\s\S]*?<\/nav>/, (block) => {
-            let marked = block.replace(/<nav class="main-nav"/, '<nav class="main-nav" data-portal-nav');
+            // nav.search false: no search box in the header on any page (as on the
+            // home page with the banner's search), the same header everywhere
+            let marked = block.replace(/<nav class="main-nav"/, `<nav class="main-nav" data-portal-nav${nav.search ? '' : ' data-portal-no-search'}`);
             // entries of other plugins this site does not want in the menu (nav.hide: path prefixes)
             for (const prefix of nav.hide) {
               marked = marked.replace(/<a\b[^>]*\bhref="([^"]*)"[^>]*>[\s\S]*?<\/a>/g,

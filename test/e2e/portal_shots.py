@@ -1,6 +1,7 @@
 """Screenshots of the portal home page (contrib/plugins/iplweb-portal) at
 1440, 1280, 1024, 768 and 375 px (WIDTHS), light and dark, with and without
-JavaScript. Checks that no page is wider than the window, that the login
+JavaScript. Checks that no page is wider than the window, that the header
+(utility bar, logo, menu, login) is the same on every page of PAGES, that the login
 button stays on the logo's row from 1280 px up, that nothing is loaded from other
 hosts, that the utility bar's buttons work (A+ enlarges the text, the switch
 changes the mode) and that the page works without JavaScript (A+ hidden, the
@@ -28,6 +29,11 @@ PAGES = [p for p in os.environ.get("PAGES", "/").split(",") if p]
 WIDTHS = [int(w) for w in os.environ.get("WIDTHS", "1440,1280,1024,768,375").split(",") if w]
 # FOLLOWS_SYSTEM=1: the site's scheme default is "system", dark must come without the switch
 FOLLOWS_SYSTEM = os.environ.get("FOLLOWS_SYSTEM") == "1"
+# the header (utility bar, logo, menu, login) must sit exactly as on the first page
+HEADER_PARTS = (".portal-topbar", ".site-header", ".portal-brand", ".portal-brand-name", ".site-header .main-nav",
+                ".site-header .login-menu")
+HEADER_JS = """(parts) => parts.map((s) => { const e = document.querySelector(s); if (!e) return null;
+  const r = e.getBoundingClientRect(); return [s, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; })"""
 
 
 def main():
@@ -43,6 +49,7 @@ def main():
                 page = context.new_page()
                 foreign = []
                 page.on("request", lambda r: foreign.append(r.url) if urlparse(r.url).netloc not in (host, "") and not r.url.startswith("data:") else None)
+                first_header = None
                 for path in PAGES:
                     page.goto(PLAIN + path, wait_until="networkidle")
                     accept = page.locator("button.cookie-accept").first
@@ -70,6 +77,12 @@ def main():
                           return b && l ? [b.top, b.bottom, l.top, l.bottom] : null; })()""")
                         if rows and (rows[2] >= rows[1] or rows[3] <= rows[0]):
                             problems.append(f"{device} {mode} {path}: the login button is not on the logo's row")
+                    header = page.evaluate(HEADER_JS, list(HEADER_PARTS))
+                    if first_header is None:
+                        first_header = header
+                    elif header != first_header:
+                        moved = [f"{a} -> {b}" for a, b in zip(first_header, header) if a != b]
+                        problems.append(f"{device} {mode} {path}: the header differs from {PAGES[0]}: {moved}")
                     name = "home" if path == "/" else path.strip("/").replace("/", "-")
                     page.screenshot(path=f"{SHOTS}/{name}-{device}-{mode}.png", full_page=True)
                 if device == "1440" and mode == "dark":

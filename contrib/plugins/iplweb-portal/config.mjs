@@ -144,7 +144,7 @@ export function validatePortal(data) {
       hide = [];
     }
     config.nav = {
-      home: flag(nav.home, false), hide, links: nav.links === undefined ? [] : links(nav.links, 'nav.links', errors),
+      home: flag(nav.home, false), hide, search: flag(nav.search, true), links: nav.links === undefined ? [] : links(nav.links, 'nav.links', errors),
     };
   }
 
