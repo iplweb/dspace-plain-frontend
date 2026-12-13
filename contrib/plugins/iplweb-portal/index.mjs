@@ -56,6 +56,11 @@ const COVERS = 4;
 const ARROW = ' →';
 
 /** "7 582": thousands always grouped (Polish groups only from 10 000 by default). */
+/** The attribute of a part painted with the theme's banner colour ("colors": "banner"). */
+function onBanner(part) {
+  return raw(part?.colors === 'banner' ? ' data-colors="banner"' : '');
+}
+
 export function formatCount(n, lang) {
   return new Intl.NumberFormat(lang, { useGrouping: 'always' }).format(n);
 }
@@ -156,7 +161,7 @@ export default {
       const langs = topbar.languages && ctx.config.languages.length > 1;
       const scheme = topbar.scheme && ctx.config.colorScheme === 'auto';
       const label = (l) => LANGUAGE_LABELS[l] ?? l.toUpperCase();
-      return html`<div class="portal-topbar${langs ? ' with-langs' : ''}${scheme ? ' with-scheme' : ''}"><div class="container">
+      return html`<div class="portal-topbar${langs ? ' with-langs' : ''}${scheme ? ' with-scheme' : ''}"${onBanner(topbar)}><div class="container">
   <div class="portal-topbar-tools" role="group" aria-label="${t('portal.topbar')}">
     ${langs ? html`<details class="portal-langs" data-instant-region="portal-langs"><summary class="portal-chip" aria-label="${t('portal.language')}: ${label(ctx.lang)}"><span lang="${ctx.lang}">${label(ctx.lang)}</span></summary>
       <ul>${ctx.config.languages.filter((l) => l !== ctx.lang).map((l) => html`<li><a href="${languageUrl(l, here)}" hreflang="${l}" lang="${l}" rel="nofollow">${label(l)}</a></li>`)}</ul></details>` : ''}
@@ -222,7 +227,7 @@ export default {
       const placeholder = hero.placeholder ? tx(ctx, hero.placeholder) : t('portal.search.placeholder');
       const scopes = hero.scope ? data.communities ?? [] : [];
       const title = hero.title ? tx(ctx, hero.title).split('\n') : [];
-      return html`<section class="home-hero portal-hero">
+      return html`<section class="home-hero portal-hero"${onBanner(hero)}>
   ${news ? html`<div class="cms">${markdownViewer(ctx, news)}</div>` : html`
   ${hero.eyebrow ? html`<p class="portal-eyebrow">${tx(ctx, hero.eyebrow)}</p>` : ''}
   ${title.length ? html`<h1 class="portal-title">${title.map((line, i) => html`${i ? html`<br>` : ''}${line}`)}</h1>` : ''}
@@ -332,7 +337,7 @@ ${list.map((c) => html`<div class="portal-stat"><dt>${stats.labels[c.id] ? tx(ct
       return html`<aside class="portal-aside">
   ${shown.length ? html`<nav class="portal-browse" aria-labelledby="portal-browse-title"><h2 id="portal-browse-title">${browse.title ? tx(ctx, browse.title) : t('portal.browse')}</h2>
     <ul>${shown.map((id) => html`<li><a href="/browse/${id}">${label(id)}${value(id) ? html` <span>${value(id)}</span>` : ''}</a></li>`)}</ul></nav>` : ''}
-  ${authors ? html`<div class="portal-cta">
+  ${authors ? html`<div class="portal-cta"${onBanner(authors)}>
     ${authors.title ? html`<h2>${tx(ctx, authors.title)}</h2>` : ''}
     ${authors.text ? html`<p>${tx(ctx, authors.text)}</p>` : ''}
     ${authors.button ? linkTo(ctx, authors.button, 'portal-cta-button') : ''}

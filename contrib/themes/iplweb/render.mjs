@@ -113,6 +113,27 @@ function portalColors(theme, c, { fill, fillText, bannerFlat, cardBg, dark }) {
     ctaText: readableHsl(mix(fillText, fill, 0.15), fill),
     ctaButton: fillText,
     ctaButtonText: readableHsl(fill, fillText),
+    ...bannerColours(c, bannerFlat),
+  };
+}
+
+/**
+ * The portal's "colors": "banner" parts (utility bar, banner, call-to-action
+ * box) on the theme's banner colour (bannerOverlay, bannerText) instead of the
+ * primary colour: a dark banner in a mode whose primary colour has to be light
+ * enough for buttons and links on the page.
+ */
+function bannerColours(c, bg) {
+  const text = readableHsl(c.bannerText, bg);
+  const chip = shade(bg, 0.12);
+  return {
+    onBannerBg: bg,
+    onBannerText: text,
+    onBannerAccent: readableHsl(c.accent, bg),
+    onBannerMuted: readableHsl(mix(text, bg, 0.15), bg),
+    onBannerChip: chip,
+    onBannerChipText: readableHsl(text, chip),
+    onBannerButtonText: readableHsl(bg, text),
   };
 }
 
@@ -200,6 +221,11 @@ export function contrastPairs(theme, mode) {
   add('call-to-action box title', d.ctaTitle, d.ctaBg);
   add('call-to-action box text', d.ctaText, d.ctaBg);
   add('call-to-action box button', d.ctaButtonText, d.ctaButton);
+  add('banner-coloured parts: text (portal)', d.onBannerText, d.onBannerBg);
+  add('banner-coloured parts: accent (portal)', d.onBannerAccent, d.onBannerBg);
+  add('banner-coloured parts: lead (portal)', d.onBannerMuted, d.onBannerBg);
+  add('banner-coloured parts: utility bar buttons (portal)', d.onBannerChipText, d.onBannerChip);
+  add('banner-coloured parts: box button (portal)', d.onBannerButtonText, d.onBannerText);
   for (const [what, fg, bg, min] of adminContrastPairs(adminColors(theme, c, mode))) add(what, fg, bg, min);
   return out;
 }
@@ -301,6 +327,13 @@ function modeVars(theme, c, mode) {
     '--ap-cta-text': d.ctaText,
     '--ap-cta-button': d.ctaButton,
     '--ap-cta-button-text': d.ctaButtonText,
+    '--ap-on-banner-bg': d.onBannerBg,
+    '--ap-on-banner-text': d.onBannerText,
+    '--ap-on-banner-accent': d.onBannerAccent,
+    '--ap-on-banner-muted': d.onBannerMuted,
+    '--ap-on-banner-chip': d.onBannerChip,
+    '--ap-on-banner-chip-text': d.onBannerChipText,
+    '--ap-on-banner-button-text': d.onBannerButtonText,
     // administrator sidebar (plugins/admin-menu)
     '--ap-admin-bg': admin.bg,
     '--ap-admin-text': admin.text,
