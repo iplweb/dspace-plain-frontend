@@ -45,7 +45,7 @@ import { markdownViewer } from '../../../plugins/common/markdown.mjs';
 import { LANGUAGE_LABELS } from '../../../plugins/common/site-admin.mjs';
 import { loadPortal, textIn } from './config.mjs';
 import {
-  accessStatus, browseCounts, communityCount, counters,
+  accessStatus, browseCounts, communityCount, counters, itemCount,
 } from './data.mjs';
 import { iconSvg } from './icons.mjs';
 import messages from './messages.mjs';
@@ -132,12 +132,20 @@ export default {
       app.component('header', (ctx, chrome, next) => {
         let out = String(next(ctx, chrome));
         if (nav) {
-          out = out.replace(/<nav class="main-nav"/, '<nav class="main-nav" data-portal-nav');
+          out = out.replace(/<nav class="main-nav"[\s\S]*?<\/nav>/, (block) => {
+            let marked = block.replace(/<nav class="main-nav"/, '<nav class="main-nav" data-portal-nav');
+            // entries of other plugins this site does not want in the menu (nav.hide: path prefixes)
+            for (const prefix of nav.hide) {
+              marked = marked.replace(/<a\b[^>]*\bhref="([^"]*)"[^>]*>[\s\S]*?<\/a>/g,
+                (link, href) => (href === prefix || href.startsWith(`${prefix}/`) || href.startsWith(`${prefix}?`) ? '' : link));
+            }
+            return marked;
+          });
         }
         if (nav?.home) {
           // aria-current before href: the theme's own marking leaves it alone
           const here = ctx.url.pathname === '/';
-          out = out.replace(/(<nav class="main-nav"[^>]*>)/, (tag) => `${tag}${html`<a${here ? raw(' aria-current="page"') : ''} href="/">${ctx.t('portal.home')}</a>`}`);
+          out = out.replace(/(<nav class="main-nav"[^>]*>)/, (tag) => `${tag}${html`<a class="portal-home"${here ? raw(' aria-current="page"') : ''} href="/">${ctx.t('portal.home')}</a>`}`);
         }
         return raw(`${topbar ? topbarHtml(ctx) : ''}${out}`);
       });
@@ -155,7 +163,7 @@ export default {
     ${topbar.textSize ? html`<button type="button" class="portal-chip portal-round" data-text-size-toggle hidden title="${t('portal.text-size')}" aria-label="${t('portal.text-size')}">A+</button>` : ''}
     ${scheme ? html`<button type="button" class="portal-chip portal-round scheme" data-scheme-toggle title="${t('portal.scheme')}" aria-label="${t('portal.scheme')}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>` : ''}
   </div>
-  ${topbar.links.length ? html`<nav class="portal-topbar-links" aria-label="${t('portal.footer')}">${topbar.links.map((l) => linkTo(ctx, l))}</nav>` : ''}
+  ${topbar.links.length ? html`<nav class="portal-topbar-links${topbar.linksOnPhone ? '' : ' wide-only'}" aria-label="${t('portal.footer')}">${topbar.links.map((l) => linkTo(ctx, l))}</nav>` : ''}
 </div></div>`;
     }
     if (brand) {
@@ -190,6 +198,7 @@ export default {
         recent?.openAccess && data.recent && Promise.all(data.recent.map((item) => accessStatus(ctx, item)))
           .then((s) => { portalData.access = s; }),
         browse?.counts && browseCounts(ctx, browse.indexes, browses).then((c) => { portalData.browseCounts = c; }),
+        browse?.minimum && itemCount(ctx).then((n) => { portalData.browseHidden = n === null || n < browse.minimum; }),
       ]);
       data.portal = portalData;
     });
@@ -266,7 +275,7 @@ ${list.map((c) => html`<div class="portal-stat"><dt>${stats.labels[c.id] ? tx(ct
     ${icon ? html`<span class="portal-icon">${raw(iconSvg(icon))}</span>` : ''}
     <h3><a href="/communities/${c.uuid}">${c.name}</a></h3>
     ${description ? html`<p>${description.length > 220 ? `${description.slice(0, 220)}…` : description}</p>` : ''}
-    <div class="portal-card-foot">${Number.isFinite(n) ? html`<span class="portal-count"><b>${formatCount(n, ctx.lang)}</b> ${plural(ctx, n)}</span>` : html`<span></span>`}<span class="portal-go" aria-hidden="true">${t('portal.browse-link')}${ARROW}</span></div>
+    <div class="portal-card-foot">${Number.isFinite(n) && n > 0 ? html`<span class="portal-count"><b>${formatCount(n, ctx.lang)}</b> ${plural(ctx, n)}</span>` : html`<span></span>`}<span class="portal-go" aria-hidden="true">${t('portal.browse-link')}${ARROW}</span></div>
   </li>`;
   })}</ul>
   ${p.totalPages > 1 ? html`<nav class="pagination" aria-label="${t('pagination')}">
@@ -309,14 +318,16 @@ ${list.map((c) => html`<div class="portal-stat"><dt>${stats.labels[c.id] ? tx(ct
       const { t } = ctx;
       const browses = data.chrome.browses ?? [];
       const counts = data.portal?.browseCounts ?? {};
-      const shown = browse ? browse.indexes.filter((id) => browses.some((b) => b.id === id)) : [];
+      // the box is left out in a repository with fewer items than browse.minimum
+      const shown = browse && !data.portal?.browseHidden ? browse.indexes.filter((id) => browses.some((b) => b.id === id)) : [];
       const label = (id) => {
         const own = ctx.t(`portal.browse.${id}`);
         return own === `portal.browse.${id}` ? t(`browse.by.${id}`) : own;
       };
       const value = (id) => {
         const v = counts[id];
-        return typeof v === 'number' ? formatCount(v, ctx.lang) : v ?? '';
+        // nothing to show for 0 or an unknown count (an empty repository)
+        return typeof v === 'number' ? (v > 0 ? formatCount(v, ctx.lang) : '') : v ?? '';
       };
       return html`<aside class="portal-aside">
   ${shown.length ? html`<nav class="portal-browse" aria-labelledby="portal-browse-title"><h2 id="portal-browse-title">${browse.title ? tx(ctx, browse.title) : t('portal.browse')}</h2>

@@ -1,6 +1,7 @@
-"""Screenshots of the portal home page (contrib/plugins/iplweb-portal): desktop
-1440 and phone 375 px, light and dark, with and without JavaScript. Checks
-that no page is wider than the window, that nothing is loaded from other
+"""Screenshots of the portal home page (contrib/plugins/iplweb-portal) at
+1440, 1280, 1024, 768 and 375 px (WIDTHS), light and dark, with and without
+JavaScript. Checks that no page is wider than the window, that the login
+button stays on the logo's row from 1280 px up, that nothing is loaded from other
 hosts, that the utility bar's buttons work (A+ enlarges the text, the switch
 changes the mode) and that the page works without JavaScript (A+ hidden, the
 search box submits).
@@ -24,6 +25,9 @@ from playwright.sync_api import sync_playwright
 PLAIN = os.environ.get("PLAIN_URL", "http://localhost:4498")
 SHOTS = os.environ.get("SHOTS", "/tmp/portal-shots")
 PAGES = [p for p in os.environ.get("PAGES", "/").split(",") if p]
+WIDTHS = [int(w) for w in os.environ.get("WIDTHS", "1440,1280,1024,768,375").split(",") if w]
+# FOLLOWS_SYSTEM=1: the site's scheme default is "system", dark must come without the switch
+FOLLOWS_SYSTEM = os.environ.get("FOLLOWS_SYSTEM") == "1"
 
 
 def main():
@@ -32,7 +36,8 @@ def main():
     host = urlparse(PLAIN).netloc
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        for device, viewport in (("1440", {"width": 1440, "height": 900}), ("375", {"width": 375, "height": 812})):
+        for width in WIDTHS:
+            device, viewport = str(width), {"width": width, "height": 900 if width > 600 else 812}
             for mode in ("light", "dark"):
                 context = browser.new_context(viewport=viewport, color_scheme=mode)
                 page = context.new_page()
@@ -44,7 +49,11 @@ def main():
                     if accept.count() and accept.is_visible():
                         accept.click()  # the consent notice would cover the page
                         page.goto(PLAIN + path, wait_until="networkidle")
-                    if mode == "dark" and page.evaluate("document.documentElement.dataset.scheme") != "dark":
+                    scheme = page.evaluate("document.documentElement.dataset.scheme || ''")
+                    if FOLLOWS_SYSTEM and path == PAGES[0] and scheme not in (mode, ""):
+                        problems.append(f"{device} {mode} {path}: the page shows {scheme}, not the system's mode")
+                    if mode == "dark" and page.evaluate("getComputedStyle(document.documentElement).colorScheme") != "dark" \
+                            and page.evaluate("document.documentElement.dataset.scheme") != "dark":
                         # the switch (remembered for the next pages): the site's own default is light
                         page.locator("[data-scheme-toggle]").first.click()
                         page.wait_for_timeout(200)
@@ -55,8 +64,22 @@ def main():
                         wide = page.evaluate("""[...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1)
                           .slice(0, 3).map((e) => e.tagName + '.' + [...e.classList].join('.'))""")
                         problems.append(f"{device} {mode} {path}: page wider than the window by {overflow}px: {wide}")
+                    if width >= 1280:
+                        rows = page.evaluate("""(() => { const b = document.querySelector('.site-header .brand')?.getBoundingClientRect();
+                          const l = document.querySelector('.site-header .login-menu, .site-header .user-menu')?.getBoundingClientRect();
+                          return b && l ? [b.top, b.bottom, l.top, l.bottom] : null; })()""")
+                        if rows and (rows[2] >= rows[1] or rows[3] <= rows[0]):
+                            problems.append(f"{device} {mode} {path}: the login button is not on the logo's row")
                     name = "home" if path == "/" else path.strip("/").replace("/", "-")
                     page.screenshot(path=f"{SHOTS}/{name}-{device}-{mode}.png", full_page=True)
+                if device == "1440" and mode == "dark":
+                    # the switch back to light, and the choice remembered on the next page
+                    page.locator("[data-scheme-toggle]").first.click()
+                    page.wait_for_timeout(200)
+                    page.reload(wait_until="networkidle")
+                    if page.evaluate("document.documentElement.dataset.scheme") != "light":
+                        problems.append("the switch did not turn dark mode off (or it was not remembered)")
+                    page.screenshot(path=f"{SHOTS}/home-1440-dark-switched.png")
                 if device == "1440" and mode == "light":
                     toggle = page.locator("[data-text-size-toggle]")
                     if toggle.count():

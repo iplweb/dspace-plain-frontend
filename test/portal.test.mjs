@@ -45,7 +45,7 @@ const FULL = (solr) => ({
   footer: { columns: [{ lines: ['Ulica 1', '00-001 Miasto'] }, { title: 'Repozytorium', links: [{ label: 'Zbiory', href: '/community-list' }] }], copyright: '© {year} X' },
 });
 
-async function startSite(portal) {
+async function startSite(portal, { rest = dspace.rest, plugins = [] } = {}) {
   const dir = mkdtempSync(path.join(root, 'site-'));
   if (portal) {
     writeFileSync(path.join(dir, 'portal.json'), JSON.stringify(portal));
@@ -53,11 +53,11 @@ async function startSite(portal) {
   mkdirSync(path.join(dir, 'appearance'));
   writeFileSync(path.join(dir, 'appearance/theme.json'), JSON.stringify({ ...presetById('university').theme, home: { ...presetById('university').theme.home, banner: 'plain' } }));
   const app = createApp({
-    port: 0, host: '127.0.0.1', rest: dspace.rest, publicRest: dspace.rest, siteName: 'Akademia Pożarnicza', languages: ['pl', 'en'],
+    port: 0, host: '127.0.0.1', rest, publicRest: rest, siteName: 'Akademia Pożarnicza', languages: ['pl', 'en'],
     colorScheme: 'auto', cache: { max: 0, ttlMs: 1, staleMs: 1 }, sharedTtlMs: 1, inlineCss: true, pageSize: 10,
     endUserAgreement: false, siteDir: dir,
   });
-  for (const p of ['../src/layout/index.mjs', '../src/ui/index.mjs', '../plugins/home/index.mjs',
+  for (const p of ['../src/layout/index.mjs', '../src/ui/index.mjs', '../plugins/home/index.mjs', ...plugins,
     '../contrib/plugins/iplweb-portal/index.mjs', '../contrib/themes/iplweb/index.mjs']) {
     await app.use(new URL(p, import.meta.url).href);
   }
@@ -90,7 +90,7 @@ test('every part, as configured', async () => {
   assert.match(page, /<a href="\/info\/feedback">Kontakt<\/a>/);
   // brand and menu
   assert.match(page, /<div class="portal-brand"><a class="brand" href="\/">Akademia Pożarnicza<\/a><span class="portal-brand-sep"[^>]*><\/span><a class="portal-brand-name"[^>]*>Repozytorium<small>Otwarte zasoby nauki<\/small><\/a><\/div>/);
-  assert.match(page, /<nav class="main-nav" data-portal-nav[^>]*><a aria-current="page" href="\/">Strona główna<\/a>/);
+  assert.match(page, /<nav class="main-nav" data-portal-nav[^>]*><a class="portal-home" aria-current="page" href="\/">Strona główna<\/a>/);
   assert.match(page, /<a href="\/news\/o-repozytorium">O repozytorium<\/a>/);
   // banner: texts, search with scope, chips; the stock search box hidden by CSS
   assert.match(page, /<section class="home-hero portal-hero">/);
@@ -137,18 +137,56 @@ test('counters below their minimum and unreachable statistics are left out', asy
   assert.ok(!page.includes('pobrań'));
 });
 
+test('nav.hide takes other plugins\' entries out of the menu; the utility bar links stay off phones', async () => {
+  const stats = ['../plugins/statistics/index.mjs'];
+  const menu = (page) => page.match(/<nav class="main-nav"[\s\S]*?<\/nav>/)[0];
+  const shown = await (await fetch(`${await startSite(FULL(), { plugins: stats })}/`)).text();
+  assert.match(menu(shown), /href="\/statistics"/, 'the statistics plugin adds its entry');
+  assert.match(shown, /class="portal-topbar-links wide-only"/);
+  const portal = FULL();
+  portal.nav.hide = ['/statistics'];
+  portal.topbar.linksOnPhone = true;
+  const page = await (await fetch(`${await startSite(portal, { plugins: stats })}/`)).text();
+  assert.doesNotMatch(menu(page), /\/statistics/);
+  assert.match(menu(page), /href="\/community-list"/, 'the rest of the menu stays');
+  assert.match(menu(page), /<a class="portal-home" aria-current="page" href="\/">/);
+  assert.match(page, /class="portal-topbar-links"/);
+});
+
+test('an empty repository: no zero counts in the browse box, the box hidden below browse.minimum', async () => {
+  const empty = await portalDemo(0, { empty: true });
+  try {
+    const page = await (await fetch(`${await startSite(FULL(), { rest: empty.rest })}/`)).text();
+    const box = page.match(/<nav class="portal-browse"[\s\S]*?<\/nav>/)[0];
+    assert.match(box, /href="\/browse\/author"/);
+    assert.doesNotMatch(box, /<span>/, 'no 0 and no empty date range');
+    assert.doesNotMatch(page, /class="portal-count"/, 'no "0 items" on the collection cards');
+    const portal = FULL();
+    portal.browse = { minimum: 1 };
+    const hidden = await (await fetch(`${await startSite(portal, { rest: empty.rest })}/`)).text();
+    assert.doesNotMatch(hidden, /portal-browse"/);
+    assert.match(hidden, /class="portal-cta"/, 'the authors box stays');
+    const full = await (await fetch(`${await startSite(portal)}/`)).text();
+    assert.match(full, /<nav class="portal-browse"/, 'shown once there are items');
+  } finally {
+    await empty.close();
+  }
+});
+
 test('the configuration: unsafe links, unknown parts and icons are reported and left out', () => {
   const { config, errors } = validatePortal({
     topbar: { links: [{ label: 'x', href: 'javascript:alert(1)' }, { label: 'ok', href: '/a' }] },
     communities: { icons: { A: 'nope' } },
     stats: { counters: ['items', 'downloads', 'bogus'] },
+    nav: { hide: ['statistics'] },
     whatever: 1,
     $comment: 'fine',
   });
   assert.deepEqual(config.topbar.links.map((l) => l.href), ['/a']);
   assert.deepEqual(config.communities.icons, {});
   assert.deepEqual(config.stats.counters, ['items'], 'downloads need solr');
-  assert.equal(errors.length, 5, errors.join('\n'));
+  assert.deepEqual(config.nav.hide, [], 'a path starts with /');
+  assert.equal(errors.length, 6, errors.join('\n'));
   assert.ok(errors.some((e) => e.includes('"whatever"')));
 });
 

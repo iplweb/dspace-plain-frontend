@@ -67,33 +67,38 @@ const result = (objects, total) => ({
   page: page(total, objects.length || 1),
 });
 
-/** Starts the fake on a port (0: any); returns fakeDSpace's handle. */
-export async function portalDemo(port = 0) {
+/**
+ * Starts the fake on a port (0: any); returns fakeDSpace's handle.
+ * empty: a repository just installed (communities, no items yet).
+ */
+export async function portalDemo(port = 0, { empty = false } = {}) {
   const dspace = await fakeDSpace(port);
+  const n = (count) => (empty ? 0 : count);
+  const items = empty ? [] : ITEMS;
   dspace.on('GET /api/core/sites', () => ({
     json: { _embedded: { sites: [{ uuid: 'site-1', id: 'site-1', type: 'site', name: 'Repozytorium', metadata: {} }] } },
   }));
   dspace.on('GET /api/discover/browses', () => ({ json: { _embedded: { browses: BROWSES }, page: page(BROWSES.length, 20) } }));
-  dspace.on('GET /api/discover/browses/author/entries', () => ({ json: { _embedded: { entries: [] }, page: page(1946) } }));
-  dspace.on('GET /api/discover/browses/subject/entries', () => ({ json: { _embedded: { entries: [] }, page: page(5310) } }));
-  dspace.on('GET /api/discover/browses/title/items', () => ({ json: { _embedded: { items: [ITEMS[0]] }, page: page(7582) } }));
+  dspace.on('GET /api/discover/browses/author/entries', () => ({ json: { _embedded: { entries: [] }, page: page(n(1946)) } }));
+  dspace.on('GET /api/discover/browses/subject/entries', () => ({ json: { _embedded: { entries: [] }, page: page(n(5310)) } }));
+  dspace.on('GET /api/discover/browses/title/items', () => ({ json: { _embedded: { items: items.slice(0, 1) }, page: page(n(7582)) } }));
   dspace.on('GET /api/discover/browses/dateissued/items', (req, { query }) => ({
-    json: { _embedded: { items: [{ ...ITEMS[0], metadata: md({ 'dc.date.issued': query.get('sort')?.endsWith('ASC') ? '1979' : '2026' }) }] }, page: page(7582) },
+    json: { _embedded: { items: items.slice(0, 1).map((i) => ({ ...i, metadata: md({ 'dc.date.issued': query.get('sort')?.endsWith('ASC') ? '1979' : '2026' }) })) }, page: page(n(7582)) },
   }));
   dspace.on('GET /api/core/communities/search/top', (req, { query }) => {
     const size = Number(query.get('size') ?? 5);
-    const shown = COMMUNITIES.slice(0, size);
+    const shown = COMMUNITIES.slice(0, size).map((c) => ({ ...c, archivedItemsCount: n(c.archivedItemsCount) }));
     return { json: { _embedded: { communities: shown }, page: { number: 0, size, totalElements: COMMUNITIES.length, totalPages: Math.ceil(COMMUNITIES.length / size) } } };
   });
   dspace.on('GET /api/discover/search/objects', (req, { query }) => {
     if (query.get('sort')?.startsWith('dc.date.accessioned')) {
-      return { json: result(ITEMS.slice(0, Number(query.get('size') ?? 5)), 7582) };
+      return { json: result(items.slice(0, Number(query.get('size') ?? 5)), n(7582)) };
     }
     if (query.get('f.has_content_in_original_bundle')) {
-      return { json: result([], 6412) };
+      return { json: result([], n(6412)) };
     }
     const scope = COMMUNITIES.find((c) => c.uuid === query.get('scope'));
-    return { json: result([], scope ? scope.archivedItemsCount : 7582) };
+    return { json: result([], n(scope ? scope.archivedItemsCount : 7582)) };
   });
   dspace.on('GET /api/core/items/*', (req, { path }) => {
     const item = ITEMS.find((i) => path.includes(i.uuid));
@@ -105,12 +110,17 @@ export async function portalDemo(port = 0) {
     }
     return item ? { json: item } : { status: 404, json: { message: 'Not found' } };
   });
+  // as on a stock DSpace: everybody may see usage statistics (the header's "Statistics" entry)
+  dspace.on('GET /api/authz/authorizations/search/object', (req, { query }) => ({
+    json: { _embedded: { authorizations: [] }, page: { totalElements: query.get('feature') === 'canViewUsageStatistics' ? 1 : 0 } },
+  }));
   // DSpace's statistics Solr core (the "downloads" counter): "stats": { "solr": "<REST without /server>/solr" }
-  dspace.on('GET /solr/statistics/select', () => ({ json: { response: { numFound: 184300, start: 0, docs: [] } } }));
+  dspace.on('GET /solr/statistics/select', () => ({ json: { response: { numFound: n(184300), start: 0, docs: [] } } }));
   return dspace;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const dspace = await portalDemo(Number(process.argv[2] ?? 4499));
+  // node test/e2e/portal-demo.mjs 4499 [empty]
+  const dspace = await portalDemo(Number(process.argv[2] ?? 4499), { empty: process.argv[3] === 'empty' });
   console.log(`portal demo REST: ${dspace.rest}`);
 }

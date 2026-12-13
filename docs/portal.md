@@ -36,21 +36,26 @@ note for screen readers). Keys starting with `$` or `_` are comments.
 
 | Key | What | Options (default) |
 |---|---|---|
-| `topbar` | bar above the header | `languages` (true): language menu, the header's own switch hidden; `textSize` (true): an "A+" button (100 → 112.5 → 125 %, remembered in the browser; needs JavaScript, hidden without it); `scheme` (true): the light/dark switch (moved from the header); `links`: links on the right |
+| `topbar` | bar above the header | `languages` (true): language menu, the header's own switch hidden; `textSize` (true): an "A+" button (100 → 112.5 → 125 %, remembered in the browser; needs JavaScript, hidden without it); `scheme` (true): the light/dark switch (moved from the header); `links`: links on the right, hidden below 768 px (the footer is the place for them there) unless `linksOnPhone` is true |
 | `brand` | logo, divider and a two-line name in the header | `title`, `subtitle` (texts) |
-| `nav` | header menu | `home` (false): "Home" first; `links`: more entries after "Browse" |
+| `nav` | header menu | `home` (false): "Home" first (below 576 px the logo does that, the entry is hidden); `links`: more entries after "Browse"; `hide`: paths whose entries other plugins add to the menu and the site does not want there, e.g. `["/statistics"]` (the entry and its sub-pages go; give the page a link elsewhere, the footer for instance) |
 | `hero` | the home banner (the theme's `home.banner` variant paints it) | `eyebrow`, `title` (`\n` = line break), `lead`, `placeholder` (texts); `scope` (true): a select of the top communities. The Site's home news (`dspace.cms.home-news`), when an administrator wrote one, replaces eyebrow, title and lead. The home page's own search box and the header search are hidden on the home page |
 | `popular` | chips under the search box | `queries`: texts (each searches for itself); `advanced` (true): the "Advanced search" link (`/search`, or another link) |
 | `stats` | counters under the banner | `counters` (`["items","authors","fulltext"]`): `items` (anonymously visible items), `authors` (entries of the `author` browse index), `fulltext` (items with files, `has_content_in_original_bundle`), `downloads` (file downloads this year, needs `solr`); `minimum` (1): a number or `{ "counter": n }`, a counter below it is hidden; `labels`: own labels (`{year}`); `solr`: DSpace's Solr address as this server reaches it (`http://solr:8983/solr` in the dspace-iplweb stack), `solrCore` (`statistics`) |
-| `communities` | top-level communities as cards | `title`; `icons`: `{ "<uuid, handle or name>": "<icon>" }`; `defaultIcon` (`folder`, `""` for none); `size` (6) per page; `counts` (true); `descriptions` (true) |
+| `communities` | top-level communities as cards | `title`; `icons`: `{ "<uuid, handle or name>": "<icon>" }`; `defaultIcon` (`folder`, `""` for none); `size` (6) per page; `counts` (true; a collection with 0 items shows none); `descriptions` (true) |
 | `recent` | recent items (`HOME_RECENT` of them) | `title`; `typeBadge` (true): `dc.type`, labelled with the submission form's translation (`Book` → "Książka") or `types: { "<value>": text }`; `openAccess` (true): "Open access" when the item's access status is `open.access`; `covers` (`{}`): items without a thumbnail get a coloured cover with `label` (default: the site name's initials) and the year, `false` for an empty box |
-| `browse` | "Browse" box next to the recent items | `indexes` (`["author","title","dateissued","subject"]`); `counts` (true): entries of value indexes, items of title indexes, the year range of date indexes |
+| `browse` | "Browse" box next to the recent items | `indexes` (`["author","title","dateissued","subject"]`); `counts` (true): entries of value indexes, items of title indexes, the year range of date indexes; a count of 0 or one that is not known is not shown; `minimum` (0): with fewer items in the repository the box is left out (an empty repository), as the counters below `stats.minimum` |
 | `authors` | call-to-action box under it | `title`, `text`, `button` (a link) |
 | `footer` | footer columns above the footer links | `columns`: `[{ "logo": bool, "title", "lines": [texts], "links": [links] }]` (the logo is `site/branding/logo.*` on a white plate); `copyright` (`{year}`) |
 
 Icons: `book`, `open-book`, `presentation`, `document`, `people`, `archive`,
 `folder`, `flask`, `graduation`, `image`, `journal`, `globe`, `flame`,
 `shield`, `data`.
+
+A header that should fit on one row from 1280 px up: keep the menu short
+(`nav.hide`) and, if needed, shorten the login button's label in the site's
+texts, `<SITE_DIR>/i18n/pl.json`: `{ "plain:auth.login": "Zaloguj" }`.
+`test/e2e/portal_shots.py` checks that row at 1440 and 1280 px.
 
 A complete example (the classic variant of a university repository) is in
 `test/portal.test.mjs` (`FULL`); `test/e2e/portal-demo.mjs` serves matching
