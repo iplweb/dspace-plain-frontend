@@ -8,6 +8,7 @@
 import { readFileSync } from 'node:fs';
 
 import { ICONS } from './icons.mjs';
+import { termKey } from './popular.mjs';
 
 export const COUNTERS = ['items', 'authors', 'fulltext', 'downloads'];
 export const BROWSE_DEFAULT = ['author', 'title', 'dateissued', 'subject'];
@@ -172,7 +173,40 @@ export function validatePortal(data) {
       errors.push('popular.advanced must be true, false or a link (/path or http(s)://)');
       advanced = true;
     }
-    config.popular = { queries, advanced: advanced === true ? '/search' : advanced || null };
+    const number = (key, def, min, max) => {
+      const v = popular[key];
+      if (v === undefined) return def;
+      if (Number.isInteger(v) && v >= min && v <= max) return v;
+      errors.push(`popular.${key} must be a whole number from ${min} to ${max}; ${def} used`);
+      return def;
+    };
+    let exclude = popular.exclude ?? [];
+    if (!Array.isArray(exclude) || !exclude.every((e) => typeof e === 'string')) {
+      errors.push('popular.exclude must be a list of texts');
+      exclude = [];
+    }
+    const solr = popular.solr === undefined || (typeof popular.solr === 'string' && /^https?:\/\//.test(popular.solr)) ? popular.solr : null;
+    if (solr === null) {
+      errors.push('popular.solr must be an http(s) address (e.g. "http://solr:8983/solr")');
+    }
+    config.popular = {
+      queries, advanced: advanced === true ? '/search' : advanced || null,
+      // resolved below, with stats.solr: "auto" when the statistics core can be read
+      source: popular.source === undefined ? null : oneOf(popular.source, ['auto', 'manual'], 'popular.source', errors),
+      size: number('size', 6, 1, 20),
+      days: number('days', 90, 1, 3650),
+      minCount: number('minCount', 2, 1, 1000000),
+      minLength: number('minLength', 3, 1, 100),
+      maxLength: number('maxLength', 40, 3, 200),
+      cacheMinutes: number('cacheMinutes', 60, 1, 7 * 24 * 60),
+      checkResults: flag(popular.checkResults, true),
+      subjects: flag(popular.subjects, true),
+      preferKeywords: flag(popular.preferKeywords, true),
+      subjectFacet: typeof popular.subjectFacet === 'string' && /^[\w.-]+$/.test(popular.subjectFacet) ? popular.subjectFacet : 'subject',
+      exclude: new Set(exclude.map(termKey).filter(Boolean)),
+      solr: solr ? solr.replace(/\/+$/, '') : null,
+      solrCore: typeof popular.solrCore === 'string' && /^[\w-]+$/.test(popular.solrCore) ? popular.solrCore : null,
+    };
   }
 
   const stats = part('stats');
@@ -282,6 +316,16 @@ export function validatePortal(data) {
       errors.push('footer.columns must be a list');
     }
     config.footer = { columns, ...texts(footer, ['copyright'], 'footer', errors) };
+  }
+  if (config.popular) {
+    // the statistics core of the downloads counter, unless popular has its own
+    const p = config.popular;
+    p.solr ??= config.stats?.solr ?? null;
+    p.solrCore ??= config.stats?.solrCore ?? 'statistics';
+    p.source ??= p.solr ? 'auto' : 'manual';
+    if (p.source === 'manual') {
+      p.solr = null;
+    }
   }
   return { config, errors };
 }

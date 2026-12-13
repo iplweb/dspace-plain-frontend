@@ -12,6 +12,9 @@ import { after, before, test } from 'node:test';
 import { createApp } from '../src/core/app.mjs';
 import { createServer } from '../src/core/server.mjs';
 import { validatePortal } from '../contrib/plugins/iplweb-portal/config.mjs';
+import {
+  computePopular, groupQueries, isShowableQuery, lastSegment, popularCache, tagHref, termKey,
+} from '../contrib/plugins/iplweb-portal/popular.mjs';
 import { coverIndex, formatCount, initials } from '../contrib/plugins/iplweb-portal/index.mjs';
 import { presetById } from '../contrib/themes/iplweb/engine/presets.mjs';
 import { contrastPairs, renderTheme } from '../contrib/themes/iplweb/render.mjs';
@@ -170,6 +173,130 @@ test('an empty repository: no zero counts in the browse box, the box hidden belo
     assert.match(full, /<nav class="portal-browse"/, 'shown once there are items');
   } finally {
     await empty.close();
+  }
+});
+
+const tags = (page) => [...page.matchAll(/<a class="portal-tag" href="([^"]*)">([^<]*)<\/a>/g)].map((m) => [m[2], m[1].replace(/&amp;/g, '&')]);
+
+test('popular tags from the data: frequent search queries, then subjects (keywords before disciplines)', async () => {
+  const solr = `${dspace.rest}/solr`;
+  const page = await (await fetch(`${await startSite({ ...FULL(solr), popular: { size: 8, queries: ['z pliku'] } })}/`)).text();
+  assert.deepEqual(tags(page), [
+    // queries: grouped without case/diacritics (most common spelling shown), no bots,
+    // no one-off, short or wildcard ones, none that find nothing ("xyzzy")
+    ['ewakuacja', '/search?query=ewakuacja'],
+    ['pożary lasów', '/search?query=po%C5%BCary%20las%C3%B3w'],
+    ['wentylacja pożarowa', '/search?query=wentylacja%20po%C5%BCarowa'],
+    ['ochrona ludności', '/search?query=ochrona%20ludno%C5%9Bci'],
+    // subjects, not repeating a query: free keywords first, then a discipline
+    // by its last part, filtered by the whole value
+    ['taktyka gaśnicza', '/search?f.subject=taktyka%20ga%C5%9Bnicza,equals'],
+    ['ratownictwo medyczne', '/search?f.subject=ratownictwo%20medyczne,equals'],
+    ['symulacje CFD', '/search?f.subject=symulacje%20CFD,equals'],
+    ['inżynieria bezpieczeństwa', `/search?f.subject=${encodeURIComponent('Dziedzina nauk inżynieryjno-technicznych::inżynieria bezpieczeństwa')},equals`],
+  ]);
+  const stats = dspace.state.requests.filter((r) => r.path === '/solr/statistics/select' && r.query.get('facet.field') === 'query').at(-1);
+  assert.match(stats.query.get('q'), /statistics_type:search AND query:\[\* TO \*\] AND -isBot:true AND time:\[NOW\/DAY-90DAYS TO NOW\]/);
+
+  // popular.exclude never shows a term, in any spelling; the statistics of popular.solr
+  const excluded = await (await fetch(`${await startSite({ popular: { size: 3, exclude: ['EWAKUACJA', 'pozary lasow'], solr } })}/`)).text();
+  assert.deepEqual(tags(excluded).map(([label]) => label), ['wentylacja pożarowa', 'ochrona ludności', 'taktyka gaśnicza']);
+
+  // without preferKeywords the facet's order; without subjects only queries
+  const order = await (await fetch(`${await startSite({ popular: { size: 6, subjects: true, preferKeywords: false, solr } })}/`)).text();
+  assert.deepEqual(tags(order).map(([label]) => label).slice(4), ['inżynieria bezpieczeństwa', 'taktyka gaśnicza']);
+  const queriesOnly = await (await fetch(`${await startSite({ popular: { size: 6, subjects: false, solr } })}/`)).text();
+  assert.equal(tags(queriesOnly).length, 4);
+});
+
+test('popular tags: the configured list with source "manual", without data, or when both sources fail', async () => {
+  const solr = `${dspace.rest}/solr`;
+  const manual = await (await fetch(`${await startSite({ popular: { source: 'manual', queries: ['ewakuacja', 'pożary'], solr } })}/`)).text();
+  assert.deepEqual(tags(manual).map(([label]) => label), ['ewakuacja', 'pożary']);
+  // no statistics address: manual unless asked for; "auto" alone fills from the subjects
+  assert.deepEqual(validatePortal({ popular: { queries: ['a'] } }).config.popular.source, 'manual');
+  assert.deepEqual(validatePortal({ popular: true, stats: { solr } }).config.popular.source, 'auto');
+  const subjectsOnly = await (await fetch(`${await startSite({ popular: { source: 'auto', size: 2 } })}/`)).text();
+  assert.deepEqual(tags(subjectsOnly).map(([label]) => label), ['ewakuacja', 'taktyka gaśnicza']);
+  // Solr unreachable, subjects off: the configured chips, the failure logged
+  const errors = [];
+  const original = console.error;
+  console.error = (...args) => errors.push(args.join(' '));
+  let failed;
+  try {
+    failed = await (await fetch(`${await startSite({ popular: { queries: ['z pliku'], exclude: ['ukryte'], subjects: false, solr: 'http://127.0.0.1:9/solr' } })}/`)).text();
+  } finally {
+    console.error = original;
+  }
+  assert.deepEqual(tags(failed), [['z pliku', '/search?query=z%20pliku']]);
+  assert.ok(errors.some((e) => /popular tags: statistics Solr http:\/\/127.0.0.1:9\/solr\/statistics: TypeError/.test(e)), errors.join('\n'));
+  // an empty repository: no data yet, the configured chips
+  const empty = await portalDemo(0, { empty: true });
+  try {
+    const page = await (await fetch(`${await startSite({ popular: { queries: ['z pliku'], solr: `${empty.rest}/solr` } }, { rest: empty.rest })}/`)).text();
+    assert.deepEqual(tags(page).map(([label]) => label), ['z pliku']);
+  } finally {
+    await empty.close();
+  }
+});
+
+test('popular tags: helpers and the hourly cache (mocked discovery answers)', async () => {
+  assert.equal(termKey('  Pożary   LASÓW '), 'pozary lasow');
+  assert.equal(termKey('Łódź'), 'lodz');
+  assert.equal(lastSegment('Dziedzina nauk społecznych::nauki o bezpieczeństwie'), 'nauki o bezpieczeństwie');
+  assert.equal(lastSegment('ewakuacja'), 'ewakuacja');
+  for (const q of ['', '*', '*:*', 'ab', 'dc.title:ogień', 'https://example.org', 'x'.repeat(41), '!!!']) {
+    assert.equal(isShowableQuery(q), false, q);
+  }
+  assert.ok(isShowableQuery('COVID-19: skutki'));
+  assert.deepEqual(groupQueries(['Pożar', 2, 'pozar', 1, 'POŻAR', 2, 'raz', 1, 'dwa razy', 2]), [
+    { query: 'Pożar', key: 'pozar', count: 5 }, { query: 'dwa razy', key: 'dwa razy', count: 2 },
+  ]);
+  assert.deepEqual(groupQueries(['raz', 1], { minCount: 1 }).map((q) => q.query), ['raz']);
+  assert.equal(tagHref({ kind: 'subject', value: 'a::b' }), '/search?f.subject=a%3A%3Ab,equals');
+
+  // REST mocked: the subject facet and its prefix lookups
+  const calls = [];
+  const facet = { _embedded: { values: [{ label: 'nauki o bezpieczeństwie', count: 9 }, { label: 'pożary', count: 3 }, { label: 'Ab', count: 2 }] } };
+  const ctx = {
+    shared: 1,
+    publicApi: {
+      get: async (url) => {
+        calls.push(url);
+        if (url.includes('prefix=nauki')) {
+          return { ok: true, body: { _embedded: { values: [{ label: 'Dziedzina nauk społecznych::nauki o bezpieczeństwie', count: 9 }] } } };
+        }
+        return { ok: true, body: url.includes('prefix=') ? { _embedded: { values: [] } } : facet };
+      },
+    },
+  };
+  const { config } = validatePortal({ popular: { source: 'auto', size: 5, cacheMinutes: 60 } });
+  const silent = { log() {}, error() {} };
+  assert.deepEqual((await computePopular(ctx, config.popular, silent)).tags, [
+    { kind: 'subject', label: 'pożary', value: 'pożary' },
+    { kind: 'subject', label: 'nauki o bezpieczeństwie', value: 'Dziedzina nauk społecznych::nauki o bezpieczeństwie' },
+  ]);
+  const get = popularCache(config.popular, silent);
+  const first = await get(ctx);
+  const n = calls.length;
+  assert.deepEqual(await get(ctx), first);
+  assert.equal(calls.length, n, 'kept for cacheMinutes: no more requests');
+
+  // the subject facet failing: logged, nothing to show (the configured chips then)
+  const logged = [];
+  const failing = { shared: 1, publicApi: { get: async () => ({ ok: false, status: 500, body: null }) } };
+  assert.deepEqual(await computePopular(failing, config.popular, { log() {}, error: (m) => logged.push(m) }), { tags: [], failed: true });
+  assert.match(logged[0], /^portal: popular tags: REST \/api\/discover\/facets\/subject\?size=25: HTTP 500$/);
+
+  // the statistics core mocked (fetch): one query, checked against Discovery
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ facet_counts: { facet_fields: { query: ['gaszenie', 3, 'nic', 2] } } }));
+  try {
+    const p = validatePortal({ popular: { size: 2, subjects: false, solr: 'http://solr:8983/solr' } }).config.popular;
+    const found = { ...ctx, publicApi: { get: async (url) => ({ ok: true, body: { _embedded: { searchResult: { page: { totalElements: url.includes('query=nic') ? 0 : 4 } } } } }) } };
+    assert.deepEqual((await computePopular(found, p, silent)).tags, [{ kind: 'query', label: 'gaszenie', value: 'gaszenie' }]);
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });
 

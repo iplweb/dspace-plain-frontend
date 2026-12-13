@@ -40,7 +40,7 @@ note for screen readers). Keys starting with `$` or `_` are comments.
 | `brand` | logo, divider and a two-line name in the header | `title`, `subtitle` (texts) |
 | `nav` | header menu | `home` (false): "Home" first (below 576 px the logo does that, the entry is hidden); `links`: more entries after "Browse"; `search` (true): false hides the header's search box on every page, so that the header is the same everywhere (the home page hides it anyway when the banner has its own search box; the search page has its own form); `hide`: paths whose entries other plugins add to the menu and the site does not want there, e.g. `["/statistics"]` (the entry and its sub-pages go; give the page a link elsewhere, the footer for instance) |
 | `hero` | the home banner (the theme's `home.banner` variant paints it) | `eyebrow`, `title` (`\n` = line break), `lead`, `placeholder` (texts); `scope` (true): a select of the top communities. The Site's home news (`dspace.cms.home-news`), when an administrator wrote one, replaces eyebrow, title and lead. The home page's own search box and the header search are hidden on the home page; `colors`: see below |
-| `popular` | chips under the search box | `queries`: texts (each searches for itself); `advanced` (true): the "Advanced search" link (`/search`, or another link) |
+| `popular` | chips under the search box | `source` (`"auto"` when the statistics core is configured, here or in `stats`, else `"manual"`): `"auto"` the chips from the repository's data, see [Popular chips](#popular-chips), `"manual"` always `queries`; `queries`: texts (each searches for itself), shown with `"manual"` and when there is no data; `exclude`: texts never shown (any case, spacing, diacritics), in either list; `size` (6), `days` (90), `minCount` (2), `minLength` (3), `maxLength` (40), `checkResults` (true), `subjects` (true), `subjectFacet` (`subject`), `preferKeywords` (true), `cacheMinutes` (60), `solr`, `solrCore` (those of `stats`): see below; `advanced` (true): the "Advanced search" link (`/search`, or another link) |
 | `stats` | counters under the banner | `counters` (`["items","authors","fulltext"]`): `items` (anonymously visible items), `authors` (entries of the `author` browse index), `fulltext` (items with files, `has_content_in_original_bundle`), `downloads` (file downloads this year, needs `solr`); `minimum` (1): a number or `{ "counter": n }`, a counter below it is hidden; `labels`: own labels (`{year}`); `solr`: DSpace's Solr address as this server reaches it (`http://solr:8983/solr` in the dspace-iplweb stack), `solrCore` (`statistics`) |
 | `communities` | top-level communities as cards | `title`; `icons`: `{ "<uuid, handle or name>": "<icon>" }`; `defaultIcon` (`folder`, `""` for none); `size` (6) per page; `counts` (true; a collection with 0 items shows none); `descriptions` (true) |
 | `recent` | recent items (`HOME_RECENT` of them) | `title`; `typeBadge` (true): `dc.type`, labelled with the submission form's translation (`Book` → "Książka") or `types: { "<value>": text }`; `openAccess` (true): "Open access" when the item's access status is `open.access`; `covers` (`{}`): items without a thumbnail get a coloured cover with `label` (default: the site name's initials) and the year, `false` for an empty box |
@@ -69,6 +69,49 @@ A complete example (the classic variant of a university repository) is in
 `test/portal.test.mjs` (`FULL`); `test/e2e/portal-demo.mjs` serves matching
 demo data.
 
+## Popular chips
+
+With `popular.source` `"auto"` the chips under the search box come from the
+repository's data, computed at most once per `cacheMinutes` (60) for every
+visitor:
+
+1. **Search queries** of the last `days` (90) days, from DSpace's statistics
+   Solr core (`solr`/`solrCore`, by default those of `stats`): the search
+   events that plain posts for every search shown
+   (`POST /api/statistics/searchevents`), without bots (`isBot`). Spellings
+   that differ only in case, spaces or diacritics (`Pożary lasów`,
+   `pozary  lasow`) count as one query, shown in its most common spelling.
+   Left out: empty and wildcard queries (`*`), field and address queries
+   (`dc.title:…`, `https://…`), queries shorter than `minLength` (3) or longer
+   than `maxLength` (40) characters, queries searched fewer than `minCount` (2)
+   times (one-off queries, which may also be private, never show), and, with
+   `checkResults` (true), queries that find nothing now (one `size=1` search
+   per candidate, at most `2 × size`, through the shared REST cache). A chip
+   searches for the query.
+2. **Keywords**, up to `size` (6) chips in all (`subjects`, true): the most
+   frequent values of the `subjectFacet` facet (`subject`, the search
+   sidebar's), skipping those already shown as a query. A value of a
+   hierarchical vocabulary (`Dziedzina nauk społecznych::nauki o
+   bezpieczeństwie`) is shown by its last part (`nauki o bezpieczeństwie`) and
+   its chip filters by the whole value (`/search?f.subject=<value>,equals`).
+   With `preferKeywords` (true) free keywords come before such vocabulary
+   terms (disciplines): DSpace indexes a discipline in the facet by its last
+   part only (`skipFirstNodeLevel`), so the plugin looks each candidate up once
+   (`prefix=` lookup of the facet, at most `3 ×` the chips still needed) to tell
+   them apart; `false` keeps the facet's order and links by the facet value.
+
+`exclude` takes terms out of both lists (and of `queries`). When neither
+source gives a chip (a new repository, no statistics yet) or both fail, the
+configured `queries` are shown. A failure (Solr or REST unreachable, slow,
+an HTTP error) is logged (`portal: popular tags: …`) and that list is asked
+again after 5 minutes; a page asking while a stale list is being recomputed
+gets the stale one at once, so only the very first home page after a start
+waits for the data (Solr: 3 s timeout).
+
+Search events are stored in the `statistics` core (yearly shards such as
+`statistics-2025` are not read). Without a statistics core (`source: "auto"`
+and no `solr`) only the keywords are used.
+
 ## Cost
 
 Everything is read anonymously through the shared REST cache
@@ -77,7 +120,9 @@ pages, the access status of the recent items, a search per community when
 DSpace does not count `archivedItemsCount`) at most once per that time, and
 the home page is cached whole on top of it. The downloads counter asks the
 statistics Solr core once an hour (3 s timeout; when it fails, the counter is
-hidden and asked again after 5 minutes). Browser JavaScript: about 600 bytes
+hidden and asked again after 5 minutes). The popular chips cost, once per
+`cacheMinutes`, one query of the statistics core, up to `2 × size` searches
+and a few subject facet pages (see [Popular chips](#popular-chips)). Browser JavaScript: about 600 bytes
 (the A+ button), only with `topbar.textSize`.
 
 ## For other plugins

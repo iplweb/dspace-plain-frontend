@@ -15,7 +15,9 @@
 //   hero         the home banner (the theme's banner variant): eyebrow, title,
 //                lead and a search box with a scope (the Site's home news, when
 //                an administrator wrote one, replaces the three texts)
-//   popular      "Popular:" search chips and the advanced search link
+//   popular      "Popular:" search chips (the most frequent search queries of
+//                the statistics core, then keywords; popular.mjs) and the
+//                advanced search link
 //   stats        a bar of counters (items, authors, items with full text,
 //                downloads this year from the statistics Solr core), each
 //                hidden below its minimum
@@ -44,6 +46,7 @@ import { useAngularMessages } from '../../../plugins/common/i18n.mjs';
 import { markdownViewer } from '../../../plugins/common/markdown.mjs';
 import { LANGUAGE_LABELS } from '../../../plugins/common/site-admin.mjs';
 import { loadPortal, textIn } from './config.mjs';
+import { popularCache, tagHref, termKey } from './popular.mjs';
 import {
   accessStatus, browseCounts, communityCount, counters, itemCount,
 } from './data.mjs';
@@ -196,6 +199,8 @@ export default {
 
     // ---- home page data ---------------------------------------------------------
     const { hero, popular, stats, communities, recent, browse, authors } = portal;
+    // the chips from the repository's data (popular.source "auto"), computed once an hour
+    const popularTags = popular?.source === 'auto' ? popularCache(popular) : null;
     app.hook('home.loaded', async (ctx, data) => {
       const browses = data.chrome.browses ?? [];
       const jobs = [];
@@ -218,20 +223,27 @@ export default {
           .then((s) => { portalData.access = s; }),
         browse?.counts && browseCounts(ctx, browse.indexes, browses).then((c) => { portalData.browseCounts = c; }),
         browse?.minimum && itemCount(ctx).then((n) => { portalData.browseHidden = n === null || n < browse.minimum; }),
+        popularTags && popularTags(ctx).then((tags) => { portalData.popular = tags; }),
       ]);
       data.portal = portalData;
     });
 
     // ---- banner, chips, statistics ---------------------------------------------
     function popularHtml(ctx) {
-      if (!popular || (!popular.queries.length && !popular.advanced)) {
+      if (!popular) {
         return '';
       }
-      return html`<p class="portal-popular">${popular.queries.length ? html`<span>${ctx.t('portal.popular')}</span>
-  ${popular.queries.map((q) => {
-    const query = tx(ctx, q);
-    return html`<a class="portal-tag" href="/search?query=${encodeURIComponent(query)}">${query}</a>`;
-  })}` : ''}
+      // from the data; else (no data, source "manual") the configured queries
+      let tags = ctx.home?.portal?.popular ?? [];
+      if (!tags.length) {
+        tags = popular.queries.map((q) => tx(ctx, q)).filter((q) => q && !popular.exclude.has(termKey(q)))
+          .map((q) => ({ kind: 'query', label: q, value: q }));
+      }
+      if (!tags.length && !popular.advanced) {
+        return '';
+      }
+      return html`<p class="portal-popular">${tags.length ? html`<span>${ctx.t('portal.popular')}</span>
+  ${tags.map((tag) => html`<a class="portal-tag" href="${tagHref(tag, popular.subjectFacet)}">${tag.label}</a>`)}` : ''}
   ${popular.advanced ? html`<a class="portal-advanced" href="${popular.advanced}">${ctx.t('portal.advanced')}</a>` : ''}</p>`;
     }
 
