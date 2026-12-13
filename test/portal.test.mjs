@@ -14,7 +14,7 @@ import { createServer } from '../src/core/server.mjs';
 import { validatePortal } from '../contrib/plugins/iplweb-portal/config.mjs';
 import { coverIndex, formatCount, initials } from '../contrib/plugins/iplweb-portal/index.mjs';
 import { presetById } from '../contrib/themes/iplweb/engine/presets.mjs';
-import { contrastPairs } from '../contrib/themes/iplweb/render.mjs';
+import { contrastPairs, renderTheme } from '../contrib/themes/iplweb/render.mjs';
 import { portalDemo } from './e2e/portal-demo.mjs';
 
 let dspace;
@@ -199,9 +199,27 @@ test('helpers: grouping, initials, covers', () => {
   assert.ok([1, 2, 3, 4].includes(coverIndex('x')));
 });
 
+test('"colors": "banner" paints the utility bar, banner and authors box with the banner colour', async () => {
+  const plainPage = await (await fetch(`${await startSite(FULL())}/`)).text();
+  assert.doesNotMatch(plainPage, /data-colors="banner">/, 'the primary colour by default');
+  const portal = FULL();
+  portal.topbar.colors = 'banner';
+  portal.hero.colors = 'banner';
+  portal.authors.colors = 'banner';
+  const page = await (await fetch(`${await startSite(portal)}/`)).text();
+  assert.match(page, /<div class="portal-topbar[^"]*" data-colors="banner">/);
+  assert.match(page, /<section class="home-hero portal-hero" data-colors="banner">/);
+  assert.match(page, /<div class="portal-cta" data-colors="banner">/);
+  assert.match(renderTheme(presetById('university').theme).css, /--ap-on-banner-bg:/, 'the theme defines the colours');
+  const { config, errors } = validatePortal({ hero: { colors: 'navy' } });
+  assert.equal(config.hero.colors, 'primary');
+  assert.match(errors.join(), /hero\.colors/);
+});
+
 test('the iplweb theme checks the contrast of the portal colours', () => {
   const names = contrastPairs(presetById('dspace').theme, 'light').map((p) => p.what);
-  for (const what of ['utility bar text', 'banner eyebrow (portal)', 'open-access badges', 'generated covers (4)', 'call-to-action box button']) {
+  for (const what of ['utility bar text', 'banner eyebrow (portal)', 'open-access badges', 'generated covers (4)', 'call-to-action box button',
+    'banner-coloured parts: text (portal)', 'banner-coloured parts: utility bar buttons (portal)', 'banner-coloured parts: box button (portal)']) {
     assert.ok(names.includes(what), what);
   }
 });

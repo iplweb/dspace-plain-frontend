@@ -68,6 +68,15 @@ function texts(obj, keys, where, errors) {
 const flag = (v, def) => (typeof v === 'boolean' ? v : def);
 
 /** Validates a parsed configuration: { config, errors }. Unknown or broken parts are left out. */
+/** "primary" (the theme's primary colour, default) or "banner" (its banner colour): what a dark part is painted with. */
+function colors(value, where, errors) {
+  if (value === undefined || value === 'primary' || value === 'banner') {
+    return value ?? 'primary';
+  }
+  errors.push(`${where}.colors: "primary" or "banner"`);
+  return 'primary';
+}
+
 export function validatePortal(data) {
   const errors = [];
   const config = {};
@@ -102,6 +111,7 @@ export function validatePortal(data) {
       scheme: flag(topbar.scheme, true),
       links: topbar.links === undefined ? [] : links(topbar.links, 'topbar.links', errors),
       linksOnPhone: flag(topbar.linksOnPhone, false),
+      colors: colors(topbar.colors, 'topbar', errors),
     };
   }
 
@@ -132,6 +142,7 @@ export function validatePortal(data) {
     config.hero = {
       ...texts(hero, ['eyebrow', 'title', 'lead', 'placeholder'], 'hero', errors),
       scope: flag(hero.scope, true),
+      colors: colors(hero.colors, 'hero', errors),
     };
   }
 
@@ -235,7 +246,7 @@ export function validatePortal(data) {
     const t = texts(authors, ['title', 'text'], 'authors', errors);
     const button = authors.button === undefined ? null : link(authors.button, 'authors.button', errors);
     if (t.title || t.text) {
-      config.authors = { ...t, button };
+      config.authors = { ...t, button, colors: colors(authors.colors, 'authors', errors) };
     } else {
       errors.push('authors: "title" or "text" is needed');
     }
