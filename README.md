@@ -389,6 +389,12 @@ properties (`--bg`, `--surface`, `--text`, `--muted`, `--link`, `--primary`,
 coloured item cards); `themes/dspace` replaces the logo, the language switch,
 the list elements and the pagination and restyles the rest in CSS.
 
+The footer stays at the bottom of the window on short pages: `<body>` is a
+flex column at least as tall as the window (`100dvh`, `100vh` in older
+browsers) and `<main>` takes the space left (`src/layout/layout.css`). A
+theme that lays out `<body>` itself (a grid with a side header, say) should
+keep that: let the row of `<main>` grow and keep the `min-height`.
+
 Dark mode follows the system; the switch in the header stores the choice in
 `localStorage` and a tiny inline script applies it before the first paint, so
 the same cached HTML serves every visitor. More: [docs/writing-plugins.md](docs/writing-plugins.md#themes).
