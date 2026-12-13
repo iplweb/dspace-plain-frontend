@@ -1,4 +1,4 @@
-/* Admin sidebar (logged-in pages only). Collapsing it leaves a narrow strip. */
+/* Admin sidebar (logged-in pages only). Collapsing it leaves a narrow rail of icons. */
 .admin-sidebar { position: fixed; z-index: 20; inset: 0 auto 0 0; width: 15rem; overflow-y: auto;
   background: var(--header-bg); color: var(--header-text); font-size: .93rem; box-shadow: 1px 0 0 rgb(0 0 0 / .15); }
 .admin-sidebar:not([open]) { width: 2.75rem; }
@@ -19,6 +19,18 @@ body:has(> .admin-sidebar:not([open])) { padding-left: 2.75rem; }
 .admin-sidebar .group ul a { padding-left: 2.5rem; }
 .admin-sidebar .icon { display: inline-block; width: 1.2rem; text-align: center; flex: none; font-weight: 700; }
 .admin-sidebar a.external .label { opacity: .9; }
+/* The collapsed rail (wide screens). A closed <details> shows only its summary, so its
+   content is made visible again (::details-content); every entry keeps its icon, centred,
+   the labels are hidden visually but stay the accessible names (sidebar.js also puts them
+   in tooltips), and the groups' sub-entries wait until the sidebar is expanded. */
+@media (min-width: 801px) {
+  .admin-sidebar:not([open]) { overflow-x: hidden; scrollbar-width: none; }
+  .admin-sidebar:not([open])::details-content { content-visibility: visible; }
+  .admin-sidebar:not([open]) > summary, .admin-sidebar:not([open]) :is(a, .group summary) { justify-content: center; gap: 0; padding-left: 0; padding-right: 0; }
+  .admin-sidebar:not([open]) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .admin-sidebar:not([open]) .group summary::after { display: none; }
+  .admin-sidebar:not([open]) .group details > ul { display: none; }
+}
 @media (max-width: 800px) {
   .admin-sidebar, .admin-sidebar:not([open]) { position: static; width: auto; box-shadow: none; }
   body:has(> .admin-sidebar[open]), body:has(> .admin-sidebar:not([open])) { padding-left: 0; }
