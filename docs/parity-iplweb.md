@@ -448,6 +448,12 @@ menu. Plain has the slots `item.actions`, `community.actions` and
 - **Plain mapping:** in **`contrib/plugins/iplweb-news/`** (admin routes
   `/admin/news`, `/admin/news/<id>`), forms that work without JS; HTML editor
   shared with C3 (see P5). Purge page cache + shared Site after save.
+- **Plain extra:** "Not listed" flag, JSON key `"unlisted": true` (optional,
+  written only when true): the item keeps its `/news/<slug>` page but is left
+  out of the home block and `/news` (info pages linked from the menu or the
+  footer); badge, quick action and editor checkbox in `/admin/news`. Unknown
+  keys of a stored item are kept on save. dspace-iplweb's Angular UI does not
+  know the key (see docs/status/cms.md).
 - **Depends on:** C1, **write foundation**, admin detection, P4, P5.
 
 #### C3. Site texts (CMS texts) — render S, admin M

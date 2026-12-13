@@ -1,11 +1,11 @@
 /* Forms kit (logged-in pages only). Colours from the theme's custom properties;
    the few status colours have dark variants below. */
-:root { --danger: #b42318; --danger-text: #fff; --ok-bg: #e4f5e9; --ok-text: #14532d; --err-bg: #fde8e8; --err-text: #8a1c1c;
+:root { --danger: #b42318; --danger-bg: #b42318; --danger-text: #fff; --ok-bg: #e4f5e9; --ok-text: #14532d; --err-bg: #fde8e8; --err-text: #8a1c1c;
   --warn-bg: #fff4d6; --warn-text: #6b4a00; }
-:root[data-scheme="dark"] { --danger: #e5484d; --danger-text: #fff; --ok-bg: #12341f; --ok-text: #c9f0d4;
+:root[data-scheme="dark"] { --danger: #e5484d; --danger-bg: #c62f35; --danger-text: #fff; --ok-bg: #12341f; --ok-text: #c9f0d4;
   --err-bg: #3d1515; --err-text: #ffd4d4; --warn-bg: #3a2e05; --warn-text: #ffe8a3; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-scheme="light"]) { --danger: #e5484d; --ok-bg: #12341f; --ok-text: #c9f0d4;
+  :root:not([data-scheme="light"]) { --danger: #e5484d; --danger-bg: #c62f35; --ok-bg: #12341f; --ok-text: #c9f0d4;
     --err-bg: #3d1515; --err-text: #ffd4d4; --warn-bg: #3a2e05; --warn-text: #ffe8a3; }
 }
 html:not(.js) .js-only { display: none; }
@@ -36,7 +36,8 @@ html:not(.js) .js-only { display: none; }
 .ui-row { display: flex; gap: .4rem; align-items: start; margin-bottom: .4rem; }
 .ui-remove { padding: .3rem .65rem; background: var(--muted-bg); color: var(--text); }
 .ui-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
-.button.danger, button.danger { background: var(--danger); color: var(--danger-text); }
+/* --danger-bg: white text needs 4.5:1, which the dark --danger (a text colour on dark pages) does not give */
+.button.danger, button.danger { background: var(--danger-bg); color: var(--danger-text); }
 .button.small, button.small { padding: .25rem .6rem; font-size: .88rem; }
 .ui-confirm { max-width: 36rem; margin: 2rem auto; padding: 1.2rem 1.4rem; background: var(--surface);
   border: 1px solid var(--border); border-radius: var(--radius, 6px); }

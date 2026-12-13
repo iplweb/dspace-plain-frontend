@@ -159,6 +159,26 @@ test('news model: slugs, validation, parsing, order, pages, excerpts, dates', ()
   assert.equal(homeNewsCount(500), 50);
 });
 
+test('news model: "unlisted" items and unknown keys survive parse + serialize', () => {
+  const old = serializeNewsItem(item());
+  assert.doesNotMatch(old, /unlisted/, 'written only when true: old values stay byte-identical');
+  assert.equal(serializeNewsItem(parseNews([old]).items[0]), old);
+
+  const stored = JSON.stringify({ ...item({ id: 'u', slug: 'about' }), unlisted: true, future: { x: [1] }, note: 'n' });
+  const [u] = parseNews([stored]).items;
+  assert.equal(u.unlisted, true);
+  assert.deepEqual(u.extra, { future: { x: [1] }, note: 'n' });
+  assert.deepEqual(JSON.parse(serializeNewsItem(u)), JSON.parse(stored), 'nothing dropped on save');
+  assert.equal(JSON.parse(serializeNewsItem({ ...u, unlisted: false })).unlisted, undefined);
+  assert.equal(JSON.parse(serializeNewsItem({ ...u, extra: { title: 'evil', unlisted: false } })).title, 'First',
+    'extra keys never override known ones');
+  assert.equal(parseNews(['{"id":"q","title":"Q","date":"2026-01-01","html":"","slug":"q","unlisted":"yes"}']).items[0].unlisted, false,
+    'only true counts');
+
+  const list = [item({ id: 'a', slug: 'a' }), item({ id: 'b', slug: 'b', unlisted: true }), item({ id: 'c', slug: 'c', unlisted: true, pinned: true })];
+  assert.deepEqual(visibleNews(list, 'en').map((i) => i.id), ['a']);
+});
+
 test('site texts helpers: language order, bottom bar, standard bar, JSON Patch', () => {
   const s = {
     metadata: {
@@ -272,6 +292,36 @@ test('news: an administrator sees a hidden item with a notice', async () => {
   assert.match(await r.text(), /This item is hidden: only administrators see it./);
 });
 
+test('news: an unlisted item is a page of its own, not in the home block, the archive or the counts', async () => {
+  setSite({
+    'dspace.cms.news': newsValues([
+      item({ id: 'a', slug: 'a', title: 'Listed', date: '2025-01-01' }),
+      item({ id: 'b', slug: 'about-the-repository', title: 'About the repository', date: '2026-06-01', unlisted: true, pinned: true,
+        html: '<p>We keep papers.</p>' }),
+    ]),
+  });
+  const home = await (await get('/')).text();
+  const block = /<section class="news-home"[\s\S]*?<\/section>/.exec(home)?.[0] ?? '';
+  assert.deepEqual([...block.matchAll(/<h3 class="news-title"><a href="\/news\/([\w-]+)">/g)].map((m) => m[1]), ['a']);
+  const archive = await (await get('/news')).text();
+  assert.equal((archive.match(/<h2 class="news-title">/g) ?? []).length, 1);
+  assert.doesNotMatch(archive, /about-the-repository/);
+
+  const r = await get('/news/about-the-repository');
+  const page = await r.text();
+  assert.equal(r.status, 200);
+  assert.match(page, /<title>About the repository \| T<\/title>/);
+  assert.match(page, /<meta property="og:type" content="website">/);
+  assert.doesNotMatch(page, /article:published_time/);
+  assert.match(page, /We keep papers./);
+  assert.doesNotMatch(page, /class="news-back"/, 'no link to an archive the item is not in');
+  assert.doesNotMatch(page, /<time datetime="2026-06-01">/, 'no date on an info page');
+
+  setSite({ 'dspace.cms.news': newsValues([item({ slug: 'only', unlisted: true })]) });
+  assert.doesNotMatch(await (await get('/')).text(), /<section class="news-home"/, 'no block when every item is unlisted');
+  assert.match(await (await get('/news')).text(), /There is no news yet./);
+});
+
 // ---- news: administration -------------------------------------------------------
 
 test('news admin: login, permission, list with invalid values', async () => {
@@ -344,6 +394,32 @@ test('news admin: create (address from the title), edit, validation, flags and d
   assert.equal(JSON.parse(dspace.state.site.metadata['dspace.cms.news'][0].value).hidden, true);
   r = await post('/admin/news', cookie, { _token: token, id: 'a1', action: 'pin' });
   assert.equal(JSON.parse(dspace.state.site.metadata['dspace.cms.news'][0].value).pinned, true);
+
+  // not listed: quick action, badge, checkbox; keys the editor does not know are kept
+  r = await post('/admin/news', cookie, { _token: token, id: 'a1', action: 'unlist' });
+  assert.equal(r.status, 303);
+  assert.equal(JSON.parse(dspace.state.site.metadata['dspace.cms.news'][0].value).unlisted, true);
+  page = await (await get('/admin/news', { cookie })).text();
+  assert.match(page, /The news item is no longer listed/);
+  assert.match(page, /data-test="iplweb-news-unlisted-badge">Not listed</);
+  assert.match(page, /name="action" value="list" aria-pressed="true">Show on the list</);
+  assert.match(await (await get('/admin/news/a1', { cookie })).text(), /name="unlisted"[^>]*checked/);
+  const stored = JSON.parse(dspace.state.site.metadata['dspace.cms.news'][0].value);
+  dspace.state.site.metadata['dspace.cms.news'][0].value = JSON.stringify({ ...stored, future: 'kept' });
+  site.app.invalidate({ site: true });
+  r = await post('/admin/news/a1', cookie, { ...base, id: 'a1', title: 'First', slug: 'first', unlisted: 'on' });
+  assert.equal(r.status, 303);
+  let edited = JSON.parse(dspace.state.site.metadata['dspace.cms.news'][0].value);
+  assert.equal(edited.unlisted, true);
+  assert.equal(edited.future, 'kept', 'unknown key kept by the editor');
+  r = await post('/admin/news/a1', cookie, { ...base, id: 'a1', title: 'First', slug: 'first' });
+  edited = JSON.parse(dspace.state.site.metadata['dspace.cms.news'][0].value);
+  assert.equal(edited.unlisted, undefined, 'unticked: listed again');
+  assert.equal(edited.future, 'kept');
+  r = await post('/admin/news', cookie, { _token: token, id: 'a1', action: 'unlist' });
+  r = await post('/admin/news', cookie, { _token: token, id: 'a1', action: 'list' });
+  assert.equal(JSON.parse(dspace.state.site.metadata['dspace.cms.news'][0].value).unlisted, undefined);
+  assert.equal(JSON.parse(dspace.state.site.metadata['dspace.cms.news'][0].value).future, 'kept', 'kept by quick actions');
 
   // delete: confirmation page without JavaScript, then the delete
   const before = dspace.state.patches.length;

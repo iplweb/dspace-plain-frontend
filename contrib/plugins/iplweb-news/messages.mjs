@@ -73,6 +73,14 @@ export default {
     "iplweb.news.error.total-too-big": "The news take too much space: delete old items or shorten the text.",
     "iplweb.news.error.load": "The news could not be loaded.",
     "iplweb.news.error.save": "The news could not be saved.",
+    // dspace-plain only (not in dspace-iplweb's files): items left off the list
+    "iplweb.news.admin.intro-unlisted": "An item marked \"Not listed\" is on neither of them: it is reachable only at its address, e.g. as an info page linked from the menu or the footer.",
+    "iplweb.news.admin.is-unlisted": "Not listed",
+    "iplweb.news.admin.unlist": "Leave off the list",
+    "iplweb.news.admin.list": "Show on the list",
+    "iplweb.news.admin.field.unlisted": "Not listed (not on the home page or in the news archive; reachable only at its address)",
+    "iplweb.news.admin.unlisted": "The news item is no longer listed; it is still reachable at its address.",
+    "iplweb.news.admin.listed": "The news item is listed again.",
   },
   pl: {
     "menu.section.iplweb-news": "Aktualności",
@@ -144,5 +152,13 @@ export default {
     "iplweb.news.error.total-too-big": "Aktualności zajmują za dużo miejsca: usuń stare albo skróć treść.",
     "iplweb.news.error.load": "Nie udało się wczytać aktualności.",
     "iplweb.news.error.save": "Nie udało się zapisać aktualności.",
+    // tylko dspace-plain (nie ma ich w plikach dspace-iplweb): wpisy poza listą
+    "iplweb.news.admin.intro-unlisted": "Aktualność oznaczona „Poza listą” nie pojawia się w żadnym z tych miejsc: jest dostępna tylko pod swoim adresem, np. jako strona informacyjna podlinkowana w menu albo w stopce.",
+    "iplweb.news.admin.is-unlisted": "Poza listą",
+    "iplweb.news.admin.unlist": "Nie pokazuj na liście",
+    "iplweb.news.admin.list": "Pokaż na liście",
+    "iplweb.news.admin.field.unlisted": "Nie pokazuj na liście aktualności (ani na stronie głównej, ani w archiwum; dostępna tylko pod swoim adresem)",
+    "iplweb.news.admin.unlisted": "Aktualność nie jest już pokazywana na liście; nadal jest dostępna pod swoim adresem.",
+    "iplweb.news.admin.listed": "Aktualność jest znowu pokazywana na liście.",
   },
 };

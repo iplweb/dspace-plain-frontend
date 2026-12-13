@@ -13,9 +13,13 @@
 //   /news/<slug> one item: own <title>, meta description, OpenGraph tags;
 //                404 for unknown or hidden ones (administrators see hidden
 //                items, with a notice). Slot news.actions in the title row
-//                (Share…), drawn by the titleRow component
-//   /admin/news  administrators: list (also hidden), pin/unpin, hide/show,
-//                delete (confirmed), add and edit (/admin/news/new, /admin/news/<id>)
+//                (Share…), drawn by the titleRow component. An "unlisted"
+//                item (an info page linked from the menu or the footer) is
+//                shown here like any other, without the date and the links
+//                to the archive, but never in the home block or in /news
+//   /admin/news  administrators: list (also hidden and unlisted), pin/unpin,
+//                hide/show, unlist/list, delete (confirmed), add and edit
+//                (/admin/news/new, /admin/news/<id>)
 //                with the shared HTML editor. Every save reloads the Site,
 //                changes only that item and writes the field back (remove +
 //                add), invalid stored values untouched; then the caches are
@@ -100,6 +104,7 @@ function itemFromForm(form, id) {
     lang: (form.get('lang') ?? '').trim(),
     pinned: form.get('pinned') === 'on',
     hidden: form.get('hidden') === 'on',
+    unlisted: form.get('unlisted') === 'on',
     slug: (form.get('slug') ?? '').trim(),
   };
 }
@@ -184,6 +189,7 @@ ${ctx.c.uiSelect({ name: 'lang', label: t('iplweb.news.admin.field.language'), v
 <div class="news-editor-flags">
 ${ctx.c.uiCheckbox({ name: 'pinned', label: t('iplweb.news.admin.field.pinned'), checked: item.pinned })}
 ${ctx.c.uiCheckbox({ name: 'hidden', label: t('iplweb.news.admin.field.hidden'), checked: item.hidden })}
+${ctx.c.uiCheckbox({ name: 'unlisted', label: t('iplweb.news.admin.field.unlisted'), checked: item.unlisted, attrs: { 'data-test': 'iplweb-news-unlisted' } })}
 </div>
 <div class="ui-field${fieldErrors.html ? ' has-error' : ''}">
 ${htmlEditor(ctx, { name: 'html', value: item.html, label: t('iplweb.news.admin.field.body'), hint: t('iplweb.news.admin.body-help'), rows: 14 })}
@@ -216,13 +222,13 @@ async function listPage(ctx) {
     body: html`${ctx.c.breadcrumbs([{ label: t('iplweb.news.admin.title') }])}
 <div class="news-admin-head"><h1>${t('iplweb.news.admin.title')}</h1>
 ${full ? html`<span class="button disabled" aria-disabled="true">${t('iplweb.news.admin.add')}</span>` : html`<a class="button" href="/admin/news/new" data-test="iplweb-news-add">+ ${t('iplweb.news.admin.add')}</a>`}</div>
-<p>${t('iplweb.news.admin.intro')} <a href="/news" target="_blank">${t('iplweb.news.admin.view-archive')} ↗</a></p>
+<p>${t('iplweb.news.admin.intro')} ${t('iplweb.news.admin.intro-unlisted')} <a href="/news" target="_blank">${t('iplweb.news.admin.view-archive')} ↗</a></p>
 ${items.length ? html`${ctx.c.uiTable({
     columns: [
       {
         key: 'title',
         label: t('iplweb.news.admin.field.title'),
-        render: (item) => html`<a class="news-admin-title" href="/admin/news/${item.id}">${item.title}</a>${item.pinned ? html` <span class="news-badge">${pinIcon}${t('iplweb.news.pinned')}</span>` : ''}${item.hidden ? html` <span class="news-badge muted">${t('iplweb.news.admin.is-hidden')}</span>` : ''}
+        render: (item) => html`<a class="news-admin-title" href="/admin/news/${item.id}">${item.title}</a>${item.pinned ? html` <span class="news-badge">${pinIcon}${t('iplweb.news.pinned')}</span>` : ''}${item.hidden ? html` <span class="news-badge muted">${t('iplweb.news.admin.is-hidden')}</span>` : ''}${item.unlisted ? html` <span class="news-badge muted" data-test="iplweb-news-unlisted-badge">${t('iplweb.news.admin.is-unlisted')}</span>` : ''}
 <div class="news-admin-slug">/news/${item.slug}</div>`,
       },
       { key: 'date', label: t('iplweb.news.admin.field.date'), render: (item) => html`<time datetime="${item.date}">${formatNewsDate(item.date, ctx.lang)}</time>` },
@@ -235,6 +241,7 @@ ${items.length ? html`${ctx.c.uiTable({
 <a class="button secondary small" href="/admin/news/${item.id}">${t('iplweb.news.admin.edit')}<span class="visually-hidden">: ${item.title}</span></a>
 ${actionButton(item, item.pinned ? 'unpin' : 'pin', t(item.pinned ? 'iplweb.news.admin.unpin' : 'iplweb.news.admin.pin'), { pressed: item.pinned })}
 ${actionButton(item, item.hidden ? 'show' : 'hide', t(item.hidden ? 'iplweb.news.admin.show' : 'iplweb.news.admin.hide'), { pressed: item.hidden })}
+${actionButton(item, item.unlisted ? 'list' : 'unlist', t(item.unlisted ? 'iplweb.news.admin.list' : 'iplweb.news.admin.unlist'), { pressed: item.unlisted })}
 ${actionButton(item, 'delete', t('iplweb.news.admin.delete'), { confirm: t('iplweb.news.admin.confirm-delete', { title: item.title }) })}
 </div>`,
       },
@@ -252,6 +259,8 @@ const FLAG_ACTIONS = {
   unpin: [{ pinned: false }, 'iplweb.news.admin.unpinned'],
   hide: [{ hidden: true }, 'iplweb.news.admin.hidden'],
   show: [{ hidden: false }, 'iplweb.news.admin.shown'],
+  unlist: [{ unlisted: true }, 'iplweb.news.admin.unlisted'],
+  list: [{ unlisted: false }, 'iplweb.news.admin.listed'],
 };
 
 export default {
@@ -327,24 +336,26 @@ ${ctx.c.pagination({ page: page.page - 1, totalPages: page.pages })}`}
       }
       const body = sanitizeNewsHtml(item.html);
       const heading = html`<h1>${item.title}</h1>`;
+      // an unlisted item is an info page: no date, no links to the archive it is not in
+      const listed = !item.unlisted;
       return {
         title: item.title,
         cacheable: !item.hidden,
         head: headTags(ctx, {
           title: item.title,
           description: excerpt(item.html, 200) || item.title,
-          type: 'article',
-          published: item.date,
+          type: listed ? 'article' : 'website',
+          published: listed ? item.date : undefined,
           image: firstImage(body),
         }),
-        body: html`${ctx.c.breadcrumbs([{ href: '/news', label: t('iplweb.news.breadcrumbs') }, { label: item.title }])}
-<article class="news-page news-article" data-test="iplweb-news-item">
+        body: html`${ctx.c.breadcrumbs(listed ? [{ href: '/news', label: t('iplweb.news.breadcrumbs') }, { label: item.title }] : [{ label: item.title }])}
+<article class="news-page news-article${listed ? '' : ' news-unlisted'}" data-test="iplweb-news-item">
 ${ctx.c.titleRow(heading, 'news.actions', { item, url: siteOrigin(ctx) + ctx.url.pathname })}
-<div class="news-meta"><time datetime="${item.date}">${formatNewsDate(item.date, ctx.lang)}</time>${item.pinned ? html` <span class="news-badge">${pinIcon}${t('iplweb.news.pinned')}</span>` : ''}</div>
+${listed ? html`<div class="news-meta"><time datetime="${item.date}">${formatNewsDate(item.date, ctx.lang)}</time>${item.pinned ? html` <span class="news-badge">${pinIcon}${t('iplweb.news.pinned')}</span>` : ''}</div>` : ''}
 ${item.hidden ? html`<p class="news-hidden-notice" role="status">${t('iplweb.news.hidden-notice')}</p>` : ''}
 <div class="news-body cms">${safeHtml(body, { news: true })}</div>
 </article>
-<p><a class="news-back" href="/news">‹ ${t('iplweb.news.all')}</a></p>`,
+${listed ? html`<p><a class="news-back" href="/news">‹ ${t('iplweb.news.all')}</a></p>` : ''}`,
       };
     });
 
@@ -418,7 +429,7 @@ ${item.hidden ? html`<p class="news-hidden-notice" role="status">${t('iplweb.new
           ctx.redirect('/admin/news');
         }
         const item = existing ?? {
-          id: newId(), title: '', date: today(), html: '', lang: '', pinned: false, hidden: false, slug: '',
+          id: newId(), title: '', date: today(), html: '', lang: '', pinned: false, hidden: false, unlisted: false, slug: '',
         };
         return editorPage(ctx, { item, isNew, taken: taken(item.id) });
       }
@@ -448,7 +459,8 @@ ${item.hidden ? html`<p class="news-hidden-notice" role="status">${t('iplweb.new
           if (!exists && current.items.length >= NEWS_LIMITS.items) {
             throw new NewsSaveError('too-many');
           }
-          return exists ? current.items.map((i) => (i.id === item.id ? item : i)) : [...current.items, item];
+          // the keys the editor does not know (item.extra) stay as stored
+          return exists ? current.items.map((i) => (i.id === item.id ? { ...item, extra: i.extra } : i)) : [...current.items, item];
         });
       } catch (error) {
         if (!(error instanceof NewsSaveError)) {
