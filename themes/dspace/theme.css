@@ -94,7 +94,7 @@
 /* ---- base (Bootstrap reboot + DSpace variables) ---- */
 html { -webkit-text-size-adjust: 100%; }
 body { font: 400 1rem/1.5 var(--font); color: var(--text); background: var(--bg); overflow-x: clip;
-  display: flex; flex-direction: column; min-height: 100vh; }
+  display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
 main { flex: 1 0 auto; }
 a { color: var(--link); text-decoration: none; }
 a:hover { color: var(--link-hover); text-decoration: underline; }
