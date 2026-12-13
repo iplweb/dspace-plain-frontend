@@ -8,7 +8,10 @@ usage: tools/angular-i18n.py <dspace-angular>/src/assets/i18n [lang ...]
 --overrides <dir>: apply <lang>.overrides.json5 files from <dir> on top of
 the upstream translations (e.g. dspace-iplweb's images/frontend/i18n, ~640
 Polish and ~60 English fixes), the same way dspace-iplweb's merge-i18n.js
-does it at build time.
+does it at build time. Keys the overrides add that are not dotted keys
+but texts ("Journal or book", "The page the work ends on.") are kept too:
+dspace-angular translates submission form labels and hints with the text
+itself as the key (plugins/submission/form-texts.mjs).
 """
 import argparse
 import json
@@ -55,6 +58,10 @@ PREFIXES = [
 ]
 
 
+# a dotted translation key ("item.page.title"), as opposed to a form text used as its own key
+DOTTED_KEY = re.compile(r'[A-Za-z0-9_-]+(\.[^\s.]+)+')
+
+
 def parse(path):
     """Reads "key": "value" lines of a json5 file (dspace-angular keeps one per line)."""
     out = {}
@@ -75,16 +82,19 @@ def main():
     result = {}
     for lang in args.langs:
         all_ = parse(args.root / f'{lang}.json5')
+        form_texts = set()
         if args.overrides:
             file = args.overrides / f'{lang}.overrides.json5'
             if file.exists():
                 overrides = parse(file)
                 unknown = sorted(k for k in overrides if k not in all_)
+                form_texts = {k for k in unknown if not DOTTED_KEY.fullmatch(k)}
                 all_.update(overrides)
                 print(f'{file}: {len(overrides)} overrides'
                       + (f', {len(unknown)} new keys: {", ".join(unknown)}' if unknown else ''), file=sys.stderr)
         result[lang] = {k: v for k, v in sorted(all_.items())
-                        if any(k.startswith(p) for p in PREFIXES) or k.endswith('.listelement.badge')}
+                        if any(k.startswith(p) for p in PREFIXES) or k.endswith('.listelement.badge')
+                        or k in form_texts}
     target = pathlib.Path(__file__).resolve().parent.parent / 'plugins' / 'common' / 'angular-messages.mjs'
     body = json.dumps(result, ensure_ascii=False, indent=0, sort_keys=True)
     target.write_text(

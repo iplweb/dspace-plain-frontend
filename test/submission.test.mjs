@@ -7,8 +7,9 @@ import { after, before, beforeEach, test } from 'node:test';
 import { createApp } from '../src/core/app.mjs';
 import { createServer } from '../src/core/server.mjs';
 import {
-  joinDate, parseForm, readField, sectionVisibility, typeBound,
+  joinDate, labelParts, parseForm, readField, sectionVisibility, typeBound,
 } from '../plugins/submission/model.mjs';
+import { formTexts } from '../plugins/submission/form-texts.mjs';
 import {
   accessConditions, formSectionOps, metadataOps, primaryOps,
 } from '../plugins/submission/patch.mjs';
@@ -20,6 +21,7 @@ import { matchRelationshipType } from '../plugins/submission/lookup.mjs';
 import { clearConfigCache } from '../plugins/submission/rest.mjs';
 import { autosaveSettings, isCustomError } from '../plugins/submission/autosave.mjs';
 import { SECTION_TYPES } from '../plugins/submission/sections.mjs';
+import { useAngularMessages } from '../plugins/common/i18n.mjs';
 import { ANN, PASSWORD, fakeDSpace } from './helpers/fake-dspace.mjs';
 
 const COLLECTION = '22222222-2222-2222-2222-222222222222';
@@ -270,6 +272,44 @@ test('model: field kinds and keys as Angular parses the form', () => {
   assert.equal(joinDate('2026', '13', ''), null);
 });
 
+test('form texts: the label, hint and messages are their own keys in the UI language, no fallback', () => {
+  const app = createApp({ languages: ['pl', 'en'] });
+  app.messages({ pl: { 'ng:Title': 'Tytuł', 'ng:Enter the main title.': 'Wpisz główny tytuł.', 'ng:ISSN': 'ISSN (czasopismo)' } });
+  const pl = formTexts({ t: app.translator('pl') });
+  const form = { rows: [{ fields: [{
+    input: { type: 'onebox' }, label: 'Title', hints: 'Enter the main title.', mandatory: true, mandatoryMessage: 'You must enter a title.',
+    selectableMetadata: [{ metadata: 'dc.title' }],
+  }] }, FORM.rows[5]] };
+  const [title, ids] = parseForm(form, { translate: pl }).fields;
+  assert.equal(title.label, 'Tytuł');
+  assert.equal(title.hints, 'Wpisz główny tytuł.');
+  assert.equal(title.mandatoryMessage, 'You must enter a title.', 'no translation: the REST text');
+  assert.deepEqual(ids.selectable.map((o) => o.label), ['ISSN (czasopismo)', 'ISBN']);
+  // English is not the default language here, but the REST text wins over the Polish fallback
+  const en = parseForm(form, { translate: formTexts({ t: app.translator('en') }) }).fields[0];
+  assert.equal(en.label, 'Title');
+  assert.equal(en.hints, 'Enter the main title.');
+  assert.equal(parseForm(form).fields[0].label, 'Title', 'without translate: as before');
+  assert.equal(formTexts({ t: (k) => k })('Title'), 'Title', 'a translator without lookup');
+  // "Series/Report No.": each part on its own (Angular's ConcatFieldParser), else the whole label's parts
+  app.messages({ pl: { 'ng:Series': 'Seria', 'ng:Other/Number': 'Inne/Numer' } });
+  const t = formTexts({ t: app.translator('pl') });
+  assert.deepEqual(labelParts('Series/Report No.', t), ['Seria', 'Report No.']);
+  assert.deepEqual(labelParts('Other/Number', t), ['Inne', 'Numer']);
+  assert.equal(labelParts('Title', t), null);
+});
+
+test('form texts: dspace-iplweb\'s Polish labels of its form fields are in the catalogue', () => {
+  const app = createApp({ languages: ['en', 'pl'] });
+  useAngularMessages(app);
+  const pl = formTexts({ t: app.translator('pl') });
+  assert.equal(pl('Journal or book'), 'Czasopismo lub książka');
+  assert.equal(pl('Editor'), 'Redaktor');
+  assert.equal(pl('First page'), 'Pierwsza strona');
+  assert.equal(pl('Author'), 'Author', 'upstream form labels: no Polish text in dspace-angular');
+  assert.equal(formTexts({ t: app.translator('en') })('Journal or book'), 'Journal or book');
+});
+
 test('model: posted parts become metadata values', () => {
   const { fields } = parseForm(FORM);
   const form = new URLSearchParams([
@@ -341,6 +381,40 @@ test('edit page: login required, then every section', async () => {
   const fresh = await (await get('/workspaceitems/7/edit?new=1', cookie)).text();
   assert.doesNotMatch(fresh, /This field is required/i);
   assert.equal((await get('/workspaceitems/abc/edit', cookie)).status, 404);
+});
+
+test('edit page in Polish: form labels, hints, required messages and value pairs translated, others as from REST', async () => {
+  site.app.messages({
+    pl: {
+      'ng:Title': 'Tytuł',
+      'ng:Enter the main title of the item.': 'Wpisz główny tytuł pozycji.',
+      'ng:You must enter a main title for this item.': 'Musisz wpisać główny tytuł pozycji.',
+      'ng:Book': 'Książka',
+      'ng:ISSN': 'ISSN czasopisma',
+    },
+  });
+  const title = FORM.rows[1].fields[0];
+  title.hints = 'Enter the main title of the item.';
+  item.errors.push({ message: 'error.validation.required', paths: ['/sections/one/dc.title'] });
+  try {
+    const cookie = await login();
+    const page = await (await fetch(`${site.base}/workspaceitems/7/edit`, { headers: { Cookie: cookie, 'Accept-Language': 'pl' } })).text();
+    assert.match(page, /<span class="subm-label" id="[^"]*-label">Tytuł <span class="ui-req"/);
+    assert.match(page, /<span class="ui-hint">Wpisz główny tytuł pozycji\.<\/span>/);
+    assert.match(page, /<span class="ui-error">Musisz wpisać główny tytuł pozycji\.<\/span>/);
+    assert.match(page, /<option value="\u001fBook" selected>Książka<\/option>/, 'the stored value keeps its option');
+    assert.match(page, /<option value="\u001fArticle">Article<\/option>/, 'no translation: the REST text');
+    assert.match(page, />ISSN czasopisma<\/option>/);
+    assert.match(page, /<span class="subm-label" id="[^"]*-label">Date of Issue </, 'no translation: the REST label');
+    assert.match(page, />Dodaj<\/button>/, 'Angular\'s "Add more" in Polish');
+    const english = await (await fetch(`${site.base}/workspaceitems/7/edit`, { headers: { Cookie: cookie, 'Accept-Language': 'en' } })).text();
+    assert.match(english, /-label">Title </);
+    assert.match(english, /<option value="\u001fBook" selected>Book<\/option>/);
+    assert.match(english, /<span class="ui-error">You must enter a main title for this item\.<\/span>/);
+    assert.equal(requests('GET', '/api/config/submissionforms/one').length, 1, 'one (cached) form configuration for both languages: no extra REST call');
+  } finally {
+    delete title.hints;
+  }
 });
 
 test('save: one PATCH with what changed, then back to the form', async () => {

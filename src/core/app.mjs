@@ -377,16 +377,24 @@ export function createApp(config) {
 
     staticAssets,
 
+    /**
+     * t(key, vars) for a language: its text, else the first language's, else
+     * the key. t.lookup(key) is the text in this very language or undefined
+     * (no fallback), for texts that have a source of their own, e.g. the
+     * labels of a submission form (plugins/submission/form-texts.mjs).
+     */
     translator(lang) {
       const own = messages[lang] ?? {};
       const fallback = messages[config.languages[0]] ?? {};
-      return (key, vars) => {
+      const t = (key, vars) => {
         let text = own[key] ?? fallback[key] ?? key;
         if (vars) {
           text = text.replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? '');
         }
         return text;
       };
+      t.lookup = (key) => (Object.hasOwn(own, key) ? own[key] : undefined);
+      return t;
     },
 
     bundle() {

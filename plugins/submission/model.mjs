@@ -4,7 +4,7 @@
 // forms. Pure functions; the HTML is in fields.mjs.
 //
 // A field: { key, kind, metadata: [first metadata], selectable: [{metadata, label}],
-//   label, hints, mandatory, mandatoryMessage, repeatable, regex, vocabulary, closed,
+//   label, labelParts, hints, mandatory, mandatoryMessage, repeatable, regex, vocabulary, closed,
 //   languageCodes, typeBind, relationship, visibility, style, readOnly }
 // kind (Angular's parser for the input type):
 //   onebox | qualdrop (onebox with several metadata) | textarea | date | dropdown | list
@@ -14,6 +14,9 @@
 // A group field also has: group (its parsed inner fields), mandatoryField and
 // relationFields (Angular's DynamicRelationGroupModel); its metadata are all of them.
 // securityLevels: the metadata security levels the field allows (common/metadata-security.mjs).
+// label, hints, mandatoryMessage and the selectable labels are in the UI
+// language when parseForm gets translate (form-texts.mjs), as Angular's
+// templates show them; labelParts: the placeholders of a "series" field.
 
 import { postedSecurityLevel, securityLevelsFor } from '../common/metadata-security.mjs';
 
@@ -58,6 +61,27 @@ export function sectionVisibility(section, scope) {
   return null;
 }
 
+/**
+ * The two placeholders of a label "first/second" (Angular's ConcatFieldParser:
+ * "Series/Report No."), each translated on its own as Angular does; when
+ * neither part has a translation but the whole label has one with a "/",
+ * its parts. null for a label without exactly one "/".
+ */
+export function labelParts(label, translate = (text) => text) {
+  const parts = String(label ?? '').split('/');
+  if (parts.length !== 2) {
+    return null;
+  }
+  const own = parts.map((p) => translate(p));
+  if (own[0] === parts[0] && own[1] === parts[1]) {
+    const whole = String(translate(label)).split('/');
+    if (whole.length === 2 && whole.join('/') !== label) {
+      return whole.map((p) => p.trim());
+    }
+  }
+  return own;
+}
+
 /** Field kind from the configuration (Angular's ParserFactory + OneboxFieldParser). */
 export function fieldKind(config) {
   const type = config.input?.type;
@@ -82,7 +106,9 @@ export function fieldKind(config) {
  * (fields hidden in this scope are dropped).
  * @returns {{ rows: object[][], fields: object[] }}
  */
-export function parseForm(formConfig, { scope = SCOPE.workspace, readOnly = false, security = null } = {}) {
+export function parseForm(formConfig, {
+  scope = SCOPE.workspace, readOnly = false, security = null, translate = (text) => text,
+} = {}) {
   const rows = [];
   const fields = [];
   const used = new Map();
@@ -109,11 +135,12 @@ export function parseForm(formConfig, { scope = SCOPE.workspace, readOnly = fals
         key,
         kind,
         metadata: selectable.map((s) => s.metadata),
-        selectable: selectable.map((s) => ({ metadata: s.metadata, label: s.label ?? s.metadata })),
-        label: config.label ?? '',
-        hints: config.hints ?? '',
+        selectable: selectable.map((s) => ({ metadata: s.metadata, label: s.label ? translate(s.label) : s.metadata })),
+        label: translate(config.label ?? ''),
+        labelParts: labelParts(config.label, translate),
+        hints: translate(config.hints ?? ''),
         mandatory: Boolean(config.mandatory),
-        mandatoryMessage: config.mandatoryMessage ?? null,
+        mandatoryMessage: config.mandatoryMessage ? translate(config.mandatoryMessage) : null,
         repeatable: Boolean(config.repeatable),
         regex: config.input?.regex ?? null,
         vocabulary: selectable[0]?.controlledVocabulary ?? null,
@@ -127,7 +154,7 @@ export function parseForm(formConfig, { scope = SCOPE.workspace, readOnly = fals
         securityLevels: securityLevelsFor(security, selectable[0]?.metadata),
       };
       if (kind === 'group' || kind === 'inline-group') {
-        groupModel(field, config, { scope, readOnly: field.readOnly });
+        groupModel(field, config, { scope, readOnly: field.readOnly, translate });
       }
       out.push(field);
       fields.push(field);
@@ -144,8 +171,8 @@ export function parseForm(formConfig, { scope = SCOPE.workspace, readOnly = fals
  * group's own metadata is the mandatory one, the others are related to it by
  * position. Inside a group every field holds one value per row.
  */
-function groupModel(field, config, { scope, readOnly }) {
-  const inner = parseForm({ rows: config.rows }, { scope, readOnly });
+function groupModel(field, config, { scope, readOnly, translate }) {
+  const inner = parseForm({ rows: config.rows }, { scope, readOnly, translate });
   field.mandatoryField = field.metadata[0];
   field.group = inner.fields.filter((f) => f.metadata.length && f.kind !== 'relation').map((f) => ({
     ...f,

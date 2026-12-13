@@ -6,6 +6,7 @@
 
 import { html, raw } from '../../src/core/html.mjs';
 import { renderFormFields } from './fields.mjs';
+import { formTexts, translateEntries } from './form-texts.mjs';
 import { parseForm, readField, typeValuesFrom } from './model.mjs';
 import {
   accessConditions, accessConditionsChanged, metadataValue, primaryOps,
@@ -31,8 +32,8 @@ function findFile(ctx, env) {
 }
 
 /** The bitstream metadata form (upload configuration's "metadata"). */
-function fileForm(s) {
-  return parseForm(s.config?._embedded?.metadata ?? { rows: [] }, { readOnly: s.readOnly });
+function fileForm(ctx, s) {
+  return parseForm(s.config?._embedded?.metadata ?? { rows: [] }, { readOnly: s.readOnly, translate: formTexts(ctx) });
 }
 
 /** Field errors of the file: paths files/<i>/metadata/<field>. */
@@ -57,7 +58,7 @@ export async function fileEditPage(ctx, kind, { accessErrors = [], fieldErrors =
   const { t } = ctx;
   const env = await loadEnv(ctx, kind, ctx.params.id);
   const { s, file, index } = findFile(ctx, env);
-  const parsed = fileForm(s);
+  const parsed = fileForm(ctx, s);
   const title = fileTitle(s, file);
   const back = `${editUrl(kind, env.id)}#section_${s.id}`;
   const isPrimary = s.data?.primary === file.uuid;
@@ -66,7 +67,7 @@ export async function fileEditPage(ctx, kind, { accessErrors = [], fieldErrors =
   await Promise.all(parsed.fields.filter((f) => f.vocabulary).map(async (f) => {
     const voc = await vocabulary(ctx.api, f.vocabulary);
     if (!voc?.hierarchical && (f.kind === 'dropdown' || f.kind === 'list')) {
-      entries.set(f.key, await allEntries(ctx.api, f.vocabulary));
+      entries.set(f.key, translateEntries(await allEntries(ctx.api, f.vocabulary), formTexts(ctx)));
     }
   }));
   const heading = t('ng:submission.sections.upload.edit.title');
@@ -170,7 +171,7 @@ export async function fileEditPost(ctx, kind) {
   if (s.readOnly) {
     ctx.fail(403);
   }
-  const parsed = fileForm(s);
+  const parsed = fileForm(ctx, s);
   const { ops, accessErrors, invalid } = fileOps(s, file, index, parsed, form);
   if (accessErrors.length || invalid.length) {
     const page = await fileEditPage(ctx, kind, { accessErrors });
