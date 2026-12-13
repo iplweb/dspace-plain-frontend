@@ -20,7 +20,7 @@
 // When neither source gives anything, or both fail (logged), the chips of the
 // configuration (popular.queries) are shown instead.
 
-import { valueLanguage } from '../../../src/core/languages.mjs';
+import { primaryLanguage, shownIn, valueLanguages } from '../../../plugins/common/value-language.mjs';
 
 const SOLR_TIMEOUT_MS = 3000;
 const RETRY_MS = 5 * 60 * 1000; // after a failure with nothing to show, ask again sooner
@@ -161,42 +161,14 @@ async function withResults(ctx, candidates, log) {
   return candidates.filter((c, i) => totals[i] !== 0);
 }
 
-/** The primary subtag of a UI language ("pl", "en-GB" -> "en"). */
-const primaryLanguage = (lang) => String(lang ?? '').trim().toLowerCase().split(/[-_]/)[0];
-
 /**
- * What one item says about a facet value: { language, whole } of the matching
- * metadata value of a field starting with `field` ("dc.subject"), or null when
- * no item or no such value was found. `language`: its tag ("" untagged);
- * `whole`: the full value when it is a vocabulary term ("A::B").
- */
-export function valueFacts(item, key, field = 'dc.subject') {
-  for (const [name, values] of Object.entries(item?.metadata ?? {})) {
-    if (name !== field && !name.startsWith(`${field}.`)) {
-      continue;
-    }
-    for (const v of values ?? []) {
-      const text = String(v?.value ?? '').trim();
-      const vocabulary = text.includes(SEPARATOR);
-      if (termKey(text) === key || (vocabulary && termKey(lastSegment(text)) === key)) {
-        return { language: valueLanguage(v), whole: vocabulary ? text : null };
-      }
-    }
-  }
-  return null;
-}
-
-/**
- * Looks a candidate up: one search for the facet value (size=1, every metadata
- * language), its value on the item found tells its language and whether it is
- * a vocabulary term (DSpace may index only the last part of such a value,
+ * Looks a candidate up (plugins/common/value-language.mjs: one search for the
+ * facet value, remembered for an hour): its language and whether it is a
+ * vocabulary term (DSpace may index only the last part of such a value,
  * skipFirstNodeLevel). A failed lookup leaves the candidate as it is.
  */
-async function lookUp(ctx, popular, c, log) {
-  const facet = encodeURIComponent(popular.subjectFacet);
-  const body = await restGet(ctx, `/api/discover/search/objects?f.${facet}=${encodeURIComponent(c.value)},equals&size=1&projection=allLanguages`, log);
-  const item = body?._embedded?.searchResult?._embedded?.objects?.[0]?._embedded?.indexableObject;
-  const facts = item ? valueFacts(item, c.key, popular.subjectField) : null;
+async function lookUpCandidate(ctx, popular, c, log, lookUp) {
+  const facts = await lookUp(ctx.publicApi, popular.subjectFacet, c.value, { field: popular.subjectField, get: ctx.shared, log });
   if (facts) {
     c.language = facts.language;
     if (facts.whole) {
@@ -216,13 +188,12 @@ const LOOKUPS_MAX = 40; // candidates looked up per computation, at most
  * the whole value) or could not be looked up. With preferKeywords free
  * keywords come before vocabulary terms.
  */
-export async function subjectTags(ctx, popular, need, taken, log = console, lang = ctx.lang) {
+export async function subjectTags(ctx, popular, need, taken, log = console, lang = ctx.lang, lookUp = valueLanguages()) {
   const facet = encodeURIComponent(popular.subjectFacet);
   const body = await restGet(ctx, `/api/discover/facets/${facet}?size=100`, log);
   if (!body) {
     return null;
   }
-  const want = primaryLanguage(lang);
   const seen = new Set(taken);
   const candidates = [];
   for (const v of body._embedded?.values ?? []) {
@@ -235,7 +206,7 @@ export async function subjectTags(ctx, popular, need, taken, log = console, lang
     seen.add(key);
     candidates.push({ kind: 'subject', label, value, key, vocabulary: value.includes(SEPARATOR), language: '' });
   }
-  const shown = (c) => !popular.exclude.has(termKey(c.value)) && (c.vocabulary || !c.language || !want || c.language === want);
+  const shown = (c) => !popular.exclude.has(termKey(c.value)) && (c.vocabulary || shownIn({ language: c.language }, lang));
   const kept = [];
   const enough = () => (popular.preferKeywords ? kept.filter((c) => !c.vocabulary).length : kept.length) >= need;
   // in chunks, most frequent first, until there are enough chips (keywords with preferKeywords)
@@ -243,7 +214,7 @@ export async function subjectTags(ctx, popular, need, taken, log = console, lang
   for (let i = 0; i < Math.min(candidates.length, LOOKUPS_MAX) && !enough(); i += chunk) {
     const part = candidates.slice(i, Math.min(i + chunk, LOOKUPS_MAX));
     // eslint-disable-next-line no-await-in-loop
-    await Promise.all(part.map((c) => lookUp(ctx, popular, c, log)));
+    await Promise.all(part.map((c) => lookUpCandidate(ctx, popular, c, log, lookUp)));
     kept.push(...part.filter(shown));
   }
   const ordered = popular.preferKeywords ? [...kept.filter((c) => !c.vocabulary), ...kept.filter((c) => c.vocabulary)] : kept;
@@ -251,7 +222,7 @@ export async function subjectTags(ctx, popular, need, taken, log = console, lang
 }
 
 /** Computes the chips of a UI language: { tags: [{ kind, label, value }], failed }. */
-export async function computePopular(ctx, popular, log = console, lang = ctx.lang) {
+export async function computePopular(ctx, popular, log = console, lang = ctx.lang, lookUp = valueLanguages()) {
   let failed = false;
   const tags = [];
   if (popular.solr) {
@@ -269,7 +240,7 @@ export async function computePopular(ctx, popular, log = console, lang = ctx.lan
     }
   }
   if (popular.subjects && tags.length < popular.size) {
-    const subjects = await subjectTags(ctx, popular, popular.size - tags.length, tags.map((t) => t.key), log, lang);
+    const subjects = await subjectTags(ctx, popular, popular.size - tags.length, tags.map((t) => t.key), log, lang, lookUp);
     if (subjects === null) {
       failed = true;
     } else {
@@ -288,6 +259,7 @@ export async function computePopular(ctx, popular, log = console, lang = ctx.lan
 export function popularCache(popular, log = console) {
   const ttl = popular.cacheMinutes * 60 * 1000;
   const lists = new Map(); // language -> { value, until, pending }
+  const lookUp = valueLanguages({ ttlMs: ttl }); // the languages of subject values, for every list
   return function get(ctx) {
     const lang = primaryLanguage(ctx.lang);
     let entry = lists.get(lang);
@@ -299,7 +271,7 @@ export function popularCache(popular, log = console) {
       return Promise.resolve(entry.value);
     }
     if (!entry.pending) {
-      entry.pending = computePopular(ctx, popular, log, lang).then(({ tags, failed }) => {
+      entry.pending = computePopular(ctx, popular, log, lang, lookUp).then(({ tags, failed }) => {
         entry.value = tags;
         entry.until = Date.now() + (failed && !tags.length ? Math.min(RETRY_MS, ttl) : ttl);
         if (!tags.length) {

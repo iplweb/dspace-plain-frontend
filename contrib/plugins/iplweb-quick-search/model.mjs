@@ -5,6 +5,8 @@
 // keyboard and recent-search parts live in the browser script (qs.js).
 
 import { hierarchyLeaf, hierarchySegments } from '../../../src/core/hierarchy.mjs';
+import { nameIn } from '../../../src/core/languages.mjs';
+import { shownIn } from '../../../plugins/common/value-language.mjs';
 
 export const QUICK_SEARCH_DEFAULTS = { enabled: true, resultsPerGroup: 10 };
 /** characters typed before the first search */
@@ -275,8 +277,9 @@ export function authorResult(v, query, index, scope = '') {
   };
 }
 
-export function containerResult(d, query, index) {
-  const name = first(d.metadata, 'dc.title') || d.name || d.uuid;
+export function containerResult(d, query, index, lang = '') {
+  // named in the visitor's language (dc.title tagged with it, src/core/languages.mjs)
+  const name = nameIn(d, lang) || first(d.metadata, 'dc.title') || d.uuid;
   const community = d.type === 'community';
   return {
     id: `qs-containers-${index}`,
@@ -289,7 +292,11 @@ export function containerResult(d, query, index) {
   };
 }
 
-export function subjectResult(v, query, index, scope = '') {
+export function subjectResult(v, query, index, scope = '', whole = null) {
+  // DSpace may index a vocabulary term by its last part only: its whole value (looked up) for the path and the link
+  if (whole) {
+    v = { ...v, label: whole };
+  }
   return {
     id: `qs-subjects-${index}`,
     group: 'subjects',
@@ -330,11 +337,14 @@ export function rankFacetValues(values, query) {
 /**
  * The result groups of one query, empty groups left out, in GROUP_ORDER.
  * answers: { items, persons, authorNames, containers, subjects } (REST
- * bodies; undefined = failed or not run). With a scope, the author and
- * subject links search within it.
+ * bodies; undefined = failed or not run), and subjectFacts: { label -> facts }
+ * of the subject values looked up (plugins/common/value-language.mjs). With a
+ * scope, the author and subject links search within it. lang: the visitor's
+ * language: communities and collections named in it, subjects tagged with
+ * another language left out (untagged ones and vocabulary terms stay).
  * @returns {{ id: string, results: object[] }[]}
  */
-export function buildGroups(answers, query, size, scope = '') {
+export function buildGroups(answers, query, size, scope = '', lang = '') {
   const items = searchObjects(answers.items)
     .filter((d) => first(d.metadata, 'dspace.entity.type') !== 'Person')
     .slice(0, size)
@@ -346,9 +356,12 @@ export function buildGroups(answers, query, size, scope = '') {
     .filter((v) => !seen.has(fold(v.label)));
   const authors = [...persons, ...names.map((v, i) => authorResult(v, query, persons.length + i, scope))].slice(0, size);
 
-  const containers = searchObjects(answers.containers).slice(0, size).map((d, i) => containerResult(d, query, i));
-  const subjects = rankFacetValues(facetValues(answers.subjects), query).slice(0, size)
-    .map((v, i) => subjectResult(v, query, i, scope));
+  const containers = searchObjects(answers.containers).slice(0, size).map((d, i) => containerResult(d, query, i, lang));
+  const facts = answers.subjectFacts ?? {};
+  const subjects = rankFacetValues(facetValues(answers.subjects), query)
+    .filter((v) => shownIn(facts[v.label] ?? null, lang))
+    .slice(0, size)
+    .map((v, i) => subjectResult(v, query, i, scope, facts[v.label]?.whole ?? null));
 
   const groups = { items, authors, containers, subjects };
   return GROUP_ORDER.filter((g) => groups[g].length).map((g) => ({ id: g, results: groups[g] }));
