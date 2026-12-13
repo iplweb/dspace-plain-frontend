@@ -189,8 +189,9 @@ test('popular tags from the data: frequent search queries, then subjects (keywor
     ['pożary lasów', '/search?query=po%C5%BCary%20las%C3%B3w'],
     ['wentylacja pożarowa', '/search?query=wentylacja%20po%C5%BCarowa'],
     ['ochrona ludności', '/search?query=ochrona%20ludno%C5%9Bci'],
-    // subjects, not repeating a query: free keywords first, then a discipline
-    // by its last part, filtered by the whole value
+    // subjects in the page's language (pl or untagged; "fire tactics" is en),
+    // not repeating a query: free keywords first, then a discipline by its
+    // last part, filtered by the whole value
     ['taktyka gaśnicza', '/search?f.subject=taktyka%20ga%C5%9Bnicza,equals'],
     ['ratownictwo medyczne', '/search?f.subject=ratownictwo%20medyczne,equals'],
     ['symulacje CFD', '/search?f.subject=symulacje%20CFD,equals'],
@@ -208,6 +209,11 @@ test('popular tags from the data: frequent search queries, then subjects (keywor
   assert.deepEqual(tags(order).map(([label]) => label).slice(4), ['inżynieria bezpieczeństwa', 'taktyka gaśnicza']);
   const queriesOnly = await (await fetch(`${await startSite({ popular: { size: 6, subjects: false, solr } })}/`)).text();
   assert.equal(tags(queriesOnly).length, 4);
+
+  // the English page: the same queries, keywords tagged en (en_US too) or untagged
+  const en = await (await fetch(`${await startSite({ ...FULL(solr), popular: { size: 8 } })}/`, { headers: { Cookie: 'plain_lang=en' } })).text();
+  assert.deepEqual(tags(en).map(([label]) => label), ['ewakuacja', 'pożary lasów', 'wentylacja pożarowa', 'ochrona ludności',
+    'fire tactics', 'evacuation', 'fire ventilation' /* en_US */, 'symulacje CFD' /* untagged */]);
 });
 
 test('popular tags: the configured list with source "manual", without data, or when both sources fail', async () => {
@@ -256,18 +262,23 @@ test('popular tags: helpers and the hourly cache (mocked discovery answers)', as
   assert.deepEqual(groupQueries(['raz', 1], { minCount: 1 }).map((q) => q.query), ['raz']);
   assert.equal(tagHref({ kind: 'subject', value: 'a::b' }), '/search?f.subject=a%3A%3Ab,equals');
 
-  // REST mocked: the subject facet and its prefix lookups
+  // REST mocked: the subject facet and one search per candidate (its language, a discipline's whole value)
   const calls = [];
-  const facet = { _embedded: { values: [{ label: 'nauki o bezpieczeństwie', count: 9 }, { label: 'pożary', count: 3 }, { label: 'Ab', count: 2 }] } };
+  const facet = { _embedded: { values: [{ label: 'nauki o bezpieczeństwie', count: 9 }, { label: 'fires', count: 5 }, { label: 'pożary', count: 3 }, { label: 'Ab', count: 2 }] } };
+  const subjects = {
+    'nauki o bezpieczeństwie': { value: 'Dziedzina nauk społecznych::nauki o bezpieczeństwie', language: null },
+    fires: { value: 'fires', language: 'en' },
+    'pożary': { value: 'pożary', language: 'pl' },
+  };
+  const found = (s) => ({ _embedded: { searchResult: { _embedded: { objects: [{ _embedded: { indexableObject: { metadata: { 'dc.subject.other': [{ value: 'x', language: 'pl' }, s] } } } }] } } } });
   const ctx = {
     shared: 1,
+    lang: 'pl',
     publicApi: {
       get: async (url) => {
         calls.push(url);
-        if (url.includes('prefix=nauki')) {
-          return { ok: true, body: { _embedded: { values: [{ label: 'Dziedzina nauk społecznych::nauki o bezpieczeństwie', count: 9 }] } } };
-        }
-        return { ok: true, body: url.includes('prefix=') ? { _embedded: { values: [] } } : facet };
+        const f = new URL(url, 'http://x').searchParams.get('f.subject')?.replace(/,equals$/, '');
+        return { ok: true, body: f ? found(subjects[f]) : facet };
       },
     },
   };
@@ -277,17 +288,21 @@ test('popular tags: helpers and the hourly cache (mocked discovery answers)', as
     { kind: 'subject', label: 'pożary', value: 'pożary' },
     { kind: 'subject', label: 'nauki o bezpieczeństwie', value: 'Dziedzina nauk społecznych::nauki o bezpieczeństwie' },
   ]);
+  assert.ok(calls.some((u) => u.includes('f.subject=fires,equals&size=1&projection=allLanguages')));
+  assert.deepEqual((await computePopular({ ...ctx, lang: 'en' }, config.popular, silent)).tags.map((t) => t.label), ['fires', 'nauki o bezpieczeństwie']);
   const get = popularCache(config.popular, silent);
   const first = await get(ctx);
   const n = calls.length;
   assert.deepEqual(await get(ctx), first);
   assert.equal(calls.length, n, 'kept for cacheMinutes: no more requests');
+  assert.deepEqual((await get({ ...ctx, lang: 'en' })).map((t) => t.label), ['fires', 'nauki o bezpieczeństwie'], 'a list per UI language');
+  assert.ok(calls.length > n);
 
   // the subject facet failing: logged, nothing to show (the configured chips then)
   const logged = [];
   const failing = { shared: 1, publicApi: { get: async () => ({ ok: false, status: 500, body: null }) } };
   assert.deepEqual(await computePopular(failing, config.popular, { log() {}, error: (m) => logged.push(m) }), { tags: [], failed: true });
-  assert.match(logged[0], /^portal: popular tags: REST \/api\/discover\/facets\/subject\?size=25: HTTP 500$/);
+  assert.match(logged[0], /^portal: popular tags: REST \/api\/discover\/facets\/subject\?size=100: HTTP 500$/);
 
   // the statistics core mocked (fetch): one query, checked against Discovery
   const originalFetch = globalThis.fetch;

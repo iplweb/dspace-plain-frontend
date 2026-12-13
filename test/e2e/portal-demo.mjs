@@ -20,10 +20,13 @@ export const SEARCH_QUERIES = [
   ['xyzzy', 5], ['*', 30], ['ab', 7], ['ochrona  ludności', 3], ['jednorazowe zapytanie', 1],
 ];
 export const NO_RESULTS = ['xyzzy'];
-// [value, count] of the subject facet; "::": a discipline of the vocabulary
+// [value, count, language] of the subject facet (the facet has no language;
+// the items' values are tagged pl or en, or untagged); "::": a discipline of
+// the vocabulary, indexed by its last part only
 export const SUBJECTS = [
-  ['Dziedzina nauk inżynieryjno-technicznych::inżynieria bezpieczeństwa', 41], ['ewakuacja', 30], ['taktyka gaśnicza', 22],
-  ['Dziedzina nauk społecznych::nauki o bezpieczeństwie', 19], ['ratownictwo medyczne', 12], ['wentylacja pożarowa', 11], ['symulacje CFD', 8],
+  ['Dziedzina nauk inżynieryjno-technicznych::inżynieria bezpieczeństwa', 41, null], ['ewakuacja', 30, 'pl'], ['fire tactics', 25, 'en'],
+  ['taktyka gaśnicza', 22, 'pl'], ['Dziedzina nauk społecznych::nauki o bezpieczeństwie', 19, null], ['evacuation', 15, 'en'],
+  ['ratownictwo medyczne', 12, 'pl'], ['wentylacja pożarowa', 11, 'pl'], ['fire ventilation', 10, 'en_US'], ['symulacje CFD', 8, null],
 ];
 
 const md = (fields) => Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, (Array.isArray(v) ? v : [v]).map((value, place) => ({ value, place, language: null }))]));
@@ -128,6 +131,14 @@ export async function portalDemo(port = 0, { empty = false } = {}) {
     if (query.get('f.has_content_in_original_bundle')) {
       return { json: result([], n(6412)) };
     }
+    // the subject filter (the "Popular:" chips look up the language of a value)
+    const subject = SUBJECTS.find(([v]) => v === query.get('f.subject')?.replace(/,equals$/, '') || v.split('::').pop() === query.get('f.subject')?.replace(/,equals$/, ''));
+    if (subject) {
+      const [value, count, language] = subject;
+      const other = language === 'en' ? ['pożary', 'pl'] : ['fires', 'en'];
+      const item = { ...items[0], metadata: { ...items[0]?.metadata, 'dc.subject': [{ value: other[0], language: other[1], place: 0 }, { value, language, place: 1 }] } };
+      return { json: result(empty ? [] : [item], n(count)) };
+    }
     if (NO_RESULTS.includes(query.get('query'))) {
       return { json: result([], 0) };
     }
@@ -153,15 +164,10 @@ export async function portalDemo(port = 0, { empty = false } = {}) {
   dspace.on('GET /solr/statistics/select', (req, { query }) => (query.get('facet.field') === 'query'
     ? { json: { response: { numFound: 0, start: 0, docs: [] }, facet_counts: { facet_fields: { query: empty ? [] : SEARCH_QUERIES.flat() } } } }
     : { json: { response: { numFound: n(184300), start: 0, docs: [] } } }));
-  // the subject facet of the search sidebar; DSpace indexes only the last part of a
-  // discipline (skipFirstNodeLevel), a prefix lookup finds the whole value
-  dspace.on('GET /api/discover/facets/subject', (req, { query }) => {
-    const prefix = query.get('prefix')?.toLowerCase();
-    const values = prefix
-      ? SUBJECTS.filter(([v]) => v.toLowerCase().split('::').some((part) => part.startsWith(prefix)) || v.toLowerCase().startsWith(prefix))
-      : SUBJECTS.map(([v, c]) => [v.split('::').pop(), c]);
-    return { json: { name: 'subject', facetType: 'hierarchical', _embedded: { values: empty ? [] : values.map(([label, count]) => ({ label, count, type: 'discover' })) }, page: { number: 0, size: 20 } } };
-  });
+  // the subject facet of the search sidebar: no language, a discipline by its last part
+  dspace.on('GET /api/discover/facets/subject', () => ({
+    json: { name: 'subject', facetType: 'hierarchical', _embedded: { values: empty ? [] : SUBJECTS.map(([v, count]) => ({ label: v.split('::').pop(), count, type: 'discover' })) }, page: { number: 0, size: 100 } },
+  }));
   return dspace;
 }
 
