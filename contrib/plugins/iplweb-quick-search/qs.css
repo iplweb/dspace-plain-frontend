@@ -19,6 +19,14 @@
   overscroll-behavior: contain; background: var(--surface); color: var(--text); border: 1px solid var(--border);
   border-radius: var(--radius); box-shadow: var(--shadow); padding: .25rem 0; text-align: left; font-size: .95rem; }
 .qs-panel[hidden] { display: none; }
+/* an open panel above everything after its field: a banner, chips and the
+   sections below make stacking contexts of their own (isolation, clip-path,
+   z-index) painted later. Its section of the page comes up (below a sticky
+   header, z-index 19), and inside it every ancestor of the field above what
+   follows it there (the chips). z-index does nothing to a box that is neither
+   positioned nor a flex or grid item: nothing changes there. */
+main > :has(.qs-panel:not([hidden])) { z-index: 18; }
+main > * :has(.qs-panel:not([hidden])) { z-index: 30; }
 .qs-group { padding-top: .35rem; }
 .qs-group-head { display: flex; align-items: baseline; justify-content: space-between; padding: .2rem 1rem; }
 .qs-group-title { color: var(--muted); font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }

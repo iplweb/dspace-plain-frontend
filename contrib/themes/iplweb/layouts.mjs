@@ -234,7 +234,10 @@ ${H('bottom')} .site-header :is(.menu ul, .dropdown) { top: auto; bottom: 100%; 
   // the banner: the home news text (dspace.cms.home-news) over the banner image
   const hero = `${HOME} main > .home-hero`;
   const bleed = 'calc((100% - var(--ap-vw)) / 2)';
-  const fullBleed = (bg) => `background: ${bg}; box-shadow: 0 0 0 100vmax ${bg}; clip-path: inset(0 -100vmax);`;
+  // the background out to the window's edges: a border image painted past the
+  // box (ink, no scrolling, nothing clipped), not box-shadow + clip-path,
+  // which would cut off what opens out of the banner (quick-search results)
+  const fullBleed = (bg) => `background: ${bg}; border-image: conic-gradient(${bg} 0 0) fill 0 / / 0 100vmax;`;
   switch (home.banner) {
     case 'image':
     case 'tall':
