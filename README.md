@@ -239,7 +239,7 @@ nothing, and saving reports the missing field.
 | `iplweb-follow` | "Follow" on communities and collections: e-mail subscriptions and the RSS feed | `DSPACE_FOLLOW_ENABLED`, `DSPACE_FOLLOW_RSSICON` |
 | `iplweb-news` | news on the home page and `/news`, edited by administrators (`dspace.cms.news`) | `HOME_NEWS` (5, 0 hides the block; also `DSPACE_HOMEPAGE_NEWS_PAGESIZE`) |
 | `iplweb-site` | installation content from `SITE_DIR`: logo, favicon, translation overrides, privacy and end user agreement texts | `SITE_DIR`, `SITE_LOGO_NAME=1`, `UI_LANGUAGES`, `UI_DEFAULT_LANGUAGE` (override `LANGUAGES`) |
-| `iplweb-site-texts` | footer and information texts from the Site object, edited by administrators | — |
+| `iplweb-site-texts` | footer, information texts and robots.txt from the Site object, edited by administrators | — |
 | `iplweb-portal` | a repository portal home page: utility bar (language menu, A+, light/dark switch, links), logo + two-line site name, banner with eyebrow, title, lead, scoped search and "Popular" chips, counters (items, authors, items with full text, downloads this year), community cards with icons and item counts, recent items with type and open-access badges and generated covers, "Browse" and "For authors" boxes, footer columns. Each part off until configured; colours from the iplweb theme's palette, contrast-checked in light and dark ([docs/portal.md](docs/portal.md)) | `<SITE_DIR>/portal.json`, `PORTAL_FILE` |
 | `iplweb-grobid` | "New submission from a PDF" (MyDSpace) and "Fill from PDF" (submission form): your own GROBID reads title, authors, DOI, journal, abstract, keywords… from the file into the form. An iplweb extra; needs a GROBID container (~4 GB RAM) | `GROBID_URL`, `GROBID_TIMEOUT_MS`, `GROBID_CONSOLIDATE`, `GROBID_MAX_BYTES`, `GROBID_FIELDS` ([docs/grobid.md](docs/grobid.md)) |
 | `iplweb-name-suggest` | submission form and item metadata editor: while an author, editor or advisor is typed, the names already in the repository (with item counts) under the field, and "Add new"; without JavaScript a "Find" button and a page. An iplweb extra for plain name fields (no authority) | `NAME_SUGGEST_FIELDS`, `NAME_SUGGEST_SOURCES`, `NAME_SUGGEST_LIMIT` (10), `NAME_SUGGEST_CACHE_MS` (60000), `NAME_SUGGEST_RATE` (120 a minute) ([docs/name-suggest.md](docs/name-suggest.md)) |
@@ -282,7 +282,7 @@ including the type and language lists.
 | `/info/end-user-agreement`, `/info/privacy`, `/info/accessibility`, `/info/feedback`, `/info/coar-notify-support` | texts from Site metadata; feedback form when the site allows it; COAR Notify page with the LDN inbox when `coarNotifyEnabled` |
 | `/info/cookies` | cookie settings (dspace-angular's Orejime dialog, footer "Cookie settings"): what the site stores, Google Analytics / Matomo on or off |
 | `/sitemap*`, `/opensearch/*` | passed to the backend (sitemaps, RSS/Atom feeds) |
-| `/robots.txt` | points at the backend sitemaps |
+| `/robots.txt` | the standard rules (search, plain's own pages and statistics closed) with the backend sitemaps; the `robotsTxt` component, which `iplweb-site-texts` replaces by the administrators' text (`dspace.cms.robots`) |
 
 Around every page (plugins/chrome): the system-wide alert, the Angular footer
 (with the COAR Notify link when the backend has `ldn.enabled`).
