@@ -82,8 +82,13 @@ html[data-text-size="2"] body { zoom: 1.25; }
   background: var(--ap-input-bg, var(--bg));
   /* the ring: a dark box on a dark banner (dark mode) keeps its edge */
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ap-hero-text, currentColor) 30%, transparent), 0 18px 40px rgba(0, 0, 0, .25); }
-.portal-search select { flex: none; max-width: 16rem; padding: 0 2.4rem 0 1rem; border: 0; border-radius: 4px; font: 500 .9375rem var(--font, inherit);
-  background-color: var(--ap-surface, var(--muted-bg)); color: var(--text); }
+/* the text first, taking the room; the scope select right of it, before the
+   button: tinted, with an edge of its own, so that it reads as a separate control */
+.portal-search select { flex: none; max-width: 16rem; margin-right: 6px; padding: 0 2.4rem 0 1rem; border: 1px solid var(--ap-search-scope-border, var(--border));
+  border-radius: 4px; font: 500 .9375rem var(--font, inherit);
+  background-color: var(--ap-search-scope-bg, var(--ap-surface, var(--muted-bg))); color: var(--ap-search-scope-text, var(--text)); }
+/* over the theme's colour of form fields */
+:root .portal-search.portal-search select { background-color: var(--ap-search-scope-bg, var(--ap-surface, var(--muted-bg))); color: var(--ap-search-scope-text, var(--text)); }
 :root .portal-search input[type=search] { flex: 1 1 auto; min-width: 0; padding: .9rem 1.1rem; border: 0; font: 400 1.125rem var(--font, inherit);
   background: transparent; color: var(--text); outline-offset: -2px; }
 :root .portal-search.portal-search button { display: inline-flex; align-items: center; gap: .6rem; flex: none; padding: 1rem 1.9rem; border: 0; border-radius: 4px;
@@ -115,8 +120,9 @@ body:has(> main > .portal-hero .portal-search) .site-header .quick-search { disp
   :root .portal-hero.portal-hero.portal-hero { padding: 2.2rem 0 2.4rem; }
   .portal-lead { font-size: 1rem; }
   .portal-search { flex-wrap: wrap; gap: 6px; }
-  .portal-search select { flex: 1 1 100%; max-width: none; min-height: 2.6rem; }
-  :root .portal-search input[type=search] { flex: 1 1 10rem; padding: .7rem .8rem; font-size: 1rem; }
+  /* the text on a row of its own, the scope and the button under it */
+  :root .portal-search input[type=search] { flex: 1 1 100%; padding: .7rem .8rem; font-size: 1rem; }
+  .portal-search select { flex: 1 1 0; width: 0; min-width: 0; max-width: none; min-height: 2.6rem; margin-right: 0; }
   :root .portal-search.portal-search button { padding: .75rem 1rem; }
   .portal-popular .portal-advanced { margin-left: 0; }
   .portal-hero::after { display: none; }

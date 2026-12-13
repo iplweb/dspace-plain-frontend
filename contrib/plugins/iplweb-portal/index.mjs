@@ -259,8 +259,8 @@ export default {
   ${title.length ? html`<h1 class="portal-title">${title.map((line, i) => html`${i ? html`<br>` : ''}${line}`)}</h1>` : ''}
   ${hero.lead ? html`<p class="portal-lead">${tx(ctx, hero.lead)}</p>` : ''}`}
   <form class="portal-search" action="/search" role="search">
-    ${scopes.length ? html`<select name="scope" aria-label="${t('portal.search.scope')}"><option value="">${t('portal.search.everywhere')}</option>${scopes.map((c) => html`<option value="${c.uuid}">${c.name}</option>`)}</select>` : ''}
     <input type="search" name="query" data-quick-search placeholder="${placeholder}" aria-label="${placeholder}">
+    ${scopes.length ? html`<select name="scope" aria-label="${t('portal.search.scope')}"><option value="">${t('portal.search.everywhere')}</option>${scopes.map((c) => html`<option value="${c.uuid}">${c.name}</option>`)}</select>` : ''}
     <button type="submit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>${t('portal.search.button')}</button>
   </form>
   ${popularHtml(ctx)}
