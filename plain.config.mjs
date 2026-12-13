@@ -89,6 +89,13 @@ export default {
   // hides those links.
   angularUrl: env.ANGULAR_URL ?? '',
 
+  // Credit after the DSpace / LYRASIS copyright line of the footer: always
+  // "with the dspace-plain front end"; with CREDIT_DSPACE_IPLWEB=1 (set by
+  // dspace-iplweb's docker-compose.yml) "with dspace-iplweb improvements and
+  // the dspace-plain front end", for installations on the dspace-iplweb
+  // stack (plugins/common/footer-credit.mjs).
+  credits: { dspaceIplweb: envFlag(false, env.CREDIT_DSPACE_IPLWEB) },
+
   // Logged-in visitors (plugins/auth): sessions live in server memory.
   session: { idleMs: Number(env.SESSION_IDLE_MS ?? 8 * 60 * 60 * 1000) },
   // Send logged-in users who have not accepted the end user agreement to it

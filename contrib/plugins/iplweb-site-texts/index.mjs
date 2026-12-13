@@ -32,6 +32,7 @@
 import { escape, html } from '../../../src/core/html.mjs';
 import { loadChrome } from '../../../src/layout/index.mjs';
 import { confirmed } from '../../../src/ui/forms.mjs';
+import { footerCredit } from '../../../plugins/common/footer-credit.mjs';
 import { htmlEditor, useHtmlEditor } from '../../../plugins/common/html-editor/index.mjs';
 import { useAngularMessages } from '../../../plugins/common/i18n.mjs';
 import { safeHtml, sanitizeHtml } from '../../../plugins/common/sanitize.mjs';
@@ -98,12 +99,12 @@ function standardLinks({ feedback }) {
   ];
 }
 
-/** The standard bar as HTML in a language, the starting point for the editor. */
-export function standardFooterBottom(t, { feedback = false } = {}) {
+/** The standard bar as HTML in a language, the starting point for the editor (with the footer credit for config). */
+export function standardFooterBottom(t, { feedback = false, config } = {}) {
   const e = (key) => String(html`${t(`ng:${key}`)}`);
   const copyright = String(html`${t('ng:footer.copyright', { year: '\u0000' })}`).replace('\u0000', '{year}');
   return `<p><a href="https://www.dspace.org/">${e('footer.link.dspace')}</a> ${copyright} `
-    + `<a href="https://www.lyrasis.org/">${e('footer.link.lyrasis')}</a></p>`
+    + `<a href="https://www.lyrasis.org/">${e('footer.link.lyrasis')}</a> ${footerCredit(t, config)}</p>`
     + `<ul>${standardLinks({ feedback }).map(([href, key]) => `<li><a href="${href}">${e(key)}</a></li>`).join('')}</ul>`;
 }
 
@@ -216,7 +217,8 @@ export default {
   ${ctx.slot('footer')}
   ${bottom ? html`<div class="footer-bottom cms">${safeHtml(footerBottomHtml(bottom, year, ctx.app.cookieSettingsUrl?.(ctx)))}</div>` : html`<p class="copyright"><a href="https://www.dspace.org/" rel="noopener">${t('ng:footer.link.dspace')}</a>
   ${t('ng:footer.copyright', { year })}
-  <a href="https://www.lyrasis.org/" rel="noopener">${t('ng:footer.link.lyrasis')}</a></p>
+  <a href="https://www.lyrasis.org/" rel="noopener">${t('ng:footer.link.lyrasis')}</a>
+  <span class="credit">${footerCredit(t, ctx.config)}</span></p>
   <nav class="footer-links">
     ${ctx.slot('footer.links')}
     ${standardLinks({ feedback: ctx.plainChrome?.feedback }).map(([href, key]) => html`<a href="${href}">${t(`ng:${key}`)}</a>`)}
@@ -291,7 +293,7 @@ ${ctx.slot(`info.${slug}`)}`,
           });
         }
         const feedback = await feedbackFeature();
-        return editorPage(ctx, { field, lang, text: standardFooterBottom(app.translator(lang), { feedback }), feedback });
+        return editorPage(ctx, { field, lang, text: standardFooterBottom(app.translator(lang), { feedback, config: ctx.config }), feedback });
       }
       // the texts of every UI language, the posted one replaced; empty ones dropped (as dspace-iplweb)
       const text = field.format === 'text' ? posted : sanitizeHtml(posted).trim();
