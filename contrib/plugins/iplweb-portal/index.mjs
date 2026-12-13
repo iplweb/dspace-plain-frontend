@@ -1,0 +1,363 @@
+// A repository portal home page: utility bar, brand block, statistics,
+// quick-search chips, community cards, recent items with badges and covers,
+// a browse box and a call-to-action box, footer columns. Configured by one
+// JSON file; each part is off until configured.
+//
+// Enable: PLUGINS=…,iplweb-portal and write <SITE_DIR>/portal.json (or point
+// PORTAL_FILE at another file, relative to the project root). Without the
+// file nothing changes. Documentation: docs/portal.md.
+//
+// Parts (keys of the file):
+//   topbar       a bar above the header: language menu, larger text (A+),
+//                light/dark switch, links to other sites
+//   brand        logo + divider + two-line site name in the header
+//   nav          a "Home" link first in the header menu, more links after it
+//   hero         the home banner (the theme's banner variant): eyebrow, title,
+//                lead and a search box with a scope (the Site's home news, when
+//                an administrator wrote one, replaces the three texts)
+//   popular      "Popular:" search chips and the advanced search link
+//   stats        a bar of counters (items, authors, items with full text,
+//                downloads this year from the statistics Solr core), each
+//                hidden below its minimum
+//   communities  top-level communities as cards: icon, description, item
+//                count, "Browse →"
+//   recent       recent items with a type badge (dc.type), an open-access
+//                badge (access status) and a generated cover without thumbnail
+//   browse       a "Browse" box with counts (authors, titles, date range, keywords)
+//   authors      a call-to-action box ("For authors": title, text, button)
+//   footer       footer columns (logo, address lines, links) and a copyright line
+//
+// Colours come from the theme's custom properties: with the iplweb theme
+// they are derived from the palette in light and dark mode and checked for
+// contrast (contrib/themes/iplweb/render.mjs, portalColors); other themes get
+// fallbacks built on plain's own properties.
+
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+
+import { meta, metaAll } from '../../../src/core/api.mjs';
+import { ROOT, siteDir } from '../../../src/core/catalog.mjs';
+import { html, raw } from '../../../src/core/html.mjs';
+import { languageUrl } from '../../../src/layout/index.mjs';
+import { dsoUrl, itemTitle } from '../../../src/layout/util.mjs';
+import { useAngularMessages } from '../../../plugins/common/i18n.mjs';
+import { markdownViewer } from '../../../plugins/common/markdown.mjs';
+import { LANGUAGE_LABELS } from '../../../plugins/common/site-admin.mjs';
+import { loadPortal, textIn } from './config.mjs';
+import {
+  accessStatus, browseCounts, communityCount, counters,
+} from './data.mjs';
+import { iconSvg } from './icons.mjs';
+import messages from './messages.mjs';
+
+const PREFIX = '/_plugin/iplweb-portal';
+const LOGO_TYPES = ['svg', 'png', 'jpg', 'jpeg', 'webp', 'gif'];
+const COVERS = 4;
+const ARROW = ' →';
+
+/** "7 582": thousands always grouped (Polish groups only from 10 000 by default). */
+export function formatCount(n, lang) {
+  return new Intl.NumberFormat(lang, { useGrouping: 'always' }).format(n);
+}
+
+/** Initials for a generated cover: the site name's capital letters ("Akademia Pożarnicza" -> "AP"), at most 4. */
+export function initials(name) {
+  const words = String(name).split(/[\s-]+/).filter((w) => /^\p{Lu}/u.test(w));
+  return (words.length > 1 ? words.map((w) => w[0]).join('') : String(name).slice(0, 4)).slice(0, 4).toUpperCase();
+}
+
+/** A stable small number for a text (which of the cover colours). */
+export function coverIndex(text) {
+  let h = 0;
+  for (const ch of String(text)) {
+    h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  }
+  return (h % COVERS) + 1;
+}
+
+/** The label of a dc.type value: the configuration's, else DSpace's form label (ng:<value>), else the value. */
+function typeLabel(ctx, value, types) {
+  if (types[value]) {
+    return textIn(types[value], ctx.lang, ctx.config.languages);
+  }
+  const label = ctx.t(`ng:${value}`);
+  return label === `ng:${value}` ? value : label;
+}
+
+/** An external link gets a marker and a hidden note for screen readers. */
+function linkTo(ctx, l, cls = '') {
+  const label = textIn(l.label, ctx.lang, ctx.config.languages);
+  return l.external
+    ? html`<a${cls ? html` class="${cls}"` : ''} href="${l.href}" rel="noopener">${label}<span aria-hidden="true"> ↗</span><span class="portal-sr"> ${ctx.t('portal.external')}</span></a>`
+    : html`<a${cls ? html` class="${cls}"` : ''} href="${l.href}">${label}</a>`;
+}
+
+export default {
+  name: 'iplweb-portal',
+  setup(app) {
+    const { config } = app;
+    const dir = siteDir(config);
+    const file = process.env.PORTAL_FILE ? path.resolve(ROOT, process.env.PORTAL_FILE) : path.join(dir, 'portal.json');
+    const { config: portal, errors } = loadPortal(file);
+    for (const e of errors) {
+      console.error(`portal: ${file}: ${e}`);
+    }
+    if (!portal) {
+      console.log(`portal: ${file} not found, nothing added`);
+      return;
+    }
+    console.log(`portal: ${file}: ${Object.keys(portal).join(', ') || 'nothing configured'}`);
+    useAngularMessages(app);
+    app.messages(messages);
+    app.style(new URL('./portal.css', import.meta.url));
+    const tx = (ctx, value) => textIn(value, ctx.lang, ctx.config.languages);
+
+    // the logo of the site directory, for the footer (the header has its own)
+    const logoExt = LOGO_TYPES.find((ext) => existsSync(path.join(dir, 'branding', `logo.${ext}`)));
+    if (logoExt) {
+      app.asset(`${PREFIX}/logo.${logoExt}`, path.join(dir, 'branding', `logo.${logoExt}`));
+    }
+    const logoUrl = () => app.branding?.logoUrl ?? (logoExt ? app.assetUrl(`${PREFIX}/logo.${logoExt}`) : null);
+
+    // ---- utility bar, brand block, menu ---------------------------------------
+    const { topbar, brand, nav } = portal;
+    if (topbar?.textSize) {
+      app.script(new URL('./portal.js', import.meta.url));
+      // before the first paint, like the colour scheme: cached pages are the same for everybody
+      app.slot('head', () => raw('<script>try{var z=localStorage.getItem("plain-text-size");'
+        + 'if(z)document.documentElement.setAttribute("data-text-size",z)}'
+        + 'catch(e){if(!(e instanceof DOMException))throw e}</script>'));
+    }
+    if (topbar || nav) {
+      app.component('header', (ctx, chrome, next) => {
+        let out = String(next(ctx, chrome));
+        if (nav) {
+          out = out.replace(/<nav class="main-nav"/, '<nav class="main-nav" data-portal-nav');
+        }
+        if (nav?.home) {
+          // aria-current before href: the theme's own marking leaves it alone
+          const here = ctx.url.pathname === '/';
+          out = out.replace(/(<nav class="main-nav"[^>]*>)/, (tag) => `${tag}${html`<a${here ? raw(' aria-current="page"') : ''} href="/">${ctx.t('portal.home')}</a>`}`);
+        }
+        return raw(`${topbar ? topbarHtml(ctx) : ''}${out}`);
+      });
+    }
+    function topbarHtml(ctx) {
+      const { t } = ctx;
+      const here = ctx.url.pathname + ctx.url.search;
+      const langs = topbar.languages && ctx.config.languages.length > 1;
+      const scheme = topbar.scheme && ctx.config.colorScheme === 'auto';
+      const label = (l) => LANGUAGE_LABELS[l] ?? l.toUpperCase();
+      return html`<div class="portal-topbar${langs ? ' with-langs' : ''}${scheme ? ' with-scheme' : ''}"><div class="container">
+  <div class="portal-topbar-tools" role="group" aria-label="${t('portal.topbar')}">
+    ${langs ? html`<details class="portal-langs" data-instant-region="portal-langs"><summary class="portal-chip" aria-label="${t('portal.language')}: ${label(ctx.lang)}"><span lang="${ctx.lang}">${label(ctx.lang)}</span></summary>
+      <ul>${ctx.config.languages.filter((l) => l !== ctx.lang).map((l) => html`<li><a href="${languageUrl(l, here)}" hreflang="${l}" lang="${l}" rel="nofollow">${label(l)}</a></li>`)}</ul></details>` : ''}
+    ${topbar.textSize ? html`<button type="button" class="portal-chip portal-round" data-text-size-toggle hidden title="${t('portal.text-size')}" aria-label="${t('portal.text-size')}">A+</button>` : ''}
+    ${scheme ? html`<button type="button" class="portal-chip portal-round scheme" data-scheme-toggle title="${t('portal.scheme')}" aria-label="${t('portal.scheme')}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>` : ''}
+  </div>
+  ${topbar.links.length ? html`<nav class="portal-topbar-links" aria-label="${t('portal.footer')}">${topbar.links.map((l) => linkTo(ctx, l))}</nav>` : ''}
+</div></div>`;
+    }
+    if (brand) {
+      // the logo plugins (iplweb-site, the iplweb theme) replace the content of
+      // <a class="brand">; the name is a second link next to it
+      app.component('brand', (ctx, next) => html`<div class="portal-brand">${next(ctx)}<span class="portal-brand-sep" aria-hidden="true"></span><a class="portal-brand-name" href="/" tabindex="-1" aria-hidden="true">${tx(ctx, brand.title)}${brand.subtitle ? html`<small>${tx(ctx, brand.subtitle)}</small>` : ''}</a></div>`);
+    }
+    if (nav?.links.length) {
+      app.slot('header.nav', (ctx) => nav.links.map((l) => linkTo(ctx, l)));
+    }
+
+    // ---- home page data ---------------------------------------------------------
+    const { hero, popular, stats, communities, recent, browse, authors } = portal;
+    app.hook('home.loaded', async (ctx, data) => {
+      const browses = data.chrome.browses ?? [];
+      const jobs = [];
+      if (communities && communities.size !== data.pageInfo.size) {
+        jobs.push(ctx.api.get(`/api/core/communities/search/top?page=${data.page - 1}&size=${communities.size}&sort=dc.title,ASC`, ctx.shared)
+          .then((r) => {
+            if (r.ok) {
+              data.communities = r.body?._embedded?.communities ?? [];
+              data.pageInfo = r.body?.page ?? data.pageInfo;
+            }
+          }));
+      }
+      await Promise.all(jobs);
+      const portalData = {};
+      await Promise.all([
+        stats && counters(ctx, stats, browses).then((c) => { portalData.counters = c; }),
+        communities?.counts && Promise.all(data.communities.map((c) => communityCount(ctx, c)))
+          .then((n) => { portalData.communityCounts = n; }),
+        recent?.openAccess && data.recent && Promise.all(data.recent.map((item) => accessStatus(ctx, item)))
+          .then((s) => { portalData.access = s; }),
+        browse?.counts && browseCounts(ctx, browse.indexes, browses).then((c) => { portalData.browseCounts = c; }),
+      ]);
+      data.portal = portalData;
+    });
+
+    // ---- banner, chips, statistics ---------------------------------------------
+    function popularHtml(ctx) {
+      if (!popular || (!popular.queries.length && !popular.advanced)) {
+        return '';
+      }
+      return html`<p class="portal-popular">${popular.queries.length ? html`<span>${ctx.t('portal.popular')}</span>
+  ${popular.queries.map((q) => {
+    const query = tx(ctx, q);
+    return html`<a class="portal-tag" href="/search?query=${encodeURIComponent(query)}">${query}</a>`;
+  })}` : ''}
+  ${popular.advanced ? html`<a class="portal-advanced" href="${popular.advanced}">${ctx.t('portal.advanced')}</a>` : ''}</p>`;
+    }
+
+    function heroHtml(ctx, news) {
+      const data = ctx.home ?? {};
+      const { t } = ctx;
+      const placeholder = hero.placeholder ? tx(ctx, hero.placeholder) : t('portal.search.placeholder');
+      const scopes = hero.scope ? data.communities ?? [] : [];
+      const title = hero.title ? tx(ctx, hero.title).split('\n') : [];
+      return html`<section class="home-hero portal-hero">
+  ${news ? html`<div class="cms">${markdownViewer(ctx, news)}</div>` : html`
+  ${hero.eyebrow ? html`<p class="portal-eyebrow">${tx(ctx, hero.eyebrow)}</p>` : ''}
+  ${title.length ? html`<h1 class="portal-title">${title.map((line, i) => html`${i ? html`<br>` : ''}${line}`)}</h1>` : ''}
+  ${hero.lead ? html`<p class="portal-lead">${tx(ctx, hero.lead)}</p>` : ''}`}
+  <form class="portal-search" action="/search" role="search">
+    ${scopes.length ? html`<select name="scope" aria-label="${t('portal.search.scope')}"><option value="">${t('portal.search.everywhere')}</option>${scopes.map((c) => html`<option value="${c.uuid}">${c.name}</option>`)}</select>` : ''}
+    <input type="search" name="query" data-quick-search placeholder="${placeholder}" aria-label="${placeholder}">
+    <button type="submit"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>${t('portal.search.button')}</button>
+  </form>
+  ${popularHtml(ctx)}
+</section>`;
+    }
+
+    function statsHtml(ctx) {
+      const list = ctx.home?.portal?.counters ?? [];
+      if (!list.length) {
+        return '';
+      }
+      const year = new Date().getFullYear();
+      return html`<section class="portal-stats" data-ap-after="banner" aria-label="${stats.title ? tx(ctx, stats.title) : ctx.t('portal.stats')}"><dl class="portal-stats-list">
+${list.map((c) => html`<div class="portal-stat"><dt>${stats.labels[c.id] ? tx(ctx, stats.labels[c.id]).replace('{year}', year) : ctx.t(`portal.stats.${c.id}`, { year })}</dt><dd>${formatCount(c.value, ctx.lang)}</dd></div>`)}
+</dl></section>`;
+    }
+
+    if (hero || stats) {
+      app.component('homeNews', (ctx, news, next) => html`${hero ? heroHtml(ctx, news) : next(ctx, news)}${stats ? statsHtml(ctx) : ''}`);
+    }
+    if (popular) {
+      // without the banner: the chips under the home page's own search box
+      app.component('searchForm', (ctx, options, next) => (ctx.route?.pattern === '/' && !hero && ctx.home
+        ? html`${next(ctx, options)}${popularHtml(ctx)}` : next(ctx, options)));
+    }
+
+    // ---- community cards ----------------------------------------------------------
+    const plural = (ctx, n) => ctx.t(`portal.count.${new Intl.PluralRules(ctx.lang).select(n)}`);
+    if (communities) {
+      app.component('homeCommunities', (ctx, data, next) => {
+        const { t } = ctx;
+        const counts = data.portal?.communityCounts ?? [];
+        const iconOf = (c) => communities.icons[c.uuid] ?? communities.icons[c.handle] ?? communities.icons[c.name] ?? communities.defaultIcon;
+        const p = data.pageInfo;
+        const pageLink = (n) => (n === 1 ? '/' : `/?tl.page=${n}`);
+        return html`<section class="top-communities portal-collections">
+  <div class="portal-head"><h2>${communities.title ? tx(ctx, communities.title) : t('portal.communities')}</h2><a href="/community-list">${t('portal.communities.all')}${ARROW}</a></div>
+  <ul class="portal-cards">${data.communities.map((c, i) => {
+    const icon = iconOf(c);
+    const description = communities.descriptions ? meta(c, 'dc.description.abstract').replace(/<[^>]+>/g, '') : '';
+    const n = counts[i];
+    return html`<li class="portal-card">
+    ${icon ? html`<span class="portal-icon">${raw(iconSvg(icon))}</span>` : ''}
+    <h3><a href="/communities/${c.uuid}">${c.name}</a></h3>
+    ${description ? html`<p>${description.length > 220 ? `${description.slice(0, 220)}…` : description}</p>` : ''}
+    <div class="portal-card-foot">${Number.isFinite(n) ? html`<span class="portal-count"><b>${formatCount(n, ctx.lang)}</b> ${plural(ctx, n)}</span>` : html`<span></span>`}<span class="portal-go" aria-hidden="true">${t('portal.browse-link')}${ARROW}</span></div>
+  </li>`;
+  })}</ul>
+  ${p.totalPages > 1 ? html`<nav class="pagination" aria-label="${t('pagination')}">
+    ${data.page > 1 ? html`<a class="prev" href="${pageLink(data.page - 1)}">«</a>` : ''}
+    ${Array.from({ length: p.totalPages }, (_, i) => (i + 1 === data.page ? html`<span class="current" aria-current="page">${i + 1}</span>` : html`<a href="${pageLink(i + 1)}">${i + 1}</a>`))}
+    ${data.page < p.totalPages ? html`<a class="next" href="${pageLink(data.page + 1)}">»</a>` : ''}
+  </nav>` : ''}
+</section>`;
+      });
+    }
+
+    // ---- recent items, browse box, call to action ------------------------------------
+    function itemHtml(ctx, item, status) {
+      const { t } = ctx;
+      const type = meta(item, 'dc.type');
+      const year = /^\d{4}/.exec(meta(item, 'dc.date.issued'))?.[0] ?? '';
+      const authorsList = [...metaAll(item, 'dc.contributor.author'), ...metaAll(item, 'dc.creator')];
+      const editors = metaAll(item, 'dc.contributor.editor');
+      // "Nowak, Anna" -> "Anna Nowak" (one comma only: not "Nowak, A., Kowalski, B.")
+      const people = (authorsList.length ? authorsList : editors).map((n) => (/^[^,]+,[^,]+$/.test(n) ? n.split(',').reverse().map((x) => x.trim()).join(' ') : n));
+      const peopleText = people.length
+        ? `${!authorsList.length && editors.length ? `${t('portal.edited')} ` : ''}${people.slice(0, 3).join(', ')}${people.length > 3 ? ' …' : ''}`
+        : '';
+      const source = [meta(item, 'dc.publisher'), year].filter(Boolean).join(', ');
+      const href = item._embedded?.thumbnail?._links?.content?.href;
+      const label = recent.covers?.label ? tx(ctx, recent.covers.label) : initials(ctx.config.siteName);
+      const cover = href
+        ? html`<img class="portal-thumb" src="${ctx.c.contentUrl(href)}" alt="" width="64" height="84" loading="lazy" decoding="async">`
+        : recent.covers
+          ? html`<span class="portal-cover portal-cover-${coverIndex(type || item.uuid)}" aria-hidden="true"><span>${label}</span><span>${year}</span></span>`
+          : html`<span class="portal-thumb placeholder" aria-hidden="true"></span>`;
+      return html`<li class="portal-item">${cover}<div>
+  ${(recent.typeBadge && type) || status === 'open.access' ? html`<p class="portal-badges">${recent.typeBadge && type ? html`<span class="portal-type">${typeLabel(ctx, type, recent.types)}</span>` : ''}${status === 'open.access' ? html`<span class="portal-oa">${t('portal.open-access')}</span>` : ''}</p>` : ''}
+  <h3><a href="${dsoUrl(item)}">${itemTitle(item)}</a></h3>
+  ${peopleText || source ? html`<p class="portal-meta">${[peopleText, source].filter(Boolean).join(' · ')}</p>` : ''}
+</div></li>`;
+    }
+
+    function asideHtml(ctx, data) {
+      const { t } = ctx;
+      const browses = data.chrome.browses ?? [];
+      const counts = data.portal?.browseCounts ?? {};
+      const shown = browse ? browse.indexes.filter((id) => browses.some((b) => b.id === id)) : [];
+      const label = (id) => {
+        const own = ctx.t(`portal.browse.${id}`);
+        return own === `portal.browse.${id}` ? t(`browse.by.${id}`) : own;
+      };
+      const value = (id) => {
+        const v = counts[id];
+        return typeof v === 'number' ? formatCount(v, ctx.lang) : v ?? '';
+      };
+      return html`<aside class="portal-aside">
+  ${shown.length ? html`<nav class="portal-browse" aria-labelledby="portal-browse-title"><h2 id="portal-browse-title">${browse.title ? tx(ctx, browse.title) : t('portal.browse')}</h2>
+    <ul>${shown.map((id) => html`<li><a href="/browse/${id}">${label(id)}${value(id) ? html` <span>${value(id)}</span>` : ''}</a></li>`)}</ul></nav>` : ''}
+  ${authors ? html`<div class="portal-cta">
+    ${authors.title ? html`<h2>${tx(ctx, authors.title)}</h2>` : ''}
+    ${authors.text ? html`<p>${tx(ctx, authors.text)}</p>` : ''}
+    ${authors.button ? linkTo(ctx, authors.button, 'portal-cta-button') : ''}
+  </div>` : ''}
+</aside>`;
+    }
+
+    if (recent || browse || authors) {
+      app.component('homeRecent', (ctx, data, next) => {
+        const { t } = ctx;
+        const items = data.recent ?? [];
+        const list = recent
+          ? html`<div class="portal-recent-list">
+  <div class="portal-head"><h2>${recent.title ? tx(ctx, recent.title) : t('portal.recent')}</h2><a href="/search?sort=dc.date.accessioned,DESC">${t('portal.recent.more')}${ARROW}</a></div>
+  ${items.length ? html`<ol class="portal-items">${items.map((item, i) => itemHtml(ctx, item, data.portal?.access?.[i]))}</ol>` : html`<p class="empty">${t('results.none')}</p>`}
+</div>`
+          : html`<div class="portal-recent-list">${raw(String(next(ctx, data)).replace(/^\s*<section class="recent">|<\/section>\s*$/g, ''))}</div>`;
+        const aside = browse || authors ? asideHtml(ctx, data) : '';
+        return html`<section class="recent portal-recent"><div class="portal-two${aside ? '' : ' single'}">${list}${aside}</div></section>`;
+      });
+    }
+
+    // ---- footer ---------------------------------------------------------------------
+    const { footer } = portal;
+    if (footer) {
+      app.slot('footer', (ctx) => {
+        const logo = logoUrl();
+        const year = new Date().getFullYear();
+        return html`${footer.columns.length ? html`<div class="portal-footer">${footer.columns.map((col) => html`<div class="portal-footer-col">
+  ${col.logo && logo ? html`<p class="portal-footer-logo"><img src="${logo}" alt="${ctx.config.siteName}"></p>` : ''}
+  ${col.title ? html`<h2>${tx(ctx, col.title)}</h2>` : ''}
+  ${col.lines.length ? html`<p>${col.lines.map((l, i) => html`${i ? html`<br>` : ''}${tx(ctx, l)}`)}</p>` : ''}
+  ${col.links.length ? html`<ul>${col.links.map((l) => html`<li>${linkTo(ctx, l)}</li>`)}</ul>` : ''}
+</div>`)}</div>` : ''}
+${footer.copyright ? html`<p class="portal-copyright">${tx(ctx, footer.copyright).replace('{year}', year)}</p>` : ''}`;
+      });
+    }
+  },
+};

@@ -96,7 +96,7 @@ label; keep your own en + pl texts in your plugin.
 | `footer` | — | footer, above the links |
 | `footer.links` | — | first in the footer's list of links (Cookie settings) |
 | `body.end` | page | after the footer, before the scripts (notices fixed to the window) |
-| `home.top`, `home.bottom` | — | home page |
+| `home.top`, `home.bottom` | home data (see `home.loaded`) | home page |
 | `item.top` | data | above the title row of the simple item page (the IIIF viewer, as Angular's) |
 | `item.actions` | data (`data.item`, …) | **title row of item pages** (simple and full view), next to the heading: Share, Cite… buttons |
 | `community.actions`, `collection.actions` | dso | **title row of community / collection pages**: Share, Follow… |
@@ -126,7 +126,9 @@ Core layout: `document`, `header`, `brand`, `languageSwitch`, `headerSearch`, `f
 `resultList`, `gridCard`, `resultGrid` (the grid view, `?view=grid`), `typeBadge`,
 `contentUrl` (where a browser loads a bitstream from), `metadataValue`, `field`,
 `searchForm`, `titleRow`; item plugin: `itemPage`, `itemFullPage`; home plugin:
-`homeNews` (the news on the home page; the dspace theme makes it Angular's banner);
+`homeNews` (the news on the home page; the dspace theme makes it Angular's banner),
+`homeCommunities(ctx, data)` and `homeRecent(ctx, data)` (the top communities and
+the recent items, with the home data of `home.loaded`; contrib `iplweb-portal` wraps them);
 search plugin replaces `typeBadge`.
 
 - Search view modes: the search plugin's switch shows `app.searchViewModes`
@@ -157,6 +159,11 @@ search plugin replaces `typeBadge`.
 ## Hooks
 
 - `item.loaded` (ctx, data) — after an item page's data is loaded (awaited).
+- `home.loaded` (ctx, data) — after the home page's data is loaded (awaited):
+  `chrome`, `page`, `communities`, `pageInfo`, `recent`, `header`, `news`. A
+  plugin may add its own (`data.myPlugin = …`) or replace the communities; the
+  same object is `ctx.home` while the page renders and is passed to the home
+  slots and the `homeCommunities` / `homeRecent` components.
 - `render.error` ({ error, status, ctx, req, url }) — a page or endpoint
   failed unexpectedly (status 500) or the REST API did not answer (503).
   Not called for 404/403/redirects. Called **without waiting**, after the
@@ -381,6 +388,11 @@ The simplest theme only sets CSS custom properties for light and dark
 `--font`, `--font-heading`, `--width`). Light is `:root`, dark is
 `html[data-scheme="dark"]` plus the `prefers-color-scheme: dark` media query
 for `auto`.
+
+With the iplweb theme, the home page is one flex column in the theme's
+section order; content of other plugins comes last, unless it carries
+`data-ap-after="<section>"` (`header`, `banner`, `search`, `news`,
+`communities`, `recent`): then it follows that section.
 
 A theme may also wrap components (`contrib/themes/forest`: a band under the header,
 coloured item cards), serve fonts and images with `app.asset`, and add slots.

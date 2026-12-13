@@ -1,0 +1,116 @@
+// A fake DSpace REST API with the content of a repository portal mock-up
+// (six communities, recent items, counters), for screenshots of
+// contrib/plugins/iplweb-portal without a real DSpace. Read-only; nothing
+// to log in to.
+//
+//   node test/e2e/portal-demo.mjs 4499          # REST on http://127.0.0.1:4499/server
+//   REST=http://127.0.0.1:4499/server PUBLIC_REST=… SITE_DIR=… THEME=iplweb \
+//     PLUGINS=iplweb-site,iplweb-portal node src/main.mjs
+//   PLAIN_URL=http://localhost:4400 SHOTS=/tmp/portal uv run python -I test/e2e/portal_shots.py
+//
+// The fake answers what the home page asks; other pages get empty lists.
+
+import { fakeDSpace } from '../helpers/fake-dspace.mjs';
+
+const md = (fields) => Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, (Array.isArray(v) ? v : [v]).map((value, place) => ({ value, place, language: null }))]));
+
+export const COMMUNITIES = [
+  ['Wydawnictwo Akademii Pożarniczej', 'Podręczniki, skrypty i publikacje książkowe wydane przez Akademię.', 412],
+  ['Monografie', 'Monografie naukowe pracowników i zespołów badawczych Akademii.', 186],
+  ['Materiały konferencyjne', 'Referaty, abstrakty i prezentacje z konferencji organizowanych przez Akademię.', 94],
+  ['Zeszyty Naukowe SGSP', 'Artykuły z czasopisma naukowego Szkoły Głównej Służby Pożarniczej.', 1238],
+  ['Publikacje pracowników', 'Artykuły, rozdziały i raporty autorstwa pracowników Akademii.', 2547],
+  ['Zbiory archiwalne (LoCloud)', 'Zdigitalizowane fotografie, dokumenty i druki z historii pożarnictwa.', 3105],
+].map(([name, abstract, count], i) => ({
+  uuid: `c0000000-0000-4000-8000-00000000000${i + 1}`,
+  id: `c0000000-0000-4000-8000-00000000000${i + 1}`,
+  handle: `123456789/${i + 1}`,
+  type: 'community',
+  name,
+  archivedItemsCount: count,
+  metadata: md({ 'dc.title': name, 'dc.description.abstract': abstract }),
+}));
+
+export const ITEMS = [
+  ['Problematyka ochrony przeciwpożarowej. Wybrane zagadnienia teoretyczne i praktyczne', 'Book', '2026', [],
+    ['Nowak, Anna', 'Wiśniewski, Piotr'], 'Wydawnictwo Akademii Pożarniczej', 'open.access'],
+  ['Blackout. Odporność infrastruktury krytycznej na długotrwały brak zasilania', 'Book', '2026', ['Zieliński, Tomasz'], [],
+    'Wydawnictwo Akademii Pożarniczej', 'open.access'],
+  ['Abstrakty 2025. Aktualne problemy bezpieczeństwa pożarowego', 'Conference proceedings', '2025', ['Akademia Pożarnicza'], [],
+    'Warszawa', 'open.access'],
+  ['SILVANUS. Zintegrowane technologie zapobiegania pożarom lasów — wyniki projektu', 'Technical Report', '2025',
+    ['Zespół projektu SILVANUS'], [], 'Akademia Pożarnicza', 'metadata.only'],
+].map(([title, type, date, authors, editors, publisher, access], i) => ({
+  uuid: `i0000000-0000-4000-8000-00000000000${i + 1}`,
+  id: `i0000000-0000-4000-8000-00000000000${i + 1}`,
+  handle: `123456789/10${i}`,
+  type: 'item',
+  name: title,
+  access,
+  metadata: md({
+    'dc.title': title, 'dc.type': type, 'dc.date.issued': date, 'dc.publisher': publisher,
+    ...(authors.length ? { 'dc.contributor.author': authors } : {}),
+    ...(editors.length ? { 'dc.contributor.editor': editors } : {}),
+  }),
+}));
+
+const BROWSES = [
+  { id: 'dateissued', browseType: 'flatBrowse', dataType: 'date', type: 'browse' },
+  { id: 'author', browseType: 'valueList', dataType: 'text', type: 'browse' },
+  { id: 'title', browseType: 'flatBrowse', dataType: 'title', type: 'browse' },
+  { id: 'subject', browseType: 'valueList', dataType: 'text', type: 'browse' },
+];
+
+const page = (totalElements, size = 1) => ({ number: 0, size, totalElements, totalPages: Math.ceil(totalElements / size) });
+const result = (objects, total) => ({
+  _embedded: { searchResult: { _embedded: { objects: objects.map((o) => ({ _embedded: { indexableObject: o } })) }, page: page(total, objects.length || 1) } },
+  page: page(total, objects.length || 1),
+});
+
+/** Starts the fake on a port (0: any); returns fakeDSpace's handle. */
+export async function portalDemo(port = 0) {
+  const dspace = await fakeDSpace(port);
+  dspace.on('GET /api/core/sites', () => ({
+    json: { _embedded: { sites: [{ uuid: 'site-1', id: 'site-1', type: 'site', name: 'Repozytorium', metadata: {} }] } },
+  }));
+  dspace.on('GET /api/discover/browses', () => ({ json: { _embedded: { browses: BROWSES }, page: page(BROWSES.length, 20) } }));
+  dspace.on('GET /api/discover/browses/author/entries', () => ({ json: { _embedded: { entries: [] }, page: page(1946) } }));
+  dspace.on('GET /api/discover/browses/subject/entries', () => ({ json: { _embedded: { entries: [] }, page: page(5310) } }));
+  dspace.on('GET /api/discover/browses/title/items', () => ({ json: { _embedded: { items: [ITEMS[0]] }, page: page(7582) } }));
+  dspace.on('GET /api/discover/browses/dateissued/items', (req, { query }) => ({
+    json: { _embedded: { items: [{ ...ITEMS[0], metadata: md({ 'dc.date.issued': query.get('sort')?.endsWith('ASC') ? '1979' : '2026' }) }] }, page: page(7582) },
+  }));
+  dspace.on('GET /api/core/communities/search/top', (req, { query }) => {
+    const size = Number(query.get('size') ?? 5);
+    const shown = COMMUNITIES.slice(0, size);
+    return { json: { _embedded: { communities: shown }, page: { number: 0, size, totalElements: COMMUNITIES.length, totalPages: Math.ceil(COMMUNITIES.length / size) } } };
+  });
+  dspace.on('GET /api/discover/search/objects', (req, { query }) => {
+    if (query.get('sort')?.startsWith('dc.date.accessioned')) {
+      return { json: result(ITEMS.slice(0, Number(query.get('size') ?? 5)), 7582) };
+    }
+    if (query.get('f.has_content_in_original_bundle')) {
+      return { json: result([], 6412) };
+    }
+    const scope = COMMUNITIES.find((c) => c.uuid === query.get('scope'));
+    return { json: result([], scope ? scope.archivedItemsCount : 7582) };
+  });
+  dspace.on('GET /api/core/items/*', (req, { path }) => {
+    const item = ITEMS.find((i) => path.includes(i.uuid));
+    if (path.endsWith('/accessStatus')) {
+      return { json: { status: item?.access ?? 'unknown', type: 'accessStatus' } };
+    }
+    if (path.endsWith('/thumbnail')) {
+      return { status: 204 };
+    }
+    return item ? { json: item } : { status: 404, json: { message: 'Not found' } };
+  });
+  // DSpace's statistics Solr core (the "downloads" counter): "stats": { "solr": "<REST without /server>/solr" }
+  dspace.on('GET /solr/statistics/select', () => ({ json: { response: { numFound: 184300, start: 0, docs: [] } } }));
+  return dspace;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const dspace = await portalDemo(Number(process.argv[2] ?? 4499));
+  console.log(`portal demo REST: ${dspace.rest}`);
+}

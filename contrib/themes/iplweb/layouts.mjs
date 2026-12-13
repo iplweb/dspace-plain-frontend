@@ -214,6 +214,12 @@ ${H('bottom')} .site-header :is(.menu ul, .dropdown) { top: auto; bottom: 100%; 
     const i = order.indexOf(key);
     homeRules.push(i < 0 ? `${HOME} main > ${sel} { display: none !important; }` : `${HOME} main > ${sel} { order: ${i + 1}; }`);
   }
+  // a plugin's part that belongs after a section (data-ap-after="banner": the
+  // portal's statistics) moves with it: same order, later in the page
+  for (const key of Object.keys(sections)) {
+    const i = order.indexOf(key);
+    homeRules.push(`${HOME} main > [data-ap-after="${key}"] { order: ${i < 0 ? 0 : i + 1}; }`);
+  }
   parts.push(homeRules.join('\n'));
   parts.push(`${HOME} main > :is(.home-header, .home-search) { margin-top: .5rem; margin-bottom: 1rem; }`);
 

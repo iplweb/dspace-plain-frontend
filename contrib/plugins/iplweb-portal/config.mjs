@@ -1,0 +1,279 @@
+// The configuration of contrib/plugins/iplweb-portal: one JSON file of the
+// site directory (<SITE_DIR>/portal.json, or PORTAL_FILE). Every part is off
+// until its key is present, so an installation without the file looks as
+// before. Texts are a string (every language) or { "pl": …, "en": … }.
+// Problems are reported in the log ("portal: …") and the faulty part is left
+// out; the rest still applies.
+
+import { readFileSync } from 'node:fs';
+
+import { ICONS } from './icons.mjs';
+
+export const COUNTERS = ['items', 'authors', 'fulltext', 'downloads'];
+export const BROWSE_DEFAULT = ['author', 'title', 'dateissued', 'subject'];
+const SECTIONS = ['topbar', 'brand', 'nav', 'hero', 'popular', 'stats', 'communities', 'recent', 'browse', 'authors', 'footer'];
+
+const isText = (v) => typeof v === 'string' || (v && typeof v === 'object' && !Array.isArray(v)
+  && Object.values(v).every((x) => typeof x === 'string'));
+const isObject = (v) => v && typeof v === 'object' && !Array.isArray(v);
+/** Links of the site (/path), http(s) or mailto/tel: nothing that runs script. */
+export const isSafeHref = (v) => typeof v === 'string' && /^(\/(?!\/)|https?:\/\/|mailto:|tel:|#)/i.test(v.trim());
+
+/**
+ * The text in a language: its own, else the first language's, else any.
+ * `languages` is the site's list (default first).
+ */
+export function textIn(value, lang, languages = []) {
+  if (typeof value === 'string') {
+    return value;
+  }
+  if (!isObject(value)) {
+    return '';
+  }
+  return value[lang] ?? value[languages[0]] ?? Object.values(value)[0] ?? '';
+}
+
+/** A link { label, href, external? }, or null (reported). */
+function link(v, where, errors) {
+  if (!isObject(v) || !isText(v.label) || !isSafeHref(v.href)) {
+    errors.push(`${where}: a link needs "label" (text) and "href" (/path, http(s)://, mailto: or tel:)`);
+    return null;
+  }
+  return { label: v.label, href: v.href.trim(), external: v.external === true || (v.external !== false && /^https?:/i.test(v.href)) };
+}
+
+function links(list, where, errors) {
+  if (!Array.isArray(list)) {
+    errors.push(`${where} must be a list of links`);
+    return [];
+  }
+  return list.map((v, i) => link(v, `${where}[${i}]`, errors)).filter(Boolean);
+}
+
+function texts(obj, keys, where, errors) {
+  const out = {};
+  for (const key of keys) {
+    if (obj[key] === undefined) {
+      continue;
+    }
+    if (isText(obj[key])) {
+      out[key] = obj[key];
+    } else {
+      errors.push(`${where}.${key} must be a text ("…" or {"pl": "…", "en": "…"})`);
+    }
+  }
+  return out;
+}
+
+const flag = (v, def) => (typeof v === 'boolean' ? v : def);
+
+/** Validates a parsed configuration: { config, errors }. Unknown or broken parts are left out. */
+export function validatePortal(data) {
+  const errors = [];
+  const config = {};
+  if (!isObject(data)) {
+    return { config, errors: ['the file must hold a JSON object'] };
+  }
+  for (const key of Object.keys(data)) {
+    if (!SECTIONS.includes(key) && !key.startsWith('$') && !key.startsWith('_')) {
+      errors.push(`unknown part "${key}" ignored (known: ${SECTIONS.join(', ')})`);
+    }
+  }
+  const part = (key) => {
+    const v = data[key];
+    if (v === undefined || v === false || v === null) {
+      return null;
+    }
+    if (v === true) {
+      return {};
+    }
+    if (!isObject(v)) {
+      errors.push(`"${key}" must be an object (or true)`);
+      return null;
+    }
+    return v;
+  };
+
+  const topbar = part('topbar');
+  if (topbar) {
+    config.topbar = {
+      languages: flag(topbar.languages, true),
+      textSize: flag(topbar.textSize, true),
+      scheme: flag(topbar.scheme, true),
+      links: topbar.links === undefined ? [] : links(topbar.links, 'topbar.links', errors),
+    };
+  }
+
+  const brand = part('brand');
+  if (brand) {
+    const t = texts(brand, ['title', 'subtitle'], 'brand', errors);
+    if (t.title) {
+      config.brand = t;
+    } else {
+      errors.push('brand: "title" is needed');
+    }
+  }
+
+  const nav = part('nav');
+  if (nav) {
+    config.nav = { home: flag(nav.home, false), links: nav.links === undefined ? [] : links(nav.links, 'nav.links', errors) };
+  }
+
+  const hero = part('hero');
+  if (hero) {
+    config.hero = {
+      ...texts(hero, ['eyebrow', 'title', 'lead', 'placeholder'], 'hero', errors),
+      scope: flag(hero.scope, true),
+    };
+  }
+
+  const popular = part('popular');
+  if (popular) {
+    const queries = Array.isArray(popular.queries) ? popular.queries.filter((q, i) => {
+      if (isText(q)) return true;
+      errors.push(`popular.queries[${i}] must be a text`);
+      return false;
+    }) : [];
+    if (popular.queries !== undefined && !Array.isArray(popular.queries)) {
+      errors.push('popular.queries must be a list of texts');
+    }
+    let advanced = popular.advanced ?? true;
+    if (typeof advanced === 'string' && !isSafeHref(advanced)) {
+      errors.push('popular.advanced must be true, false or a link (/path or http(s)://)');
+      advanced = true;
+    }
+    config.popular = { queries, advanced: advanced === true ? '/search' : advanced || null };
+  }
+
+  const stats = part('stats');
+  if (stats) {
+    let counters = stats.counters ?? ['items', 'authors', 'fulltext'];
+    if (!Array.isArray(counters)) {
+      errors.push('stats.counters must be a list');
+      counters = [];
+    }
+    counters = counters.filter((c) => {
+      if (COUNTERS.includes(c)) return true;
+      errors.push(`stats.counters: unknown counter "${c}" (known: ${COUNTERS.join(', ')})`);
+      return false;
+    });
+    const minimum = {};
+    const min = stats.minimum ?? 1;
+    for (const c of counters) {
+      const v = typeof min === 'number' ? min : min?.[c] ?? 1;
+      minimum[c] = Number.isFinite(v) && v >= 0 ? v : 1;
+    }
+    if (counters.includes('downloads') && !(typeof stats.solr === 'string' && /^https?:\/\//.test(stats.solr))) {
+      errors.push('stats: the "downloads" counter needs "solr" (e.g. "http://solr:8983/solr"); left out');
+      counters = counters.filter((c) => c !== 'downloads');
+    }
+    const labels = {};
+    for (const [c, v] of Object.entries(stats.labels ?? {})) {
+      if (COUNTERS.includes(c) && isText(v)) labels[c] = v;
+      else errors.push(`stats.labels.${c} ignored`);
+    }
+    config.stats = {
+      counters, minimum, labels, solr: stats.solr?.replace(/\/+$/, '') ?? null,
+      solrCore: typeof stats.solrCore === 'string' && /^[\w-]+$/.test(stats.solrCore) ? stats.solrCore : 'statistics',
+      title: isText(stats.title) ? stats.title : null,
+    };
+  }
+
+  const communities = part('communities');
+  if (communities) {
+    const icons = {};
+    for (const [key, name] of Object.entries(communities.icons ?? {})) {
+      if (ICONS[name]) icons[key] = name;
+      else errors.push(`communities.icons["${key}"]: unknown icon "${name}" (known: ${Object.keys(ICONS).join(', ')})`);
+    }
+    let defaultIcon = communities.defaultIcon ?? 'folder';
+    if (defaultIcon && !ICONS[defaultIcon]) {
+      errors.push(`communities.defaultIcon: unknown icon "${defaultIcon}"`);
+      defaultIcon = 'folder';
+    }
+    const size = Number(communities.size ?? 6);
+    config.communities = {
+      ...texts(communities, ['title'], 'communities', errors),
+      icons, defaultIcon: defaultIcon || null, size: Number.isInteger(size) && size > 0 && size <= 50 ? size : 6,
+      counts: flag(communities.counts, true), descriptions: flag(communities.descriptions, true),
+    };
+  }
+
+  const recent = part('recent');
+  if (recent) {
+    const covers = recent.covers === false ? null : isObject(recent.covers) ? recent.covers : {};
+    config.recent = {
+      ...texts(recent, ['title'], 'recent', errors),
+      typeBadge: flag(recent.typeBadge, true),
+      openAccess: flag(recent.openAccess, true),
+      covers: covers ? { label: isText(covers.label) ? covers.label : null } : null,
+      types: isObject(recent.types) ? Object.fromEntries(Object.entries(recent.types).filter(([, v]) => isText(v))) : {},
+    };
+  }
+
+  const browse = part('browse');
+  if (browse) {
+    const indexes = browse.indexes ?? BROWSE_DEFAULT;
+    config.browse = {
+      ...texts(browse, ['title'], 'browse', errors),
+      indexes: Array.isArray(indexes) ? indexes.filter((i) => typeof i === 'string' && /^[\w-]+$/.test(i)) : BROWSE_DEFAULT,
+      counts: flag(browse.counts, true),
+    };
+  }
+
+  const authors = part('authors');
+  if (authors) {
+    const t = texts(authors, ['title', 'text'], 'authors', errors);
+    const button = authors.button === undefined ? null : link(authors.button, 'authors.button', errors);
+    if (t.title || t.text) {
+      config.authors = { ...t, button };
+    } else {
+      errors.push('authors: "title" or "text" is needed');
+    }
+  }
+
+  const footer = part('footer');
+  if (footer) {
+    const columns = (Array.isArray(footer.columns) ? footer.columns : []).map((col, i) => {
+      if (!isObject(col)) {
+        errors.push(`footer.columns[${i}] must be an object`);
+        return null;
+      }
+      const lines = Array.isArray(col.lines) ? col.lines.filter(isText) : [];
+      return {
+        ...texts(col, ['title'], `footer.columns[${i}]`, errors),
+        lines,
+        links: col.links === undefined ? [] : links(col.links, `footer.columns[${i}].links`, errors),
+        logo: col.logo === true,
+      };
+    }).filter(Boolean);
+    if (footer.columns !== undefined && !Array.isArray(footer.columns)) {
+      errors.push('footer.columns must be a list');
+    }
+    config.footer = { columns, ...texts(footer, ['copyright'], 'footer', errors) };
+  }
+  return { config, errors };
+}
+
+/** Reads and validates the file: { config, errors } (config null: no file). */
+export function loadPortal(file) {
+  let text;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      return { config: null, errors: [] }; // no file: the plugin adds nothing
+    }
+    throw error;
+  }
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return { config: null, errors: [`not valid JSON: ${error.message}`] };
+    }
+    throw error;
+  }
+  return validatePortal(data);
+}
