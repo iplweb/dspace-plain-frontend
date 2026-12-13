@@ -56,6 +56,17 @@ const COVERS = 4;
 const ARROW = ' →';
 
 /** "7 582": thousands always grouped (Polish groups only from 10 000 by default). */
+/**
+ * Flags of the other language (topbar.language "flags"): inline SVG, no requests,
+ * no style attributes (CSP); emoji flags show as letters on Windows.
+ */
+const FLAGS = {
+  pl: '<svg viewBox="0 0 16 10" aria-hidden="true" focusable="false"><rect width="16" height="5" fill="#ffffff"/><rect y="5" width="16" height="5" fill="#dc143c"/></svg>',
+  en: '<svg viewBox="0 0 60 30" aria-hidden="true" focusable="false"><rect width="60" height="30" fill="#012169"/>'
+    + '<path d="M0 0L60 30M60 0L0 30" stroke="#ffffff" stroke-width="6"/><path d="M0 0L60 30M60 0L0 30" stroke="#c8102e" stroke-width="2"/>'
+    + '<path d="M30 0V30M0 15H60" stroke="#ffffff" stroke-width="10"/><path d="M30 0V30M0 15H60" stroke="#c8102e" stroke-width="6"/></svg>',
+};
+
 /** The attribute of a part painted with the theme's banner colour ("colors": "banner"). */
 function onBanner(part) {
   return raw(part?.colors === 'banner' ? ' data-colors="banner"' : '');
@@ -161,9 +172,10 @@ export default {
       const langs = topbar.languages && ctx.config.languages.length > 1;
       const scheme = topbar.scheme && ctx.config.colorScheme === 'auto';
       const label = (l) => LANGUAGE_LABELS[l] ?? l.toUpperCase();
-      return html`<div class="portal-topbar${langs ? ' with-langs' : ''}${scheme ? ' with-scheme' : ''}"${onBanner(topbar)}><div class="container">
+      return html`<div class="portal-topbar${langs ? ' with-langs' : ''}${scheme ? ' with-scheme' : ''}${topbar.style === 'smallcaps' ? ' portal-smallcaps' : ''}"${onBanner(topbar)}><div class="container">
   <div class="portal-topbar-tools" role="group" aria-label="${t('portal.topbar')}">
-    ${langs ? html`<details class="portal-langs" data-instant-region="portal-langs"><summary class="portal-chip" aria-label="${t('portal.language')}: ${label(ctx.lang)}"><span lang="${ctx.lang}">${label(ctx.lang)}</span></summary>
+    ${langs && topbar.language === 'flags' ? ctx.config.languages.filter((l) => l !== ctx.lang).map((l) => html`<a class="portal-flag" href="${languageUrl(l, here)}" hreflang="${l}" lang="${l}" rel="nofollow" title="${label(l)}" aria-label="${label(l)}">${FLAGS[l] ? raw(FLAGS[l]) : l.toUpperCase()}</a>`) : ''}
+    ${langs && topbar.language !== 'flags' ? html`<details class="portal-langs" data-instant-region="portal-langs"><summary class="portal-chip" aria-label="${t('portal.language')}: ${label(ctx.lang)}"><span lang="${ctx.lang}">${label(ctx.lang)}</span></summary>
       <ul>${ctx.config.languages.filter((l) => l !== ctx.lang).map((l) => html`<li><a href="${languageUrl(l, here)}" hreflang="${l}" lang="${l}" rel="nofollow">${label(l)}</a></li>`)}</ul></details>` : ''}
     ${topbar.textSize ? html`<button type="button" class="portal-chip portal-round" data-text-size-toggle hidden title="${t('portal.text-size')}" aria-label="${t('portal.text-size')}">A+</button>` : ''}
     ${scheme ? html`<button type="button" class="portal-chip portal-round scheme" data-scheme-toggle title="${t('portal.scheme')}" aria-label="${t('portal.scheme')}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>` : ''}

@@ -26,6 +26,15 @@
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius, 4px); box-shadow: var(--shadow); }
 .portal-langs ul a { display: block; padding: .3rem .9rem; color: var(--text); }
 /* the header's own switches are in the bar now */
+/* topbar.language "flags": the other language's flag, a plain link */
+.portal-flag { display: inline-flex; align-items: center; padding: .2rem; border-radius: 3px; }
+.portal-flag svg { display: block; width: 1.5rem; height: auto; aspect-ratio: 8 / 5;
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent); border-radius: 2px; }
+.portal-flag:hover svg { box-shadow: 0 0 0 2px currentColor; }
+.portal-flag:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+/* topbar.style "smallcaps": small capitals, bold */
+.portal-topbar.portal-smallcaps { font-size: .875rem; font-weight: 700; font-variant-caps: all-small-caps; letter-spacing: .05em; }
+.portal-topbar.portal-smallcaps .portal-chip { font: inherit; font-variant-caps: inherit; letter-spacing: inherit; }
 .portal-topbar.with-langs + .site-header .langs, .portal-topbar.with-scheme + .site-header .scheme { display: none; }
 html[data-text-size="1"] body { zoom: 1.125; }
 html[data-text-size="2"] body { zoom: 1.25; }

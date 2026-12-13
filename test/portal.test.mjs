@@ -216,6 +216,32 @@ test('"colors": "banner" paints the utility bar, banner and authors box with the
   assert.match(errors.join(), /hero\.colors/);
 });
 
+test('topbar: the other language as a flag link, small capitals', async () => {
+  const portal = FULL();
+  portal.topbar.language = 'flags';
+  portal.topbar.style = 'smallcaps';
+  const base = await startSite(portal);
+  const pl = await (await fetch(`${base}/`)).text();
+  assert.match(pl, /<div class="portal-topbar[^"]* portal-smallcaps"/);
+  assert.doesNotMatch(pl, /<details class="portal-langs"/, 'no menu');
+  const flag = pl.match(/<a class="portal-flag"[^>]*>[\s\S]*?<\/a>/)[0];
+  assert.match(flag, /hreflang="en" lang="en"/);
+  assert.match(flag, /title="English" aria-label="English"/);
+  assert.match(flag, /<svg viewBox="0 0 60 30" aria-hidden="true"/);
+  assert.doesNotMatch(flag, /style=/, 'nothing the CSP would block');
+  const href = flag.match(/href="([^"]+)"/)[1].replace(/&amp;/g, '&');
+  const en = await (await fetch(new URL(href, base), { redirect: 'manual' }));
+  const enPage = en.status >= 300 && en.status < 400
+    ? await (await fetch(new URL(en.headers.get('location'), base), { headers: { cookie: en.headers.get('set-cookie') ?? '' } })).text()
+    : await en.text();
+  assert.match(enPage, /<a class="portal-flag"[^>]*hreflang="pl" lang="pl"[^>]*title="Polski"/);
+  const stock = await (await fetch(`${await startSite(FULL())}/`)).text();
+  assert.match(stock, /<details class="portal-langs"/, 'the menu by default');
+  assert.doesNotMatch(stock, /<a class="portal-flag"/);
+  assert.doesNotMatch(stock, /class="portal-topbar[^"]*portal-smallcaps/);
+  assert.match(validatePortal({ topbar: { language: 'emoji' } }).errors.join(), /topbar\.language/);
+});
+
 test('the iplweb theme checks the contrast of the portal colours', () => {
   const names = contrastPairs(presetById('dspace').theme, 'light').map((p) => p.what);
   for (const what of ['utility bar text', 'banner eyebrow (portal)', 'open-access badges', 'generated covers (4)', 'call-to-action box button',

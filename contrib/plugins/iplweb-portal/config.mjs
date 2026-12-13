@@ -77,6 +77,15 @@ function colors(value, where, errors) {
   return 'primary';
 }
 
+/** One of the values listed (the first is the default). */
+function oneOf(value, allowed, where, errors) {
+  if (value === undefined || allowed.includes(value)) {
+    return value ?? allowed[0];
+  }
+  errors.push(`${where}: one of ${allowed.map((v) => `"${v}"`).join(', ')}`);
+  return allowed[0];
+}
+
 export function validatePortal(data) {
   const errors = [];
   const config = {};
@@ -112,6 +121,8 @@ export function validatePortal(data) {
       links: topbar.links === undefined ? [] : links(topbar.links, 'topbar.links', errors),
       linksOnPhone: flag(topbar.linksOnPhone, false),
       colors: colors(topbar.colors, 'topbar', errors),
+      language: oneOf(topbar.language, ['menu', 'flags'], 'topbar.language', errors),
+      style: oneOf(topbar.style, ['plain', 'smallcaps'], 'topbar.style', errors),
     };
   }
 
