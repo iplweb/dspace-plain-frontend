@@ -404,6 +404,11 @@ flex column at least as tall as the window (`100dvh`, `100vh` in older
 browsers) and `<main>` takes the space left (`src/layout/layout.css`). A
 theme that lays out `<body>` itself (a grid with a side header, say) should
 keep that: let the row of `<main>` grow and keep the `min-height`.
+The gap above the footer is `<main>`'s bottom padding (2.5rem, set on
+`main.container` so that `.container`'s own padding cannot zero it); a theme
+may change it but should leave at least 1rem, and must not pull the footer up
+with a negative margin. `test/footer-gap.test.mjs` checks the stylesheets of
+every theme and iplweb layout, `test/e2e/footer_gap.py` measures it in a browser.
 
 Dark mode follows the system; the switch in the header stores the choice in
 `localStorage` and a tiny inline script applies it before the first paint, so
