@@ -137,14 +137,15 @@ test('quick search and citation export: the discipline', () => {
   assert.equal(csl.keyword, `${LEAF}, fire`);
 });
 
-test('item page: DOI and the record in BPP in the wide column, after the keywords', async () => {
+test('item page: DOI in the wide column under the abstract, the record in BPP after the URI', async () => {
   const page = await get(`/items/${ITEM}`);
   const aside = page.slice(page.indexOf('<aside>'), page.indexOf('</aside>'));
   assert.ok(!aside.includes('doi.org'), 'no DOI in the narrow column');
   const main = page.slice(page.indexOf('</aside>'));
   const at = (s) => { const i = main.indexOf(s); assert.ok(i >= 0, s); return i; };
-  assert.ok(at('Słowa kluczowe') < at('<h3>DOI</h3>'));
-  assert.ok(at('<h3>DOI</h3>') < at('<h3>URI</h3>'));
+  assert.ok(at('<h3>Abstrakt</h3>') < at('<h3>DOI</h3>'));
+  assert.ok(at('<h3>DOI</h3>') < at('Słowa kluczowe'));
+  assert.ok(at('Słowa kluczowe') < at('<h3>URI</h3>'));
   assert.ok(at('<h3>URI</h3>') < at('<h3>Rekord w BPP</h3>'));
   // long links break only after "/" and "."
   assert.ok(main.includes('<a href="https://doi.org/10.70402/apoz.2026.mw.9788398070416-problematyka-ochrony-przeciwpozarowej" rel="noopener">https://<wbr>doi.<wbr>org/<wbr>10.<wbr>70402/<wbr>apoz.<wbr>2026.<wbr>mw.<wbr>9788398070416-problematyka-ochrony-przeciwpozarowej</a>'));

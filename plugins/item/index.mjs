@@ -83,12 +83,13 @@ export const DEFAULT_TYPE = {
     { kind: 'alternative-titles' },
     // Angular's ds-item-page-abstract-field: Markdown when markdown.enabled
     { label: 'ng:item.page.abstract', fields: ['dc.description.abstract'], long: true, markdown: true },
+    // the DOI in the wide column (Angular has it in the narrow one, where a long DOI broke over several lines),
+    // right under the abstract, before the keywords
+    { label: 'ng:item.page.doi', fields: ['dc.identifier.doi', 'dc.relation.hasversion'] },
     { label: 'ng:item.page.description', fields: ['dc.description'], long: true },
     { label: 'ng:item.page.subject', fields: ['dc.subject'], link: 'subject' },
     { label: 'ng:item.page.citation', fields: ['dc.identifier.citation'] },
     PLACES,
-    // the DOI in the wide column (Angular has it in the narrow one, where a long DOI broke over several lines)
-    { label: 'ng:item.page.doi', fields: ['dc.identifier.doi', 'dc.relation.hasversion'] },
     { kind: 'uri', label: 'ng:item.page.uri', fields: ['dc.identifier.uri'] },
     // the record of the publication in BPP (the bibliography of the institution's output), a link when it is http(s)
     { label: 'item.bpp', fields: ['dc.identifier.bpp'] },
