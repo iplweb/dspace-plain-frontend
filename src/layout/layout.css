@@ -54,7 +54,12 @@ img { max-width: 100%; height: auto; }
 }
 
 /* width: a .container flex item with auto margins would otherwise shrink to its content */
-main { flex: 1 0 auto; width: 100%; padding-top: 1rem; padding-bottom: 2.5rem; }
+main { flex: 1 0 auto; width: 100%; padding-top: 1rem; }
+/* the gap above the footer: <main> is also a .container, whose "padding: 0 1rem" (a class)
+   beat "main" (an element), so the last control of the page or its sidebar touched the
+   footer. main.container outranks .container; themes may change it, not drop it
+   (test/footer-gap.test.mjs) */
+main, main.container { padding-bottom: 2.5rem; }
 
 /* footer */
 .site-footer { background: var(--footer-bg); color: var(--footer-text); padding: 1.5rem 0; font-size: .9rem; }
