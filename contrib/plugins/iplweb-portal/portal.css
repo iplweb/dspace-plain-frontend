@@ -87,6 +87,9 @@ html[data-text-size="2"] body { zoom: 1.25; }
 /* the banner has the search box: the home page's own one and the header's are not needed */
 main:has(> .portal-hero .portal-search) > .home-search { display: none; }
 body:has(> main > .portal-hero .portal-search) .site-header .quick-search { display: none; }
+/* a portal menu is longer than the stock one: the header's search box takes the
+   row under it, so that the login button stays next to the menu */
+.site-header:has(.main-nav[data-portal-nav]) .quick-search { order: 5; flex: 1 1 100%; max-width: none; margin: 0 0 .4rem; }
 :root main:has(> .portal-hero) { padding-top: 0; }
 /* rings in the corner of the banner (decoration) */
 /* sticks out past the text column, never past the window (100vw: with a scrollbar's room) */
