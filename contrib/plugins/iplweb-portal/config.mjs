@@ -203,6 +203,8 @@ export function validatePortal(data) {
       subjects: flag(popular.subjects, true),
       preferKeywords: flag(popular.preferKeywords, true),
       subjectFacet: typeof popular.subjectFacet === 'string' && /^[\w.-]+$/.test(popular.subjectFacet) ? popular.subjectFacet : 'subject',
+      // the metadata field of the facet's values (and its qualified ones): their language tags
+      subjectField: typeof popular.subjectField === 'string' && /^[a-z][\w-]*\.[\w-]+(\.[\w-]+)?$/i.test(popular.subjectField) ? popular.subjectField : 'dc.subject',
       exclude: new Set(exclude.map(termKey).filter(Boolean)),
       solr: solr ? solr.replace(/\/+$/, '') : null,
       solrCore: typeof popular.solrCore === 'string' && /^[\w-]+$/.test(popular.solrCore) ? popular.solrCore : null,
