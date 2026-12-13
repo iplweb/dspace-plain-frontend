@@ -5,20 +5,33 @@
 import { isBackendDown, list, meta, metaAll } from '../core/api.mjs';
 import { Html, escape, html, raw } from '../core/html.mjs';
 import { safeNext } from '../core/server.mjs';
+import { usedNodes } from '../../plugins/browse/used.mjs';
 import { safeHtml } from '../../plugins/common/sanitize.mjs';
 import messages from './messages.mjs';
 import { dsoUrl, itemTitle, metaLang, withQuery } from './util.mjs';
+
+/**
+ * The browse indexes of the menu: a hierarchical one (e.g. srsc) only when
+ * items use its vocabulary (or when that cannot be told), see
+ * plugins/browse/used.mjs; the answer is kept for sharedTtlMs.
+ */
+async function menuBrowses(ctx, browses) {
+  const shown = await Promise.all(browses.map(async (b) => (b.browseType === 'hierarchicalBrowse'
+    ? (await usedNodes(ctx, b))?.any !== false
+    : true)));
+  return browses.filter((_, i) => shown[i]);
+}
 
 /** Site object and browse indexes: same for every visitor, kept in memory. */
 export async function loadChrome(ctx) {
   const [sites, browses] = await Promise.all([
     // the Site as the visitor: administrators see metadata hidden by metadata.hide.*
     ctx.api.get('/api/core/sites?projection=allLanguages', ctx.shared),
-    ctx.publicApi.get('/api/discover/browses', ctx.shared),
+    ctx.publicApi.get('/api/discover/browses', ctx.shared).then((r) => menuBrowses(ctx, list(r.body, 'browses'))),
   ]);
   return {
     site: list(sites.body, 'sites')[0] ?? null,
-    browses: list(browses.body, 'browses'),
+    browses,
   };
 }
 

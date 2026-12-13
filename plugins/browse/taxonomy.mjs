@@ -22,10 +22,17 @@
 // children of every expanded node (page=k&size=… for "Load more"), and for a
 // tree search vocabularies/<name>/entries?filter=…&exact=false, the entry
 // detail of each hit and the /parent chain of each one.
+//
+// Unlike Angular, only the nodes used by items and their ancestors are shown
+// (used.mjs), with the number of items of a node that has no used node below
+// it; when no node is used the page says so instead of showing the tree.
+// Then every page of a list of children is fetched at once (no "Load more"),
+// so a used node is not hidden on a later page.
 
 import { list } from '../../src/core/api.mjs';
 import { html } from '../../src/core/html.mjs';
 import { withQuery } from '../../src/layout/util.mjs';
+import { normalize, usedNodes } from './used.mjs';
 
 /** Most expanded nodes whose children are fetched for one page. */
 export const MAX_EXPANDED = 60;
@@ -166,23 +173,38 @@ async function pages(ctx, path, name, extra, searchParams = '') {
   return { entries, more: last + 1 < page.totalPages };
 }
 
-/** A tree node. */
-const node = (entry, vocabulary, level) => ({ entry, id: shortId(entry, vocabulary), level, children: null, more: false });
+/**
+ * A tree node; `used` (from used.mjs, or null: everything) decides whether
+ * the node can be expanded (a used node below it) and its count.
+ */
+function node(entry, vocabulary, level, used) {
+  const value = normalize(entry.value);
+  return {
+    entry, id: shortId(entry, vocabulary), level, children: null, more: false,
+    expandable: hasChildren(entry) && (!used || used.branches.has(value)),
+    count: used?.kept.get(value) ?? null,
+  };
+}
+
+/** Entries of a list shown in the tree: the used ones (and their ancestors) when that is known. */
+const shownEntries = (entries, used) => (used ? entries.filter((e) => used.kept.has(normalize(e.value))) : entries);
 
 /** Browse mode: top entries, then the children of every expanded node, level by level. */
-async function browseTree(ctx, vocabulary, preloadLevel, state) {
+async function browseTree(ctx, vocabulary, preloadLevel, state, used) {
+  // filtered, a list is read whole: a used entry may be on any page
+  const extra = (id) => (used ? MAX_MORE : state.more.get(id) ?? 0);
   const top = await pages(ctx, '/api/submission/vocabularyEntryDetails/search/top', 'vocabularyEntryDetails',
-    state.more.get(ROOT) ?? 0, `vocabulary=${encodeURIComponent(vocabulary)}`);
-  const roots = top.entries.map((e) => node(e, vocabulary, 0));
+    extra(ROOT), `vocabulary=${encodeURIComponent(vocabulary)}`);
+  const roots = shownEntries(top.entries, used).map((e) => node(e, vocabulary, 0, used));
   const toggled = new Set(state.expand);
   let level = roots;
   let budget = MAX_EXPANDED;
   while (level.length && budget > 0) {
-    const open = level.filter((n) => hasChildren(n.entry) && ((n.level + 1 < preloadLevel) !== toggled.has(n.id))).slice(0, budget);
+    const open = level.filter((n) => n.expandable && ((n.level + 1 < preloadLevel) !== toggled.has(n.id))).slice(0, budget);
     budget -= open.length;
     await Promise.all(open.map(async (n) => {
-      const children = await pages(ctx, `/api/submission/vocabularyEntryDetails/${restId(n.id, vocabulary)}/children`, 'children', state.more.get(n.id) ?? 0);
-      n.children = children.entries.map((e) => node(e, vocabulary, n.level + 1));
+      const children = await pages(ctx, `/api/submission/vocabularyEntryDetails/${restId(n.id, vocabulary)}/children`, 'children', extra(n.id));
+      n.children = shownEntries(children.entries, used).map((e) => node(e, vocabulary, n.level + 1, used));
       n.more = children.more;
     }));
     level = open.flatMap((n) => n.children);
@@ -195,7 +217,7 @@ async function browseTree(ctx, vocabulary, preloadLevel, state) {
  * each, and the chain of parents up to the top; the tree is the hits with
  * their ancestors, the ancestors expanded with only the children on the way.
  */
-async function searchTree(ctx, vocabulary, state) {
+async function searchTree(ctx, vocabulary, state, used) {
   const params = new URLSearchParams({ page: String(state.qpage - 1), size: String(SEARCH_SIZE), filter: state.text, exact: 'false' });
   const found = await ctx.api.get(`/api/submission/vocabularies/${encodeURIComponent(vocabulary)}/entries?${params}`);
   if (!found.ok) {
@@ -222,7 +244,9 @@ async function searchTree(ctx, vocabulary, state) {
     }
     return path;
   };
-  const chains = await Promise.all(hits.map(async (hit) => {
+  // filtered: only the hits used by items (their ancestors are then used too)
+  const shownHits = used ? hits.filter((hit) => used.kept.has(normalize(hit.value))) : hits;
+  const chains = await Promise.all(shownHits.map(async (hit) => {
     const detail = await ctx.api.get(`/api/submission/vocabularyEntryDetails/${restId(hit.otherInformation?.id ?? '', vocabulary)}`, ctx.shared);
     return detail.ok ? chain(detail.body) : [];
   }));
@@ -235,7 +259,7 @@ async function searchTree(ctx, vocabulary, state) {
       const id = shortId(detail, vocabulary);
       let n = nodes.get(id);
       if (!n) {
-        n = node(detail, vocabulary, level);
+        n = node(detail, vocabulary, level, used);
         n.gathered = [];
         nodes.set(id, n);
         (parent ? parent.gathered : roots).push(n);
@@ -253,13 +277,14 @@ async function searchTree(ctx, vocabulary, state) {
     const open = (n.gathered.length > 0) !== toggled.has(n.id);
     if (open && n.gathered.length) {
       n.children = n.gathered;
-    } else if (open && hasChildren(n.entry) && load.length < MAX_EXPANDED) {
+    } else if (open && n.expandable && load.length < MAX_EXPANDED) {
       load.push(n);
     }
   }
   await Promise.all(load.map(async (n) => {
-    const children = await pages(ctx, `/api/submission/vocabularyEntryDetails/${restId(n.id, vocabulary)}/children`, 'children', state.more.get(n.id) ?? 0);
-    n.children = children.entries.map((e) => node(e, vocabulary, n.level + 1));
+    const children = await pages(ctx, `/api/submission/vocabularyEntryDetails/${restId(n.id, vocabulary)}/children`, 'children',
+      used ? MAX_MORE : state.more.get(n.id) ?? 0);
+    n.children = shownEntries(children.entries, used).map((e) => node(e, vocabulary, n.level + 1, used));
     n.more = children.more;
   }));
   return { roots, prev: page.number > 0, next: page.number + 1 < page.totalPages };
@@ -275,7 +300,7 @@ function renderNodes(ctx, nodes, field, selected, shown) {
     const value = `${entry.value},equals`;
     const isSelected = selected.has(value);
     shown.add(value);
-    const expandable = hasChildren(entry);
+    const { expandable } = n;
     const open = expandable && n.children !== null;
     const note = entry.otherInformation?.note;
     const toggle = expandable
@@ -287,7 +312,7 @@ function renderNodes(ctx, nodes, field, selected, shown) {
         : ''}</ul>`
       : '';
     return html`<li role="treeitem" aria-level="${n.level + 1}"${expandable ? html` aria-expanded="${open ? 'true' : 'false'}"` : ''}>
-<div class="tree-node${expandable ? '' : ' leaf'}">${toggle}<label${isSelected ? html` class="selected"` : ''}${note ? html` title="${note}"` : ''}><input type="checkbox" name="f.${field}" value="${value}"${isSelected ? html` checked` : ''}${entry.selectable === false ? html` disabled` : ''}><span>${entry.display}</span></label></div>${children}</li>`;
+<div class="tree-node${expandable ? '' : ' leaf'}">${toggle}<label${isSelected ? html` class="selected"` : ''}${note ? html` title="${note}"` : ''}><input type="checkbox" name="f.${field}" value="${value}"${isSelected ? html` checked` : ''}${entry.selectable === false ? html` disabled` : ''}><span>${entry.display}</span></label>${n.count === null ? '' : html`<span class="count">${n.count}</span>`}</div>${children}</li>`;
   });
 }
 
@@ -309,11 +334,20 @@ export async function taxonomyView(ctx, id, def, fixedScope = null) {
   if (redirect) {
     return { redirect };
   }
-  const vocab = await ctx.api.get(`/api/submission/vocabularies/${encodeURIComponent(vocabulary)}`, ctx.shared);
+  const [vocab, used] = await Promise.all([
+    ctx.api.get(`/api/submission/vocabularies/${encodeURIComponent(vocabulary)}`, ctx.shared),
+    usedNodes(ctx, def, scope),
+  ]);
+  const heading = t('ng:browse.title', { field: t(`ng:browse.metadata.${vocabulary}`), startsWith: '', value: '' }).trim();
+  const breadcrumbKey = `ng:browse.metadata.${id}.breadcrumbs`;
+  const breadcrumb = t(breadcrumbKey) === breadcrumbKey ? heading : t(breadcrumbKey);
+  if (used && !used.any) {
+    return { content: html`<p class="empty taxonomy-empty">${t('browse.hierarchy.empty')}</p>`, heading, breadcrumb };
+  }
   // Angular: the vocabulary's preloadLevel when above 1, else 1
   const preloadLevel = vocab.ok && vocab.body.preloadLevel > 1 ? vocab.body.preloadLevel : 1;
   const searching = Boolean(state.text);
-  const tree = searching ? await searchTree(ctx, vocabulary, state) : await browseTree(ctx, vocabulary, preloadLevel, state);
+  const tree = searching ? await searchTree(ctx, vocabulary, state, used) : await browseTree(ctx, vocabulary, preloadLevel, state, used);
 
   const selected = new Set(state.selected);
   const shown = new Set();
@@ -329,8 +363,6 @@ export async function taxonomyView(ctx, id, def, fixedScope = null) {
   const label = (key) => t(`ng:vocabulary-treeview.search.form.${key}`);
   ctx.useScript('browse-taxonomy');
 
-  const heading = t('ng:browse.title', { field: t(`ng:browse.metadata.${vocabulary}`), startsWith: '', value: '' }).trim();
-  const breadcrumbKey = `ng:browse.metadata.${id}.breadcrumbs`;
   const content = html`<form class="taxonomy" action="${ctx.url.pathname}" method="get">
 ${hidden('scope', urlScope ? [urlScope] : [])}${hidden('expand', state.expand)}${hidden('more', moreIds)}${searching ? html`${hidden('qpage', state.qpage > 1 ? [state.qpage] : [])}${hidden('qexpand', state.qexpand)}` : ''}${hidden(`f.${field}`, hiddenSelected)}
 <div class="vocabulary-treeview">
@@ -351,5 +383,5 @@ ${tree.prev || tree.next ? html`<div class="tree-pages">${tree.prev ? html`<butt
 </div>
 <button type="submit" name="do" value="browse" class="button taxonomy-browse">${t('ng:browse.taxonomy.button')}</button>
 </form>`;
-  return { content, heading, breadcrumb: t(breadcrumbKey) === breadcrumbKey ? heading : t(breadcrumbKey) };
+  return { content, heading, breadcrumb };
 }

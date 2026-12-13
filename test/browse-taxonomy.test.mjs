@@ -10,6 +10,7 @@ import { after, before, beforeEach, test } from 'node:test';
 
 import { createApp } from '../src/core/app.mjs';
 import { createServer } from '../src/core/server.mjs';
+import { delimiterOf, forgetUsedNodes, usedNodes } from '../plugins/browse/used.mjs';
 import { fakeDSpace } from './helpers/fake-dspace.mjs';
 
 const V = 'srsc';
@@ -34,10 +35,13 @@ for (let i = 1; i <= 25; i += 1) {
 add('B1', 'Beta one', 'B');
 add('B1a', 'Beta one a', 'B1');
 
+// vocabulary.plugin.srsc.hierarchy.store = false: every node's value is its label
+let plainValues = false;
+
 function detail(id) {
   const e = entries.get(id);
   return {
-    id: `${V}:${id}`, display: e.display, value: e.value, selectable: true, type: 'vocabularyEntryDetail',
+    id: `${V}:${id}`, display: e.display, value: plainValues ? e.display : e.value, selectable: true, type: 'vocabularyEntryDetail',
     otherInformation: { id, hasChildren: String(e.children.length > 0), note: `note ${id}`, ...(e.parent ? { parent: entries.get(e.parent).value } : {}) },
   };
 }
@@ -51,6 +55,41 @@ function paged(ids, query, name, defaultSize) {
   };
 }
 
+// The subject values of the items (one array per item) for the discovery
+// facet, or null: the facet is not configured (404), the whole tree is shown.
+let items = null;
+
+/**
+ * DSpace's hierarchical facet: without a prefix the top level of every value
+ * (<facet>_tax_0_filter); with one the whole values that have a word start
+ * (lowercase) beginning with it (<facet>_prefix). Sorted by count, paged.
+ */
+function facetAnswer(query) {
+  const prefix = query.get('prefix');
+  const counts = new Map();
+  for (const values of items) {
+    const seen = new Set();
+    for (const v of values) {
+      if (prefix === null) {
+        seen.add(v.split('::')[0]);
+      } else if ([...v.matchAll(/\b\w/gu)].some((m) => v.slice(m.index).toLowerCase().startsWith(prefix))) {
+        seen.add(v);
+      }
+    }
+    for (const v of seen) {
+      counts.set(v, (counts.get(v) ?? 0) + 1);
+    }
+  }
+  const all = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const size = Number(query.get('size') ?? 20);
+  const number = Number(query.get('page') ?? 0);
+  const values = all.slice(number * size, (number + 1) * size).map(([label, count]) => ({ label, count, type: 'discover' }));
+  return {
+    name: 'subject', facetType: 'hierarchical', page: { number, size }, _embedded: { values },
+    _links: (number + 1) * size < all.length ? { next: { href: 'next' } } : {},
+  };
+}
+
 let dspace;
 let site;
 
@@ -59,6 +98,7 @@ before(async () => {
   dspace.on('GET /api/discover/browses', () => ({
     json: { _embedded: { browses: [{ id: V, browseType: 'hierarchicalBrowse', facetType: 'subject', vocabulary: V, metadata: ['dc.subject'] }] } },
   }));
+  dspace.on('GET /api/discover/facets/subject', (req, { query }) => (items ? { json: facetAnswer(query) } : { status: 404, json: {} }));
   dspace.on(`GET /api/discover/browses/${V}`, () => ({ json: { id: V, browseType: 'hierarchicalBrowse', facetType: 'subject', vocabulary: V } }));
   dspace.on(`GET /api/core/communities/${COMMUNITY}`, () => ({ json: { uuid: COMMUNITY, id: COMMUNITY, type: 'community', name: 'Comm', metadata: { 'dc.title': [{ value: 'Comm' }] } } }));
   dspace.on(`GET /api/submission/vocabularies/${V}`, () => ({ json: { id: V, name: V, hierarchical: true, preloadLevel: 1 } }));
@@ -110,6 +150,8 @@ after(async () => {
 });
 beforeEach(() => {
   dspace.state.requests.length = 0;
+  items = null;
+  plainValues = false;
 });
 
 const get = (path) => fetch(`${site.base}${path}`, { headers: { 'Accept-Language': 'en' }, redirect: 'manual' });
@@ -260,4 +302,127 @@ test('tree search: the hits with their ancestors, expanded on the way; pages of 
   const none = form(await page(`/browse/${V}?q=zzz`));
   assert.match(none, /<h2 class="no-result">There were no items to show<\/h2>/);
   assert.deepEqual(treeLines(none), []);
+});
+
+/** The requests to the subject facet, as path?query. */
+const facetCalls = () => dspace.state.requests
+  .filter((r) => r.path.startsWith('/api/discover/facets/'))
+  .map((r) => `${r.path}?${r.query}`);
+/** "display count" of every node shown, in document order (count "-" when none is shown). */
+const counted = (body) => [...body.matchAll(/<span>([^<]*)<\/span><\/label>(?:<span class="count">(\d+)<\/span>)?/g)]
+  .map(([, d, c]) => `${d} ${c ?? '-'}`);
+const menuLink = new RegExp(`<a href="/browse/${V}">`);
+
+test('empty repository: no menu entry, the page says there is nothing to browse; one facet request', async () => {
+  items = [];
+  const body = await page(`/browse/${V}`);
+  assert.doesNotMatch(body, menuLink);
+  assert.match(body, /<h1>Browsing by Subject Category<\/h1>/);
+  assert.match(body, /<p class="empty taxonomy-empty">Nothing to browse yet: no item has a category of this vocabulary\.<\/p>/);
+  assert.doesNotMatch(body, /<form class="taxonomy"/);
+  assert.deepEqual([...new Set(facetCalls())], ['/api/discover/facets/subject?size=1']);
+  assert.deepEqual(vocabularyCalls(), [`/api/submission/vocabularies/${V}`]);
+  const pl = await (await fetch(`${site.base}/browse/${V}`, { headers: { 'Accept-Language': 'pl' } })).text();
+  assert.match(pl, /Na razie nie ma czego przeglądać: żadna pozycja nie ma kategorii z tego słownika\./);
+  // the facet not configured: the menu entry and the whole tree, as before
+  items = null;
+  const before = await page(`/browse/${V}`);
+  assert.match(before, menuLink);
+  assert.deepEqual(treeLines(form(before)), ['1:Alpha', '1:Beta']);
+});
+
+test('only the used nodes and their ancestors, with counts where no used node is below; children read whole', async () => {
+  items = [
+    ['Beta::Beta one::Beta one a'],
+    ['Beta::Beta one::Beta one a', 'Alpha::Alpha child 22'],
+    ['Delta', 'a free keyword'],
+    ['beta::beta one'], // another value (other case): not a node
+  ];
+  let body = await page(`/browse/${V}`);
+  assert.match(body, menuLink);
+  // the top level read whole (three pages of two): Gamma and Epsilon are not used
+  let f = form(body);
+  assert.deepEqual(treeLines(f), ['1:Alpha', '1:Beta', '1:Delta']);
+  assert.deepEqual(counted(f), ['Alpha -', 'Beta -', 'Delta 1']);
+  assert.doesNotMatch(f, /value="more:\*"/);
+  assert.match(f, /value="toggle:A" class="tree-toggle" aria-label="toggle Alpha" aria-expanded="false"/);
+  assert.match(f, /<span class="tree-toggle" aria-hidden="true"><i class="tree-chevron" aria-hidden="true"><\/i><\/span><label title="note D">/);
+  // one prefix request per top node (the first word start, lowercase)
+  const calls = facetCalls();
+  for (const top of ['alpha', 'beta', 'gamma', 'delta', 'epsilon']) {
+    assert.ok(calls.includes(`/api/discover/facets/subject?page=0&size=100&prefix=${top}`), top);
+  }
+
+  // Alpha's used child is on the second page of its children: both are read, no Load more
+  body = await page(`/browse/${V}?expand=A`);
+  assert.ok(vocabularyCalls().includes(`/api/submission/vocabularyEntryDetails/${V}:A/children?page=1&size=20`));
+  f = form(body);
+  assert.deepEqual(treeLines(f), ['1:Alpha', '2:Alpha child 22', '1:Beta', '1:Delta']);
+  assert.deepEqual(counted(f).slice(0, 2), ['Alpha -', 'Alpha child 22 1']);
+  assert.doesNotMatch(f, /value="more:A"/);
+
+  f = form(await page(`/browse/${V}?expand=B&expand=B1`));
+  assert.deepEqual(treeLines(f), ['1:Alpha', '1:Beta', '2:Beta one', '3:Beta one a', '1:Delta']);
+  assert.deepEqual(counted(f), ['Alpha -', 'Beta -', 'Beta one -', 'Beta one a 2', 'Delta 1']);
+
+  // tree search: only the used hits (Alpha child 2, 20…25 match), under their ancestors
+  f = form(await page(`/browse/${V}?q=child+2`));
+  assert.deepEqual(treeLines(f), ['1:Alpha', '2:Alpha child 22']);
+  assert.match(form(await page(`/browse/${V}?q=gamma`)), /<h2 class="no-result">There were no items to show<\/h2>/);
+});
+
+test('plain values (hierarchy.store = false): the used values found in the walked vocabulary', async () => {
+  plainValues = true;
+  items = [['Beta one a'], ['Delta', 'Beta one a'], ['Alpha']];
+  const f = form(await page(`/browse/${V}?expand=B&expand=B1`));
+  assert.deepEqual(treeLines(f), ['1:Alpha', '1:Beta', '2:Beta one', '3:Beta one a', '1:Delta']);
+  assert.deepEqual(counted(f), ['Alpha 1', 'Beta -', 'Beta one -', 'Beta one a 2', 'Delta 1']);
+  // the whole facet (no prefix), the children of every node to know the ancestors
+  assert.ok(facetCalls().includes('/api/discover/facets/subject?page=0&size=100'));
+  assert.ok(vocabularyCalls().includes(`/api/submission/vocabularyEntryDetails/${V}:A/children?page=1&size=20`));
+  // Alpha has children, but none is used: no toggle
+  assert.match(f, /<span class="tree-toggle" aria-hidden="true"><i class="tree-chevron" aria-hidden="true"><\/i><\/span><label title="note A">/);
+});
+
+test('community browse tab: the used nodes of that community (scope); the menu asks without it', async () => {
+  items = [['Delta']];
+  const body = await page(`/communities/${COMMUNITY}/browse/${V}`);
+  assert.deepEqual(treeLines(form(body)), ['1:Delta']);
+  const calls = facetCalls();
+  assert.ok(calls.includes(`/api/discover/facets/subject?size=1&scope=${COMMUNITY}`));
+  assert.ok(calls.includes(`/api/discover/facets/subject?page=0&size=100&prefix=delta&scope=${COMMUNITY}`));
+  assert.ok(calls.includes('/api/discover/facets/subject?size=1'));
+});
+
+test('delimiterOf: hierarchical values (also a custom delimiter, the suggest display), plain values and stored ids', () => {
+  const top = { value: 'Alpha', display: 'Alpha' };
+  assert.equal(delimiterOf(top, [{ value: 'Alpha::Alpha child 1', display: 'Alpha child 1' }]), '::');
+  assert.equal(delimiterOf(top, [{ value: 'Alpha / Beta', display: 'Beta' }]), ' / ');
+  assert.equal(delimiterOf(top, [{ value: 'Alpha::Beta', display: 'Alpha::Beta' }]), '::'); // hierarchy.suggest
+  assert.equal(delimiterOf(top, [{ value: 'Alpha child 1', display: 'Alpha child 1' }, { value: 'Other', display: 'Other' }]), null);
+  assert.equal(delimiterOf(top, [{ value: 'SCB110', display: 'Religion' }]), null); // storeIDs
+  assert.equal(delimiterOf(top, [{ value: 'Beta', display: 'Alpha::Beta' }]), null); // plain, hierarchy.suggest
+});
+
+test('usedNodes: one computation per browse and scope while fresh, shared by concurrent callers', async () => {
+  forgetUsedNodes();
+  const asked = [];
+  const api = { get: async (path) => { asked.push(path); return { ok: true, status: 200, body: { _embedded: { values: [] } } }; } };
+  const ctx = { config: { rest: 'http://memo', sharedTtlMs: 60000 }, publicApi: api, shared: {} };
+  const def = { facetType: 'subject', vocabulary: V };
+  const [a, b] = await Promise.all([usedNodes(ctx, def), usedNodes(ctx, def)]);
+  assert.equal(a, b);
+  assert.equal(a.any, false);
+  await usedNodes(ctx, def);
+  assert.deepEqual(asked, ['/api/discover/facets/subject?size=1']);
+  await usedNodes(ctx, def, COMMUNITY);
+  assert.equal(asked.length, 2);
+  // a failed answer is not kept
+  api.get = async (path) => { asked.push(path); return { ok: false, status: 500, body: null }; };
+  forgetUsedNodes();
+  assert.equal(await usedNodes(ctx, def), null);
+  assert.equal(await usedNodes(ctx, def), null);
+  assert.equal(asked.length, 4);
+  assert.equal(await usedNodes(ctx, { vocabulary: V }), null); // no facetType: nothing to tell
+  forgetUsedNodes();
 });
