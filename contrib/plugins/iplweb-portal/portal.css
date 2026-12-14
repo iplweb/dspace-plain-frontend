@@ -55,6 +55,33 @@
 @media (min-width: 768px) {
   :root .site-header .main-nav[data-portal-size="large"] { font-size: 1rem; font-weight: 500; }
 }
+/* ... and logo, menu and login on one row wherever they share it. Below 992 px
+   the menu has a row of its own (under the logo and the login), from 992 to
+   1180 px everything in the row scales down smoothly (the menu from 14 to
+   16 px, its padding, the logo and the site name, the gaps, the login
+   button's padding), above it is at full size. Each value is
+   clamp(smallest, smallest + (100vw - 992px) × (largest - smallest) / 188, largest).
+   Case, weights, letter spacing and colours stay; a long user name is cut
+   with an ellipsis (the whole one opens the menu). The header carries
+   data-portal-size, so these rules outrank a site's custom CSS for the menu. */
+@media (max-width: 991.98px) {
+  .site-header[data-portal-size="large"] .main-nav[data-portal-nav] { order: 3; flex: 1 1 100%; min-width: 0; flex-wrap: wrap; row-gap: .35rem; }
+  .site-header[data-portal-size="large"] .tools { margin-left: auto; }
+}
+@media (min-width: 992px) and (max-width: 1179.98px) {
+  :root .site-header[data-portal-size="large"] .bar { column-gap: clamp(.6rem, calc(.6rem + (100vw - 992px) * .06808), 1.4rem); }
+  :root .site-header[data-portal-size="large"] .main-nav[data-portal-size="large"] { gap: .1rem; font-size: clamp(.875rem, calc(.875rem + (100vw - 992px) * .01064), 1rem); }
+  :root .site-header[data-portal-size="large"] .main-nav > a,
+  :root .site-header[data-portal-size="large"] .main-nav .menu > summary { padding-inline: clamp(.3rem, calc(.3rem + (100vw - 992px) * .03404), .7rem); }
+  :root .site-header[data-portal-size="large"] .portal-brand { gap: clamp(.6rem, calc(.6rem + (100vw - 992px) * .04255), 1.1rem); }
+  :root .site-header[data-portal-size="large"] img.ap-logo { height: clamp(calc(var(--ap-logo-h, 58px) * .72), calc(var(--ap-logo-h, 58px) * .72 + (100vw - 992px) * .086), var(--ap-logo-h, 58px)); }
+  :root .site-header[data-portal-size="large"] .portal-brand-name { font-size: clamp(1.05rem, calc(1.05rem + (100vw - 992px) * .01702), 1.25rem); }
+  :root .site-header[data-portal-size="large"] .login-menu > summary { padding-inline: clamp(.8rem, calc(.8rem + (100vw - 992px) * .02553), 1.1rem); }
+}
+:root .site-header[data-portal-size="large"] .user-menu > summary { display: block; max-width: clamp(5.75rem, calc(100vw - 1080px), 16rem);
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-width: 991.98px) { :root .site-header[data-portal-size="large"] .user-menu > summary { max-width: 12rem; } }
+@media (max-width: 767.98px) { :root .site-header[data-portal-size="large"] .user-menu > summary { max-width: 6rem; } }
 .portal-topbar.with-langs + .site-header .langs, .portal-topbar.with-scheme + .site-header .scheme { display: none; }
 html[data-text-size="1"] body { zoom: 1.125; }
 html[data-text-size="2"] body { zoom: 1.25; }
