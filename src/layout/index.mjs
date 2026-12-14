@@ -313,8 +313,11 @@ ${page > 0 ? link(page - 1, ctx.t('prev'), 'prev') : ''}${numbers}${page < total
         ? [meta(item, 'person.jobTitle'), meta(item, 'person.affiliation.name')].filter(Boolean).join(' · ')
         : meta(item, 'dc.publisher');
       const isEntity = item.entityType && !['Publication', 'none'].includes(item.entityType);
+      // the thumbnail links to the item, as in Angular's item-search-result-list-element
+      // (skipped by keyboard and screen readers: the title is the same link)
+      const thumb = ctx.c.thumbnail(item, { width: isEntity ? 60 : 90, placeholder: !isEntity });
       return html`<article class="card">
-${ctx.c.thumbnail(item, { width: isEntity ? 60 : 90, placeholder: !isEntity })}
+${String(thumb) ? html`<a class="thumb-link" href="${dsoUrl(item)}" tabindex="-1" aria-hidden="true">${thumb}</a>` : ''}
 <div class="card-body">
   ${type}<h3><a href="${dsoUrl(item)}">${title}</a></h3>
   ${authors.length ? html`<p class="authors">${authors.slice(0, 6).join('; ')}${authors.length > 6 ? ' …' : ''}</p>` : ''}
