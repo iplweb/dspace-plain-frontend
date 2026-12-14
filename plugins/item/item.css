@@ -36,3 +36,9 @@ table.full-meta td:nth-child(3) { width: 1%; white-space: nowrap; }
   .item-page.full table.full-meta td:nth-child(3) { margin-top: -.35rem; font-size: .85em; }
   .item-page.full table.full-meta td:nth-child(3):empty { display: none; }
 }
+
+/* After an author's name: "in BPP" and the ORCID iD icon (author-links.mjs). The link
+   keeps the link colour (checked on every background); only smaller. */
+.author-bpp { font-size: .8em; white-space: nowrap; }
+.author-orcid { display: inline-block; line-height: 0; vertical-align: -.15em; }
+.orcid-icon { width: 1em; height: 1em; }

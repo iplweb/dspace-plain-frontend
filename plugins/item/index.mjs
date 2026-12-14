@@ -42,6 +42,7 @@ import { useAngularMessages } from '../common/i18n.mjs';
 import { isSafeUrl } from '../common/sanitize.mjs';
 import { markdownEnabled, renderMarkdown } from '../common/markdown.mjs';
 import { findByUuid, localContent } from '../common/rest.mjs';
+import { authorLinks } from './author-links.mjs';
 import messages from './messages.mjs';
 
 const RELATION_PAGE = 5;
@@ -355,7 +356,10 @@ function alternativeTitles(ctx, item) {
     .map((v) => html`<div class="value"${lang ? html` lang="${lang}"` : ''}>${v}</div>`)}</div>`);
 }
 
-/** Authors: plain values link to the author index, related Person entities to their pages. */
+/**
+ * Authors: plain values link to the author index, related Person entities to their pages;
+ * a BPP/ORCID authority key adds links after the name (author-links.mjs).
+ */
 function authors(ctx, data, s) {
   const { item } = data;
   const fields = s.fields ?? ['dc.contributor.author', 'dc.creator'];
@@ -365,7 +369,9 @@ function authors(ctx, data, s) {
   for (const field of fields) {
     for (const value of item.metadata?.[field] ?? []) {
       const person = value.authority?.startsWith('virtual::') ? byName.get(value.value) : null;
-      shown.push(person ? { href: dsoUrl(person), label: value.value } : { href: LINKS.author(value.value), label: value.value });
+      // after the name: "in BPP" and the ORCID iD from a bpp:/orcid: authority key (author-links.mjs)
+      shown.push(person ? { href: dsoUrl(person), label: value.value }
+        : { href: LINKS.author(value.value), label: value.value, after: authorLinks(ctx, value) });
     }
   }
   return ctx.c.field(ctx.t(s.label ?? 'ng:item.page.authors'), shown, { field: fields[0] });

@@ -6,6 +6,7 @@
 
 import { splitList } from './src/core/catalog.mjs';
 import { envFlag } from './src/core/settings.mjs';
+import { bppBaseUrl } from './plugins/item/author-links.mjs';
 import { geospatialFromEnv } from './plugins/geospatial/settings.mjs';
 
 const env = process.env;
@@ -95,6 +96,13 @@ export default {
   // the dspace-plain front end", for installations on the dspace-iplweb
   // stack (plugins/common/footer-credit.mjs).
   credits: { dspaceIplweb: envFlag(false, env.CREDIT_DSPACE_IPLWEB) },
+
+  // The BPP bibliography (Bibliografia Publikacji Pracowników) the repository
+  // is fed from, e.g. https://bpp.example.edu.pl: an author whose authority
+  // key is bpp:<id> gets an "in BPP" link to <url>/bpp/autor/<id>/ on item
+  // pages (plugins/item/author-links.mjs). Empty: no BPP links; not an
+  // http(s) address: a warning at start, no links.
+  bpp: { url: bppBaseUrl(env.BPP_URL) },
 
   // Logged-in visitors (plugins/auth): sessions live in server memory.
   session: { idleMs: Number(env.SESSION_IDLE_MS ?? 8 * 60 * 60 * 1000) },

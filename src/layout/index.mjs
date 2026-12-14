@@ -414,7 +414,7 @@ ${thumb}
 
     app.component('metadataValue', metadataValue);
 
-    /** A labelled metadata field; values are strings, or { href, label }. */
+    /** A labelled metadata field; values are strings, or { href, label, after } (after: Html put after the link). */
     app.component('field', (ctx, label, values, { field = '', inline = false } = {}) => {
       const shown = values.filter((v) => v !== '' && v != null);
       if (!shown.length) {
@@ -422,7 +422,7 @@ ${thumb}
       }
       const one = (v) => (typeof v === 'object' && !(v instanceof Html)
         ? html`<a href="${v.href}">${v.label instanceof Html ? v.label
-          : /^https?:\/\/\S+$/.test(v.label) ? breakable(v.label) : hierarchyLabel(v.label)}</a>`
+          : /^https?:\/\/\S+$/.test(v.label) ? breakable(v.label) : hierarchyLabel(v.label)}</a>${v.after ?? ''}`
         : ctx.c.metadataValue(field, v));
       return html`<div class="field"><h3>${label}</h3>${inline
         ? html`<p>${shown.map((v, i) => html`${i ? '; ' : ''}${one(v)}`)}</p>`

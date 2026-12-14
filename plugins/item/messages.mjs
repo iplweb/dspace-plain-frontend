@@ -13,6 +13,7 @@ export default {
     'access.open.access': 'Open access',
     'item.title.alternative': 'Alternative title', 'item.title.en': 'English title', 'item.title.pl': 'Polish title',
     'item.title.in': 'Title in {language}',
+    'item.author.bpp': 'in BPP', 'item.author.bpp.label': '{name} in BPP', 'item.author.orcid.label': 'ORCID iD: {orcid}',
   },
   pl: {
     'item.date': 'Data', 'item.authors': 'Autorzy', 'item.editors': 'Redaktorzy', 'item.type': 'Typ',
@@ -28,5 +29,6 @@ export default {
     'access.open.access': 'Otwarty dostęp',
     'item.title.alternative': 'Tytuł alternatywny', 'item.title.en': 'Tytuł w języku angielskim', 'item.title.pl': 'Tytuł w języku polskim',
     'item.title.in': 'Tytuł w języku: {language}',
+    'item.author.bpp': 'w BPP', 'item.author.bpp.label': '{name} w BPP', 'item.author.orcid.label': 'ORCID iD: {orcid}',
   },
 };
