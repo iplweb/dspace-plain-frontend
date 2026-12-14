@@ -23,6 +23,7 @@ import { fontStack } from './engine/fonts.mjs';
 import { defaultScheme, flatten, otherMode, schemeColors } from './engine/palette.mjs';
 import { checkCustomCss } from './engine/sanitize.mjs';
 import { layoutCss } from './layouts.mjs';
+import { ORCID_GREEN, ORCID_RING } from '../../../plugins/item/author-links.mjs';
 
 /** Max width of the page column (Angular's Bootstrap container at xl/xxl, narrow 860). */
 export const WIDTHS = { narrow: '860px', standard: '1320px', wide: '1520px', full: 'none' };
@@ -252,6 +253,12 @@ export function contrastPairs(theme, mode) {
   add('banner-coloured parts: box button (portal)', d.onBannerButtonText, d.onBannerText);
   add('banner-coloured parts: focus ring (portal)', d.onBannerText, d.onBannerBg, 3);
   add('banner focus ring (portal)', d.heroText, d.heroBg, 3);
+  // the ORCID iD icon after authors on item pages (fixed brand colours): its edge is the green
+  // circle or its dark green ring, whichever stands out from the background
+  for (const [where, bg] of [['the page', c.background], ['surfaces', c.surface], ['cards', d.cardBg]]) {
+    const flat = flatten(bg, c.background);
+    add(`ORCID iD icon on ${where}`, contrast(ORCID_GREEN, flat) >= contrast(ORCID_RING, flat) ? ORCID_GREEN : ORCID_RING, bg, 3);
+  }
   for (const [what, fg, bg, min] of adminContrastPairs(adminColors(theme, c, mode))) add(what, fg, bg, min);
   return out;
 }

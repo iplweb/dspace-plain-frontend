@@ -136,6 +136,7 @@ export default {
 | `MATOMO_TRACKER_URL` | — | Matomo tracker URL instead of the backend's `matomo.tracker.url` (dspace-angular's `matomo.trackerUrl`) |
 | `FORM_LIMIT_BYTES` | `1048576` | largest posted form, and largest field of an upload |
 | `UPLOAD_LIMIT_BYTES` | `536870912` | largest uploaded file (streamed to DSpace) |
+| `BPP_URL` | empty | the BPP bibliography (Bibliografia Publikacji Pracowników) the repository is fed from, e.g. `https://bpp.example.edu.pl`: an author whose authority key is `bpp:<id>` gets a small "in BPP" link to `<BPP_URL>/bpp/autor/<id>/` after the name on the item page (see *Pages*). Empty: no BPP links; not an http(s) address: a warning at start and no links. The ORCID iD icon of an `orcid:` key does not need it |
 | `IIIF_VIEWER` | `mirador` | IIIF viewer of item pages with `dspace.iiif.enabled` (when the backend has `iiif.enabled`): `mirador` (as dspace-angular; needs `make deps`, until then a link to the IIIF manifest and the images), `links` (only the links) or `off` |
 | `SITE_DIR` | `site` | installation content for the `iplweb` theme and `iplweb-site` (logo, favicon, translations, texts), relative to the project root; e.g. `local/site` |
 | `ENV_FILE`, `CONFIG` | `local/plain.env`, `plain.config.mjs` | the settings file and the configuration module (see above) |
@@ -458,6 +459,17 @@ BPP (`dc.identifier.bpp`, "Record in BPP", a link when it is an http(s)
 address) in the wide column; long identifier links break only after "/" and
 ".". The cover in the narrow column is as wide as the column (never wider than
 the image itself). `test/hierarchy.test.mjs`.
+
+Authors on the item page link to the repository's author index. An author
+whose value has an authority key from BPP (`bpp:<BPP author id>`, optionally
+`|orcid:<ORCID iD>`; or only `orcid:<ORCID iD>`), as a repository fed from BPP
+stores it, also gets a small "in BPP" link to the author's page in BPP
+(`<BPP_URL>/bpp/autor/<id>/`, only when `BPP_URL` is set) and the ORCID iD
+icon linking to `https://orcid.org/<iD>`. Both are ordinary links (no new
+window) with labels for screen readers ("Kowalski, Jan in BPP", "ORCID iD:
+…"). Any other key (a Person entity, another authority) adds nothing. The
+icon keeps ORCID's green; a dark green ring gives it 3:1 on light pages.
+`test/author-links.test.mjs`.
 
 Values a hierarchical vocabulary stored with their path (DSpace's
 `hierarchy.store`, e.g. a discipline in `dc.subject`:
