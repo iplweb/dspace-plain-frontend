@@ -122,7 +122,7 @@ does not show it there either.
 | Angular | Plain |
 |---|---|
 | `/handle/…`, `/id/handle/…`, `/id/uuid/…`, legacy `/id/<p>/<s>`; "No item found for the identifier" | ✅ |
-| `/statistics`, `/statistics/items|communities|collections/<id>`, `/statistics/entities/<type>/<id>` | ✅ (guard as Angular: `canViewUsageStatistics` on the Site, else the login page); more than Angular: months and countries in the page's language, a world map of the countries, the repository's top items limited to discoverable ones, the repository's countries and cities with `STATISTICS_SOLR` |
+| `/statistics`, `/statistics/items|communities|collections/<id>`, `/statistics/entities/<type>/<id>` | ✅ (guard as Angular: `canViewUsageStatistics` on the Site, else the login page); more than Angular: months and countries in the page's language, a map of the countries (Poland with voivodeships and cities / Europe / World), the repository's top items limited to discoverable ones, the repository's countries and cities with `STATISTICS_SOLR` |
 | `/info/end-user-agreement`, `/info/privacy` | ✅ |
 | `/info/feedback` form | ✅ (POST `/api/tools/feedbacks`) |
 | `/info/accessibility` | ≈ Angular's two time-out settings have nothing to act on (plain shows no timed pop-ups); the page offers the colour scheme |

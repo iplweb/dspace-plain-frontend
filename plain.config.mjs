@@ -24,6 +24,11 @@ export const DEFAULTS = {
   UPLOAD_LIMIT_BYTES: String(512 * 1024 * 1024),
 };
 const setting = (key) => env[key] || DEFAULTS[key];
+/** STATISTICS_MAP_VIEWS: the known views listed, in that order; all three when none is. */
+function mapViews(text) {
+  const views = [...new Set(String(text ?? '').split(',').map((v) => v.trim()))].filter((v) => ['pl', 'eu', 'world'].includes(v));
+  return views.length ? views : ['pl', 'eu', 'world'];
+}
 
 // Features. Each is a plugin (plugins/<name>); remove a line to switch a
 // feature off (in your own CONFIG=… file, README "Configuration").
@@ -221,5 +226,10 @@ export default {
     solr: /^https?:\/\/[^\s]+$/.test(env.STATISTICS_SOLR ?? '') ? env.STATISTICS_SOLR.replace(/\/+$/, '') : null,
     solrCore: /^[\w-]+$/.test(env.STATISTICS_SOLR_CORE ?? '') ? env.STATISTICS_SOLR_CORE : 'statistics',
     ttlMs: Number(env.STATISTICS_SOLR_TTL_MS) > 0 ? Number(env.STATISTICS_SOLR_TTL_MS) : 15 * 60 * 1000,
+    // the map's views (STATISTICS_MAP_VIEWS, of pl,eu,world, in this order;
+    // one: no switch) and the one shown first (STATISTICS_MAP_DEFAULT: auto =
+    // the smallest that holds every country with views)
+    mapViews: mapViews(env.STATISTICS_MAP_VIEWS),
+    mapDefault: ['pl', 'eu', 'world'].includes(env.STATISTICS_MAP_DEFAULT) ? env.STATISTICS_MAP_DEFAULT : 'auto',
   },
 };

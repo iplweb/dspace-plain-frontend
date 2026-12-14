@@ -11,11 +11,28 @@
 .report-countries { grid-column: 1 / -1; }
 .stat-geo { display: grid; grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr); gap: 1rem 2rem; align-items: start; }
 @media (max-width: 48rem) { .stat-geo { grid-template-columns: minmax(0, 1fr); } }
+.stat-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .stat-map { margin: 0; }
-.stat-map svg { display: block; width: 100%; height: auto; }
-.stat-map use { stroke: var(--bg); stroke-width: .8; stroke-linejoin: round; }
+.stat-map > svg { display: block; width: 100%; height: auto; }
+/* the views (Poland / Europe / World): radio buttons, their labels as tabs, only the checked view shown */
+.stat-maps { min-width: 0; margin: 0; padding: 0; border: 0; }
+.stat-map-tabs { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0 0 .5rem; }
+.stat-map-tabs label { padding: .2rem .8rem; border: 1px solid var(--border); border-radius: var(--radius, 4px); background: var(--bg); color: var(--text); cursor: pointer; font-size: .9rem; }
+.stat-map-tabs label:hover { border-color: var(--primary); }
+/* all views in one cell: the box keeps the tallest one's height (legends differ); hidden ones are
+   out of the accessibility tree too */
+.stat-map-stack { display: grid; }
+.stat-map-stack > .stat-map { grid-area: 1 / 1; visibility: hidden; }
+.stat-map-radio-pl:checked ~ .stat-map-stack .stat-map-view-pl, .stat-map-radio-eu:checked ~ .stat-map-stack .stat-map-view-eu,
+.stat-map-radio-world:checked ~ .stat-map-stack .stat-map-view-world { visibility: visible; }
+.stat-map-radio-pl:checked ~ .stat-map-tabs .stat-map-tab-pl, .stat-map-radio-eu:checked ~ .stat-map-tabs .stat-map-tab-eu,
+.stat-map-radio-world:checked ~ .stat-map-tabs .stat-map-tab-world { background: var(--primary); border-color: var(--primary); color: var(--primary-text); }
+.stat-map-radio-pl:focus-visible ~ .stat-map-tabs .stat-map-tab-pl, .stat-map-radio-eu:focus-visible ~ .stat-map-tabs .stat-map-tab-eu,
+.stat-map-radio-world:focus-visible ~ .stat-map-tabs .stat-map-tab-world { outline: 2px solid var(--focus, var(--primary)); outline-offset: 2px; }
+/* shapes: stroke-width comes from each view's <svg> (thin at every zoom); colours here */
+.stat-map use { stroke: var(--bg); stroke-linejoin: round; }
 /* the colour scale: the theme's primary colour mixed into the page, the most views the full colour
-   (at least 3:1 against the page, the iplweb theme's contrastPairs); countries without views are
+   (at least 3:1 against the page, the iplweb theme's contrastPairs); places without views are
    only outlined, page-coloured, so any colour reads as "some views" in light and dark mode */
 .stat-map-0 { fill: var(--bg); }
 .stat-map use.stat-map-0 { stroke: color-mix(in srgb, var(--text) 35%, var(--bg)); }
@@ -24,8 +41,14 @@
 .stat-map-3 { fill: color-mix(in srgb, var(--primary) 68%, var(--bg)); }
 .stat-map-4 { fill: color-mix(in srgb, var(--primary) 84%, var(--bg)); }
 .stat-map-5 { fill: var(--primary); }
+/* small countries: a dot outlined in the text colour, so even the palest class shows */
+.stat-map-small { stroke: var(--text); }
+/* cities (Poland): page-coloured dots ringed in the text colour, readable on every class */
+.stat-city { fill: var(--bg); fill-opacity: .9; stroke: var(--text); stroke-width: 2.5; }
 .stat-legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: .5rem 0 0; padding: 0; list-style: none; font-size: .9rem; }
 .stat-legend li { display: flex; align-items: center; gap: .35rem; font-variant-numeric: tabular-nums; }
+.stat-legend .stat-dot { width: 1.4rem; height: 1.4rem; }
+.stat-map-note { margin: .25rem 0 0; color: var(--muted); font-size: .85rem; }
 .stat-swatch { display: inline-block; width: 1rem; height: .75rem; border: 1px solid var(--bg); border-radius: 2px; }
 .stat-swatch.stat-map-0 { background: var(--bg); border-color: color-mix(in srgb, var(--text) 35%, var(--bg)); }
 .stat-swatch.stat-map-1 { background: color-mix(in srgb, var(--primary) 35%, var(--bg)); }
@@ -37,4 +60,7 @@
   .stat-map-0 { fill: Canvas; }
   .stat-map use { stroke: CanvasText; }
   .stat-map g[class^="stat-map-"] { fill: Highlight; }
+  .stat-city { fill: Canvas; stroke: CanvasText; }
+  .stat-map-radio-pl:checked ~ .stat-map-tabs .stat-map-tab-pl, .stat-map-radio-eu:checked ~ .stat-map-tabs .stat-map-tab-eu,
+  .stat-map-radio-world:checked ~ .stat-map-tabs .stat-map-tab-world { border-width: 3px; }
 }

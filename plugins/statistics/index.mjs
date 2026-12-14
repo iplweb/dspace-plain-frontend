@@ -14,8 +14,10 @@
 //  - Labels in the page's language: months of TotalVisitsPerMonth (DSpace
 //    writes them in English) and country names (from their ISO code), numbers
 //    as the language writes them (labels.mjs).
-//  - TopCountries also as a world map (map.mjs, world.svg); the table stays
-//    as the accessible version.
+//  - TopCountries also as a map in three views, Poland / Europe / World
+//    (map.mjs: world.svg, poland.svg); Poland with voivodeships and city
+//    dots from the statistics core's coordinates (STATISTICS_SOLR, also for
+//    one object's page); the tables stay as the accessible version.
 //  - /statistics: the most viewed items only when they are in the archive,
 //    discoverable and not withdrawn (one Discovery search for their ids, as an
 //    anonymous visitor); countries and cities of the whole repository from the
@@ -39,8 +41,8 @@ import { dsoUrl, isUuid } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { readBody, sendJson } from '../common/rest.mjs';
 import { countryCode, countryName, monthLabel, number } from './labels.mjs';
-import { WORLD_SVG, worldMap } from './map.mjs';
-import { siteGeo } from './solr.mjs';
+import { POLAND_SVG, WORLD_SVG, statsMap } from './map.mjs';
+import { geo as solrGeo } from './solr.mjs';
 
 const KINDS = { items: 'item', communities: 'community', collections: 'collection' };
 const MAX_BODY = 2048;
@@ -159,9 +161,14 @@ export async function topItems(ctx, points) {
     .map((p) => ({ label: found.get(p.id).name, href: dsoUrl(found.get(p.id)), views: views(p) }));
 }
 
-function countriesSection(ctx, rows) {
+/** The countries' table with the map (Poland / Europe / World); points: city coordinates from Solr, or null. */
+function countriesSection(ctx, rows, points) {
   const { t, lang } = ctx;
-  const map = worldMap(rows, { t, lang, href: ctx.app.assetUrl(WORLD_SVG) });
+  const settings = ctx.config.statistics ?? {};
+  const map = statsMap(rows, points, {
+    t, lang, worldHref: ctx.app.assetUrl(WORLD_SVG), polandHref: ctx.app.assetUrl(POLAND_SVG),
+    views: settings.mapViews, defaultView: settings.mapDefault,
+  });
   return html`<section class="report report-countries"><h2>${t('stats.TopCountries')}</h2>
 <div class="stat-geo">${map}${table(rows, ctx)}</div></section>`;
 }
@@ -179,7 +186,8 @@ async function statisticsPage(ctx, kind, id) {
     // UsageReportDataService.searchStatistics(uri): the reports of the object
     ctx.api.get(`/api/statistics/usagereports/search/object?uri=${uri}`),
     kind === 'site' ? null : ctx.api.get(`/api${objectPath}`),
-    kind === 'site' ? siteGeo(ctx.config.statistics) : null,
+    // the statistics core: the repository's countries and cities; an object's city coordinates
+    solrGeo(ctx.config.statistics, kind === 'site' ? 'site' : { kind, uuid: id }),
   ]);
   if (!allowed) {
     ctx.requireLogin(); // anonymous: to the login page, as Angular's guard
@@ -194,7 +202,7 @@ async function statisticsPage(ctx, kind, id) {
     const type = r['report-type'];
     const points = Array.isArray(r.points) ? r.points : [];
     if (type === 'TopCountries') {
-      return countriesSection(ctx, countryRows(points, ctx.lang));
+      return countriesSection(ctx, countryRows(points, ctx.lang), geo?.points ?? null);
     }
     if (kind === 'site' && type === 'TotalVisits') {
       return html`<section class="report"><h2>${t('stats.TopItems')}</h2>${table(await topItems(ctx, points), ctx)}</section>`;
@@ -202,10 +210,10 @@ async function statisticsPage(ctx, kind, id) {
     const body = type === 'TotalVisitsPerMonth' ? bars(points, ctx) : table(rowsOf(points), ctx);
     return html`<section class="report"><h2>${t(`stats.${type}`)}</h2>${body}</section>`;
   }));
-  if (geo) {
+  if (kind === 'site' && geo) {
     // cities beside the most viewed items, the map below them over the whole width
     sections.push(html`<section class="report"><h2>${t('stats.TopCities')}</h2>${table(geo.cities, ctx)}</section>`);
-    sections.push(countriesSection(ctx, countryRows(geo.countries, ctx.lang)));
+    sections.push(countriesSection(ctx, countryRows(geo.countries, ctx.lang), geo.points));
   }
   const back = object ? dsoUrl(object.body) : '/';
   return {
@@ -223,6 +231,7 @@ export default {
     useAngularMessages(app);
     app.style(new URL('./statistics.css', import.meta.url));
     app.asset(WORLD_SVG, new URL('./world.svg', import.meta.url));
+    app.asset(POLAND_SVG, new URL('./poland.svg', import.meta.url));
     app.siteFeatures('canViewUsageStatistics'); // in the layout's one site-features request
     app.script(new URL('./beacon.js', import.meta.url));
     app.messages({
@@ -231,16 +240,26 @@ export default {
         'stats.TotalVisits': 'Total visits', 'stats.TotalVisitsPerMonth': 'Visits per month',
         'stats.TotalDownloads': 'File downloads', 'stats.TopCountries': 'Top countries', 'stats.TopCities': 'Top cities',
         'stats.TopItems': 'Most viewed items',
-        'stats.map.summary': 'World map of views by country (countries: {count}; most: {top}, {views}). The table has all the figures.',
-        'stats.map.legend': 'Views', 'stats.map.none': 'none',
+        'stats.map.summary.world': 'World map of views by country (countries: {count}; most: {top}, {views}). The table has all the figures.',
+        'stats.map.summary.eu': 'Map of Europe, views by country (countries with views: {count}; most: {top}, {views}). The table has all the figures.',
+        'stats.map.summary.pl': 'Map of Poland (views from Poland: {views}; no city locations). The tables have all the figures.',
+        'stats.map.summary.pl-cities': 'Map of Poland: voivodeships by views and {count} cities (most: {top}, {views}). The tables have all the figures.',
+        'stats.map.legend': 'Views', 'stats.map.none': 'none', 'stats.map.cities': 'cities',
+        'stats.map.views': 'Map view', 'stats.map.view.pl': 'Poland', 'stats.map.view.eu': 'Europe', 'stats.map.view.world': 'World',
+        'stats.map.approximate': 'Cities are located by the visitors\' IP addresses, which is approximate (often the provider\'s location).',
       },
       pl: {
         'stats.title': 'Statystyki', 'stats.link': 'Statystyki wyświetleń', 'stats.none': 'Brak danych.',
         'stats.TotalVisits': 'Wyświetlenia', 'stats.TotalVisitsPerMonth': 'Wyświetlenia w miesiącach',
         'stats.TotalDownloads': 'Pobrania plików', 'stats.TopCountries': 'Kraje', 'stats.TopCities': 'Miasta',
         'stats.TopItems': 'Najczęściej wyświetlane pozycje',
-        'stats.map.summary': 'Mapa świata: wyświetlenia według krajów (liczba krajów: {count}; najwięcej: {top}, {views}). Pełne dane są w tabeli.',
-        'stats.map.legend': 'Wyświetlenia', 'stats.map.none': 'brak',
+        'stats.map.summary.world': 'Mapa świata: wyświetlenia według krajów (liczba krajów: {count}; najwięcej: {top}, {views}). Pełne dane są w tabeli.',
+        'stats.map.summary.eu': 'Mapa Europy: wyświetlenia według krajów (liczba krajów z wyświetleniami: {count}; najwięcej: {top}, {views}). Pełne dane są w tabeli.',
+        'stats.map.summary.pl': 'Mapa Polski (wyświetlenia z Polski: {views}; bez położenia miast). Pełne dane są w tabelach.',
+        'stats.map.summary.pl-cities': 'Mapa Polski: województwa według wyświetleń i miasta (liczba miast: {count}; najwięcej: {top}, {views}). Pełne dane są w tabelach.',
+        'stats.map.legend': 'Wyświetlenia', 'stats.map.none': 'brak', 'stats.map.cities': 'miasta',
+        'stats.map.views': 'Widok mapy', 'stats.map.view.pl': 'Polska', 'stats.map.view.eu': 'Europa', 'stats.map.view.world': 'Świat',
+        'stats.map.approximate': 'Miasta ustalane są z adresów IP odwiedzających, więc tylko w przybliżeniu (często to siedziba dostawcy internetu).',
       },
     });
 

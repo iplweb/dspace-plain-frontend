@@ -1,5 +1,5 @@
 // Statistics pages (plugins/statistics): months and countries in the page's
-// language (labels.mjs), the world map (map.mjs, world.svg), the most viewed
+// language (labels.mjs), the map in three views (map.mjs, world.svg, poland.svg), the most viewed
 // items of /statistics limited to items an anonymous visitor may find, and
 // the repository's countries and cities from the statistics core
 // (STATISTICS_SOLR, solr.mjs), against a fake DSpace and a fake Solr.
@@ -12,14 +12,24 @@ import { after, before, beforeEach, test } from 'node:test';
 import { createApp } from '../src/core/app.mjs';
 import { createServer } from '../src/core/server.mjs';
 import { countryCode, countryName, monthLabel, monthOf, number } from '../plugins/statistics/labels.mjs';
-import { classLimits, classOf, worldMap } from '../plugins/statistics/map.mjs';
-import { clearSiteGeo, siteGeoFromSolr, siteGeoUrl } from '../plugins/statistics/solr.mjs';
+import { VOIVODESHIPS } from '../plugins/statistics/geo-data.mjs';
+import { classLimits, classOf, defaultView, statsMap, voivodeshipAt } from '../plugins/statistics/map.mjs';
+import { ASPECT, EUROPE_VIEW, POLAND_VIEW, WORLD_VIEW, poland } from '../plugins/statistics/projection.mjs';
+import { clearGeo, geoFromSolr, geoUrl, scopeQuery } from '../plugins/statistics/solr.mjs';
 import { countryRows } from '../plugins/statistics/index.mjs';
 import { fakeDSpace } from './helpers/fake-dspace.mjs';
 
 const ITEM = '22222222-2222-2222-2222-222222222222';
 const HIDDEN = '44444444-4444-4444-4444-444444444444';
 const GONE = '55555555-5555-5555-5555-555555555555';
+// a statistics core's answer: countries, cities, and the pivot with each city's coordinates
+const SOLR_ANSWER = { facet_counts: {
+  facet_fields: { countryCode: ['PL', 146, 'US', 3], city: ['Wiązów', 127, 'Ursus', 19] },
+  facet_pivot: { 'countryCode,city,latitude,longitude': [{ field: 'countryCode', value: 'PL', count: 146, pivot: [
+    { field: 'city', value: 'Wiązów', count: 127, pivot: [{ field: 'latitude', value: 50.814, count: 127, pivot: [{ field: 'longitude', value: 17.2021, count: 127 }] }] },
+    { field: 'city', value: 'Ursus', count: 19, pivot: [{ field: 'latitude', value: 52.1952, count: 19, pivot: [{ field: 'longitude', value: 20.8842, count: 19 }] }] },
+  ] }, { field: 'countryCode', value: 'US', count: 3, pivot: [{ field: 'city', value: 'Nowhere', count: 3 }] }] },
+} };
 const t = (key, vars) => `${key}${vars ? JSON.stringify(vars) : ''}`;
 
 // ---- labels ---------------------------------------------------------------------
@@ -70,18 +80,84 @@ test('map scale: one class per count up to five, then geometric classes up to th
   assert.equal(classOf(100000, limits), 5);
 });
 
-test('map: <use> of world.svg per country with views, darkest for the most, a summary and a legend', () => {
-  const out = String(worldMap([{ code: 'PL', views: 146 }, { code: 'DE', views: 2 }, { code: null, views: 7 }, { code: 'FR', views: 0 }],
-    { t, lang: 'en', href: '/w.svg?v=1' }));
-  assert.match(out, /<svg viewBox="0 0 1000 445" role="img" aria-label="stats\.map\.summary\{&quot;count&quot;:&quot;2&quot;,&quot;top&quot;:&quot;Poland&quot;,&quot;views&quot;:&quot;146&quot;\}"/);
-  assert.match(out, /<use href="\/w\.svg\?v=1#world" class="stat-map-0"\/>/);
-  assert.match(out, /<g class="stat-map-5"><title>Poland: 146<\/title><use href="\/w\.svg\?v=1#PL"\/><\/g>/);
-  assert.match(out, /<g class="stat-map-1"><title>Germany: 2<\/title><use href="\/w\.svg\?v=1#DE"\/><\/g>/);
+const opts = (extra = {}) => ({ t, lang: 'en', worldHref: '/w.svg?v=1', polandHref: '/p.svg?v=2', ...extra });
+const POINTS = [
+  { country: 'PL', label: 'Wiązów', lat: 50.814, lon: 17.2021, views: 147 },
+  { country: 'PL', label: 'Ursus', lat: 52.1952, lon: 20.8842, views: 19 },
+  { country: 'DE', label: 'Berlin', lat: 52.52, lon: 13.4, views: 5 },
+];
+
+test('map: the view shown first is the smallest holding every country with views, unless set', () => {
+  assert.equal(defaultView([{ code: 'PL', views: 3 }], 'auto'), 'pl');
+  assert.equal(defaultView([{ code: 'PL', views: 3 }, { code: 'DE', views: 1 }], 'auto'), 'eu');
+  assert.equal(defaultView([{ code: 'PL', views: 3 }, { code: 'US', views: 1 }], 'auto'), 'world');
+  assert.equal(defaultView([{ code: 'PL', views: 3 }], 'world'), 'world');
+  // only the views offered
+  assert.equal(defaultView([{ code: 'PL', views: 3 }], 'auto', ['eu', 'world']), 'world');
+  assert.equal(defaultView([{ code: 'PL', views: 3 }, { code: 'DE', views: 1 }], 'auto', ['pl', 'eu']), 'eu');
+});
+
+test('map: cities placed in their voivodeships', () => {
+  assert.equal(voivodeshipAt(...poland(17.2021, 50.814)), 'PL-DS'); // Wiązów
+  assert.equal(voivodeshipAt(...poland(20.8842, 52.1952)), 'PL-MZ'); // Ursus (Warsaw)
+  assert.equal(voivodeshipAt(...poland(19.94, 50.06)), 'PL-MA'); // Kraków
+  assert.equal(voivodeshipAt(...poland(18.65, 54.35)), 'PL-PM'); // Gdańsk
+  assert.equal(voivodeshipAt(...poland(13.4, 52.52)), null); // Berlin
+  assert.equal(Object.keys(VOIVODESHIPS).length, 16);
+  assert.equal(VOIVODESHIPS['PL-MZ'].pl, 'mazowieckie');
+});
+
+test('map: three views as radio tabs, the right one checked; countries, voivodeships and city dots', () => {
+  const out = String(statsMap([{ code: 'PL', views: 166 }, { code: 'DE', views: 5 }, { code: 'MT', views: 1 }, { code: null, views: 7 }, { code: 'FR', views: 0 }],
+    POINTS, opts({ defaultView: 'auto' })));
+  // a group of radios, one per view, Europe first (Poland, Germany, Malta), labels as tabs
+  assert.match(out, /<fieldset class="stat-maps"><legend class="stat-sr">stats\.map\.views<\/legend>/);
+  assert.match(out, /<input type="radio" class="stat-sr stat-map-radio-pl" name="stat-map" id="stat-map-pl" value="pl"><input type="radio" class="stat-sr stat-map-radio-eu" name="stat-map" id="stat-map-eu" value="eu" checked><input type="radio" class="stat-sr stat-map-radio-world"/);
+  assert.match(out, /<label for="stat-map-world" class="stat-map-tab-world">stats\.map\.view\.world<\/label>/);
+  assert.equal(out.match(/<figure class="stat-map stat-map-view-/g).length, 3);
+  // world and Europe: countries on world.svg, a dot for Malta; not France (no views) or the unknown one
+  assert.match(out, /<g class="stat-map-5"><title>Poland: 166<\/title><use href="\/w\.svg\?v=1#PL"\/><\/g>/);
+  assert.match(out, /<g class="stat-map-2"><title>Germany: 5<\/title><use href="\/w\.svg\?v=1#DE"\/><\/g>/);
+  assert.match(out, /<title>Malta: 1<\/title><circle class="stat-map-small" cx="[\d.]+" cy="[\d.]+" r="[\d.]+"\/>/);
   assert.doesNotMatch(out, /#FR"/);
-  assert.match(out, /<li><span class="stat-swatch stat-map-5"><\/span>55–146<\/li>/);
-  // few views: the classes used are the darkest ones
-  assert.match(String(worldMap([{ code: 'PL', views: 2 }], { t, lang: 'en', href: '/w.svg' })), /<g class="stat-map-5">/);
-  assert.equal(worldMap([], { t, lang: 'en', href: '/w.svg' }), '');
+  // Poland: voivodeships by their cities' views (Berlin is not in Poland), a dot per Polish city
+  assert.match(out, /<g class="stat-map-5"><title>Lower Silesian: 147<\/title><use href="\/p\.svg\?v=2#PL-DS"\/><\/g>/);
+  assert.match(out, /<g class="stat-map-3"><title>Masovian: 19<\/title><use href="\/p\.svg\?v=2#PL-MZ"\/><\/g>/);
+  assert.match(out, /<circle class="stat-city" cx="[\d.]+" cy="[\d.]+" r="22\.0"><title>Wiązów: 147<\/title><\/circle>/);
+  assert.match(out, /<title>Ursus: 19<\/title>/);
+  assert.doesNotMatch(out, /Berlin/);
+  assert.match(out, /stats\.map\.approximate/);
+  assert.match(out, /<li><span class="stat-swatch stat-map-5"><\/span>61–166<\/li>/);
+  assert.match(out, /aria-label="stats\.map\.summary\.pl-cities\{&quot;count&quot;:&quot;2&quot;,&quot;top&quot;:&quot;Wiązów&quot;,&quot;views&quot;:&quot;147&quot;\}"/);
+});
+
+test('map: without city points Poland in one colour; one view: no tabs; no views: nothing', () => {
+  const out = String(statsMap([{ code: 'PL', views: 2 }], null, opts({ defaultView: 'auto' })));
+  assert.match(out, /id="stat-map-pl" value="pl" checked/);
+  assert.match(out, /<g class="stat-map-5"><title>Poland: 2<\/title><use href="\/p\.svg\?v=2#poland"\/><\/g>/);
+  assert.doesNotMatch(out, /stat-city|stats\.map\.approximate/);
+  const one = String(statsMap([{ code: 'PL', views: 2 }], null, opts({ views: ['world'] })));
+  assert.doesNotMatch(one, /type="radio"|<fieldset/);
+  assert.match(one, /^<figure class="stat-map"><svg viewBox="0 -55\.3 1000 555\.6"/);
+  assert.equal(statsMap([], POINTS, opts()), '');
+  assert.equal(statsMap([{ code: 'PL', views: 0 }], POINTS, opts()), '');
+});
+
+test('map views: the same proportions (nothing moves when switching)', () => {
+  const ratio = (box) => { const [, , w, h] = box.split(' ').map(Number); return w / h; };
+  for (const box of [WORLD_VIEW, EUROPE_VIEW, POLAND_VIEW]) {
+    assert.ok(Math.abs(ratio(box) - ASPECT) < 0.01, box);
+  }
+});
+
+test('poland.svg and geo-data.mjs: 16 voivodeships by ISO 3166-2, small', () => {
+  const svg = readFileSync(new URL('../plugins/statistics/poland.svg', import.meta.url), 'utf8');
+  assert.ok(svg.length < 30 * 1024, `${svg.length} bytes`);
+  assert.equal([...svg.matchAll(/<path id="PL-[A-Z]{2}" d="[^"]+"\/>/g)].length, 16);
+  assert.match(svg, /<g id="poland">/);
+  assert.match(svg, /Natural Earth/);
+  assert.doesNotMatch(svg, /fill=|stroke=|style=|<script/);
+  assert.ok(readFileSync(new URL('../plugins/statistics/geo-data.mjs', import.meta.url)).length < 40 * 1024);
 });
 
 test('world.svg: small (< 150 KB), one path per country by ISO code, no Antarctica, no colours of its own', () => {
@@ -98,17 +174,26 @@ test('world.svg: small (< 150 KB), one path per country by ISO code, no Antarcti
   assert.doesNotMatch(svg, /fill=|stroke=|style=|<script/);
 });
 
-test('Solr: one facet query of views without bots, its answer as countries and cities', () => {
-  const url = new URL(siteGeoUrl('http://solr:8983/solr/statistics'));
+test('Solr: one facet query per scope (DSpace\'s filters), its answer as countries, cities and city points', () => {
+  assert.equal(scopeQuery('site'), 'type:(2 OR 3 OR 4)');
+  assert.equal(scopeQuery({ kind: 'item', uuid: ITEM }), `type:2 AND id:${ITEM}`);
+  assert.equal(scopeQuery({ kind: 'community', uuid: ITEM }), `type:4 AND id:${ITEM}`);
+  assert.equal(scopeQuery({ kind: 'item', uuid: 'x OR *:*' }), null);
+  const url = new URL(geoUrl('http://solr:8983/solr/statistics', 'type:(2 OR 3 OR 4)'));
   assert.equal(url.pathname, '/solr/statistics/select');
   assert.deepEqual(url.searchParams.getAll('fq'), ['-(statistics_type:[* TO *] AND -statistics_type:view)', '-isBot:true']);
   assert.deepEqual(url.searchParams.getAll('facet.field'), ['countryCode', 'city']);
+  assert.equal(url.searchParams.get('facet.pivot'), 'countryCode,city,latitude,longitude');
   assert.equal(url.searchParams.get('rows'), '0');
-  assert.deepEqual(siteGeoFromSolr({ facet_counts: { facet_fields: { countryCode: ['PL', 146, 'DE', 2, '--', 1, 'XX'], city: ['Wiązów', 127, '', 3] } } }), {
-    countries: [{ code: 'PL', views: 146 }, { code: 'DE', views: 2 }],
-    cities: [{ label: 'Wiązów', views: 127 }],
+  assert.deepEqual(geoFromSolr(SOLR_ANSWER), {
+    countries: [{ code: 'PL', views: 146 }, { code: 'US', views: 3 }],
+    cities: [{ label: 'Wiązów', views: 127 }, { label: 'Ursus', views: 19 }],
+    points: [{ country: 'PL', label: 'Wiązów', lat: 50.814, lon: 17.2021, views: 127 }, { country: 'PL', label: 'Ursus', lat: 52.1952, lon: 20.8842, views: 19 }],
   });
-  assert.equal(siteGeoFromSolr({ error: 'x' }), null);
+  assert.deepEqual(geoFromSolr({ facet_counts: { facet_fields: { countryCode: ['PL', 1, '--', 1, 'XX'], city: ['', 3] } } }), {
+    countries: [{ code: 'PL', views: 1 }], cities: [], points: [],
+  });
+  assert.equal(geoFromSolr({ error: 'x' }), null);
 });
 
 // ---- pages ----------------------------------------------------------------------
@@ -189,8 +274,8 @@ after(async () => {
 beforeEach(() => {
   dspace.state.discoveryQueries = [];
   solr.requests = [];
-  solrAnswer = { facet_counts: { facet_fields: { countryCode: ['PL', 146, 'US', 3], city: ['Wiązów', 127, 'Ursus', 19] } } };
-  clearSiteGeo();
+  solrAnswer = SOLR_ANSWER;
+  clearGeo();
 });
 
 const get = (path, lang = 'pl') => fetch(`${site.base}${path}`, { redirect: 'manual', headers: { 'Accept-Language': lang } });
@@ -209,8 +294,16 @@ test('item statistics in Polish: months and countries in Polish, numbers as Poli
   assert.match(text, /<title>Niemcy: 1<\/title>/);
   assert.match(text, /aria-label="Mapa świata: wyświetlenia według krajów \(liczba krajów: 2; najwięcej: Polska, 5\)/);
   assert.match(text, /<h2>Miasta<\/h2><table class="meta"><tbody><tr><td>Wiązów<\/td>/);
+  // Poland and Germany: Europe first; tabs in Polish
+  assert.match(text, /id="stat-map-eu" value="eu" checked/);
+  assert.match(text, /<label for="stat-map-pl" class="stat-map-tab-pl">Polska<\/label><label for="stat-map-eu" class="stat-map-tab-eu">Europa<\/label><label for="stat-map-world" class="stat-map-tab-world">Świat<\/label>/);
+  // the item's city points from the statistics core, with DSpace's query for the item
+  assert.equal(solr.requests.length, 1);
+  assert.equal(new URL(solr.requests[0], 'http://x').searchParams.get('q'), `type:2 AND id:${ITEM}`);
+  assert.match(text, /<title>dolnośląskie: 127<\/title><use href="\/_plugin\/statistics\/poland\.svg\?v=[\w-]+#PL-DS"\/>/);
+  assert.match(text, /<p class="stat-map-note">Miasta ustalane są z adresów IP/);
   // the repository's countries are for /statistics only
-  assert.equal(solr.requests.length, 0);
+  assert.doesNotMatch(text, /Stany Zjednoczone/);
   // in English: English names
   const en = await (await get(`/statistics/items/${ITEM}`, 'en')).text();
   assert.match(en, /June 2026/);
@@ -228,6 +321,8 @@ test('/statistics: the most viewed items an anonymous visitor may find, linked; 
   assert.match(text, /<h2>Kraje<\/h2>/);
   assert.match(text, /<td>Polska<\/td><td class="num">146<\/td><\/tr><tr><td>Stany Zjednoczone<\/td><td class="num">3<\/td>/);
   assert.match(text, /<g class="stat-map-5"><title>Polska: 146<\/title>/);
+  assert.match(text, /id="stat-map-world" value="world" checked/); // Poland and the US
+  assert.match(text, /<title>Wiązów: 127<\/title>/);
   // the Solr answer is kept: a second page does not ask again
   await (await get('/statistics', 'en')).text();
   assert.equal(solr.requests.length, 1);
@@ -250,11 +345,13 @@ test('/statistics without an answer from Solr: the most viewed items only', asyn
   assert.match(errors.join('\n'), /statistics: Solr .*HTTP 500/);
 });
 
-test('world.svg is served as an SVG with a long cache life', async () => {
-  const url = site.app.assetUrl('/_plugin/statistics/world.svg');
-  const r = await fetch(`${site.base}${url}`);
-  assert.equal(r.status, 200);
-  assert.match(r.headers.get('content-type'), /^image\/svg\+xml/);
-  assert.match(r.headers.get('cache-control'), /immutable|max-age=\d{6,}/);
-  assert.match(await r.text(), /<path id="PL"/);
+test('world.svg and poland.svg are served as SVG with a long cache life', async () => {
+  for (const [file, id] of [['world.svg', 'PL'], ['poland.svg', 'PL-MZ']]) {
+    const url = site.app.assetUrl(`/_plugin/statistics/${file}`);
+    const r = await fetch(`${site.base}${url}`);
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get('content-type'), /^image\/svg\+xml/);
+    assert.match(r.headers.get('cache-control'), /immutable|max-age=\d{6,}/);
+    assert.match(await r.text(), new RegExp(`<path id="${id}"`));
+  }
 });
