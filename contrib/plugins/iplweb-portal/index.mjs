@@ -194,6 +194,10 @@ export default {
             return marked;
           });
         }
+        if (nav?.size === 'large') {
+          // portal.css keeps logo, menu and login on one row (or the menu on a row of its own)
+          out = out.replace('<header class="site-header"', '<header class="site-header" data-portal-size="large"');
+        }
         if (nav?.login === 'button') {
           out = out.replace('<details class="menu login-menu">', '<details class="menu login-menu portal-login-button">');
         }

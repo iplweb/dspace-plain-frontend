@@ -377,10 +377,12 @@ test('layout: the column steps to wider widths (Tailwind\'s container), reading 
     assert.match(tag, / data-ap=/, 'the theme\'s attributes stay');
     assert.match(page, /<div class="portal-topbar[^"]* portal-large"/, path);
     assert.match(page, /<nav class="main-nav" data-portal-nav[^>]* data-portal-size="large"/, path);
+    assert.match(page, /<header class="site-header" data-portal-size="large">/, path);
   }
   const stock = await (await fetch(`${await startSite(FULL())}/`)).text();
   assert.doesNotMatch(stock.match(/<html\b[^>]*>/)[0], /data-portal-|style=/, 'nothing without layout');
   assert.doesNotMatch(stock, /class="portal-topbar[^"]*portal-large|<nav class="main-nav"[^>]*data-portal-size/);
+  assert.match(stock, /<header class="site-header">/);
 
   // a rule in portal.css for every allowed width, at its base and as a step
   const css = readFileSync(new URL('../contrib/plugins/iplweb-portal/portal.css', import.meta.url), 'utf8');
