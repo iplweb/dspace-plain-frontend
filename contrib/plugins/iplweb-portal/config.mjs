@@ -12,7 +12,14 @@ import { termKey } from './popular.mjs';
 
 export const COUNTERS = ['items', 'authors', 'fulltext', 'downloads'];
 export const BROWSE_DEFAULT = ['author', 'title', 'dateissued', 'subject'];
-const SECTIONS = ['topbar', 'brand', 'nav', 'hero', 'popular', 'stats', 'communities', 'recent', 'browse', 'authors', 'footer'];
+const SECTIONS = ['layout', 'topbar', 'brand', 'nav', 'hero', 'popular', 'stats', 'communities', 'recent', 'browse', 'authors', 'footer'];
+/**
+ * Widths (px) the page column may step to (layout.widths): portal.css has a
+ * rule for each, so that the steps need no inline style.
+ */
+export const WIDTH_STEPS = [960, 1024, 1140, 1280, 1320, 1440, 1536, 1600, 1720, 1920];
+/** Longest line of reading text (layout.measure), in characters (ch). */
+export const MEASURE = { min: 45, max: 100, default: 75 };
 
 const isText = (v) => typeof v === 'string' || (v && typeof v === 'object' && !Array.isArray(v)
   && Object.values(v).every((x) => typeof x === 'string'));
@@ -87,6 +94,38 @@ function oneOf(value, allowed, where, errors) {
   return allowed[0];
 }
 
+/**
+ * layout: { widths: [1280, 1536], measure: 75 }. widths: the page column
+ * (header, banner, sections, footer, every page) is as wide as the largest of
+ * them that fits the window, and at most the first below that (Tailwind's
+ * container: 1280 px from a 1280 px window up, 1536 px from 1536 px up).
+ * measure: the longest line of reading text (abstracts, news and info pages,
+ * descriptions) in characters, so that a wide column does not make long lines;
+ * false for none.
+ */
+function pageLayout(layout, errors) {
+  const out = { widths: null, measure: MEASURE.default };
+  if (layout.widths !== undefined) {
+    const list = Array.isArray(layout.widths) ? layout.widths : [layout.widths];
+    const ok = list.length > 0 && list.every((w) => WIDTH_STEPS.includes(w));
+    if (ok) {
+      out.widths = [...new Set(list)].sort((a, b) => a - b);
+    } else {
+      errors.push(`layout.widths: a list of widths in px, each one of ${WIDTH_STEPS.join(', ')}; the theme's width used`);
+    }
+  }
+  if (layout.measure === false) {
+    out.measure = null;
+  } else if (layout.measure !== undefined) {
+    if (Number.isInteger(layout.measure) && layout.measure >= MEASURE.min && layout.measure <= MEASURE.max) {
+      out.measure = layout.measure;
+    } else {
+      errors.push(`layout.measure: a whole number of characters from ${MEASURE.min} to ${MEASURE.max}, or false; ${MEASURE.default} used`);
+    }
+  }
+  return out;
+}
+
 export function validatePortal(data) {
   const errors = [];
   const config = {};
@@ -113,6 +152,11 @@ export function validatePortal(data) {
     return v;
   };
 
+  const layout = part('layout');
+  if (layout) {
+    config.layout = pageLayout(layout, errors);
+  }
+
   const topbar = part('topbar');
   if (topbar) {
     config.topbar = {
@@ -124,6 +168,8 @@ export function validatePortal(data) {
       colors: colors(topbar.colors, 'topbar', errors),
       language: oneOf(topbar.language, ['menu', 'flags'], 'topbar.language', errors),
       style: oneOf(topbar.style, ['plain', 'smallcaps'], 'topbar.style', errors),
+      // "large": the text at 16 px and the bar 50 px high (a university site's bar)
+      size: oneOf(topbar.size, ['normal', 'large'], 'topbar.size', errors),
     };
   }
 
@@ -148,6 +194,8 @@ export function validatePortal(data) {
       home: flag(nav.home, false), hide, search: flag(nav.search, true), links: nav.links === undefined ? [] : links(nav.links, 'nav.links', errors),
       // "button": the login menu as a filled button (primary colours with their hover and pressed states)
       login: oneOf(nav.login, ['link', 'button'], 'nav.login', errors),
+      // "large": the menu entries at 16 px, medium weight
+      size: oneOf(nav.size, ['normal', 'large'], 'nav.size', errors),
     };
   }
 

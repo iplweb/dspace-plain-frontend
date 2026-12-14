@@ -36,6 +36,24 @@
 /* topbar.style "smallcaps": small capitals, bold */
 .portal-topbar.portal-smallcaps { font-size: .875rem; font-weight: 700; font-variant-caps: all-small-caps; letter-spacing: .05em; }
 .portal-topbar.portal-smallcaps .portal-chip { font: inherit; font-variant-caps: inherit; letter-spacing: inherit; }
+/* topbar.size "large": 16 px text of medium weight, a 50 px bar, the buttons and the flag to scale */
+.portal-topbar.portal-large { font-size: 1rem; font-weight: 500; }
+.portal-topbar.portal-large > .container { min-height: 3.125rem; column-gap: 1.75rem; }
+.portal-topbar.portal-large .portal-topbar-links { column-gap: 1.75rem; }
+.portal-topbar.portal-large .portal-chip { min-height: 1.875rem; }
+.portal-topbar.portal-large button.portal-chip.portal-round { width: 1.875rem; height: 1.875rem; font-size: .875rem; }
+.portal-topbar.portal-large .portal-chip svg { width: 1.05rem; height: 1.05rem; }
+.portal-topbar.portal-large .portal-flag svg { width: 1.75rem; }
+.portal-topbar.portal-large.portal-smallcaps { font-size: 1.0625rem; letter-spacing: .03em; }
+/* the links keep to one row on a tablet (below 768 px they are in the footer) */
+@media (max-width: 991.98px) {
+  .portal-topbar.portal-large, .portal-topbar.portal-large.portal-smallcaps { font-size: .875rem; }
+  .portal-topbar.portal-large > .container, .portal-topbar.portal-large .portal-topbar-links { column-gap: 1.1rem; }
+}
+/* nav.size "large": the menu entries at 16 px, medium weight (from where the menu is a row) */
+@media (min-width: 768px) {
+  :root .site-header .main-nav[data-portal-size="large"] { font-size: 1rem; font-weight: 500; }
+}
 .portal-topbar.with-langs + .site-header .langs, .portal-topbar.with-scheme + .site-header .scheme { display: none; }
 html[data-text-size="1"] body { zoom: 1.125; }
 html[data-text-size="2"] body { zoom: 1.25; }
@@ -267,3 +285,33 @@ body:has(> main > .portal-hero .portal-search) .site-header .quick-search { disp
   --ap-hero-text: var(--ap-on-banner-text); --ap-hero-eyebrow: var(--ap-on-banner-accent); --ap-hero-muted: var(--ap-on-banner-muted); }
 .portal-cta[data-colors="banner"] { --ap-cta-bg: var(--ap-on-banner-bg); --ap-cta-title: var(--ap-on-banner-accent);
   --ap-cta-text: var(--ap-on-banner-muted); --ap-cta-button: var(--ap-on-banner-text); --ap-cta-button-text: var(--ap-on-banner-button-text); }
+
+/* ---- page width and line length (layout) ----------------------------------- */
+/* layout.widths: the column of every page (header, banner, sections, footer,
+   search, item pages) at most as wide as the first width, and as wide as each
+   further one from a window that wide up (Tailwind's container). One rule per
+   allowed width (WIDTH_STEPS in config.mjs; test/portal.test.mjs checks they
+   match), above the theme's own --width (also one in its custom CSS). */
+html[data-portal-width="960"]:root:root { --width: 960px; --ap-cw: min(960px, 100%); }
+html[data-portal-width="1024"]:root:root { --width: 1024px; --ap-cw: min(1024px, 100%); }
+html[data-portal-width="1140"]:root:root { --width: 1140px; --ap-cw: min(1140px, 100%); }
+html[data-portal-width="1280"]:root:root { --width: 1280px; --ap-cw: min(1280px, 100%); }
+html[data-portal-width="1320"]:root:root { --width: 1320px; --ap-cw: min(1320px, 100%); }
+html[data-portal-width="1440"]:root:root { --width: 1440px; --ap-cw: min(1440px, 100%); }
+html[data-portal-width="1536"]:root:root { --width: 1536px; --ap-cw: min(1536px, 100%); }
+html[data-portal-width="1600"]:root:root { --width: 1600px; --ap-cw: min(1600px, 100%); }
+html[data-portal-width="1720"]:root:root { --width: 1720px; --ap-cw: min(1720px, 100%); }
+html[data-portal-width="1920"]:root:root { --width: 1920px; --ap-cw: min(1920px, 100%); }
+@media (min-width: 960px) { html[data-portal-steps~="960"]:root:root { --width: 960px; --ap-cw: min(960px, 100%); } }
+@media (min-width: 1024px) { html[data-portal-steps~="1024"]:root:root { --width: 1024px; --ap-cw: min(1024px, 100%); } }
+@media (min-width: 1140px) { html[data-portal-steps~="1140"]:root:root { --width: 1140px; --ap-cw: min(1140px, 100%); } }
+@media (min-width: 1280px) { html[data-portal-steps~="1280"]:root:root { --width: 1280px; --ap-cw: min(1280px, 100%); } }
+@media (min-width: 1320px) { html[data-portal-steps~="1320"]:root:root { --width: 1320px; --ap-cw: min(1320px, 100%); } }
+@media (min-width: 1440px) { html[data-portal-steps~="1440"]:root:root { --width: 1440px; --ap-cw: min(1440px, 100%); } }
+@media (min-width: 1536px) { html[data-portal-steps~="1536"]:root:root { --width: 1536px; --ap-cw: min(1536px, 100%); } }
+@media (min-width: 1600px) { html[data-portal-steps~="1600"]:root:root { --width: 1600px; --ap-cw: min(1600px, 100%); } }
+@media (min-width: 1720px) { html[data-portal-steps~="1720"]:root:root { --width: 1720px; --ap-cw: min(1720px, 100%); } }
+@media (min-width: 1920px) { html[data-portal-steps~="1920"]:root:root { --width: 1920px; --ap-cw: min(1920px, 100%); } }
+/* layout.measure: reading text keeps lines of at most that many characters
+   however wide the column; tables, images and lists of results keep the width */
+html[data-portal-measure] main :is(.cms, .item-page .field.long) > :is(p, ul, ol, dl, blockquote, h2, h3, h4, h5, h6, pre) { max-width: var(--portal-measure, 75ch); }
