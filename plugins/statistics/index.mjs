@@ -11,6 +11,16 @@
 //    when canViewUsageStatistics is granted on that object. Anonymous
 //    visitors share the answer (cached pages); a logged-in user's own
 //    authorizations decide for them (their pages are never cached).
+//  - Labels in the page's language: months of TotalVisitsPerMonth (DSpace
+//    writes them in English) and country names (from their ISO code), numbers
+//    as the language writes them (labels.mjs).
+//  - TopCountries also as a world map (map.mjs, world.svg); the table stays
+//    as the accessible version.
+//  - /statistics: the most viewed items only when they are in the archive,
+//    discoverable and not withdrawn (one Discovery search for their ids, as an
+//    anonymous visitor); countries and cities of the whole repository from the
+//    statistics core with STATISTICS_SOLR (solr.mjs: DSpace gives none for
+//    the Site).
 //  - View events: pages of items, communities and collections carry a
 //    <meta name="plain-view">; a small script posts it to /_plain/view, and the
 //    server forwards it to DSpace /api/statistics/viewevents (with the CSRF
@@ -28,6 +38,9 @@ import { html } from '../../src/core/html.mjs';
 import { dsoUrl, isUuid } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { readBody, sendJson } from '../common/rest.mjs';
+import { countryCode, countryName, monthLabel, number } from './labels.mjs';
+import { WORLD_SVG, worldMap } from './map.mjs';
+import { siteGeo } from './solr.mjs';
 
 const KINDS = { items: 'item', communities: 'community', collections: 'collection' };
 const MAX_BODY = 2048;
@@ -83,18 +96,74 @@ function restPath(dso) {
   return dso && REST_PATHS[dso.type] ? `/core/${REST_PATHS[dso.type]}/${dso.uuid}` : null;
 }
 
-function bars(points, t) {
-  const max = Math.max(1, ...points.map((p) => p.values.views ?? 0));
-  return html`<div class="stat-bars">${points.map((p) => html`<div class="stat-bar"><span class="label">${p.label}</span>
-<span class="track"><span class="fill" style="width:${((p.values.views ?? 0) / max * 100).toFixed(1)}%"></span></span>
-<span class="value">${p.values.views ?? 0}</span></div>`)}</div>${points.length ? '' : html`<p class="empty">${t('stats.none')}</p>`}`;
-}
+const views = (p) => count(p?.values?.views);
 
-function table(points, t) {
+function bars(points, { t, lang }) {
   if (!points.length) {
     return html`<p class="empty">${t('stats.none')}</p>`;
   }
-  return html`<table class="meta"><tbody>${points.map((p) => html`<tr><td>${p.label}</td><td class="num">${p.values.views ?? 0}</td></tr>`)}</tbody></table>`;
+  const max = Math.max(1, ...points.map(views));
+  return html`<div class="stat-bars">${points.map((p) => {
+    const month = monthLabel(p.label ?? p.id, lang);
+    const label = month.iso ? html`<time datetime="${month.iso}">${month.text}</time>` : month.text;
+    return html`<div class="stat-bar"><span class="label">${label}</span>
+<span class="track"><span class="fill" style="width:${(views(p) / max * 100).toFixed(1)}%"></span></span>
+<span class="value">${number(views(p), lang)}</span></div>`;
+  })}</div>`;
+}
+
+/** rows: [{ label, href?, views }] */
+function table(rows, { t, lang }) {
+  if (!rows.length) {
+    return html`<p class="empty">${t('stats.none')}</p>`;
+  }
+  return html`<table class="meta"><tbody>${rows.map((r) => html`<tr><td>${r.href ? html`<a href="${r.href}">${r.label}</a>` : r.label}</td><td class="num">${number(r.views, lang)}</td></tr>`)}</tbody></table>`;
+}
+
+const rowsOf = (points) => points.map((p) => ({ label: p.label ?? '', views: views(p) }));
+
+/** TopCountries points (or the statistics core's countries) as [{ code, label, views }], named in the page's language. */
+export function countryRows(points, lang) {
+  const byKey = new Map();
+  for (const p of points) {
+    const code = p.code ?? countryCode(p);
+    const key = code ?? `label:${p.label}`;
+    const row = byKey.get(key) ?? { code, label: (code && countryName(code, lang)) || p.label || code || '', views: 0 };
+    row.views += p.views ?? views(p);
+    byKey.set(key, row);
+  }
+  return [...byKey.values()].sort((a, b) => b.views - a.views);
+}
+
+/**
+ * The Site's TotalVisits points (most viewed items) that an anonymous visitor
+ * may find: one Discovery search for their ids, which leaves out withdrawn,
+ * non-discoverable, private and deleted items. Rows named as the item is now,
+ * linking to it; [] when Discovery does not answer.
+ */
+export async function topItems(ctx, points) {
+  const ids = points.map((p) => p.id).filter((id) => isUuid(String(id ?? '')));
+  if (!ids.length) {
+    return [];
+  }
+  const query = encodeURIComponent(`search.resourceid:(${ids.join(' OR ')})`);
+  const r = await ctx.publicApi.get(`/api/discover/search/objects?dsoType=ITEM&size=${ids.length}&query=${query}`, ctx.shared);
+  const found = new Map();
+  for (const o of r.ok ? list(r.body?._embedded?.searchResult ?? {}, 'objects') : []) {
+    const item = o?._embedded?.indexableObject;
+    if (item?.uuid && item.withdrawn !== true && item.discoverable !== false && item.inArchive !== false) {
+      found.set(item.uuid, item);
+    }
+  }
+  return points.filter((p) => found.has(p.id) && found.get(p.id).name)
+    .map((p) => ({ label: found.get(p.id).name, href: dsoUrl(found.get(p.id)), views: views(p) }));
+}
+
+function countriesSection(ctx, rows) {
+  const { t, lang } = ctx;
+  const map = worldMap(rows, { t, lang, href: ctx.app.assetUrl(WORLD_SVG) });
+  return html`<section class="report report-countries"><h2>${t('stats.TopCountries')}</h2>
+<div class="stat-geo">${map}${table(rows, ctx)}</div></section>`;
 }
 
 async function statisticsPage(ctx, kind, id) {
@@ -104,12 +173,13 @@ async function statisticsPage(ctx, kind, id) {
   }
   const objectPath = kind === 'site' ? `/core/sites/${await siteUuid(ctx.publicApi, ctx.shared)}` : `/core/${REST_PATHS[kind]}/${id}`;
   const uri = encodeURIComponent(ctx.api.objectUri(objectPath));
-  const [allowed, reports, object] = await Promise.all([
+  const [allowed, reports, object, geo] = await Promise.all([
     // statisticsAdministratorGuard: canViewUsageStatistics on the Site, with the visitor's session
     isAuthorized(ctx, 'canViewUsageStatistics'),
     // UsageReportDataService.searchStatistics(uri): the reports of the object
     ctx.api.get(`/api/statistics/usagereports/search/object?uri=${uri}`),
     kind === 'site' ? null : ctx.api.get(`/api${objectPath}`),
+    kind === 'site' ? siteGeo(ctx.config.statistics) : null,
   ]);
   if (!allowed) {
     ctx.requireLogin(); // anonymous: to the login page, as Angular's guard
@@ -120,11 +190,23 @@ async function statisticsPage(ctx, kind, id) {
   }
   const name = object ? object.body.name : ctx.config.siteName;
   const found = reports.ok ? list(reports.body, 'usagereports') : [];
-  const sections = found.map((r) => {
+  const sections = await Promise.all(found.map(async (r) => {
     const type = r['report-type'];
-    const body = type === 'TotalVisitsPerMonth' ? bars(r.points, t) : table(r.points, t);
+    const points = Array.isArray(r.points) ? r.points : [];
+    if (type === 'TopCountries') {
+      return countriesSection(ctx, countryRows(points, ctx.lang));
+    }
+    if (kind === 'site' && type === 'TotalVisits') {
+      return html`<section class="report"><h2>${t('stats.TopItems')}</h2>${table(await topItems(ctx, points), ctx)}</section>`;
+    }
+    const body = type === 'TotalVisitsPerMonth' ? bars(points, ctx) : table(rowsOf(points), ctx);
     return html`<section class="report"><h2>${t(`stats.${type}`)}</h2>${body}</section>`;
-  });
+  }));
+  if (geo) {
+    // cities beside the most viewed items, the map below them over the whole width
+    sections.push(html`<section class="report"><h2>${t('stats.TopCities')}</h2>${table(geo.cities, ctx)}</section>`);
+    sections.push(countriesSection(ctx, countryRows(geo.countries, ctx.lang)));
+  }
   const back = object ? dsoUrl(object.body) : '/';
   return {
     title: `${t('stats.title')}: ${name}`,
@@ -140,6 +222,7 @@ export default {
   setup(app) {
     useAngularMessages(app);
     app.style(new URL('./statistics.css', import.meta.url));
+    app.asset(WORLD_SVG, new URL('./world.svg', import.meta.url));
     app.siteFeatures('canViewUsageStatistics'); // in the layout's one site-features request
     app.script(new URL('./beacon.js', import.meta.url));
     app.messages({
@@ -147,11 +230,17 @@ export default {
         'stats.title': 'Statistics', 'stats.link': 'View usage statistics', 'stats.none': 'No data yet.',
         'stats.TotalVisits': 'Total visits', 'stats.TotalVisitsPerMonth': 'Visits per month',
         'stats.TotalDownloads': 'File downloads', 'stats.TopCountries': 'Top countries', 'stats.TopCities': 'Top cities',
+        'stats.TopItems': 'Most viewed items',
+        'stats.map.summary': 'World map of views by country (countries: {count}; most: {top}, {views}). The table has all the figures.',
+        'stats.map.legend': 'Views', 'stats.map.none': 'none',
       },
       pl: {
         'stats.title': 'Statystyki', 'stats.link': 'Statystyki wyświetleń', 'stats.none': 'Brak danych.',
         'stats.TotalVisits': 'Wyświetlenia', 'stats.TotalVisitsPerMonth': 'Wyświetlenia w miesiącach',
         'stats.TotalDownloads': 'Pobrania plików', 'stats.TopCountries': 'Kraje', 'stats.TopCities': 'Miasta',
+        'stats.TopItems': 'Najczęściej wyświetlane pozycje',
+        'stats.map.summary': 'Mapa świata: wyświetlenia według krajów (liczba krajów: {count}; najwięcej: {top}, {views}). Pełne dane są w tabeli.',
+        'stats.map.legend': 'Wyświetlenia', 'stats.map.none': 'brak',
       },
     });
 
