@@ -4,18 +4,18 @@
 // the iplweb theme adds for them.
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 
 import { createApp } from '../src/core/app.mjs';
 import { createServer } from '../src/core/server.mjs';
-import { validatePortal } from '../contrib/plugins/iplweb-portal/config.mjs';
+import { MEASURE, validatePortal, WIDTH_STEPS } from '../contrib/plugins/iplweb-portal/config.mjs';
 import {
   computePopular, groupQueries, isShowableQuery, lastSegment, popularCache, tagHref, termKey,
 } from '../contrib/plugins/iplweb-portal/popular.mjs';
-import { coverIndex, formatCount, initials } from '../contrib/plugins/iplweb-portal/index.mjs';
+import { coverIndex, formatCount, initials, layoutAttributes } from '../contrib/plugins/iplweb-portal/index.mjs';
 import { presetById } from '../contrib/themes/iplweb/engine/presets.mjs';
 import { contrastPairs, renderTheme } from '../contrib/themes/iplweb/render.mjs';
 import { portalDemo } from './e2e/portal-demo.mjs';
@@ -385,6 +385,46 @@ test('topbar: the other language as a flag link, small capitals', async () => {
   assert.doesNotMatch(stock, /<a class="portal-flag"/);
   assert.doesNotMatch(stock, /class="portal-topbar[^"]*portal-smallcaps/);
   assert.match(validatePortal({ topbar: { language: 'emoji' } }).errors.join(), /topbar\.language/);
+});
+
+test('layout: the column steps to wider widths (Tailwind\'s container), reading text keeps its measure', async () => {
+  const portal = FULL();
+  portal.layout = { widths: [1536, 1280] };
+  portal.topbar.size = 'large';
+  portal.nav.size = 'large';
+  const base = await startSite(portal);
+  for (const path of ['/', '/community-list']) {
+    const page = await (await fetch(`${base}${path}`)).text();
+    const tag = page.match(/<html\b[^>]*>/)[0];
+    assert.match(tag, / data-portal-width="1280" data-portal-steps="1536"/, path);
+    assert.match(tag, / data-portal-measure style="--portal-measure: 75ch"/, path);
+    assert.match(tag, / data-ap=/, 'the theme\'s attributes stay');
+    assert.match(page, /<div class="portal-topbar[^"]* portal-large"/, path);
+    assert.match(page, /<nav class="main-nav" data-portal-nav[^>]* data-portal-size="large"/, path);
+  }
+  const stock = await (await fetch(`${await startSite(FULL())}/`)).text();
+  assert.doesNotMatch(stock.match(/<html\b[^>]*>/)[0], /data-portal-|style=/, 'nothing without layout');
+  assert.doesNotMatch(stock, /class="portal-topbar[^"]*portal-large|<nav class="main-nav"[^>]*data-portal-size/);
+
+  // a rule in portal.css for every allowed width, at its base and as a step
+  const css = readFileSync(new URL('../contrib/plugins/iplweb-portal/portal.css', import.meta.url), 'utf8');
+  for (const w of WIDTH_STEPS) {
+    assert.ok(css.includes(`html[data-portal-width="${w}"]:root:root { --width: ${w}px; --ap-cw: min(${w}px, 100%); }`), `base ${w}`);
+    assert.ok(css.includes(`@media (min-width: ${w}px) { html[data-portal-steps~="${w}"]:root:root { --width: ${w}px; --ap-cw: min(${w}px, 100%); } }`), `step ${w}`);
+  }
+  assert.equal(css.match(/data-portal-width="\d+"/g).length, WIDTH_STEPS.length);
+
+  assert.deepEqual(validatePortal({ layout: { widths: [1280, 1536], measure: 70 } }).config.layout, { widths: [1280, 1536], measure: 70 });
+  assert.deepEqual(validatePortal({ layout: { widths: 1440, measure: false } }).config.layout, { widths: [1440], measure: null });
+  assert.equal(validatePortal({ layout: true }).config.layout.measure, MEASURE.default);
+  const bad = validatePortal({ layout: { widths: [1234], measure: 200 }, topbar: { size: 'huge' }, nav: { size: 'xl' } });
+  assert.equal(bad.config.layout.widths, null);
+  assert.equal(bad.config.layout.measure, MEASURE.default);
+  assert.equal(bad.config.topbar.size, 'normal');
+  assert.equal(bad.config.nav.size, 'normal');
+  assert.match(bad.errors.join(), /layout\.widths.*layout\.measure.*topbar\.size.*nav\.size/s);
+  assert.equal(layoutAttributes({ widths: null, measure: null }), '');
+  assert.equal(layoutAttributes({ widths: [1280], measure: null }), ' data-portal-width="1280"');
 });
 
 test('nav.search false: no search box in the header on any page (the home page header everywhere)', async () => {

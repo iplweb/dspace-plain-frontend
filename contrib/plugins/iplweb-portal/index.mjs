@@ -112,6 +112,21 @@ function linkTo(ctx, l, cls = '') {
     : html`<a${cls ? html` class="${cls}"` : ''} href="${l.href}">${label}</a>`;
 }
 
+/** The attributes of <html> for portal.layout ('' when it changes nothing). */
+export function layoutAttributes({ widths, measure }) {
+  let out = '';
+  if (widths?.length) {
+    out += ` data-portal-width="${widths[0]}"`;
+    if (widths.length > 1) {
+      out += ` data-portal-steps="${widths.slice(1).join(' ')}"`;
+    }
+  }
+  if (measure) {
+    out += ` data-portal-measure style="--portal-measure: ${measure}ch"`;
+  }
+  return out;
+}
+
 export default {
   name: 'iplweb-portal',
   setup(app) {
@@ -139,6 +154,16 @@ export default {
     }
     const logoUrl = () => app.branding?.logoUrl ?? (logoExt ? app.assetUrl(`${PREFIX}/logo.${logoExt}`) : null);
 
+    // ---- page width and line length (layout) ------------------------------------
+    // on <html>: the column's widths (rules in portal.css, one per allowed
+    // step) and the measure of reading text (a custom property: style-src-attr)
+    if (portal.layout) {
+      const attrs = layoutAttributes(portal.layout);
+      if (attrs) {
+        app.component('document', async (ctx, page, next) => raw(String(await next(ctx, page)).replace(/<html\b/, `<html${attrs}`)));
+      }
+    }
+
     // ---- utility bar, brand block, menu ---------------------------------------
     const { topbar, brand, nav } = portal;
     if (topbar?.textSize) {
@@ -155,7 +180,7 @@ export default {
           out = out.replace(/<nav class="main-nav"[\s\S]*?<\/nav>/, (block) => {
             // nav.search false: no search box in the header on any page (as on the
             // home page with the banner's search), the same header everywhere
-            let marked = block.replace(/<nav class="main-nav"/, `<nav class="main-nav" data-portal-nav${nav.search ? '' : ' data-portal-no-search'}`);
+            let marked = block.replace(/<nav class="main-nav"/, `<nav class="main-nav" data-portal-nav${nav.search ? '' : ' data-portal-no-search'}${nav.size === 'large' ? ' data-portal-size="large"' : ''}`);
             // entries of other plugins this site does not want in the menu (nav.hide: path prefixes)
             for (const prefix of nav.hide) {
               marked = marked.replace(/<a\b[^>]*\bhref="([^"]*)"[^>]*>[\s\S]*?<\/a>/g,
@@ -181,7 +206,7 @@ export default {
       const langs = topbar.languages && ctx.config.languages.length > 1;
       const scheme = topbar.scheme && ctx.config.colorScheme === 'auto';
       const label = (l) => LANGUAGE_LABELS[l] ?? l.toUpperCase();
-      return html`<div class="portal-topbar${langs ? ' with-langs' : ''}${scheme ? ' with-scheme' : ''}${topbar.style === 'smallcaps' ? ' portal-smallcaps' : ''}"${onBanner(topbar)}><div class="container">
+      return html`<div class="portal-topbar${langs ? ' with-langs' : ''}${scheme ? ' with-scheme' : ''}${topbar.style === 'smallcaps' ? ' portal-smallcaps' : ''}${topbar.size === 'large' ? ' portal-large' : ''}"${onBanner(topbar)}><div class="container">
   <div class="portal-topbar-tools" role="group" aria-label="${t('portal.topbar')}">
     ${langs && topbar.language === 'flags' ? ctx.config.languages.filter((l) => l !== ctx.lang).map((l) => html`<a class="portal-flag" href="${languageUrl(l, here)}" hreflang="${l}" lang="${l}" rel="nofollow" title="${label(l)}" aria-label="${label(l)}">${FLAGS[l] ? raw(FLAGS[l]) : l.toUpperCase()}</a>`) : ''}
     ${langs && topbar.language !== 'flags' ? html`<details class="portal-langs" data-instant-region="portal-langs"><summary class="portal-chip" aria-label="${t('portal.language')}: ${label(ctx.lang)}"><span lang="${ctx.lang}">${label(ctx.lang)}</span></summary>
