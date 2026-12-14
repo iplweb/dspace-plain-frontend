@@ -211,4 +211,15 @@ export default {
   // GEO_DISCOVERY_CONFIGURATION, GEO_POINT_FILTER, GEO_TILE_URL,
   // GEO_TILE_ATTRIBUTION, GEO_CENTRE ("lat,lng"); defaults in plugins/geospatial/settings.mjs.
   geospatial: geospatialFromEnv(env),
+
+  // Statistics (plugins/statistics): STATISTICS_SOLR, DSpace's Solr
+  // ("http://solr:8983/solr"), for the countries and cities of the whole
+  // repository on /statistics (DSpace's reports have none for the Site);
+  // STATISTICS_SOLR_CORE (statistics), STATISTICS_SOLR_TTL_MS (answers kept,
+  // 15 min). Empty: those two reports are left out.
+  statistics: {
+    solr: /^https?:\/\/[^\s]+$/.test(env.STATISTICS_SOLR ?? '') ? env.STATISTICS_SOLR.replace(/\/+$/, '') : null,
+    solrCore: /^[\w-]+$/.test(env.STATISTICS_SOLR_CORE ?? '') ? env.STATISTICS_SOLR_CORE : 'statistics',
+    ttlMs: Number(env.STATISTICS_SOLR_TTL_MS) > 0 ? Number(env.STATISTICS_SOLR_TTL_MS) : 15 * 60 * 1000,
+  },
 };

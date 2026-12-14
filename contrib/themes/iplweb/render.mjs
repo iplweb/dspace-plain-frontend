@@ -259,6 +259,11 @@ export function contrastPairs(theme, mode) {
     const flat = flatten(bg, c.background);
     add(`ORCID iD icon on ${where}`, contrast(ORCID_GREEN, flat) >= contrast(ORCID_RING, flat) ? ORCID_GREEN : ORCID_RING, bg, 3);
   }
+  // plugins/statistics (statistics.css): the world map's scale is --primary mixed into --bg, the
+  // most viewed countries in the full colour must stand out from the page and from the countries
+  // without views (page-coloured, only outlined); the month bars are --primary in an outlined,
+  // page-coloured track
+  add('statistics map (most viewed countries) and month bars', c.primary, c.background, 3);
   for (const [what, fg, bg, min] of adminContrastPairs(adminColors(theme, c, mode))) add(what, fg, bg, min);
   return out;
 }
