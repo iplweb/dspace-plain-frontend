@@ -11,11 +11,11 @@ import { after, before, test } from 'node:test';
 
 import { createApp } from '../src/core/app.mjs';
 import { createServer } from '../src/core/server.mjs';
-import { MEASURE, validatePortal, WIDTH_STEPS } from '../contrib/plugins/iplweb-portal/config.mjs';
+import { MEASURE, REMOVED_POPULAR_KEYS, validatePortal, WIDTH_STEPS } from '../contrib/plugins/iplweb-portal/config.mjs';
 import {
-  computePopular, groupQueries, isShowableQuery, lastSegment, popularCache, tagHref, termKey,
+  computePopular, lastSegment, popularCache, tagHref, termKey,
 } from '../contrib/plugins/iplweb-portal/popular.mjs';
-import { coverIndex, formatCount, initials, layoutAttributes } from '../contrib/plugins/iplweb-portal/index.mjs';
+import { cardCount, coverIndex, formatCount, initials, layoutAttributes } from '../contrib/plugins/iplweb-portal/index.mjs';
 import { presetById } from '../contrib/themes/iplweb/engine/presets.mjs';
 import { contrastPairs, renderTheme } from '../contrib/themes/iplweb/render.mjs';
 import { portalDemo } from './e2e/portal-demo.mjs';
@@ -101,7 +101,7 @@ test('every part, as configured', async () => {
   // the text box first (placeholder without "DOI"), then the button and the scope select as one control
   assert.match(page, /<form class="portal-search"[^>]*>\s*<input type="search" name="query" data-quick-search placeholder="Szukaj: tytuł, autor, słowo kluczowe…"[^>]*>\s*<div class="portal-search-go"><button type="submit">[\s\S]*?Szukaj w:<\/button><span class="portal-scope" style="--scope-ch: 32"><label class="portal-sr" for="portal-search-scope">Zakres wyszukiwania<\/label><select id="portal-search-scope" name="scope"><option value="">całym repozytorium<\/option><option value="c0000000-0000-4000-8000-000000000001" title="Wydawnictwo Akademii Pożarniczej">Wydawnictwo Akademii Pożarniczej<\/option>[\s\S]*?<\/select><\/span><\/div>\s*<\/form>/);
   // read as "Szukaj w: całym repozytorium"; the select named by a hidden label; sized for the longest name (in characters)
-  assert.match(page, /<a class="portal-tag" href="\/search\?query=po%C5%BCary%20las%C3%B3w">pożary lasów<\/a>/);
+  assert.match(page, /<a class="portal-tag" href="\/search\?f.subject=ewakuacja,equals">ewakuacja<\/a>/);
   assert.match(page, /<a class="portal-advanced" href="\/search">Wyszukiwanie zaawansowane<\/a>/);
   // statistics (downloads from the statistics core)
   assert.match(page, /<section class="portal-stats" data-ap-after="banner"/);
@@ -179,70 +179,64 @@ test('an empty repository: no zero counts in the browse box, the box hidden belo
   }
 });
 
+// the subject facet of the demo in the page's language: free keywords first,
+// then disciplines by their last part, filtered by the whole value
+const EXPECT_PL = [
+  ['ewakuacja', '/search?f.subject=ewakuacja,equals'],
+  ['taktyka gaśnicza', '/search?f.subject=taktyka%20ga%C5%9Bnicza,equals'],
+  ['ratownictwo medyczne', '/search?f.subject=ratownictwo%20medyczne,equals'],
+  ['wentylacja pożarowa', '/search?f.subject=wentylacja%20po%C5%BCarowa,equals'],
+  ['symulacje CFD', '/search?f.subject=symulacje%20CFD,equals'],
+  ['inżynieria bezpieczeństwa', `/search?f.subject=${encodeURIComponent('Dziedzina nauk inżynieryjno-technicznych::inżynieria bezpieczeństwa')},equals`],
+  ['nauki o bezpieczeństwie', `/search?f.subject=${encodeURIComponent('Dziedzina nauk społecznych::nauki o bezpieczeństwie')},equals`],
+];
+const EXPECT_EN = ['fire tactics', 'evacuation', 'fire ventilation' /* en_US */, 'symulacje CFD' /* untagged */, 'inżynieria bezpieczeństwa', 'nauki o bezpieczeństwie'];
 const tags = (page) => [...page.matchAll(/<a class="portal-tag" href="([^"]*)">([^<]*)<\/a>/g)].map((m) => [m[2], m[1].replace(/&amp;/g, '&')]);
 
-test('popular tags from the data: frequent search queries, then subjects (keywords before disciplines)', async () => {
+test('popular tags from the data: keywords only (free keywords before disciplines), never visitors\' search queries', async () => {
   const solr = `${dspace.rest}/solr`;
+  const before = dspace.state.requests.length;
+  // the statistics core is configured (downloads counter) and holds search events: they are not read
   const page = await (await fetch(`${await startSite({ ...FULL(solr), popular: { size: 8, queries: ['z pliku'] } })}/`)).text();
-  assert.deepEqual(tags(page), [
-    // queries: grouped without case/diacritics (most common spelling shown), no bots,
-    // no one-off, short or wildcard ones, none that find nothing ("xyzzy")
-    ['ewakuacja', '/search?query=ewakuacja'],
-    ['pożary lasów', '/search?query=po%C5%BCary%20las%C3%B3w'],
-    ['wentylacja pożarowa', '/search?query=wentylacja%20po%C5%BCarowa'],
-    ['ochrona ludności', '/search?query=ochrona%20ludno%C5%9Bci'],
-    // subjects in the page's language (pl or untagged; "fire tactics" is en),
-    // not repeating a query: free keywords first, then a discipline by its
-    // last part, filtered by the whole value
-    ['taktyka gaśnicza', '/search?f.subject=taktyka%20ga%C5%9Bnicza,equals'],
-    ['ratownictwo medyczne', '/search?f.subject=ratownictwo%20medyczne,equals'],
-    ['symulacje CFD', '/search?f.subject=symulacje%20CFD,equals'],
-    ['inżynieria bezpieczeństwa', `/search?f.subject=${encodeURIComponent('Dziedzina nauk inżynieryjno-technicznych::inżynieria bezpieczeństwa')},equals`],
-  ]);
-  const stats = dspace.state.requests.filter((r) => r.path === '/solr/statistics/select' && r.query.get('facet.field') === 'query').at(-1);
-  assert.match(stats.query.get('q'), /statistics_type:search AND query:\[\* TO \*\] AND -isBot:true AND time:\[NOW\/DAY-90DAYS TO NOW\]/);
+  assert.deepEqual(tags(page), EXPECT_PL);
+  assert.ok(!dspace.state.requests.slice(before).some((r) => r.path === '/solr/statistics/select' && r.query.get('facet.field') === 'query'),
+    'the search events of the statistics core are never asked for');
+  for (const query of ['wentylacja pożarowa', 'pożary lasów', 'ochrona ludności']) {
+    assert.ok(!page.includes(`/search?query=${encodeURIComponent(query)}"`), `no chip from search events: ${query}`);
+  }
 
-  // popular.exclude never shows a term, in any spelling; the statistics of popular.solr
-  const excluded = await (await fetch(`${await startSite({ popular: { size: 3, exclude: ['EWAKUACJA', 'pozary lasow'], solr } })}/`)).text();
-  assert.deepEqual(tags(excluded).map(([label]) => label), ['wentylacja pożarowa', 'ochrona ludności', 'taktyka gaśnicza']);
+  // popular.exclude never shows a term, in any spelling
+  const excluded = await (await fetch(`${await startSite({ popular: { size: 3, exclude: ['EWAKUACJA'] } })}/`)).text();
+  assert.ok(!tags(excluded).some(([label]) => label === 'ewakuacja'));
+  assert.equal(tags(excluded).length, 3);
 
-  // without preferKeywords the facet's order; without subjects only queries
-  const order = await (await fetch(`${await startSite({ popular: { size: 6, subjects: true, preferKeywords: false, solr } })}/`)).text();
-  assert.deepEqual(tags(order).map(([label]) => label).slice(4), ['inżynieria bezpieczeństwa', 'taktyka gaśnicza']);
-  const queriesOnly = await (await fetch(`${await startSite({ popular: { size: 6, subjects: false, solr } })}/`)).text();
-  assert.equal(tags(queriesOnly).length, 4);
+  // without preferKeywords the facet's order; without subjects the configured chips
+  const order = await (await fetch(`${await startSite({ popular: { size: 8, preferKeywords: false } })}/`)).text();
+  assert.deepEqual(tags(order).map(([label]) => label).sort(), EXPECT_PL.map(([label]) => label).sort());
+  const off = await (await fetch(`${await startSite({ popular: { subjects: false, queries: ['z pliku'] } })}/`)).text();
+  assert.deepEqual(tags(off), [['z pliku', '/search?query=z%20pliku']]);
 
-  // the English page: the same queries, keywords tagged en (en_US too) or untagged
+  // the English page: keywords tagged en (en_US too) or untagged
   const en = await (await fetch(`${await startSite({ ...FULL(solr), popular: { size: 8 } })}/`, { headers: { Cookie: 'plain_lang=en' } })).text();
-  assert.deepEqual(tags(en).map(([label]) => label), ['ewakuacja', 'pożary lasów', 'wentylacja pożarowa', 'ochrona ludności',
-    'fire tactics', 'evacuation', 'fire ventilation' /* en_US */, 'symulacje CFD' /* untagged */]);
+  assert.deepEqual(tags(en).map(([label]) => label), EXPECT_EN);
 });
 
-test('popular tags: the configured list with source "manual", without data, or when both sources fail', async () => {
-  const solr = `${dspace.rest}/solr`;
-  const manual = await (await fetch(`${await startSite({ popular: { source: 'manual', queries: ['ewakuacja', 'pożary'], solr } })}/`)).text();
+test('popular tags: the configured list with source "manual" or without data; the keys of the removed query source are reported', async () => {
+  const manual = await (await fetch(`${await startSite({ popular: { source: 'manual', queries: ['ewakuacja', 'pożary'] } })}/`)).text();
   assert.deepEqual(tags(manual).map(([label]) => label), ['ewakuacja', 'pożary']);
-  // no statistics address: manual unless asked for; "auto" alone fills from the subjects
-  assert.deepEqual(validatePortal({ popular: { queries: ['a'] } }).config.popular.source, 'manual');
-  assert.deepEqual(validatePortal({ popular: true, stats: { solr } }).config.popular.source, 'auto');
-  const subjectsOnly = await (await fetch(`${await startSite({ popular: { source: 'auto', size: 2 } })}/`)).text();
+  assert.equal(validatePortal({ popular: { queries: ['a'] } }).config.popular.source, 'auto');
+  const subjectsOnly = await (await fetch(`${await startSite({ popular: { size: 2 } })}/`)).text();
   assert.deepEqual(tags(subjectsOnly).map(([label]) => label), ['ewakuacja', 'taktyka gaśnicza']);
-  // Solr unreachable, subjects off: the configured chips, the failure logged
-  const errors = [];
-  const original = console.error;
-  console.error = (...args) => errors.push(args.join(' '));
-  let failed;
-  try {
-    failed = await (await fetch(`${await startSite({ popular: { queries: ['z pliku'], exclude: ['ukryte'], subjects: false, solr: 'http://127.0.0.1:9/solr' } })}/`)).text();
-  } finally {
-    console.error = original;
+  // the search-query source is gone: its keys are ignored and reported, nothing reads Solr
+  const old = validatePortal({ popular: { solr: 'http://solr:8983/solr', solrCore: 'statistics', days: 30, minCount: 3, maxLength: 20, checkResults: false } });
+  assert.match(old.errors.join(), /popular: solr, solrCore, days, minCount, maxLength, checkResults ignored/);
+  for (const key of REMOVED_POPULAR_KEYS) {
+    assert.equal(old.config.popular[key], undefined, key);
   }
-  assert.deepEqual(tags(failed), [['z pliku', '/search?query=z%20pliku']]);
-  assert.ok(errors.some((e) => /popular tags: statistics Solr http:\/\/127.0.0.1:9\/solr\/statistics: TypeError/.test(e)), errors.join('\n'));
   // an empty repository: no data yet, the configured chips
   const empty = await portalDemo(0, { empty: true });
   try {
-    const page = await (await fetch(`${await startSite({ popular: { queries: ['z pliku'], solr: `${empty.rest}/solr` } }, { rest: empty.rest })}/`)).text();
+    const page = await (await fetch(`${await startSite({ popular: { queries: ['z pliku'] } }, { rest: empty.rest })}/`)).text();
     assert.deepEqual(tags(page).map(([label]) => label), ['z pliku']);
   } finally {
     await empty.close();
@@ -254,14 +248,6 @@ test('popular tags: helpers and the hourly cache (mocked discovery answers)', as
   assert.equal(termKey('Łódź'), 'lodz');
   assert.equal(lastSegment('Dziedzina nauk społecznych::nauki o bezpieczeństwie'), 'nauki o bezpieczeństwie');
   assert.equal(lastSegment('ewakuacja'), 'ewakuacja');
-  for (const q of ['', '*', '*:*', 'ab', 'dc.title:ogień', 'https://example.org', 'x'.repeat(41), '!!!']) {
-    assert.equal(isShowableQuery(q), false, q);
-  }
-  assert.ok(isShowableQuery('COVID-19: skutki'));
-  assert.deepEqual(groupQueries(['Pożar', 2, 'pozar', 1, 'POŻAR', 2, 'raz', 1, 'dwa razy', 2]), [
-    { query: 'Pożar', key: 'pozar', count: 5 }, { query: 'dwa razy', key: 'dwa razy', count: 2 },
-  ]);
-  assert.deepEqual(groupQueries(['raz', 1], { minCount: 1 }).map((q) => q.query), ['raz']);
   assert.equal(tagHref({ kind: 'subject', value: 'a::b' }), '/search?f.subject=a%3A%3Ab,equals');
 
   // REST mocked: the subject facet and one search per candidate (its language, a discipline's whole value)
@@ -306,16 +292,6 @@ test('popular tags: helpers and the hourly cache (mocked discovery answers)', as
   assert.deepEqual(await computePopular(failing, config.popular, { log() {}, error: (m) => logged.push(m) }), { tags: [], failed: true });
   assert.match(logged[0], /^portal: popular tags: REST \/api\/discover\/facets\/subject\?size=100: HTTP 500$/);
 
-  // the statistics core mocked (fetch): one query, checked against Discovery
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response(JSON.stringify({ facet_counts: { facet_fields: { query: ['gaszenie', 3, 'nic', 2] } } }));
-  try {
-    const p = validatePortal({ popular: { size: 2, subjects: false, solr: 'http://solr:8983/solr' } }).config.popular;
-    const found = { ...ctx, publicApi: { get: async (url) => ({ ok: true, body: { _embedded: { searchResult: { page: { totalElements: url.includes('query=nic') ? 0 : 4 } } } } }) } };
-    assert.deepEqual((await computePopular(found, p, silent)).tags, [{ kind: 'query', label: 'gaszenie', value: 'gaszenie' }]);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
 });
 
 test('the configuration: unsafe links, unknown parts and icons are reported and left out', () => {
@@ -424,6 +400,9 @@ test('layout: the column steps to wider widths (Tailwind\'s container), reading 
   assert.equal(bad.config.nav.size, 'normal');
   assert.match(bad.errors.join(), /layout\.widths.*layout\.measure.*topbar\.size.*nav\.size/s);
   assert.equal(layoutAttributes({ widths: null, measure: null }), '');
+  // the community cards fill the row whatever their number
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 12].map(cardCount), ['1', '1', '2', '3', '4', 'many', 'many', 'many']);
+  assert.match(stock, /<ul class="portal-cards" data-count="(\d|many)">/);
   assert.equal(layoutAttributes({ widths: [1280], measure: null }), ' data-portal-width="1280"');
 });
 

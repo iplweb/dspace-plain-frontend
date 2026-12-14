@@ -15,8 +15,8 @@
 //   hero         the home banner (the theme's banner variant): eyebrow, title,
 //                lead and a search box with a scope (the Site's home news, when
 //                an administrator wrote one, replaces the three texts)
-//   popular      "Popular:" search chips (the most frequent search queries of
-//                the statistics core, then keywords; popular.mjs) and the
+//   popular      "Popular:" search chips (the most frequent keywords in the
+//                page's language, never visitors' queries; popular.mjs) and the
 //                advanced search link
 //   stats        a bar of counters (items, authors, items with full text,
 //                downloads this year from the statistics Solr core), each
@@ -110,6 +110,11 @@ function linkTo(ctx, l, cls = '') {
   return l.external
     ? html`<a${cls ? html` class="${cls}"` : ''} href="${l.href}" rel="noopener">${label}<span aria-hidden="true"> ↗</span><span class="portal-sr"> ${ctx.t('portal.external')}</span></a>`
     : html`<a${cls ? html` class="${cls}"` : ''} href="${l.href}">${label}</a>`;
+}
+
+/** data-count of the community cards: "1"–"4", "many" from 5 (portal.css lays them out). */
+export function cardCount(n) {
+  return n >= 5 ? 'many' : String(Math.max(1, n));
 }
 
 /** The attributes of <html> for portal.layout ('' when it changes nothing). */
@@ -342,7 +347,7 @@ ${list.map((c) => html`<div class="portal-stat"><dt>${stats.labels[c.id] ? tx(ct
         const pageLink = (n) => (n === 1 ? '/' : `/?tl.page=${n}`);
         return html`<section class="top-communities portal-collections">
   <div class="portal-head"><h2>${communities.title ? tx(ctx, communities.title) : t('portal.communities')}</h2><a href="/community-list">${t('portal.communities.all')}${ARROW}</a></div>
-  <ul class="portal-cards">${data.communities.map((c, i) => {
+  <ul class="portal-cards" data-count="${cardCount(data.communities.length)}">${data.communities.map((c, i) => {
     const icon = iconOf(c);
     const description = communities.descriptions ? metaIn(c, 'dc.description.abstract', ctx.lang).replace(/<[^>]+>/g, '') : '';
     const n = counts[i];

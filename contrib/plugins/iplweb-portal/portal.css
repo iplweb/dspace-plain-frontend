@@ -202,6 +202,13 @@ body:has(> main > .portal-hero .portal-search) .site-header .quick-search { disp
 /* ---- community cards ---------------------------------------------------------- */
 .portal-collections { padding: 2.5rem 0 3rem; }
 .portal-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); gap: 1.4rem; margin: 0; padding: 0; list-style: none; }
+/* the cards fill the row whatever their number (data-count, set by the page):
+   1–3 side by side, 4 in a row from 1200 px (else 2 × 2), 5 or more in rows
+   of 3 (3 + 2, 3 + 3); 2 columns on a tablet, 1 on a phone */
+.portal-cards[data-count] { --cols: 1; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); }
+@media (min-width: 576px) { .portal-cards:is([data-count="2"], [data-count="3"], [data-count="4"], [data-count="many"]) { --cols: 2; } }
+@media (min-width: 992px) { .portal-cards:is([data-count="3"], [data-count="many"]) { --cols: 3; } }
+@media (min-width: 1200px) { .portal-cards:is([data-count="4"]) { --cols: 4; } }
 .portal-card { position: relative; display: flex; flex-direction: column; gap: .6rem; padding: 1.5rem 1.5rem 1.25rem;
   background: var(--surface); border: 1px solid var(--border); border-top: 4px solid var(--ap-primary, var(--primary));
   border-radius: 8px; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); transition: box-shadow .15s ease, transform .15s ease; }
