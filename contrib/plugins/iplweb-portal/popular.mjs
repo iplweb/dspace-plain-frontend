@@ -1,28 +1,23 @@
 // The "Popular:" chips of contrib/plugins/iplweb-portal, from the data of the
-// repository (popular.source "auto"):
+// repository (popular.source "auto"): the most frequent values of the subject
+// facet (the search sidebar's) in the visitor's language (tagged with it or
+// untagged; the facet has no language, one search per candidate tells): of a
+// hierarchical value ("Dziedzina nauk społecznych::nauki o bezpieczeństwie",
+// any language) only the last part is shown, the link filters by the whole
+// value; free keywords before vocabulary terms (preferKeywords).
 //
-//   1. the most frequent search queries of the last `days` days, from DSpace's
-//      statistics Solr core (search events, no bots); grouped without regard
-//      to case, spaces and diacritics, shown in their most common spelling;
-//      one-off, too short, wildcard and field queries are left out, and so
-//      (checkResults) are queries that find nothing now;
-//   2. filled up to `size` with the most frequent values of the subject facet
-//      (the search sidebar's) in the visitor's language (tagged with it or
-//      untagged; the facet has no language, one search per candidate tells):
-//      of a hierarchical value ("Dziedzina nauk społecznych::nauki o
-//      bezpieczeństwie", any language) only the last part is shown, the link
-//      filters by the whole value; free keywords before vocabulary terms
-//      (preferKeywords).
+// Only metadata of the repository and the configured chips: what visitors
+// type into the search box is never shown (anybody could type anything, and
+// it would be on the home page). The search queries of the statistics core
+// were a source once and were removed for that reason.
 //
 // The list is computed at most once per `cacheMinutes` and UI language (a page
 // asking while it is being recomputed gets the previous list) and shared by
-// every visitor of that language.
-// When neither source gives anything, or both fail (logged), the chips of the
-// configuration (popular.queries) are shown instead.
+// every visitor of that language. When it gives nothing, or fails (logged),
+// the chips of the configuration (popular.queries) are shown instead.
 
 import { primaryLanguage, shownIn, valueLanguages } from '../../../plugins/common/value-language.mjs';
 
-const SOLR_TIMEOUT_MS = 3000;
 const RETRY_MS = 5 * 60 * 1000; // after a failure with nothing to show, ask again sooner
 const SEPARATOR = '::';
 
@@ -38,61 +33,6 @@ export function lastSegment(value) {
   return parts.length ? parts[parts.length - 1] : String(value).trim();
 }
 
-/**
- * A query worth showing to everybody: not empty, not a wildcard (`*`), not a
- * field or URL query ("dc.title:…", "https://…"), between minLength and
- * maxLength characters.
- */
-export function isShowableQuery(query, { minLength = 3, maxLength = 40 } = {}) {
-  const text = String(query).replace(/\s+/g, ' ').trim();
-  const key = termKey(text);
-  if (key.length < minLength || text.length > maxLength) {
-    return false;
-  }
-  if (text.includes('*') || /^[\w.]+:\S/.test(text)) {
-    return false;
-  }
-  return /[\p{L}\p{N}]/u.test(text);
-}
-
-/**
- * Groups the query facet of the statistics core (Solr's flat list: value,
- * count, value, count, …): [{ query, key, count }], most frequent first, the
- * most common spelling of each group shown; groups below minCount, excluded
- * (keys) or not showable left out.
- */
-export function groupQueries(flat, { minCount = 2, exclude = new Set(), minLength = 3, maxLength = 40 } = {}) {
-  const groups = new Map();
-  for (let i = 0; i + 1 < flat.length; i += 2) {
-    const text = String(flat[i]).replace(/\s+/g, ' ').trim();
-    const count = Number(flat[i + 1]);
-    if (!Number.isFinite(count) || count <= 0 || !isShowableQuery(text, { minLength, maxLength })) {
-      continue;
-    }
-    const key = termKey(text);
-    if (exclude.has(key)) {
-      continue;
-    }
-    let group = groups.get(key);
-    if (!group) {
-      group = { key, count: 0, spellings: new Map(), order: groups.size };
-      groups.set(key, group);
-    }
-    group.count += count;
-    group.spellings.set(text, (group.spellings.get(text) ?? 0) + count);
-  }
-  return [...groups.values()]
-    .filter((g) => g.count >= minCount)
-    .sort((a, b) => b.count - a.count || a.order - b.order)
-    .map((g) => {
-      let best = null;
-      for (const [text, n] of g.spellings) {
-        if (!best || n > best[1]) best = [text, n];
-      }
-      return { query: best[0], key: g.key, count: g.count };
-    });
-}
-
 /** The link of a chip: a search for a query, the subject filter for a term. */
 export function tagHref(tag, facet = 'subject') {
   return tag.kind === 'subject'
@@ -103,35 +43,6 @@ export function tagHref(tag, facet = 'subject') {
 // failures that leave a source out (logged); anything else is a bug and is thrown
 const isFetchFailure = (error) => error?.name === 'TimeoutError' || error?.name === 'AbortError'
   || error instanceof TypeError || error instanceof SyntaxError;
-
-/** The query facet of the statistics core: Solr's flat list, or null (logged). */
-export async function searchQueryFacet(popular, log = console) {
-  const { solr, solrCore, days } = popular;
-  const q = `statistics_type:search AND query:[* TO *] AND -isBot:true AND time:[NOW/DAY-${days}DAYS TO NOW]`;
-  const params = new URLSearchParams({
-    q, rows: '0', wt: 'json', facet: 'true', 'facet.field': 'query', 'facet.limit': '500', 'facet.mincount': '1', 'facet.sort': 'count',
-  });
-  const where = `${solr}/${solrCore}`;
-  try {
-    const r = await fetch(`${where}/select?${params}`, { signal: AbortSignal.timeout(SOLR_TIMEOUT_MS) });
-    if (!r.ok) {
-      log.error(`portal: popular tags: statistics Solr ${where}: HTTP ${r.status}; search queries left out`);
-      return null;
-    }
-    const flat = (await r.json())?.facet_counts?.facet_fields?.query;
-    if (!Array.isArray(flat)) {
-      log.error(`portal: popular tags: statistics Solr ${where}: no query facet in the answer; search queries left out`);
-      return null;
-    }
-    return flat;
-  } catch (error) {
-    if (isFetchFailure(error)) {
-      log.error(`portal: popular tags: statistics Solr ${where}: ${error.name}: ${error.message}; search queries left out`);
-      return null;
-    }
-    throw error;
-  }
-}
 
 /** GET through the anonymous REST client; null when it fails (logged). */
 async function restGet(ctx, path, log) {
@@ -149,16 +60,6 @@ async function restGet(ctx, path, log) {
     }
     throw error;
   }
-}
-
-/** Search queries that find something now (those whose check failed are kept). */
-async function withResults(ctx, candidates, log) {
-  const totals = await Promise.all(candidates.map(async (c) => {
-    const body = await restGet(ctx, `/api/discover/search/objects?query=${encodeURIComponent(c.query)}&size=1`, log);
-    const n = body?._embedded?.searchResult?.page?.totalElements;
-    return Number.isFinite(n) ? n : null;
-  }));
-  return candidates.filter((c, i) => totals[i] !== 0);
 }
 
 /**
@@ -225,22 +126,8 @@ export async function subjectTags(ctx, popular, need, taken, log = console, lang
 export async function computePopular(ctx, popular, log = console, lang = ctx.lang, lookUp = valueLanguages()) {
   let failed = false;
   const tags = [];
-  if (popular.solr) {
-    const flat = await searchQueryFacet(popular, log);
-    if (flat === null) {
-      failed = true;
-    } else {
-      let queries = groupQueries(flat, popular);
-      if (popular.checkResults) {
-        queries = await withResults(ctx, queries.slice(0, popular.size * 2), log);
-      }
-      for (const q of queries.slice(0, popular.size)) {
-        tags.push({ kind: 'query', label: q.query, value: q.query, key: q.key });
-      }
-    }
-  }
-  if (popular.subjects && tags.length < popular.size) {
-    const subjects = await subjectTags(ctx, popular, popular.size - tags.length, tags.map((t) => t.key), log, lang, lookUp);
+  if (popular.subjects) {
+    const subjects = await subjectTags(ctx, popular, popular.size, [], log, lang, lookUp);
     if (subjects === null) {
       failed = true;
     } else {
@@ -252,7 +139,7 @@ export async function computePopular(ctx, popular, log = console, lang = ctx.lan
 
 /**
  * The cache of the computed chips, one list per UI language (the keywords
- * depend on it; search queries do not): get(ctx) -> Promise<tags> (an empty
+ * depend on it): get(ctx) -> Promise<tags> (an empty
  * list: show the configured ones). A stale list is answered at once while a
  * new one is computed.
  */

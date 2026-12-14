@@ -41,9 +41,9 @@ note for screen readers). Keys starting with `$` or `_` are comments.
 | `brand` | logo, divider and a two-line name in the header | `title`, `subtitle` (texts) |
 | `nav` | header menu | `home` (false): "Home" first (below 576 px the logo does that, the entry is hidden); `links`: more entries after "Browse"; `search` (true): false hides the header's search box on every page, so that the header is the same everywhere (the home page hides it anyway when the banner has its own search box; the search page has its own form); `hide`: paths whose entries other plugins add to the menu and the site does not want there, e.g. `["/statistics"]` (the entry and its sub-pages go; give the page a link elsewhere, the footer for instance); `login` (`"link"`): `"button"` paints the login menu as a filled button in the primary colour, with the theme's hover and pressed states (contrast-checked; instead of custom CSS); `size` (`"normal"`): `"large"` sets the menu entries at 16 px, medium weight, from 768 px up (with `layout.widths` from 1280 px the classic header with four entries and the login button stays on one row) |
 | `hero` | the home banner (the theme's `home.banner` variant paints it) | `eyebrow`, `title` (`\n` = line break), `lead`, `placeholder` (texts); `scope` (true): a select of the top communities, joined to the search button as one control in the button's colour, read as one phrase: `[🔍 Szukaj w: | całym repozytorium ▾]` (en: `Search in: | the whole repository`; without `scope` the button reads "Szukaj"). The select is named by a visually hidden label ("Zakres wyszukiwania"), the button by its visible text; the chosen name is left-aligned after the button. The select is as wide as the longest name while there is room (the text box shrinks first, down to 11rem), then the name is cut with an ellipsis (the full one in the option's title); the open list in the colours of a form field; a focus ring in the button's text colour inside either part; below 768 px the text box takes a row, the joined control the next. The Site's home news (`dspace.cms.home-news`), when an administrator wrote one, replaces eyebrow, title and lead. The home page's own search box and the header search are hidden on the home page; `colors`: see below |
-| `popular` | chips under the search box | `source` (`"auto"` when the statistics core is configured, here or in `stats`, else `"manual"`): `"auto"` the chips from the repository's data, see [Popular chips](#popular-chips), `"manual"` always `queries`; `queries`: texts (each searches for itself), shown with `"manual"` and when there is no data; `exclude`: texts never shown (any case, spacing, diacritics), in either list; `size` (6), `days` (90), `minCount` (2), `minLength` (3), `maxLength` (40), `checkResults` (true), `subjects` (true), `subjectFacet` (`subject`), `subjectField` (`dc.subject`), `preferKeywords` (true), `cacheMinutes` (60), `solr`, `solrCore` (those of `stats`): see below; `advanced` (true): the "Advanced search" link (`/search`, or another link) |
+| `popular` | chips under the search box | `source` (`"auto"`): `"auto"` the most frequent keywords of the repository in the page's language, see [Popular chips](#popular-chips) (never visitors' search queries), `"manual"` always `queries`; `queries`: texts (each searches for itself), shown with `"manual"` and when there is no data; `exclude`: texts never shown (any case, spacing, diacritics); `size` (6), `minLength` (3), `subjects` (true), `subjectFacet` (`subject`), `subjectField` (`dc.subject`), `preferKeywords` (true), `cacheMinutes` (60): see below; `advanced` (true): the "Advanced search" link (`/search`, or another link) |
 | `stats` | counters under the banner | `counters` (`["items","authors","fulltext"]`): `items` (anonymously visible items), `authors` (entries of the `author` browse index), `fulltext` (items with files, `has_content_in_original_bundle`), `downloads` (file downloads this year, needs `solr`); `minimum` (1): a number or `{ "counter": n }`, a counter below it is hidden; `labels`: own labels (`{year}`); `solr`: DSpace's Solr address as this server reaches it (`http://solr:8983/solr` in the dspace-iplweb stack), `solrCore` (`statistics`) |
-| `communities` | top-level communities as cards | `title`; `icons`: `{ "<uuid, handle or name>": "<icon>" }`; `defaultIcon` (`folder`, `""` for none); `size` (6) per page; `counts` (true; a collection with 0 items shows none); `descriptions` (true) |
+| `communities` | top-level communities as cards | `title`; `icons`: `{ "<uuid, handle or name>": "<icon>" }`; `defaultIcon` (`folder`, `""` for none); `size` (6) per page; the cards fill the row whatever their number (1–3 side by side, 4 in a row from 1200 px, 5 or more in rows of 3; 2 columns from 576 px, 1 on a phone); `counts` (true; a collection with 0 items shows none); `descriptions` (true) |
 | `recent` | recent items (`HOME_RECENT` of them) | `title`; `typeBadge` (true): `dc.type`, labelled with the submission form's translation (`Book` → "Książka") or `types: { "<value>": text }`; `openAccess` (true): "Open access" when the item's access status is `open.access`; `covers` (`{}`): items without a thumbnail get a coloured cover with `label` (default: the site name's initials) and the year, `false` for an empty box |
 | `browse` | "Browse" box next to the recent items | `indexes` (`["author","title","dateissued","subject"]`); `counts` (true): entries of value indexes, items of title indexes, the year range of date indexes; a count of 0 or one that is not known is not shown; `minimum` (0): with fewer items in the repository the box is left out (an empty repository), as the counters below `stats.minimum` |
 | `authors` | call-to-action box under it | `title`, `text`, `button` (a link); `colors`: see below |
@@ -72,54 +72,43 @@ demo data.
 
 ## Popular chips
 
-With `popular.source` `"auto"` the chips under the search box come from the
-repository's data, computed at most once per `cacheMinutes` (60) and UI
-language for every visitor (search queries are the same in every language,
-keywords are not):
+With `popular.source` `"auto"` (the default) the chips under the search box
+come from the repository's metadata, computed at most once per `cacheMinutes`
+(60) and UI language for every visitor: **keywords** in the page's language,
+up to `size` (6) chips (`subjects`, true), the most frequent values of the
+`subjectFacet` facet (`subject`, the search sidebar's). The facet does not
+tell a value's language, so the plugin looks each candidate up once: a search
+for it (`f.subject=<value>,equals&size=1`, every metadata language) and the
+language tag of that value on the item found (in `subjectField`, `dc.subject`,
+or a qualified one). A value is shown when it is tagged with the page's
+language (`en_US` counts as `en`), untagged, a vocabulary term, or could not
+be looked up; the Polish page thus has no English keywords and the other way
+round. Candidates are looked up most frequent first, a few at a time, until
+there are enough (at most 40). Values shorter than `minLength` (3) characters
+are left out. A value of a hierarchical vocabulary (`Dziedzina nauk
+społecznych::nauki o bezpieczeństwie`, any language) is shown by its last part
+(`nauki o bezpieczeństwie`) and its chip filters by the whole value
+(`/search?f.subject=<value>,equals`): DSpace may index such a value in the
+facet by its last part only (`skipFirstNodeLevel`), the lookup finds the whole
+one. With `preferKeywords` (true) free keywords come before such vocabulary
+terms (disciplines); `false` keeps the facet's order.
 
-1. **Search queries** of the last `days` (90) days, from DSpace's statistics
-   Solr core (`solr`/`solrCore`, by default those of `stats`): the search
-   events that plain posts for every search shown
-   (`POST /api/statistics/searchevents`), without bots (`isBot`). Spellings
-   that differ only in case, spaces or diacritics (`Pożary lasów`,
-   `pozary  lasow`) count as one query, shown in its most common spelling.
-   Left out: empty and wildcard queries (`*`), field and address queries
-   (`dc.title:…`, `https://…`), queries shorter than `minLength` (3) or longer
-   than `maxLength` (40) characters, queries searched fewer than `minCount` (2)
-   times (one-off queries, which may also be private, never show), and, with
-   `checkResults` (true), queries that find nothing now (one `size=1` search
-   per candidate, at most `2 × size`, through the shared REST cache). A chip
-   searches for the query.
-2. **Keywords** in the page's language, up to `size` (6) chips in all
-   (`subjects`, true): the most frequent values of the `subjectFacet` facet
-   (`subject`, the search sidebar's), skipping those already shown as a
-   query. The facet does not tell a value's language, so the plugin looks each
-   candidate up once: a search for it (`f.subject=<value>,equals&size=1`,
-   every metadata language) and the language tag of that value on the item
-   found (in `subjectField`, `dc.subject`, or a qualified one). A value is
-   shown when it is tagged with the page's language (`en_US` counts as `en`),
-   untagged, a vocabulary term, or could not be looked up; the Polish page
-   thus has no English keywords and the other way round. Candidates are looked
-   up most frequent first, a few at a time, until there are enough (at most
-   40). A value of a hierarchical vocabulary (`Dziedzina nauk
-   społecznych::nauki o bezpieczeństwie`, any language) is shown by its last
-   part (`nauki o bezpieczeństwie`) and its chip filters by the whole value
-   (`/search?f.subject=<value>,equals`): DSpace may index such a value in the
-   facet by its last part only (`skipFirstNodeLevel`), the lookup finds the
-   whole one. With `preferKeywords` (true) free keywords come before such
-   vocabulary terms (disciplines); `false` keeps the facet's order.
+**Visitors' search queries are never shown.** Anybody can type anything into
+the search box, and a chip made from it would be on the home page for
+everybody. Earlier versions also took the most frequent queries from the
+statistics Solr core; that source was removed, and with it the keys
+`popular.solr`, `solrCore`, `days`, `minCount`, `maxLength` and
+`checkResults`: a file that still has them gets a warning in the log
+(`portal: …: popular: … ignored`) and works otherwise. `source` is now
+`"auto"` by default (it used to be `"manual"` without a statistics core).
 
-`exclude` takes terms out of both lists (and of `queries`). When neither
-source gives a chip (a new repository, no statistics yet) or both fail, the
-configured `queries` are shown. A failure (Solr or REST unreachable, slow,
-an HTTP error) is logged (`portal: popular tags: …`) and that list is asked
-again after 5 minutes; a page asking while a stale list is being recomputed
-gets the stale one at once, so only the very first home page after a start
-waits for the data (Solr: 3 s timeout).
-
-Search events are stored in the `statistics` core (yearly shards such as
-`statistics-2025` are not read). Without a statistics core (`source: "auto"`
-and no `solr`) only the keywords are used.
+`exclude` takes terms out of the keywords (and of `queries`). When the
+keywords give no chip (a new repository) or cannot be read, the configured
+`queries` are shown. A failure (REST unreachable, slow, an HTTP error) is
+logged (`portal: popular tags: …`) and the list is asked again after 5
+minutes; a page asking while a stale list is being recomputed gets the stale
+one at once, so only the very first home page after a start waits for the
+data.
 
 ## Cost
 
@@ -130,9 +119,8 @@ DSpace does not count `archivedItemsCount`) at most once per that time, and
 the home page is cached whole on top of it. The downloads counter asks the
 statistics Solr core once an hour (3 s timeout; when it fails, the counter is
 hidden and asked again after 5 minutes). The popular chips cost, once per
-`cacheMinutes` and language, one query of the statistics core, up to
-`2 × size` searches, one subject facet page and a search per keyword
-candidate looked up (see [Popular chips](#popular-chips)). Browser JavaScript: about 600 bytes
+`cacheMinutes` and language, one subject facet page and a search per
+keyword candidate looked up (see [Popular chips](#popular-chips)). Browser JavaScript: about 600 bytes
 (the A+ button), only with `topbar.textSize`.
 
 ## For other plugins

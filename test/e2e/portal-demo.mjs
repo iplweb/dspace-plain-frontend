@@ -12,9 +12,10 @@
 
 import { fakeDSpace } from '../helpers/fake-dspace.mjs';
 
-// search events of the last 90 days (the query facet of the statistics core):
-// spellings that differ only in case, spaces or diacritics count together;
-// one-off, short and wildcard queries and one that finds nothing are left out
+// search events of the last 90 days (the query facet of the statistics core).
+// The portal never shows visitors' queries (they were once a source of the
+// "Popular:" chips): the core answers them here so that test/portal.test.mjs
+// can check nobody asks for them and none reaches the page
 export const SEARCH_QUERIES = [
   ['ewakuacja', 14], ['pożary lasów', 9], ['Ewakuacja', 4], ['wentylacja pożarowa', 6], ['pozary lasow', 2],
   ['xyzzy', 5], ['*', 30], ['ab', 7], ['ochrona  ludności', 3], ['jednorazowe zapytanie', 1],
@@ -182,7 +183,7 @@ export async function portalDemo(port = 0, { empty = false } = {}) {
     json: { _embedded: { authorizations: [] }, page: { totalElements: query.get('feature') === 'canViewUsageStatistics' ? 1 : 0 } },
   }));
   // DSpace's statistics Solr core (the "downloads" counter): "stats": { "solr": "<REST without /server>/solr" }
-  // and its search events (the "Popular:" chips): the query facet, as Solr's flat list
+  // and its search events (the query facet, as Solr's flat list; never to be asked for)
   dspace.on('GET /solr/statistics/select', (req, { query }) => (query.get('facet.field') === 'query'
     ? { json: { response: { numFound: 0, start: 0, docs: [] }, facet_counts: { facet_fields: { query: empty ? [] : SEARCH_QUERIES.flat() } } } }
     : { json: { response: { numFound: n(184300), start: 0, docs: [] } } }));
