@@ -1,45 +1,29 @@
-// Builds plugins/statistics/world.svg, the country shapes of the statistics
-// map, from Natural Earth's Admin 0 countries (public domain,
-// https://www.naturalearthdata.com/about/terms-of-use/):
+// Builds the shapes of the statistics maps (plugins/statistics) from Natural
+// Earth (public domain, https://www.naturalearthdata.com/about/terms-of-use/):
 //
 //   curl -LO https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson
-//   node tools/world-map.mjs ne_50m_admin_0_countries.geojson > plugins/statistics/world.svg
+//   curl -LO https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_1_states_provinces.geojson
+//   node tools/world-map.mjs ne_50m_admin_0_countries.geojson ne_10m_admin_1_states_provinces.geojson plugins/statistics
 //
-// Equal Earth projection, simplified (Douglas-Peucker) to a 1000-unit wide
-// view box with one decimal; islands smaller than a few units are left out,
-// but every country keeps its largest part, so small states still show.
-// Antarctica is left out (nobody reads there).
+// Writes:
+//  - world.svg: countries (1:50m), Equal Earth, ids ISO 3166-1 alpha-2;
+//  - poland.svg: Poland's voivodeships (1:10m), ids ISO 3166-2 (PL-MZ);
+//  - geo-data.mjs: what the server needs to draw on them: the points of
+//    small countries (drawn as dots, else invisible), and the voivodeships'
+//    names and rings (cities are placed in them on the server).
+// Projections: plugins/statistics/projection.mjs. Simplified with
+// Douglas-Peucker, one decimal; islands smaller than a few units left out,
+// but every country keeps its largest part.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 
-const WIDTH = 1000;
-const TOLERANCE = 0.3; // view box units
+import { POLAND_SIZE, WORLD_HEIGHT, WORLD_WIDTH, poland, world } from '../plugins/statistics/projection.mjs';
+
+const TOLERANCE = 0.3; // world.svg units
 const MIN_AREA = 2.5; // square units: smaller rings dropped (not a country's largest)
-
-const [A1, A2, A3, A4] = [1.340264, -0.081106, 0.000893, 0.003796];
-const M = Math.sqrt(3) / 2;
-function equalEarth(lon, lat) {
-  const l = (lon * Math.PI) / 180;
-  const p = (lat * Math.PI) / 180;
-  const t = Math.asin(M * Math.sin(p));
-  const t2 = t * t;
-  const t6 = t2 * t2 * t2;
-  return [
-    (l * Math.cos(t)) / (M * (A1 + 3 * A2 * t2 + t6 * (7 * A3 + 9 * A4 * t2))),
-    t * (A1 + A2 * t2 + t6 * (A3 + A4 * t2)),
-  ];
-}
-const [maxX] = equalEarth(180, 0);
-const [, maxY] = equalEarth(0, 90);
-const SCALE = WIDTH / (2 * maxX);
-const SOUTH = -60; // below: Antarctica only
-const [, southY] = equalEarth(0, SOUTH);
-const HEIGHT = Math.ceil(maxY * SCALE - southY * SCALE);
-
-const project = ([lon, lat]) => {
-  const [x, y] = equalEarth(lon, Math.max(lat, SOUTH));
-  return [x * SCALE + WIDTH / 2, maxY * SCALE - y * SCALE];
-};
+const SMALL = 12; // square units: a country this small gets a dot
+const PL_TOLERANCE = 0.6; // poland.svg units (about 0.6 km)
 
 function simplify(points, tol) {
   if (points.length < 4) {
@@ -74,71 +58,129 @@ function simplify(points, tol) {
   return points.filter((_, i) => keep[i]);
 }
 
-const area = (ring) => Math.abs(ring.reduce((s, [x, y], i) => {
+const signedArea = (ring) => ring.reduce((s, [x, y], i) => {
   const [nx, ny] = ring[(i + 1) % ring.length];
   return s + x * ny - nx * y;
-}, 0) / 2);
+}, 0) / 2;
+const area = (ring) => Math.abs(signedArea(ring));
+function centroid(ring) {
+  const a = signedArea(ring);
+  let cx = 0;
+  let cy = 0;
+  ring.forEach(([x, y], i) => {
+    const [nx, ny] = ring[(i + 1) % ring.length];
+    const f = x * ny - nx * y;
+    cx += (x + nx) * f;
+    cy += (y + ny) * f;
+  });
+  return a ? [cx / (6 * a), cy / (6 * a)] : ring[0];
+}
+const round = (n) => Math.round(n * 10) / 10;
 
 /** One ring as relative path commands, one decimal: "M12.3 45.6l1.2-3.4…z". */
 function ringPath(ring) {
   const r = ring.map(([x, y]) => [Math.round(x * 10), Math.round(y * 10)]);
-  const out = [];
+  const num = (n) => (n / 10).toString().replace(/^(-?)0\./, '$1.');
   let [px, py] = r[0];
-  const num = (n) => {
-    const s = (n / 10).toString();
-    return s.replace(/^(-?)0\./, '$1.');
-  };
-  out.push(`M${num(px)} ${num(py)}`);
-  let last = null;
+  let out = `M${num(px)} ${num(py)}l`;
+  let first = true;
+  let steps = 0;
   for (const [x, y] of r.slice(1)) {
     const dx = x - px;
     const dy = y - py;
     if (!dx && !dy) {
       continue;
     }
-    const dyS = num(dy);
-    const pair = `${num(dx)}${dyS.startsWith('-') ? '' : ' '}${dyS}`;
-    out.push(last === null ? `l${pair}` : (pair.startsWith('-') ? pair : ` ${pair}`));
-    last = pair;
+    for (const v of [num(dx), num(dy)]) {
+      out += first || v.startsWith('-') ? v : ` ${v}`;
+      first = false;
+    }
+    steps++;
     px = x;
     py = y;
   }
-  return out.length > 2 ? `${out.join('')}z` : '';
+  return steps > 1 ? `${out}z` : '';
 }
 
-const source = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+/** Rings of a GeoJSON feature, projected and simplified (outer rings only). */
+function rings(feature, project, tol) {
+  const g = feature.geometry;
+  const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+  // a ring the simplification would flatten is simplified less (small states keep a shape)
+  return polys.map((poly) => {
+    const ring = poly[0].map(([lon, lat]) => project(lon, lat));
+    const coarse = simplify(ring, tol);
+    return coarse.length > 3 ? coarse : simplify(ring, tol / 20);
+  }).filter((r) => r.length > 3);
+}
+
+const [countriesFile, provincesFile, outDir] = process.argv.slice(2);
+const HEADER = 'generated by tools/world-map.mjs, do not edit';
+
+// ---- world.svg + small countries
 const shapes = new Map(); // ISO code -> rings
-for (const f of source.features) {
+for (const f of JSON.parse(readFileSync(countriesFile, 'utf8')).features) {
   const p = f.properties;
   const code = [p.ISO_A2_EH, p.ISO_A2].find((c) => /^[A-Z]{2}$/.test(c ?? ''));
-  if (!code || code === 'AQ' || !f.geometry) {
+  if (code && code !== 'AQ' && f.geometry) {
+    shapes.set(code, [...(shapes.get(code) ?? []), ...rings(f, world, TOLERANCE)]);
+  }
+}
+const paths = [];
+const small = {};
+for (const code of [...shapes.keys()].sort()) {
+  const sorted = shapes.get(code).map((r) => ({ r, a: area(r) })).sort((x, y) => y.a - x.a);
+  if (!sorted.length) {
     continue;
   }
-  const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
-  // a ring the simplification would flatten is simplified less (small states keep a shape)
-  const rings = polys.map((poly) => {
-    const ring = poly[0].map(project);
-    const coarse = simplify(ring, TOLERANCE);
-    return coarse.length > 3 ? coarse : simplify(ring, TOLERANCE / 20);
-  }).filter((r) => r.length > 3);
-  shapes.set(code, [...(shapes.get(code) ?? []), ...rings]);
-}
-
-const paths = [];
-for (const code of [...shapes.keys()].sort()) {
-  const rings = shapes.get(code).map((r) => ({ r, a: area(r) })).sort((x, y) => y.a - x.a);
-  const kept = rings.filter((x, i) => i === 0 || x.a >= MIN_AREA);
-  const d = kept.map((x) => ringPath(x.r)).join('');
+  const d = sorted.filter((x, i) => i === 0 || x.a >= MIN_AREA).map((x) => ringPath(x.r)).join('');
   if (d) {
     paths.push(`<path id="${code}" d="${d}"/>`);
   }
+  const total = sorted.reduce((s, x) => s + x.a, 0);
+  if (total < SMALL) {
+    small[code] = [...centroid(sorted[0].r).map(round), round(total)];
+  }
 }
-
-// no fill or stroke here: the page's <use> elements colour each country (CSS inherits into them)
-process.stdout.write(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}">
-<!-- Natural Earth 1:50m Admin 0 countries (public domain, https://www.naturalearthdata.com/), Equal Earth projection, simplified; generated by tools/world-map.mjs, do not edit. Ids: ISO 3166-1 alpha-2 (ISO_A2_EH). -->
+// no fill or stroke here: the page's <use> elements colour each shape (CSS inherits into them)
+writeFileSync(path.join(outDir, 'world.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WORLD_WIDTH} ${WORLD_HEIGHT}">
+<!-- Natural Earth 1:50m Admin 0 countries (public domain, https://www.naturalearthdata.com/), Equal Earth projection, simplified; ${HEADER}. Ids: ISO 3166-1 alpha-2 (ISO_A2_EH). -->
 <g id="world">
 ${paths.join('\n')}
 </g>
 </svg>
+`);
+
+// ---- poland.svg + voivodeships
+const voivodeships = {};
+const vPaths = [];
+for (const f of JSON.parse(readFileSync(provincesFile, 'utf8')).features.filter((x) => x.properties.iso_a2 === 'PL')) {
+  const p = f.properties;
+  const code = p.iso_3166_2;
+  const rs = rings(f, poland, PL_TOLERANCE).sort((a, b) => area(b) - area(a));
+  const kept = rs.filter((r, i) => i === 0 || area(r) >= 4);
+  vPaths.push(`<path id="${code}" d="${kept.map(ringPath).join('')}"/>`);
+  voivodeships[code] = {
+    pl: p.name_pl.replace(/^województwo /, ''),
+    en: p.name_en.replace(/ Voivodeship$/, ''),
+    rings: kept.map((r) => r.flatMap(([x, y]) => [round(x), round(y)])),
+  };
+}
+vPaths.sort();
+writeFileSync(path.join(outDir, 'poland.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${POLAND_SIZE[0]} ${POLAND_SIZE[1]}">
+<!-- Natural Earth 1:10m Admin 1 states and provinces (public domain, https://www.naturalearthdata.com/): Poland's voivodeships, equirectangular projection true at 52° N, simplified; ${HEADER}. Ids: ISO 3166-2. -->
+<g id="poland">
+${vPaths.join('\n')}
+</g>
+</svg>
+`);
+
+const sortedVoivodeships = Object.fromEntries(Object.entries(voivodeships).sort(([a], [b]) => a.localeCompare(b)));
+writeFileSync(path.join(outDir, 'geo-data.mjs'), `// Data of the statistics maps from Natural Earth (public domain); ${HEADER}.
+
+// Countries too small to see on the world view: [x, y, area] in world.svg units (a dot where they are too small)
+export const SMALL_COUNTRIES = ${JSON.stringify(small)};
+
+// Poland's voivodeships (ISO 3166-2): names, and outer rings in poland.svg units ([x, y, x, y, …])
+export const VOIVODESHIPS = ${JSON.stringify(sortedVoivodeships)};
 `);

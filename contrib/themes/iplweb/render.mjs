@@ -263,7 +263,7 @@ export function contrastPairs(theme, mode) {
   // most viewed countries in the full colour must stand out from the page and from the countries
   // without views (page-coloured, only outlined); the month bars are --primary in an outlined,
   // page-coloured track
-  add('statistics map (most viewed countries) and month bars', c.primary, c.background, 3);
+  add('statistics map (most viewed countries) and month bars', d.fill, c.background, 3); // --primary is d.fill
   for (const [what, fg, bg, min] of adminContrastPairs(adminColors(theme, c, mode))) add(what, fg, bg, min);
   return out;
 }
