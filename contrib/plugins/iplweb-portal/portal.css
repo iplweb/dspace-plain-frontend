@@ -44,7 +44,8 @@
 .portal-topbar.portal-large button.portal-chip.portal-round { width: 1.875rem; height: 1.875rem; font-size: .875rem; }
 .portal-topbar.portal-large .portal-chip svg { width: 1.05rem; height: 1.05rem; }
 .portal-topbar.portal-large .portal-flag svg { width: 1.75rem; }
-.portal-topbar.portal-large.portal-smallcaps { font-size: 1.0625rem; letter-spacing: .03em; }
+/* with "smallcaps" only the size grows: bold small capitals, spaced as in the normal size */
+.portal-topbar.portal-large.portal-smallcaps { font-size: 1.0625rem; font-weight: 700; }
 /* the links keep to one row on a tablet (below 768 px they are in the footer) */
 @media (max-width: 991.98px) {
   .portal-topbar.portal-large, .portal-topbar.portal-large.portal-smallcaps { font-size: .875rem; }
