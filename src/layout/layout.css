@@ -82,6 +82,7 @@ main, main.container { padding-bottom: 2.5rem; }
 mark, em.hl { background: var(--mark); color: inherit; }
 .thumb { flex: none; border: 1px solid var(--border); background: var(--muted-bg); object-fit: contain; align-self: flex-start; }
 .thumb.placeholder { display: inline-block; aspect-ratio: 3 / 4; }
+.thumb-link { flex: none; align-self: flex-start; line-height: 0; }
 /* grid view of results (?view=grid): cards in 1, 2 or 3 columns */
 .results-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
 @media (min-width: 576px) { .results-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
