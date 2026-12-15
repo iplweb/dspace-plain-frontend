@@ -2,6 +2,19 @@
 .starts-with { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; font-size: .92rem; }
 .starts-with input { width: 9rem; padding: .3rem .5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); }
 .starts-with button { padding: .3rem .7rem; }
+/* browse by date: the years that have items and the "from–to" lists (index.mjs yearNav) */
+.year-filter { display: flex; flex-direction: column; gap: .5rem; font-size: .92rem; min-width: 0; flex: 1 1 30rem; }
+.year-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .75rem; margin: 0; }
+.year-links a { white-space: nowrap; }
+.year-links a.selected { font-weight: 700; text-decoration: none; color: var(--text); }
+.year-links .count { margin-left: .25rem; color: var(--muted); font-size: .85em; }
+.year-links .count::before { content: '('; }
+.year-links .count::after { content: ')'; }
+.year-links-inner { padding-left: 1rem; border-left: 2px solid var(--border); }
+.year-range { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.year-range select { padding: .3rem .5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; }
+.year-range button { padding: .3rem .7rem; }
+.year-applied { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: baseline; margin: 0 0 1rem; }
 .entries { list-style: none; padding: 0; columns: 2 22rem; }
 .entries li { padding: .25rem 0; break-inside: avoid; display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--border); }
 .entries .count { color: var(--muted); }

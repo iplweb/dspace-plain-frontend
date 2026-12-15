@@ -21,7 +21,11 @@ let site;
 
 const since = (n) => dspace.state.requests.slice(n);
 const paths = (requests) => requests.map((r) => r.path);
-const facetCalls = (requests) => paths(requests).filter((p) => p.startsWith('/api/discover/facets/'));
+// the facets' values; not the year lists of a date filter (plugins/common/years.mjs:
+// size 100 for the ranges, 1 for a year; shared, so cached for every visitor)
+const facetCalls = (requests) => requests
+  .filter((r) => r.path.startsWith('/api/discover/facets/') && !['1', '100'].includes(r.query.get('size')))
+  .map((r) => r.path);
 const resultCalls = (requests) => paths(requests).filter((p) => p === '/api/discover/search/objects');
 
 before(async () => {
