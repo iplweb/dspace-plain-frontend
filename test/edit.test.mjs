@@ -446,3 +446,25 @@ test('item relationships: a pager per type; adding a Person with a name variant'
   assert.equal((await post(add, cookie, { id: PERSON, [`variant.${PERSON}`]: 'Ann Lee' })).status, 303);
   assert.equal(sent('POST', '/api/core/relationships').at(-1).query.get('rightwardValue'), 'Ann Lee');
 });
+
+test('HANDLE_INTERNAL_ONLY: the status tab, the action pages and the metadata overview show no handle', async () => {
+  dspace.state.features = new Set(['withdrawItem', 'canMove', 'canEditItem', 'canDelete']);
+  const handled = item({
+    handle: '123456789/77',
+    metadata: { 'dc.title': [{ value: 'Paper' }], 'dc.identifier.uri': [{ value: 'https://repo.example/handle/123456789/77' }] },
+  });
+  dspace.on(`GET /api/core/items/${ITEM}`, () => ({ json: handled }));
+  const cookie = await login();
+  const before = await (await get(`/items/${ITEM}/edit/status`, cookie)).text();
+  assert.match(before, /id="status-handle">123456789\/77</, 'shown by default, as in Angular');
+  site.app.config.handles = { internalOnly: true };
+  try {
+    for (const path of ['status', 'withdraw', 'move']) {
+      const page = await (await get(`/items/${ITEM}/edit/${path}`, cookie)).text();
+      assert.doesNotMatch(page, /123456789/, path);
+    }
+    assert.match(await (await get(`/items/${ITEM}/edit/withdraw`, cookie)).text(), new RegExp(ITEM));
+  } finally {
+    delete site.app.config.handles;
+  }
+});

@@ -13,13 +13,16 @@
 //
 // The shared address is the object's persistent address (dc.identifier.uri
 // ending with its handle, on hdl.handle.net or this site), else the page
-// address without query and fragment. DSPACE_SHAREBUTTON_ENABLED=false (the
+// address without query and fragment. With HANDLE_INTERNAL_ONLY=1 no handle:
+// the object's DOI (https://doi.org/…), else the page address
+// (src/core/handles.mjs). DSPACE_SHAREBUTTON_ENABLED=false (the
 // same setting as dspace-iplweb's shareButton.enabled) hides it.
 //
 // Other plugins (e.g. news pages) can draw the button with
 // ctx.c.shareButton({ title, url }) or ctx.c.shareButton({ title, dso }).
 
 import { metaAll } from '../../../src/core/api.mjs';
+import { doiUrl, handlesInternal } from '../../../src/core/handles.mjs';
 import { html } from '../../../src/core/html.mjs';
 import { siteOrigin } from '../../../src/layout/util.mjs';
 import { mailtoHref, shareEnabled, shareTarget } from './model.mjs';
@@ -67,9 +70,15 @@ export default {
       }
       const { t } = ctx;
       const location = `${siteOrigin(ctx)}${ctx.url.pathname}`;
-      const data = o.url
-        ? { title: (o.title ?? '').trim(), url: o.url }
-        : shareTarget(o.title ?? '', location, o.dso ? { uris: metaAll(o.dso, 'dc.identifier.uri'), handle: o.dso.handle } : undefined);
+      let data;
+      if (o.url) {
+        data = { title: (o.title ?? '').trim(), url: o.url };
+      } else if (handlesInternal(ctx.config)) {
+        const page = shareTarget(o.title ?? '', location);
+        data = { ...page, url: (o.dso && doiUrl(o.dso)) || page.url };
+      } else {
+        data = shareTarget(o.title ?? '', location, o.dso ? { uris: metaAll(o.dso, 'dc.identifier.uri'), handle: o.dso.handle } : undefined);
+      }
       ctx.iplwebShareSeq = (ctx.iplwebShareSeq ?? 0) + 1;
       const id = `iplweb-share-${ctx.iplwebShareSeq}`;
       ctx.useScript('iplweb-share');

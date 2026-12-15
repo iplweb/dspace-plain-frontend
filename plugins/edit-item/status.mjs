@@ -11,6 +11,7 @@
 
 import { list } from '../../src/core/api.mjs';
 import { resolveRelationships } from './relationships.mjs';
+import { handlesInternal } from '../../src/core/handles.mjs';
 import { html } from '../../src/core/html.mjs';
 import { confirmed } from '../../src/ui/forms.mjs';
 import { dsoUrl } from '../../src/layout/util.mjs';
@@ -64,11 +65,19 @@ function operations(item, can, showDoi) {
   return ops.map(([key, href, feature]) => ({ key, href, authorized: can.has(feature) }));
 }
 
+/** The item in the headers of the action pages: its handle, as Angular; with HANDLE_INTERNAL_ONLY its UUID. */
+function shownId(ctx, item) {
+  return (handlesInternal(ctx.config) ? item.uuid : item.handle) ?? '';
+}
+
 async function statusTab(ctx) {
   const { item, can } = await loadItem(ctx, { need: STATUS_FEATURES });
   const { t } = ctx;
   const [identifiers, doiEnabled] = await Promise.all([itemIdentifiers(ctx, item.uuid), registerDoiEnabled(ctx)]);
-  const data = { id: item.uuid, handle: item.handle, lastModified: item.lastModified };
+  // HANDLE_INTERNAL_ONLY: no handle row (src/core/handles.mjs)
+  const data = handlesInternal(ctx.config)
+    ? { id: item.uuid, lastModified: item.lastModified }
+    : { id: item.uuid, handle: item.handle, lastModified: item.lastModified };
   const ops = operations(item, can, offerRegisterDoi(identifiers, doiEnabled));
   const href = dsoUrl(item);
   return itemEditPage(ctx, item, can, {
@@ -108,7 +117,7 @@ function simpleAction(key, feature, patch, predicate) {
       ctx.flash(failure(ctx, r, `ng:item.edit.${key}.error`), 'error');
       ctx.redirect(ctx.url.pathname);
     }
-    const header = t(`ng:item.edit.${key}.header`, { id: item.handle ?? '' });
+    const header = t(`ng:item.edit.${key}.header`, { id: shownId(ctx, item) });
     return itemSubPage(ctx, item, {
       title: header,
       body: html`<h1>${header}</h1>
@@ -152,7 +161,7 @@ async function movePage(ctx) {
   const r = await ctx.api.get(`/api/core/collections/search/findAdminAuthorized?query=${encodeURIComponent(query)}`
     + `&page=${page}&size=10&embed=parentCommunity`);
   const collections = list(r.body, 'collections');
-  const head = t('ng:item.edit.move.head', { id: item.handle ?? '' });
+  const head = t('ng:item.edit.move.head', { id: shownId(ctx, item) });
   const typeName = t('ng:dso-selector.placeholder.type.collection');
   return itemSubPage(ctx, item, {
     title: t('ng:item.edit.move.title'),
@@ -231,7 +240,7 @@ async function deletePage(ctx) {
     ctx.redirect(processHref(ctx, r.body.processId));
   }
   const types = await relationshipTypes(ctx, item.uuid);
-  const header = t('ng:item.edit.delete.header', { id: item.handle ?? '' });
+  const header = t('ng:item.edit.delete.header', { id: shownId(ctx, item) });
   return itemSubPage(ctx, item, {
     title: header,
     body: html`<h1>${header}</h1>

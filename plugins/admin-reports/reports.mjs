@@ -7,6 +7,7 @@
 // name="action" choose what the submit does: run the report, load a preset
 // query, add or remove a predicate row, (de)select all filters.
 
+import { handlesInternal } from '../../src/core/handles.mjs';
 import { html, raw } from '../../src/core/html.mjs';
 import { angularHref } from '../../src/core/menu.mjs';
 import { withQuery } from '../../src/layout/util.mjs';
@@ -316,8 +317,15 @@ ${results ? panel(t('ng:admin.reports.collections.item-results'), html`${exportF
   };
 }
 
+/** A collection of the items report: by UUID when the report has it, else by handle (redirected). */
+function collectionHref(c) {
+  return c.uuid ? `/collections/${c.uuid}` : `/handle/${c.handle}`;
+}
+
 function itemsTable(ctx, p, results) {
   const { t } = ctx;
+  // HANDLE_INTERNAL_ONLY: no handle column; the title links to the item (src/core/handles.mjs)
+  const internal = handlesInternal(ctx.config);
   const items = results.items ?? [];
   const limit = Number(p.limit);
   const offset = p.page * limit;
@@ -325,14 +333,14 @@ function itemsTable(ctx, p, results) {
   const nav = (page, label) => html`<a class="button secondary small" href="${withQuery(ctx.url, { page: page + 1, action: null })}#results">${label}</a>`;
   return html`<div class="ui-table-wrap"><table class="ui-table report-table">
 <thead><tr><th scope="col" class="num">${t('ng:admin.reports.items.number')}</th><th scope="col">${t('ng:admin.reports.items.id')}</th>
-<th scope="col">${t('ng:admin.reports.items.collection')}</th><th scope="col">${t('ng:admin.reports.items.handle')}</th>
+<th scope="col">${t('ng:admin.reports.items.collection')}</th>${internal ? '' : html`<th scope="col">${t('ng:admin.reports.items.handle')}</th>`}
 <th scope="col">${t('ng:admin.reports.items.title')}</th>${p.additionalFields.map((f) => html`<th scope="col">${f}</th>`)}</tr></thead>
 <tbody>${items.length ? items.map((item, i) => html`<tr><td class="num">${offset + i + 1}</td><td>${item.uuid ?? item.id}</td>
-<td>${item.owningCollection ? html`<a href="/handle/${item.owningCollection.handle}" target="_blank">${item.owningCollection.name}</a>` : ''}</td>
-<td>${item.handle ? html`<a href="/handle/${item.handle}" target="_blank">${item.handle}</a>` : ''}</td>
-<td>${item.name}</td>
+<td>${item.owningCollection ? html`<a href="${collectionHref(item.owningCollection)}" target="_blank">${item.owningCollection.name}</a>` : ''}</td>
+${internal ? '' : html`<td>${item.handle ? html`<a href="/handle/${item.handle}" target="_blank">${item.handle}</a>` : ''}</td>`}
+<td>${internal && (item.uuid ?? item.id) ? html`<a href="/items/${item.uuid ?? item.id}" target="_blank">${item.name}</a>` : item.name}</td>
 ${p.additionalFields.map((f) => html`<td>${(item.metadata?.[f] ?? []).map((v) => html`<div>${v.value}</div>`)}</td>`)}</tr>`)
-    : html`<tr><td colspan="${5 + p.additionalFields.length}" class="empty">${t('ng:form.no-results')}</td></tr>`}</tbody>
+    : html`<tr><td colspan="${(internal ? 4 : 5) + p.additionalFields.length}" class="empty">${t('ng:form.no-results')}</td></tr>`}</tbody>
 </table></div>
 <div class="admin-actions report-pager">${t('ng:admin.reports.commons.page')} ${pages ? p.page + 1 : 0} ${t('ng:admin.reports.commons.of')} ${pages}
 ${p.page > 0 ? nav(p.page - 1, t('ng:admin.reports.commons.previous-page')) : ''}

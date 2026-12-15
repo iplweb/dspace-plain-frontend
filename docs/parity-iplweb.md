@@ -321,7 +321,9 @@ menu. Plain has the slots `item.actions`, `community.actions` and
 - **Data:** shared address = `dc.identifier.uri` value that ends with the
   object's handle and is on `hdl.handle.net` or this site's host, else the
   page URL without query/fragment. Setting `shareButton.enabled`
-  (`DSPACE_SHAREBUTTON_ENABLED`, default true).
+  (`DSPACE_SHAREBUTTON_ENABLED`, default true). Plain only: with
+  `HANDLE_INTERNAL_ONLY=1` the DOI address (`https://doi.org/…`), else the
+  page URL (no handle; README, "Configuration").
 - **Plain mapping:** plugin **`contrib/plugins/iplweb-share/`**: server renders a
   `<details>` menu with a `mailto:` link and a read-only input with the URL
   (works without JS); a tiny script upgrades it to `navigator.share` / Clipboard
