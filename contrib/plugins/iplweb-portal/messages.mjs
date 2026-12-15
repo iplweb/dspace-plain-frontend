@@ -34,6 +34,8 @@ export default {
     'portal.browse.dateissued': 'Dates issued',
     'portal.browse.subject': 'Keywords',
     'portal.footer': 'More',
+    'portal.menu': 'Menu',
+    'portal.menu.search': 'Search',
   },
   pl: {
     'portal.topbar': 'Dostępność i odnośniki',
@@ -71,5 +73,7 @@ export default {
     'portal.browse.dateissued': 'Daty wydania',
     'portal.browse.subject': 'Słowa kluczowe',
     'portal.footer': 'Więcej',
+    'portal.menu': 'Menu',
+    'portal.menu.search': 'Szukaj',
   },
 };

@@ -210,6 +210,9 @@ export default {
         + 'if(z)document.documentElement.setAttribute("data-text-size",z)}'
         + 'catch(e){if(!(e instanceof DOMException))throw e}</script>'));
     }
+    if (nav?.phone === 'menu') {
+      app.script(new URL('./phone-menu.js', import.meta.url));
+    }
     if (topbar || nav) {
       app.component('header', (ctx, chrome, next) => {
         let out = String(next(ctx, chrome));
@@ -233,6 +236,13 @@ export default {
         if (nav?.login === 'button') {
           out = out.replace('<details class="menu login-menu">', '<details class="menu login-menu portal-login-button">');
         }
+        if (nav?.phone === 'menu') {
+          // one row on a phone: logo, search, menu button; the rest opens under
+          // the button (portal.css, without JavaScript too: <details> and :has)
+          out = out.replace('<header class="site-header"', '<header class="site-header" data-portal-phone="menu"')
+            .replace(/(<nav class="main-nav")/, (tag) => `${phoneButtonsHtml(ctx)}${tag}`)
+            .replace(/(<\/div>\s*<\/header>)\s*$/, (end) => `${topbar ? phoneExtraHtml(ctx) : ''}${end}`);
+        }
         if (nav?.home) {
           // aria-current before href: the theme's own marking leaves it alone
           const here = ctx.url.pathname === '/';
@@ -241,20 +251,38 @@ export default {
         return raw(`${topbar ? topbarHtml(ctx) : ''}${out}`);
       });
     }
-    function topbarHtml(ctx) {
+    function phoneButtonsHtml(ctx) {
+      const { t } = ctx;
+      // the search button opens the menu at its search box (phone-menu.js); without JavaScript it is the search page
+      return html`<div class="portal-phone-buttons">
+  <a class="portal-phone-search" href="/search" data-portal-phone-search title="${t('portal.menu.search')}" aria-label="${t('portal.menu.search')}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></a>
+  <details class="portal-phone-menu"><summary title="${t('portal.menu')}" aria-label="${t('portal.menu')}"><svg class="open" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><svg class="close" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></summary></details>
+</div>`;
+    }
+    // the utility bar's tools and links inside the phone menu (the bar itself is hidden there)
+    function phoneExtraHtml(ctx) {
+      return html`<div class="portal-phone-extra">${raw(String(topbarToolsHtml(ctx)).replace(' data-instant-region="portal-langs"', ''))}${topbar.links.length ? html`<nav class="portal-phone-links" aria-label="${ctx.t('portal.footer')}">${topbar.links.map((l) => linkTo(ctx, l))}</nav>` : ''}</div>`;
+    }
+    function topbarToolsHtml(ctx) {
       const { t } = ctx;
       const here = ctx.url.pathname + ctx.url.search;
       const langs = topbar.languages && ctx.config.languages.length > 1;
       const scheme = topbar.scheme && ctx.config.colorScheme === 'auto';
       const label = (l) => LANGUAGE_LABELS[l] ?? l.toUpperCase();
-      return html`<div class="portal-topbar${langs ? ' with-langs' : ''}${scheme ? ' with-scheme' : ''}${topbar.style === 'smallcaps' ? ' portal-smallcaps' : ''}${topbar.size === 'large' ? ' portal-large' : ''}"${onBanner(topbar)}><div class="container">
-  <div class="portal-topbar-tools" role="group" aria-label="${t('portal.topbar')}">
+      return html`<div class="portal-topbar-tools" role="group" aria-label="${t('portal.topbar')}">
     ${langs && topbar.language === 'flags' ? ctx.config.languages.filter((l) => l !== ctx.lang).map((l) => html`<a class="portal-flag" href="${languageUrl(l, here)}" hreflang="${l}" lang="${l}" rel="nofollow" title="${label(l)}" aria-label="${label(l)}">${FLAGS[l] ? raw(FLAGS[l]) : l.toUpperCase()}</a>`) : ''}
     ${langs && topbar.language !== 'flags' ? html`<details class="portal-langs" data-instant-region="portal-langs"><summary class="portal-chip" aria-label="${t('portal.language')}: ${label(ctx.lang)}"><span lang="${ctx.lang}">${label(ctx.lang)}</span></summary>
       <ul>${ctx.config.languages.filter((l) => l !== ctx.lang).map((l) => html`<li><a href="${languageUrl(l, here)}" hreflang="${l}" lang="${l}" rel="nofollow">${label(l)}</a></li>`)}</ul></details>` : ''}
     ${topbar.textSize ? html`<button type="button" class="portal-chip portal-round" data-text-size-toggle hidden title="${t('portal.text-size')}" aria-label="${t('portal.text-size')}">A+</button>` : ''}
     ${scheme ? html`<button type="button" class="portal-chip portal-round scheme" data-scheme-toggle title="${t('portal.scheme')}" aria-label="${t('portal.scheme')}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>` : ''}
-  </div>
+  </div>`;
+    }
+    function topbarHtml(ctx) {
+      const { t } = ctx;
+      const langs = topbar.languages && ctx.config.languages.length > 1;
+      const scheme = topbar.scheme && ctx.config.colorScheme === 'auto';
+      return html`<div class="portal-topbar${langs ? ' with-langs' : ''}${scheme ? ' with-scheme' : ''}${topbar.style === 'smallcaps' ? ' portal-smallcaps' : ''}${topbar.size === 'large' ? ' portal-large' : ''}"${onBanner(topbar)}><div class="container">
+  ${topbarToolsHtml(ctx)}
   ${topbar.links.length ? html`<nav class="portal-topbar-links${topbar.linksOnPhone ? '' : ' wide-only'}" aria-label="${t('portal.footer')}">${topbar.links.map((l) => linkTo(ctx, l))}</nav>` : ''}
 </div></div>`;
     }
