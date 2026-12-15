@@ -7,7 +7,10 @@
 // per item, each a JSON object {id,title,date,html,lang,pinned,hidden,slug}
 // plus the optional "unlisted": true (an item reachable at /news/<slug> but
 // left out of the home page block and the /news archive, e.g. an info page
-// linked from the menu or the footer; written only when true). Keys this
+// linked from the menu or the footer; written only when true) and the
+// optional "translations": {"<lang>": {"title", "html"}} (the same item in
+// other UI languages: one address, the reader's language shown, else the
+// item's own text; written only when there is one). Keys this
 // model does not know are kept as they are on save (item.extra). Values are
 // stored without a metadata language (the item's own "lang" says which UI
 // language shows it; '' = every language). The Site object is sent with
@@ -37,7 +40,7 @@ const LANG_RE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/;
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** The keys of a stored item this model reads; any other key is kept in item.extra. */
-const KNOWN_KEYS = new Set(['id', 'title', 'date', 'html', 'lang', 'pinned', 'hidden', 'unlisted', 'slug']);
+const KNOWN_KEYS = new Set(['id', 'title', 'date', 'html', 'lang', 'pinned', 'hidden', 'unlisted', 'slug', 'translations']);
 
 /** Whether a string is a real calendar date written yyyy-mm-dd. */
 export function isIsoDate(date) {
@@ -113,6 +116,18 @@ export function validateNewsItem(item, others = []) {
   if (item.lang !== '' && !LANG_RE.test(item.lang ?? '')) {
     errors.push('lang');
   }
+  for (const [lang, tr] of Object.entries(item.translations ?? {})) {
+    if (!LANG_RE.test(lang) || lang === item.lang) {
+      errors.push('translation-lang');
+    } else if (!(tr.title ?? '').trim()) {
+      errors.push('translation-title');
+    } else if (tr.title.trim().length > NEWS_LIMITS.title) {
+      errors.push('title-too-long');
+    }
+    if ((tr.html ?? '').length > NEWS_LIMITS.html) {
+      errors.push('html-too-long');
+    }
+  }
   if (!SLUG_RE.test(item.slug ?? '') || item.slug.length > NEWS_LIMITS.slug) {
     errors.push('slug');
   } else if (others.some((o) => o.id !== item.id && o.slug === item.slug)) {
@@ -126,7 +141,7 @@ export function validateNewsItem(item, others = []) {
  * normalised (trimmed title, booleans); an item breaking a limit is rejected.
  */
 export function parseNewsValue(value) {
-  if (typeof value !== 'string' || value.length > NEWS_LIMITS.html + 2000) {
+  if (typeof value !== 'string' || value.length > NEWS_LIMITS.total) {
     return null;
   }
   let raw;
@@ -153,6 +168,15 @@ export function parseNewsValue(value) {
     unlisted: raw.unlisted === true,
     slug: str(raw.slug),
   };
+  if (raw.translations && typeof raw.translations === 'object' && !Array.isArray(raw.translations)) {
+    const translations = {};
+    for (const [lang, tr] of Object.entries(raw.translations)) {
+      translations[lang] = tr && typeof tr === 'object' ? { title: str(tr.title).trim(), html: str(tr.html) } : { title: '', html: '' };
+    }
+    if (Object.keys(translations).length) {
+      item.translations = translations;
+    }
+  }
   const extra = Object.fromEntries(Object.entries(raw).filter(([key]) => !KNOWN_KEYS.has(key)));
   if (Object.keys(extra).length) {
     item.extra = extra; // written back unchanged by serializeNewsItem
@@ -204,8 +228,33 @@ export function serializeNewsItem(item) {
     hidden: !!item.hidden,
     slug: item.slug,
     ...(item.unlisted ? { unlisted: true } : {}),
+    ...(hasTranslations(item) ? { translations: sortedTranslations(item.translations) } : {}),
     ...extra,
   });
+}
+
+function hasTranslations(item) {
+  return Object.keys(item.translations ?? {}).length > 0;
+}
+
+function sortedTranslations(translations) {
+  return Object.fromEntries(Object.keys(translations).sort()
+    .map((lang) => [lang, { title: translations[lang].title.trim(), html: translations[lang].html }]));
+}
+
+/** The UI languages an item has its own text in: its language ('' = all) and its translations. */
+export function newsLanguages(item) {
+  return [item.lang, ...Object.keys(item.translations ?? {})];
+}
+
+/**
+ * The item as a reader of a UI language sees it: title and text of the
+ * translation into that language when there is one (marked with
+ * textLang), else the item's own (textLang = its language, '' = unknown).
+ */
+export function localizeNews(item, lang) {
+  const tr = item.translations?.[lang];
+  return tr ? { ...item, title: tr.title, html: tr.html, textLang: lang } : { ...item, textLang: item.lang };
 }
 
 /** Characters all items take in the Site object (checked against NEWS_LIMITS.total). */
@@ -223,10 +272,13 @@ export function sortNews(items) {
 
 /**
  * What visitors see listed (home page block, /news) in a UI language: not
- * hidden, not unlisted, for that language or for all; sorted.
+ * hidden, not unlisted, for that language, for all or translated into it;
+ * in that language (localizeNews), sorted.
  */
 export function visibleNews(items, lang) {
-  return sortNews(items.filter((item) => !item.hidden && !item.unlisted && (item.lang === '' || item.lang === lang)));
+  return sortNews(items
+    .filter((item) => !item.hidden && !item.unlisted && (item.lang === '' || item.lang === lang || item.translations?.[lang]))
+    .map((item) => localizeNews(item, lang)));
 }
 
 /** One page of a list (page numbers start at 1; out of range → the nearest page). */
