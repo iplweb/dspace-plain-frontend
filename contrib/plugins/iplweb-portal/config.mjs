@@ -15,6 +15,8 @@ export const COUNTERS = ['items', 'authors', 'fulltext', 'downloads'];
 export const REMOVED_POPULAR_KEYS = ['solr', 'solrCore', 'days', 'minCount', 'maxLength', 'checkResults'];
 export const BROWSE_DEFAULT = ['author', 'title', 'dateissued', 'subject'];
 const SECTIONS = ['layout', 'topbar', 'brand', 'nav', 'hero', 'popular', 'stats', 'communities', 'recent', 'browse', 'authors', 'footer'];
+// communities.show: what the home page's cards are
+export const CARD_KINDS = ['communities', 'collections', 'auto'];
 /**
  * Widths (px) the page column may step to (layout.widths): portal.css has a
  * rule for each, so that the steps need no inline style.
@@ -305,10 +307,23 @@ export function validatePortal(data) {
       defaultIcon = 'folder';
     }
     const size = Number(communities.size ?? 6);
+    // the cards: the top communities, or their collections (a repository of
+    // one community), "auto" = the collections when there is one top community
+    let show = communities.show ?? 'communities';
+    if (!CARD_KINDS.includes(show)) {
+      errors.push(`communities.show: "${show}" is not one of ${CARD_KINDS.join(', ')}`);
+      show = 'communities';
+    }
+    let order = communities.order ?? [];
+    if (!Array.isArray(order) || !order.every((k) => typeof k === 'string')) {
+      errors.push('communities.order: a list of uuids, handles or names');
+      order = [];
+    }
     config.communities = {
       ...texts(communities, ['title'], 'communities', errors),
       icons, defaultIcon: defaultIcon || null, size: Number.isInteger(size) && size > 0 && size <= 50 ? size : 6,
       counts: flag(communities.counts, true), descriptions: flag(communities.descriptions, true),
+      show, order,
     };
   }
 

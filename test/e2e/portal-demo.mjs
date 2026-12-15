@@ -50,6 +50,21 @@ export const COMMUNITIES = [
   metadata: { ...md({ 'dc.description.abstract': abstract }), 'dc.title': [{ value: name, language: 'pl', place: 0 }, { value: en, language: 'en', place: 1 }] },
 }));
 
+// the collections of the first community (as on the APOŻ server)
+export const COLLECTIONS = [
+  ['Monografie', 'Monografie naukowe.', 120, 'Monographs'],
+  ['Podręczniki i skrypty', '', 214, 'Textbooks'],
+  ['Inne publikacje', '', 78, 'Other publications'],
+].map(([name, abstract, count, en], i) => ({
+  uuid: `f0000000-0000-4000-8000-00000000000${i + 1}`,
+  id: `f0000000-0000-4000-8000-00000000000${i + 1}`,
+  handle: `123456789/${i + 11}`,
+  type: 'collection',
+  name,
+  archivedItemsCount: count,
+  metadata: { ...(abstract ? md({ 'dc.description.abstract': abstract }) : {}), 'dc.title': [{ value: name, language: 'pl', place: 0 }, { value: en, language: 'en', place: 1 }] },
+}));
+
 export const ITEMS = [
   ['Problematyka ochrony przeciwpożarowej. Wybrane zagadnienia teoretyczne i praktyczne', 'Book', '2026', [],
     ['Nowak, Anna', 'Wiśniewski, Piotr'], 'Wydawnictwo Akademii Pożarniczej', 'open.access'],
@@ -103,15 +118,16 @@ const BROWSES = [
 
 const page = (totalElements, size = 1) => ({ number: 0, size, totalElements, totalPages: Math.ceil(totalElements / size) });
 const result = (objects, total) => ({
+  // as DSpace: the page only in the search result
   _embedded: { searchResult: { _embedded: { objects: objects.map((o) => ({ _embedded: { indexableObject: o } })) }, page: page(total, objects.length || 1) } },
-  page: page(total, objects.length || 1),
 });
 
 /**
  * Starts the fake on a port (0: any); returns fakeDSpace's handle.
- * empty: a repository just installed (communities, no items yet).
+ * empty: a repository just installed (communities, no items yet); single:
+ * one top community (the first), with COLLECTIONS.
  */
-export async function portalDemo(port = 0, { empty = false } = {}) {
+export async function portalDemo(port = 0, { empty = false, single = false } = {}) {
   const dspace = await fakeDSpace(port);
   const n = (count) => (empty ? 0 : count);
   const items = empty ? [] : ITEMS;
@@ -133,8 +149,15 @@ export async function portalDemo(port = 0, { empty = false } = {}) {
   }));
   dspace.on('GET /api/core/communities/search/top', (req, { query }) => {
     const size = Number(query.get('size') ?? 5);
-    const shown = COMMUNITIES.slice(0, size).map((c) => ({ ...c, archivedItemsCount: n(c.archivedItemsCount) }));
-    return { json: { _embedded: { communities: shown }, page: { number: 0, size, totalElements: COMMUNITIES.length, totalPages: Math.ceil(COMMUNITIES.length / size) } } };
+    const top = single ? COMMUNITIES.slice(0, 1) : COMMUNITIES;
+    const shown = top.slice(0, size).map((c) => ({ ...c, archivedItemsCount: n(c.archivedItemsCount) }));
+    return { json: { _embedded: { communities: shown }, page: { number: 0, size, totalElements: top.length, totalPages: Math.ceil(top.length / size) } } };
+  });
+  // the first community has COLLECTIONS (DSpace lists them by title: ?sort=dc.title,ASC)
+  dspace.on('GET /api/core/communities/*', (req, { path }) => {
+    const shown = path.endsWith(`/${COMMUNITIES[0].uuid}/collections`)
+      ? [...COLLECTIONS].sort((a, b) => a.name.localeCompare(b.name, 'pl')).map((c) => ({ ...c, archivedItemsCount: n(c.archivedItemsCount) })) : [];
+    return { json: { _embedded: { collections: shown }, page: { number: 0, size: 20, totalElements: shown.length, totalPages: 1 } } };
   });
   dspace.on('GET /api/discover/search/objects', (req, { query }) => {
     if (query.get('sort')?.startsWith('dc.date.accessioned')) {
@@ -154,7 +177,7 @@ export async function portalDemo(port = 0, { empty = false } = {}) {
     if (NO_RESULTS.includes(query.get('query'))) {
       return { json: result([], 0) };
     }
-    const scope = COMMUNITIES.find((c) => c.uuid === query.get('scope'));
+    const scope = [...COMMUNITIES, ...COLLECTIONS].find((c) => c.uuid === query.get('scope'));
     return { json: result([], n(scope ? scope.archivedItemsCount : 7582)) };
   });
   dspace.on('GET /api/core/items/*', (req, { path }) => {

@@ -135,6 +135,45 @@ test('every part, as configured', async () => {
   assert.match(en, /<b>412<\/b> items/);
 });
 
+test('communities.show: the collections of a single top community as the cards, and as the search scopes', async () => {
+  const single = await portalDemo(0, { single: true });
+  try {
+    const portal = { hero: {}, communities: { show: 'auto', icons: { Monografie: 'open-book' }, order: ['Monografie', '123456789/12'] } };
+    const base = await startSite(portal, { rest: single.rest });
+    const page = (await (await fetch(`${base}/`)).text()).replace(/[\u00a0\u202f]/g, ' ');
+    const cards = [...page.matchAll(/<h3><a href="(\/(?:collections|communities)\/[\w-]+)">([^<]+)<\/a><\/h3>/g)].map((m) => `${m[2]} ${m[1]}`);
+    // Monografie and Podręczniki first (order), then the rest by title; links to the collection pages
+    assert.deepEqual(cards, [
+      'Monografie /collections/f0000000-0000-4000-8000-000000000001',
+      'Podręczniki i skrypty /collections/f0000000-0000-4000-8000-000000000002',
+      'Inne publikacje /collections/f0000000-0000-4000-8000-000000000003',
+    ]);
+    assert.match(page, /<ul class="portal-cards" data-count="3">/);
+    assert.match(page, /<path d="M2 4h7a3 3/, 'open-book (by name)');
+    assert.match(page, /<p>Monografie naukowe.<\/p>/);
+    assert.match(page, /<b>214<\/b> pozycji/);
+    assert.ok(!page.includes('class="pagination"'), 'one list');
+    // "Szukaj w:" offers the same collections
+    assert.match(page, /<option value="">całym repozytorium<\/option><option value="f0000000-0000-4000-8000-000000000001" title="Monografie">Monografie<\/option><option value="f0000000-0000-4000-8000-000000000002"/);
+    assert.ok(!page.includes('value="c0000000-0000-4000-8000-000000000001"'), 'not the community');
+    const en = await (await fetch(`${base}/`, { headers: { Cookie: 'plain_lang=en' } })).text();
+    assert.match(en, /<h3><a href="\/collections\/f0000000-0000-4000-8000-000000000001">Monographs<\/a><\/h3>/);
+    // "communities" (the default): the one community, as before
+    const before = await (await fetch(`${await startSite({ communities: {} }, { rest: single.rest })}/`)).text();
+    assert.match(before, /<h3><a href="\/communities\/c0000000-0000-4000-8000-000000000001">Wydawnictwo Akademii Pożarniczej<\/a><\/h3>/);
+    assert.ok(!before.includes('/collections/'));
+  } finally {
+    await single.close();
+  }
+  // "auto" with several top communities: the communities; "collections": theirs (here only the first has any)
+  const auto = await (await fetch(`${await startSite({ communities: { show: 'auto' } })}/`)).text();
+  assert.equal((auto.match(/<li class="portal-card">/g) ?? []).length, 6);
+  assert.ok(!auto.includes('/collections/'));
+  const all = await (await fetch(`${await startSite({ communities: { show: 'collections' } })}/`)).text();
+  assert.equal((all.match(/<li class="portal-card">/g) ?? []).length, 3);
+  assert.match(all, /<h3><a href="\/collections\/f0000000-0000-4000-8000-000000000003">Inne publikacje<\/a><\/h3>/);
+});
+
 test('counters below their minimum and unreachable statistics are left out', async () => {
   const base = await startSite({ stats: { counters: ['items', 'authors', 'downloads'], minimum: { authors: 5000 }, solr: 'http://127.0.0.1:9/solr' } });
   const page = await (await fetch(`${base}/`)).text();
@@ -297,7 +336,7 @@ test('popular tags: helpers and the hourly cache (mocked discovery answers)', as
 test('the configuration: unsafe links, unknown parts and icons are reported and left out', () => {
   const { config, errors } = validatePortal({
     topbar: { links: [{ label: 'x', href: 'javascript:alert(1)' }, { label: 'ok', href: '/a' }] },
-    communities: { icons: { A: 'nope' } },
+    communities: { icons: { A: 'nope' }, show: 'kolekcje', order: 'Monografie' },
     stats: { counters: ['items', 'downloads', 'bogus'] },
     nav: { hide: ['statistics'] },
     whatever: 1,
@@ -305,9 +344,11 @@ test('the configuration: unsafe links, unknown parts and icons are reported and 
   });
   assert.deepEqual(config.topbar.links.map((l) => l.href), ['/a']);
   assert.deepEqual(config.communities.icons, {});
+  assert.equal(config.communities.show, 'communities');
+  assert.deepEqual(config.communities.order, []);
   assert.deepEqual(config.stats.counters, ['items'], 'downloads need solr');
   assert.deepEqual(config.nav.hide, [], 'a path starts with /');
-  assert.equal(errors.length, 6, errors.join('\n'));
+  assert.equal(errors.length, 8, errors.join('\n'));
   assert.ok(errors.some((e) => e.includes('"whatever"')));
 });
 
