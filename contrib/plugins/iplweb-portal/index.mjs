@@ -22,7 +22,7 @@
 //                downloads this year from the statistics Solr core), each
 //                hidden below its minimum
 //   communities  top-level communities as cards: icon, description, item
-//                count, "Browse →"
+//                count, "Browse →"; or their collections (show)
 //   recent       recent items with a type badge (dc.type), an open-access
 //                badge (access status) and a generated cover without thumbnail
 //   browse       a "Browse" box with counts (authors, titles, date range, keywords)
@@ -37,7 +37,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
-import { meta, metaAll } from '../../../src/core/api.mjs';
+import { list, meta, metaAll } from '../../../src/core/api.mjs';
 import { ROOT, siteDir } from '../../../src/core/catalog.mjs';
 import { html, raw } from '../../../src/core/html.mjs';
 import { metaIn } from '../../../src/core/languages.mjs';
@@ -110,6 +110,38 @@ function linkTo(ctx, l, cls = '') {
   return l.external
     ? html`<a${cls ? html` class="${cls}"` : ''} href="${l.href}" rel="noopener">${label}<span aria-hidden="true"> ↗</span><span class="portal-sr"> ${ctx.t('portal.external')}</span></a>`
     : html`<a${cls ? html` class="${cls}"` : ''} href="${l.href}">${label}</a>`;
+}
+
+/**
+ * The collections of the top communities, when they are the home page's cards
+ * (communities.show "collections", or "auto" and one top community), else
+ * null: each community's by title, in the communities' order, those named in
+ * communities.order (uuid, handle or name) first; at most communities.size.
+ * Read through the shared REST cache, as the communities.
+ */
+export async function cardCollections(ctx, communities, data) {
+  const { show, size, order } = communities;
+  if (show === 'communities' || (show === 'auto' && data.pageInfo?.totalElements !== 1)) {
+    return null;
+  }
+  let top = data.communities ?? [];
+  if (show === 'collections' && data.pageInfo?.totalElements > top.length) {
+    const r = await ctx.api.get('/api/core/communities/search/top?size=50&sort=dc.title,ASC', ctx.shared);
+    if (r.ok) {
+      top = list(r.body, 'communities');
+    }
+  }
+  const lists = await Promise.all(top.map(async (c) => {
+    const r = await ctx.api.get(`/api/core/communities/${c.uuid}/collections?size=${size}&sort=dc.title,ASC`, ctx.shared);
+    return r.ok ? list(r.body, 'collections') : [];
+  }));
+  const rank = (c) => {
+    const i = order.findIndex((k) => k === c.uuid || k === c.handle || k === c.name || metaAll(c, 'dc.title').includes(k));
+    return i < 0 ? order.length : i;
+  };
+  // a stable sort: the named ones first, the others as DSpace lists them
+  return lists.flat().map((c, i) => ({ c, i })).sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i)
+    .map(({ c }) => c).slice(0, size);
 }
 
 /** data-count of the community cards: "1"–"4", "many" from 5 (portal.css lays them out). */
@@ -253,9 +285,15 @@ export default {
       }
       await Promise.all(jobs);
       const portalData = {};
+      // the collections of the top communities as the cards (communities.show)
+      const collections = communities && await cardCollections(ctx, communities, data);
+      if (collections) {
+        portalData.collections = collections;
+      }
+      const cards = collections ?? data.communities;
       await Promise.all([
         stats && counters(ctx, stats, browses).then((c) => { portalData.counters = c; }),
-        communities?.counts && Promise.all(data.communities.map((c) => communityCount(ctx, c)))
+        communities?.counts && Promise.all(cards.map((c) => communityCount(ctx, c)))
           .then((n) => { portalData.communityCounts = n; }),
         recent?.openAccess && data.recent && Promise.all(data.recent.map((item) => accessStatus(ctx, item)))
           .then((s) => { portalData.access = s; }),
@@ -303,7 +341,8 @@ export default {
       const data = ctx.home ?? {};
       const { t } = ctx;
       const placeholder = hero.placeholder ? tx(ctx, hero.placeholder) : t('portal.search.placeholder');
-      const scopes = hero.scope ? data.communities ?? [] : [];
+      // the same as the cards: the top communities or their collections
+      const scopes = hero.scope ? data.portal?.collections ?? data.communities ?? [] : [];
       const title = hero.title ? tx(ctx, hero.title).split('\n') : [];
       return html`<section class="home-hero portal-hero"${onBanner(hero)}>
   ${news ? html`<div class="cms">${markdownViewer(ctx, news)}</div>` : html`
@@ -347,17 +386,20 @@ ${list.map((c) => html`<div class="portal-stat"><dt>${stats.labels[c.id] ? tx(ct
         // by name: the name shown (in the visitor's language) or any other of its titles
         const iconOf = (c) => communities.icons[c.uuid] ?? communities.icons[c.handle] ?? communities.icons[c.name]
           ?? metaAll(c, 'dc.title').map((name) => communities.icons[name]).find(Boolean) ?? communities.defaultIcon;
-        const p = data.pageInfo;
+        // collections instead of the top communities: one list, no pages
+        const collections = data.portal?.collections;
+        const cards = collections ?? data.communities;
+        const p = collections ? { totalPages: 1 } : data.pageInfo;
         const pageLink = (n) => (n === 1 ? '/' : `/?tl.page=${n}`);
         return html`<section class="top-communities portal-collections">
   <div class="portal-head"><h2>${communities.title ? tx(ctx, communities.title) : t('portal.communities')}</h2><a href="/community-list">${t('portal.communities.all')}${ARROW}</a></div>
-  <ul class="portal-cards" data-count="${cardCount(data.communities.length)}">${data.communities.map((c, i) => {
+  <ul class="portal-cards" data-count="${cardCount(cards.length)}">${cards.map((c, i) => {
     const icon = iconOf(c);
     const description = communities.descriptions ? metaIn(c, 'dc.description.abstract', ctx.lang).replace(/<[^>]+>/g, '') : '';
     const n = counts[i];
     return html`<li class="portal-card">
     ${icon ? html`<span class="portal-icon">${raw(iconSvg(icon))}</span>` : ''}
-    <h3><a href="/communities/${c.uuid}">${c.name}</a></h3>
+    <h3><a href="/${collections ? 'collections' : 'communities'}/${c.uuid}">${c.name}</a></h3>
     ${description ? html`<p>${description.length > 220 ? `${description.slice(0, 220)}…` : description}</p>` : ''}
     <div class="portal-card-foot">${Number.isFinite(n) && n > 0 ? html`<span class="portal-count"><b>${formatCount(n, ctx.lang)}</b> ${plural(ctx, n)}</span>` : html`<span></span>`}<span class="portal-go" aria-hidden="true">${t('portal.browse-link')}${ARROW}</span></div>
   </li>`;

@@ -8,7 +8,12 @@
 
 import { list, meta } from '../../../src/core/api.mjs';
 
-const total = (r) => (r?.ok && Number.isFinite(r.body?.page?.totalElements) ? r.body.page.totalElements : null);
+// a list's page (browse entries and items), or a search's: DSpace gives that
+// one only inside _embedded.searchResult
+const total = (r) => {
+  const n = (r?.ok && (r.body?.page ?? r.body?._embedded?.searchResult?.page))?.totalElements;
+  return Number.isFinite(n) ? n : null;
+};
 const DOWNLOADS_TTL_MS = 60 * 60 * 1000;
 const SOLR_TIMEOUT_MS = 3000;
 
