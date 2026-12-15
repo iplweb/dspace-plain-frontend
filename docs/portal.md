@@ -21,10 +21,74 @@ replaces the home banner with its own, so `hero` has no effect there.
 PLUGINS=…,iplweb-portal      # e.g. after iplweb-site
 ```
 
-and write `<SITE_DIR>/portal.json` (`PORTAL_FILE=<path>` for another file,
-relative to the project root). The file is read at start: restart after a
-change. Problems are reported in the log (`portal: …`) and the faulty part is
-left out.
+and either edit the home page in the UI (**Admin → Home page**, below) or
+write `<SITE_DIR>/portal.json` (`PORTAL_FILE=<path>` for another file,
+relative to the project root). Problems are reported in the log
+(`portal: …`) and the faulty part is left out.
+
+Where a page's configuration comes from, first match wins:
+
+1. the draft of the home page editor, in the editor's own preview frame;
+2. the Site object's `dspace.cms.portal` (one JSON value in the format of
+   the file, no language), as the editor publishes it. It is read with the
+   Site object, which every page loads anyway (shared REST cache), so a
+   published change shows on the next page without a restart. A value that
+   is not valid JSON is logged once and the file is used instead;
+3. the file, read at start (restart after a change): the installation's
+   default, shown while nothing is published.
+
+The Site's configuration replaces the file's as a whole (a part missing
+there is off). `stats.solr` and `stats.solrCore` are server settings: they
+come from the file or `PORTAL_SOLR` / `PORTAL_SOLR_CORE` only, never from
+the Site object, which administrators edit (the server would fetch the
+address).
+
+## Home page editor
+
+`/admin/home-page` (site administrators; the admin menu's "Home page", off
+with `PORTAL_EDITOR=false`): every part below as a form, on the left the
+parts with a dot for those shown, on the right a preview of the home page
+with the draft (desktop, tablet, phone; "Preview in a new tab").
+
+- Texts have a field per UI language; an empty second language shows the
+  first. Lists (links of the utility bar and the menu, searches, footer
+  columns, their lines and links) have add, remove and ↑ ↓.
+- "Show this part" off keeps the part's settings (in `_off`, ignored by the
+  plugin) for when it is turned on again.
+- **Collections**: the cards the repository has now (the collections of the
+  single community with `show` `auto`), each with a grid of icons, ↑ ↓ for
+  the order and a link to the collection's own edit page for its name and
+  description, which stay in DSpace. A collection added in DSpace shows by
+  itself, at the end. New icons and orders are keyed by uuid (they survive
+  a rename); keys the file already used (names, handles) are kept.
+- **Counters**: every counter with a checkbox, ↑ ↓, an own label per
+  language and "hide below"; the Solr counters say so when the server has
+  no Solr.
+- **History, file, JSON**: earlier published versions (with date, who and
+  the note given at publishing) to load into the draft, "Load the file into
+  the draft", "Remove the settings from DSpace" (the site shows the file
+  again), the draft as JSON to edit or paste, and as a file to download
+  (the format of `portal.json`, so it can go back to the server as a file).
+- Settings the validation rejects are listed above the form; they are left
+  out of the page as with the file.
+
+The draft lives in the server session (one per logged-in browser) and only
+the editor's preview frames show it (`Sec-Fetch-Dest: iframe`, or
+`?_pe_frame=1`). **Publish** writes `dspace.cms.portal` (with `$meta`: date,
+the administrator's e-mail, the note) and clears the page cache; the
+previous version goes to the "Administrator" group's
+`dspace.cms.portal-history` (20 kept), as the appearance designer does with
+the theme. Works without JavaScript: each button posts the form (with
+JavaScript a checkbox, select or icon applies at once).
+
+The two fields must be in DSpace's metadata registry: dspace-iplweb
+registers them (`iplweb-cms-types.xml`); on another DSpace add `portal` and
+`portal-history` to the `dspace` schema's `cms` element, else publishing
+reports the missing field.
+
+The banner's eyebrow, title and lead are replaced by the Site's home news
+(`dspace.cms.home-news`) when an administrator wrote one; the editor says
+so in the banner part and links to the Site texts.
 
 ## The file
 

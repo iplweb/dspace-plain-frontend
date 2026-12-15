@@ -87,6 +87,7 @@ function countersField(ctx, path, value, data) {
     return html`<li class="pe-item${on ? '' : ' pe-off'}">
     <div class="pe-item-body">
       <label class="pe-check"><input type="checkbox" name="m:${path}" value="${c}"${on ? raw(' checked') : ''}> <b>${standard}</b> <span class="pe-muted pe-mono">${c}</span></label>
+      ${data.solrCounters.includes(c) && !data.solr ? html`<p class="pe-small pe-error">${L(ctx, ['Wymaga statystyk Solr (PORTAL_SOLR albo stats.solr w pliku na serwerze): bez nich nie będzie pokazany.', 'Needs the Solr statistics (PORTAL_SOLR or stats.solr in the file on the server): not shown without them.'])}</p>` : ''}
       <input type="hidden" name="mo:${path}" value="${c}">
       ${on ? html`<div class="pe-sub">${textField(ctx, null, `stats.labels.${c}`, draftStats.labels?.[c])}
       <label class="pe-inline"><span>${L(ctx, ['Ukryj, gdy mniej niż', 'Hide below'])}</span><input type="number" min="0" name="cm:${c}" value="${minimum[c] ?? ''}" placeholder="${c === 'online' ? 2 : 1}"></label></div>` : ''}

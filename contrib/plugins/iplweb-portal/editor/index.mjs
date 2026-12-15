@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs';
 import { list, metaAll } from '../../../../src/core/api.mjs';
 import { loadChrome } from '../../../../src/layout/index.mjs';
 import { confirmed } from '../../../../src/ui/forms.mjs';
-import { COUNTERS } from '../config.mjs';
+import { COUNTERS, SOLR_COUNTERS } from '../config.mjs';
 import { cardCollections } from '../index.mjs';
 import { PORTAL_FIELD, PORTAL_HISTORY_FIELD, parsePortalJson, publishedPortalJson } from '../source.mjs';
 import { applyForm, isDirty, newState, normalize, runAction } from './model.mjs';
@@ -229,7 +229,7 @@ export function setupEditor(app) {
       state, section, device, draft: state.draft, errors,
       dirty: isDirty(state), published: Boolean(publishedPortalJson(site)),
       cards: section.id === 'communities' ? await cardsOf(ctx, state.draft) : [],
-      counters: COUNTERS,
+      counters: COUNTERS, solrCounters: SOLR_COUNTERS, solr: Boolean(portal.server.solr),
       browses: (chrome.browses ?? []).map((b) => b.id),
       homeNews: metaAll(site, 'dspace.cms.home-news').some((v) => String(v).trim()),
       history, historyError,

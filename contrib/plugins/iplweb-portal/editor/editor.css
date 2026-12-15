@@ -1,6 +1,6 @@
 /* The home page editor (/admin/home-page): sections, form, preview frame.
    Its own neutral look, as the appearance designer (the page is not themed). */
-.pe-page .site-header, .pe-page .site-footer, .pe-page .skip { display: none; }
+.pe-page .site-header, .pe-page .site-footer, .pe-page .skip, .pe-page .portal-topbar { display: none; }
 .pe-page main.container { max-width: none; padding: 0; }
 .pe { --pe-line: #d0d5dd; --pe-soft: #f3f5f8; --pe-ink: #1d2433; --pe-muted: #5b6475; --pe-accent: #3056d3;
   --pe-ok: #067647; --pe-warn: #93370d; --pe-err: #b42318; --pe-bg: #fff; color: var(--pe-ink); background: var(--pe-bg); font-size: 15px; }
