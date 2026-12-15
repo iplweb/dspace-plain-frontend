@@ -89,8 +89,9 @@ html[data-ap] .site-header .main-nav [aria-current="page"] { box-shadow: inset 0
 html[data-ap] .site-header .quick-search input { background: var(--header-input-bg); color: var(--ap-header-input-text); }
 html[data-ap] .site-header .quick-search input::placeholder { color: var(--ap-header-input-text); opacity: .8; }
 html[data-ap] .site-header :is(.menu ul, .dropdown) { background: var(--ap-nav-bg); color: var(--ap-nav-text); border-color: var(--ap-nav-border); }
-html[data-ap] .site-header .menu ul a { color: var(--ap-nav-text); }
-html[data-ap] .site-header .menu ul a:hover { background: var(--ap-nav-bg-hover); color: var(--ap-nav-text-hover); }
+/* the user menu's "Log out" is a button (.linklike) and reads as the links above it */
+html[data-ap] .site-header .menu ul :is(a, .linklike) { color: var(--ap-nav-text); }
+html[data-ap] .site-header .menu ul :is(a, .linklike):hover { background: var(--ap-nav-bg-hover); color: var(--ap-nav-text-hover); }
 html[data-ap] .site-header .dropdown :is(label, p, a:not(.button)) { color: var(--ap-nav-text); }
 html[data-ap] .scheme { color: var(--ap-toggle-icon); }
 html[data-ap]:not([data-ap-toggle]) .scheme { display: none; }
@@ -152,7 +153,7 @@ ${H('compact')} .site-header .quick-search input { padding: .3rem .6rem; }`);
   ${H('side')} .site-header .main-nav [aria-current="page"] { box-shadow: inset 3px 0 0 currentColor; font-weight: 600; }
   ${H('side')} .site-header .menu ul { position: static; min-width: 0; margin: 0; padding: 0 0 0 .75rem; border: 0; box-shadow: none;
     background: transparent; }
-  ${H('side')} .site-header .menu ul a { color: var(--header-text); }
+  ${H('side')} .site-header .menu ul :is(a, .linklike) { color: var(--header-text); }
   ${H('side')} .site-header .quick-search { margin: 0; max-width: none; }
   ${H('side')} .site-header .tools { margin-top: auto; flex-wrap: wrap; row-gap: .5rem; }
   ${H('side')} .site-header .tools .dropdown { right: auto; left: 0; bottom: 100%; margin: 0 0 .5rem; }

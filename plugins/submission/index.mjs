@@ -26,6 +26,7 @@ import { useAngularMessages } from '../common/i18n.mjs';
 import { useMarkdownEditor } from '../common/markdown-editor/index.mjs';
 import { proxy } from '../common/rest.mjs';
 import angular from './angular-messages.mjs';
+import angularPl from '../common/angular-messages-pl.mjs';
 import messages from './messages.mjs';
 import { useNameVariants } from '../common/name-variants.mjs';
 import {
@@ -43,6 +44,7 @@ export default {
     useAngularMessages(app);
     useMarkdownEditor(app);
     app.messages(angular);
+    app.messages(angularPl); // what dspace-angular's pl.json5 leaves in English
     app.messages(messages);
     useNameVariants(app);
     app.style(new URL('./submission.css', import.meta.url), { scope: 'user' });
