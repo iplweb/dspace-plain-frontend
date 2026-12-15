@@ -10,6 +10,7 @@ import { hideAbstractsSetting } from './src/core/result-abstracts.mjs';
 import { collectionSortSetting } from './plugins/communities/sort.mjs';
 import { bppBaseUrl } from './plugins/item/author-links.mjs';
 import { geospatialFromEnv } from './plugins/geospatial/settings.mjs';
+import { loginLabelsFromEnv } from './plugins/auth/external.mjs';
 
 const env = process.env;
 
@@ -226,6 +227,13 @@ export default {
     hideAbstracts: hideAbstractsSetting(env.HIDE_RESULT_ABSTRACTS),
     collectionSort: collectionSortSetting(env.COLLECTION_SORT),
   },
+
+  // Own labels of the external login buttons (plugins/auth/external.mjs),
+  // e.g. LOGIN_LABEL_OIDC="pl=Zaloguj przez Microsoft 365|en=Log in with
+  // Microsoft 365" instead of "Log in with OIDC"; also LOGIN_LABEL_SAML,
+  // LOGIN_LABEL_SHIBBOLETH, LOGIN_LABEL_ORCID. One text without "lang=" is
+  // used for every language; languages left out keep the translation.
+  login: { labels: loginLabelsFromEnv(env) },
 
   // Markdown (dspace-angular's markdown.enabled, off there by default): with
   // MARKDOWN_ENABLED=1 the CMS texts of the Site (home header, home news,

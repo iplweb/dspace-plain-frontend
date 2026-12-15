@@ -91,7 +91,7 @@ html[data-ap] .site-header .quick-search input::placeholder { color: var(--ap-he
 html[data-ap] .site-header :is(.menu ul, .dropdown) { background: var(--ap-nav-bg); color: var(--ap-nav-text); border-color: var(--ap-nav-border); }
 html[data-ap] .site-header .menu ul a { color: var(--ap-nav-text); }
 html[data-ap] .site-header .menu ul a:hover { background: var(--ap-nav-bg-hover); color: var(--ap-nav-text-hover); }
-html[data-ap] .site-header .dropdown :is(label, p, a) { color: var(--ap-nav-text); }
+html[data-ap] .site-header .dropdown :is(label, p, a:not(.button)) { color: var(--ap-nav-text); }
 html[data-ap] .scheme { color: var(--ap-toggle-icon); }
 html[data-ap]:not([data-ap-toggle]) .scheme { display: none; }
 html[data-ap] .admin-sidebar { background: var(--ap-admin-bg); color: var(--ap-admin-text); }

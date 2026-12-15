@@ -47,6 +47,11 @@ the first of them, is described at the end as an example.
 Code: `plugins/auth/external.mjs` (server) and `plugins/auth/external-login.js`
 (the browser part), `externalLoginUrl` and `adopt` in `src/core/auth.mjs`.
 
+The buttons say dspace-angular's "Log in with …" (`login.form.<method>`). A site
+sets its own text with `LOGIN_LABEL_OIDC` (also `_SAML`, `_SHIBBOLETH`, `_ORCID`):
+one text for every language, or texts by language, e.g.
+`LOGIN_LABEL_OIDC=pl=Zaloguj przez Microsoft 365|en=Log in with Microsoft 365`.
+
 ### How DSpace does it
 
 After a login at the provider, DSpace's login filters
