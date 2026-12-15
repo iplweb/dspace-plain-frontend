@@ -232,3 +232,40 @@ test('DSO selector: the authorized search, results linking to the target', async
   const r = await get('/select/edit-collection', cookie);
   assert.equal(r.status, 403); // isCollectionAdmin not granted
 });
+
+test('profile: groups of a collection or community show the role and its name, other groups their own name', async () => {
+  dspace.state.person.metadata['dspace.agreements.end-user'] = [{ value: 'true' }];
+  const cookie = await login();
+  const COL = '2a8d7840-74d8-4de9-9ed1-0ec0aa4828e6';
+  const COM = '11111111-2222-3333-4444-555555555555';
+  const GONE = '99999999-2222-3333-4444-555555555555';
+  dspace.on(`GET /api/eperson/epersons/${ANN.uuid}`, () => ({ json: dspace.state.person }));
+  dspace.on(`GET /api/eperson/epersons/${ANN.uuid}/groups`, () => ({
+    json: {
+      _embedded: {
+        groups: [
+          { name: `COLLECTION_${COL}_WORKFLOW_ROLE_editor` }, { name: `COLLECTION_${COL}_SUBMIT` },
+          { name: `COMMUNITY_${COM}_ADMIN` }, { name: `COLLECTION_${COL}_CUSTOM_ROLE` },
+          { name: `COLLECTION_${GONE}_SUBMIT` }, { name: 'Administrator' },
+        ],
+      },
+      page: { number: 0, totalPages: 1 },
+    },
+  }));
+  const asked = [];
+  dspace.on(`GET /api/core/collections/${COL}`, () => {
+    asked.push(COL);
+    return { json: { uuid: COL, type: 'collection', name: 'Books <i>' } };
+  });
+  dspace.on(`GET /api/core/communities/${COM}`, () => ({ json: { uuid: COM, type: 'community', name: 'Press' } }));
+  dspace.on(`GET /api/core/collections/${GONE}`, () => ({ status: 404, json: {} }));
+  const page = await (await get('/profile', cookie)).text();
+  dspace.off(`GET /api/eperson/epersons/${ANN.uuid}/groups`);
+  assert.match(page, new RegExp(`<li>Editors \\(accept, reject or edit metadata\\) — collection <a href="/collections/${COL}">Books &lt;i&gt;</a></li>`));
+  assert.match(page, new RegExp(`<li>Submitters — collection <a href="/collections/${COL}">Books &lt;i&gt;</a></li>`));
+  assert.match(page, new RegExp(`<li>Administrators — community <a href="/communities/${COM}">Press</a></li>`));
+  assert.match(page, new RegExp(`<li>CUSTOM_ROLE — collection <a href="/collections/${COL}">`));
+  assert.match(page, new RegExp(`<li>COLLECTION_${GONE}_SUBMIT</li>`)); // unreadable: the raw name
+  assert.match(page, /<li>Administrator<\/li>/);
+  assert.equal(asked.length, 1, 'each collection is read once');
+});

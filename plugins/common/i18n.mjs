@@ -2,6 +2,7 @@
 // Using them keeps the wording identical to the Angular UI; a plugin may still
 // override any of them with app.messages({ en: { 'ng:item.page.files': … } }).
 
+import angularPl from './angular-messages-pl.mjs';
 import angular from './angular-messages.mjs';
 
 const registered = new WeakSet();
@@ -19,4 +20,5 @@ export function useAngularMessages(app) {
     }
   }
   app.messages(prefixed);
+  app.messages(angularPl); // what dspace-angular's pl.json5 leaves in English
 }
