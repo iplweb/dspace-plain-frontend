@@ -36,6 +36,27 @@ export function loadCitationJs() {
   return loading;
 }
 
+/** A CSL name as RIS writes it: "Family, Given" (or the literal name). */
+function risName(name) {
+  return name.literal ?? [[name['non-dropping-particle'], name.family].filter(Boolean).join(' '), name.given, name.suffix]
+    .filter(Boolean).join(', ');
+}
+
+/**
+ * RIS with the editors as ED. citation-js follows the RIS type tables and puts
+ * them in A2 or A3, which reference managers read as a series editor for a
+ * book (Zotero: A3 is always the series editor); ED is the editor everywhere.
+ */
+function risWithEditors(lib, csl) {
+  const { editor, ...rest } = csl;
+  const lines = new lib.Cite(editor?.length ? rest : csl).format('ris', { format: 'text' }).trim().split('\n');
+  if (editor?.length) {
+    const end = lines.findIndex((l) => l.startsWith('ER  -'));
+    lines.splice(end < 0 ? lines.length : end, 0, ...editor.map((n) => `ED  - ${risName(n)}`));
+  }
+  return lines.join('\n') + '\n';
+}
+
 async function ensureStyle(cjs, style, read) {
   const config = cjs.plugins.config.get('@csl');
   const name = templateName(style);
@@ -67,7 +88,7 @@ export async function renderCitation(csl, style, locale, { cjs, read = readAsset
     case 'bibtex':
       return { text: new lib.Cite(csl).format('bibtex', { format: 'text' }).trim() + '\n' };
     case 'ris':
-      return { text: new lib.Cite(csl).format('ris', { format: 'text' }).trim() + '\n' };
+      return { text: risWithEditors(lib, csl) };
     case 'csl': {
       const [template] = await Promise.all([ensureStyle(lib, style, read), ensureLocale(lib, locale, read)]);
       // the abstract and keywords belong in the files, not in a reference

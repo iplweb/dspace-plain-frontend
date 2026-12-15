@@ -39,7 +39,7 @@ import {
   handleOf, handlesInternal, signpostingWithoutHandles, visibleMetadata,
 } from '../../src/core/handles.mjs';
 import { metaAllIn, metaIn, valueLanguage } from '../../src/core/languages.mjs';
-import { dsoUrl, formatSize, hierarchyLeaf, isUuid, itemTitle, searchObjects, siteOrigin } from '../../src/layout/util.mjs';
+import { cardPeople, dsoUrl, formatSize, hierarchyLeaf, isUuid, itemTitle, searchObjects, siteOrigin } from '../../src/layout/util.mjs';
 import { inboxLinks, joinLinks } from '../common/coar.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { isSafeUrl } from '../common/sanitize.mjs';
@@ -82,6 +82,8 @@ export const DEFAULT_TYPE = {
     { kind: 'files' },
     { kind: 'date' },
     { kind: 'authors' },
+    // the editors of an edited volume, under the authors (in their place when there are none)
+    { kind: 'authors', label: 'item.editors', fields: ['dc.contributor.editor'], relation: null },
     { label: 'ng:item.page.journal-title', fields: ['journal.title'] },
     { label: 'ng:item.page.journal-issn', fields: ['journal.identifier.issn'] },
     { label: 'ng:item.page.volume-title', fields: ['journalvolume.identifier.name'] },
@@ -385,7 +387,7 @@ function authors(ctx, data, s) {
 }
 
 /** The second line Angular shows under a related object, by entity type. */
-function relatedSubtitle(o) {
+function relatedSubtitle(ctx, o) {
   switch (o.entityType) {
     case 'Person':
       return meta(o, 'person.jobTitle');
@@ -400,7 +402,7 @@ function relatedSubtitle(o) {
       return meta(o, 'dc.description').slice(0, 200);
     default: {
       const pubDate = [meta(o, 'dc.publisher'), meta(o, 'dc.date.issued')].filter(Boolean).join(', ');
-      const people = [...metaAll(o, 'dc.contributor.author'), ...metaAll(o, 'dc.creator')].slice(0, 5).join('; ');
+      const people = cardPeople(ctx, o, { max: 5 });
       return [pubDate ? `(${pubDate})` : '', people].filter(Boolean).join(' ');
     }
   }
@@ -414,7 +416,7 @@ function relatedList(ctx, data, s) {
   const more = entry.total > entry.items.length
     ? html`<p class="muted">${ctx.t('item.and-more', { n: entry.total - entry.items.length })}</p>` : '';
   return html`<div class="field related"><h3>${ctx.t(s.label)}</h3>
-<ul class="related-list">${entry.items.map((o) => html`<li>${ctx.c.typeBadge ? ctx.c.typeBadge(o) : ''} <a href="${dsoUrl(o)}">${itemTitle(o)}</a>${relatedSubtitle(o) ? html`<br><span class="muted">${relatedSubtitle(o)}</span>` : ''}</li>`)}</ul>${more}</div>`;
+<ul class="related-list">${entry.items.map((o) => html`<li>${ctx.c.typeBadge ? ctx.c.typeBadge(o) : ''} <a href="${dsoUrl(o)}">${itemTitle(o)}</a>${relatedSubtitle(ctx, o) ? html`<br><span class="muted">${relatedSubtitle(ctx, o)}</span>` : ''}</li>`)}</ul>${more}</div>`;
 }
 
 /** A Creative Commons licence address: the host itself, not a mention of it in another site's address. */

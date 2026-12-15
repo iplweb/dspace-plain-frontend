@@ -16,7 +16,7 @@ export default {
     'item.author.bpp': 'in BPP', 'item.author.bpp.label': '{name} in BPP', 'item.author.orcid.label': 'ORCID iD: {orcid}',
   },
   pl: {
-    'item.date': 'Data', 'item.authors': 'Autorzy', 'item.editors': 'Redaktorzy', 'item.type': 'Typ',
+    'item.date': 'Data', 'item.authors': 'Autorzy', 'item.editors': 'Redakcja', 'item.type': 'Typ',
     'item.publisher': 'Wydawca', 'item.ispartof': 'Opublikowano w', 'item.issn': 'ISSN', 'item.isbn': 'ISBN',
     'item.doi': 'DOI', 'item.bpp': 'Rekord w BPP', 'item.language': 'Język', 'item.abstract': 'Streszczenie', 'item.description': 'Opis',
     'item.subjects': 'Słowa kluczowe', 'item.citation': 'Cytowanie', 'item.uri': 'URI', 'item.rights': 'Prawa',
