@@ -28,6 +28,7 @@ import { dsoUrl } from '../../src/layout/util.mjs';
 import { confirmed, validate } from '../../src/ui/forms.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { findRegistration } from '../common/registration.mjs';
+import { describeGroups } from './groups.mjs';
 import messages from './messages.mjs';
 import { findProfile, registerResearcher, researcherCard } from './researcher.mjs';
 import {
@@ -154,7 +155,7 @@ ${ctx.c.uiCheckbox({ name: 'accept', label: t('ng:info.end-user-agreement.accept
         'eperson.phone': meta(p, 'eperson.phone'),
         'eperson.language': meta(p, 'eperson.language'),
       };
-      const groupList = list(groups.body, 'groups');
+      const groupList = await describeGroups(ctx, list(groups.body, 'groups'));
       const specialList = list(special.body, 'specialGroups');
       const body = html`${ctx.c.breadcrumbs([{ label: t('ng:profile.breadcrumbs') }])}
 <h1>${t('ng:profile.title')}</h1>
@@ -173,10 +174,20 @@ ${ctx.c.uiSelect({ name: 'eperson.language', label: t('ng:profile.metadata.form.
 ${canChange.has('canChangePassword') ? card(t('ng:profile.card.security'), securityFields(ctx, 'profile.security.form.', { current: true, errors })) : ''}`,
   })}
 ${card(t('ng:profile.card.accessibility.header'), html`<p>${t('ng:profile.card.accessibility.content')}</p><p><a href="/info/accessibility">${t('ng:profile.card.accessibility.link')}</a></p>`)}
-${groupList.length ? html`<h2>${t('ng:profile.groups.head')}</h2><ul class="plain-list">${groupList.map((g) => html`<li>${g.name}</li>`)}</ul>
+${groupList.length ? html`<h2>${t('ng:profile.groups.head')}</h2><ul class="plain-list profile-groups">${groupList.map((g) => html`<li>${groupLabel(ctx, g)}</li>`)}</ul>
 ${ctx.c.pagination({ page: groups.body?.page?.number ?? 0, totalPages: groups.body?.page?.totalPages ?? 0 })}` : ''}
 ${specialList.length ? html`<h2>${t('ng:profile.special.groups.head')}</h2><ul class="plain-list">${specialList.map((g) => html`<li>${g.name}</li>`)}</ul>` : ''}`;
       return { title: t('ng:profile.title'), status, body, person: p, canChange };
+    }
+
+    /** A group of /profile: "Editors — collection <a>Books</a>", or its own name. */
+    function groupLabel(ctx, g) {
+      if (!g.object) {
+        return g.name;
+      }
+      const { t } = ctx;
+      const role = g.role ? t(`account.group.role.${g.role}`) : g.rawRole;
+      return html`${role} — ${t(`account.group.${g.object.type}`)} <a href="${g.object.href}">${g.object.name}</a>`;
     }
 
     registerResearcher(app);
