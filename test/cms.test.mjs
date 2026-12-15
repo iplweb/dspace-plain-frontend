@@ -3,7 +3,7 @@
 // write helpers (plugins/common/site-admin.mjs), against a fake DSpace.
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
@@ -212,6 +212,16 @@ test('site texts helpers: language order, bottom bar, standard bar, JSON Patch',
   assert.equal(String(footerCredit(tc, { credits: { dspaceIplweb: false } })), `with the ${plainLink} &lt;front&gt; end`);
   assert.equal(String(footerCredit(tc, { credits: { dspaceIplweb: true } })), `with ${iplwebLink} improvements and the ${plainLink} front end`);
   assert.match(standardFooterBottom(tc, { config: { credits: { dspaceIplweb: true } } }), new RegExp(`footer.link.lyrasis</a> with ${iplwebLink} improvements`));
+  // versions in the names only with credits.versions; dspace-iplweb's only when known
+  const pv = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+  const versioned = { credits: { dspaceIplweb: true, versions: true, dspaceIplwebVersion: '0.4.3' } };
+  assert.equal(String(footerCredit(tc, versioned)),
+    `with <a href="https://dspace.iplweb.pl" rel="noopener">dspace-iplweb 0.4.3</a> improvements and the <a href="https://github.com/iplweb/dspace-plain-frontend" rel="noopener">dspace-plain ${pv}</a> front end`);
+  assert.equal(String(footerCredit(tc, { credits: { dspaceIplweb: true, versions: true } })),
+    `with ${iplwebLink} improvements and the <a href="https://github.com/iplweb/dspace-plain-frontend" rel="noopener">dspace-plain ${pv}</a> front end`);
+  assert.equal(String(footerCredit(tc, { credits: { dspaceIplweb: true, dspaceIplwebVersion: '0.4.3' } })),
+    `with ${iplwebLink} improvements and the ${plainLink} front end`, 'no versions unless asked');
+  assert.match(String(footerCredit(tc, { credits: { dspaceIplweb: true, versions: true, dspaceIplwebVersion: '<b>' } })), /dspace-iplweb &lt;b&gt;</, 'version escaped');
   assert.deepEqual(siteFieldOperations({ metadata: { f: [{ value: 'x' }] } }, 'f', [{ value: 'a', language: 'pl' }, { value: 'b' }]), [
     { op: 'remove', path: '/metadata/f' },
     { op: 'add', path: '/metadata/f/-', value: { value: 'a', language: 'pl' } },
