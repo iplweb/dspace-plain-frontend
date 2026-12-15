@@ -63,7 +63,11 @@ const ENTITY_PREFIX = {
 export const LINKS = {
   author: (v) => `/browse/author?startsWith=${encodeURIComponent(v)}`,
   subject: (v) => `/search?f.subject=${encodeURIComponent(v)},equals`,
-  date: (v) => `/browse/dateissued?startsWith=${encodeURIComponent(v)}`,
+  // a year shows that year's items only (plugins/browse: ?from=…&to=…)
+  date: (v) => {
+    const year = /^\d{4}/.exec(v)?.[0];
+    return year ? `/browse/dateissued?from=${year}&to=${year}` : `/browse/dateissued?startsWith=${encodeURIComponent(v)}`;
+  },
 };
 
 /** Angular's geospatial "Related places" field (plugins/geospatial; empty unless it is on). */

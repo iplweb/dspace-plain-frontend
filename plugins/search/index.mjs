@@ -14,7 +14,8 @@
 // (app.relatedSearch), with a fixed scope or fixed filters.
 //
 // Requests: the discovery configuration (shared), the results, and one per
-// facet, all in parallel.
+// facet, all in parallel; a date filter also gets the years that have items in
+// the scope for its "Start" and "End" lists (plugins/common/years.mjs, shared).
 //
 // Administrators get Angular's "Export search results as CSV" button on
 // /search and on the related-items tabs (export-csv.mjs).
@@ -25,6 +26,7 @@ import { hierarchyLabel, searchObjects, searchPage, withQuery } from '../../src/
 import { useAngularMessages } from '../common/i18n.mjs';
 import { dsLoading } from '../common/loading.mjs';
 import { findByUuid } from '../common/rest.mjs';
+import { yearOptions, yearParam, yearsWithItems } from '../common/years.mjs';
 import { exportButton, exportState, startExport } from './export-csv.mjs';
 
 const FACET_SIZE = 5;
@@ -204,11 +206,17 @@ export async function searchView(ctx, o) {
     const fp = new URLSearchParams(common);
     const wanted = FACET_SIZE + (ctx.query.get('more') === f.filter ? Math.max(FACET_STEP, more) : 0);
     fp.set('size', wanted + 1);
-    return ctx.api.get(`/api/discover/facets/${encodeURIComponent(f.filter)}?${fp}`).then((r) => ({ filter: f, wanted, r }));
+    // a date filter's "from" and "to" lists: the years that have items in the scope (shared cache)
+    return Promise.all([
+      ctx.api.get(`/api/discover/facets/${encodeURIComponent(f.filter)}?${fp}`),
+      f.type === 'date' ? yearsWithItems(ctx, { filter: f.filter, scope, fixed: o.fixed ?? [] }) : null,
+    ]).then(([r, years]) => ({ filter: f, wanted, r, years }));
   };
-  const facetData = ({ filter, wanted, r }) => {
+  const facetData = ({ filter, wanted, r, years }) => {
     const values = list(r.body, 'values');
-    return { name: filter.filter, type: filter.type, open: filter.openByDefault, values: values.slice(0, wanted), more: values.length > wanted, wanted };
+    return {
+      name: filter.filter, type: filter.type, open: filter.openByDefault, values: values.slice(0, wanted), more: values.length > wanted, wanted, years,
+    };
   };
 
   // live search (search.js): one facet alone, one REST request
@@ -354,8 +362,8 @@ function facetBlock(ctx, data, facet) {
   if (facet.type === 'date') {
     const key = `f.${facet.name}`;
     extra = html`<form class="facet-range" action="${basePath}">${hiddenInputs(base, [`${key}.min`, `${key}.max`, 'more'])}
-<label>${t(`ng:search.filters.filter.${facet.name}.min.label`)} <input name="${key}.min" inputmode="numeric" size="6" value="${params.get(`${key}.min`) ?? ''}" placeholder="${t(`ng:search.filters.filter.${facet.name}.min.placeholder`)}"></label>
-<label>${t(`ng:search.filters.filter.${facet.name}.max.label`)} <input name="${key}.max" inputmode="numeric" size="6" value="${params.get(`${key}.max`) ?? ''}" placeholder="${t(`ng:search.filters.filter.${facet.name}.max.placeholder`)}"></label>
+${yearSelect(ctx, facet, 'min', params.get(`${key}.min`))}
+${yearSelect(ctx, facet, 'max', params.get(`${key}.max`))}
 <button type="submit" class="small">${t('ng:search.filters.search.submit')}</button></form>`;
   } else if (facet.type === 'text' || facet.type === 'hierarchical') {
     const placeholder = t(`ng:search.filters.filter.${facet.name}.label`);
@@ -366,6 +374,28 @@ function facetBlock(ctx, data, facet) {
   const { selected, open } = facetState(ctx, params, facet.name, facet.open);
   return html`<details class="facet" data-facet="${facet.name}"${selected ? ' data-applied' : ''}${open ? ' open' : ''}><summary>${facetHead(ctx, facet.name)}</summary>
 <ul>${items}</ul>${showMore}${showLess}${extra}</details>`;
+}
+
+/**
+ * "Start" or "End" of a date filter: a list of the years that have items in
+ * the scope (plugins/common/years.mjs) instead of Angular's text field, so no
+ * year without items can be chosen. A value from a link (a full date, a year
+ * without items) stays selectable as it is.
+ */
+function yearSelect(ctx, facet, end, value) {
+  const { t } = ctx;
+  const key = `f.${facet.name}.${end}`;
+  const info = facet.years ?? { years: [], min: null, max: null };
+  const chosen = value ?? '';
+  const year = yearParam(chosen);
+  const options = yearOptions(info, year).map(String);
+  if (chosen && !options.includes(chosen)) {
+    options.push(chosen);
+  }
+  const empty = end === 'min' ? t('search.year.oldest') : t('search.year.newest');
+  return html`<label>${t(`ng:search.filters.filter.${facet.name}.${end}.label`)} <select name="${key}">
+<option value=""${chosen ? '' : ' selected'}>${empty}</option>
+${options.map((y) => html`<option value="${y}"${y === chosen ? ' selected' : ''}>${y}</option>`)}</select></label>`;
 }
 
 /**
@@ -538,8 +568,14 @@ export default {
     app.style(new URL('./search.css', import.meta.url));
     useLiveSearch(app);
     app.messages({
-      en: { 'search.remove': 'Remove filter', 'search.error': 'The search could not be run: {message}', 'search.filters.nojs': 'Show the filters' },
-      pl: { 'search.remove': 'Usuń filtr', 'search.error': 'Nie udało się wyszukać: {message}', 'search.filters.nojs': 'Pokaż filtry' },
+      en: {
+        'search.remove': 'Remove filter', 'search.error': 'The search could not be run: {message}', 'search.filters.nojs': 'Show the filters',
+        'search.year.oldest': 'the oldest', 'search.year.newest': 'the newest',
+      },
+      pl: {
+        'search.remove': 'Usuń filtr', 'search.error': 'Nie udało się wyszukać: {message}', 'search.filters.nojs': 'Pokaż filtry',
+        'search.year.oldest': 'najstarsze', 'search.year.newest': 'najnowsze',
+      },
     });
 
     app.component('typeBadge', (ctx, dso) => html`<span class="badge">${dso.type === 'item' || !dso.type ? badgeFor(ctx, dso) : ctx.t(`ng:${dso.type}.listelement.badge`)}</span>`);
