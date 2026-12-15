@@ -102,8 +102,14 @@ export default {
   // "with the dspace-plain front end"; with CREDIT_DSPACE_IPLWEB=1 (set by
   // dspace-iplweb's docker-compose.yml) "with dspace-iplweb improvements and
   // the dspace-plain front end", for installations on the dspace-iplweb
-  // stack (plugins/common/footer-credit.mjs).
-  credits: { dspaceIplweb: envFlag(false, env.CREDIT_DSPACE_IPLWEB) },
+  // stack (plugins/common/footer-credit.mjs). CREDIT_VERSIONS=1 adds the
+  // versions to the names: "dspace-plain 0.1.10", and "dspace-iplweb 0.4.3"
+  // from DSPACE_IPLWEB_VERSION (also set by dspace-iplweb's compose file).
+  credits: {
+    dspaceIplweb: envFlag(false, env.CREDIT_DSPACE_IPLWEB),
+    versions: envFlag(false, env.CREDIT_VERSIONS),
+    dspaceIplwebVersion: env.DSPACE_IPLWEB_VERSION?.trim() || '',
+  },
 
   // The BPP bibliography (Bibliografia Publikacji Pracowników) the repository
   // is fed from, e.g. https://bpp.example.edu.pl: an author whose authority

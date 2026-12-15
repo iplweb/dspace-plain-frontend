@@ -3,7 +3,7 @@
 // write helpers (plugins/common/site-admin.mjs), against a fake DSpace.
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
@@ -11,7 +11,7 @@ import { after, before, beforeEach, test } from 'node:test';
 import { createApp } from '../src/core/app.mjs';
 import { createServer } from '../src/core/server.mjs';
 import {
-  excerpt, formatNewsDate, isIsoDate, paginate, parseNews, serializeNewsItem, slugify, sortNews, uniqueSlug,
+  excerpt, formatNewsDate, isIsoDate, localizeNews, paginate, parseNews, serializeNewsItem, slugify, sortNews, uniqueSlug,
   validateNewsItem, visibleNews,
 } from '../contrib/plugins/iplweb-news/model.mjs';
 import { homeNewsCount } from '../contrib/plugins/iplweb-news/index.mjs';
@@ -212,6 +212,16 @@ test('site texts helpers: language order, bottom bar, standard bar, JSON Patch',
   assert.equal(String(footerCredit(tc, { credits: { dspaceIplweb: false } })), `with the ${plainLink} &lt;front&gt; end`);
   assert.equal(String(footerCredit(tc, { credits: { dspaceIplweb: true } })), `with ${iplwebLink} improvements and the ${plainLink} front end`);
   assert.match(standardFooterBottom(tc, { config: { credits: { dspaceIplweb: true } } }), new RegExp(`footer.link.lyrasis</a> with ${iplwebLink} improvements`));
+  // versions in the names only with credits.versions; dspace-iplweb's only when known
+  const pv = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+  const versioned = { credits: { dspaceIplweb: true, versions: true, dspaceIplwebVersion: '0.4.3' } };
+  assert.equal(String(footerCredit(tc, versioned)),
+    `with <a href="https://dspace.iplweb.pl" rel="noopener">dspace-iplweb 0.4.3</a> improvements and the <a href="https://github.com/iplweb/dspace-plain-frontend" rel="noopener">dspace-plain ${pv}</a> front end`);
+  assert.equal(String(footerCredit(tc, { credits: { dspaceIplweb: true, versions: true } })),
+    `with ${iplwebLink} improvements and the <a href="https://github.com/iplweb/dspace-plain-frontend" rel="noopener">dspace-plain ${pv}</a> front end`);
+  assert.equal(String(footerCredit(tc, { credits: { dspaceIplweb: true, dspaceIplwebVersion: '0.4.3' } })),
+    `with ${iplwebLink} improvements and the ${plainLink} front end`, 'no versions unless asked');
+  assert.match(String(footerCredit(tc, { credits: { dspaceIplweb: true, versions: true, dspaceIplwebVersion: '<b>' } })), /dspace-iplweb &lt;b&gt;</, 'version escaped');
   assert.deepEqual(siteFieldOperations({ metadata: { f: [{ value: 'x' }] } }, 'f', [{ value: 'a', language: 'pl' }, { value: 'b' }]), [
     { op: 'remove', path: '/metadata/f' },
     { op: 'add', path: '/metadata/f/-', value: { value: 'a', language: 'pl' } },
@@ -290,6 +300,56 @@ test('news: an administrator sees a hidden item with a notice', async () => {
   const r = await get('/news/secret', { cookie });
   assert.equal(r.status, 200);
   assert.match(await r.text(), /This item is hidden: only administrators see it./);
+});
+
+test('news model: language versions (translations) parse, validate, serialize and localize', () => {
+  const plain = serializeNewsItem(item());
+  assert.doesNotMatch(plain, /translations/, 'written only when there is one: old values stay byte-identical');
+  const tr = item({ id: 't', slug: 'o-repozytorium', title: 'O repozytorium', lang: 'pl', html: '<p>PL</p>',
+    translations: { en: { title: ' About ', html: '<p>EN</p>' } } });
+  const stored = serializeNewsItem(tr);
+  const [back] = parseNews([stored]).items;
+  assert.deepEqual(back.translations, { en: { title: 'About', html: '<p>EN</p>' } });
+  assert.equal(back.extra, undefined, 'a known key, not an extra one');
+  assert.equal(serializeNewsItem(back), stored);
+
+  assert.deepEqual(validateNewsItem({ ...tr, translations: { en: { title: '', html: '<p>x</p>' } } }), ['translation-title']);
+  assert.deepEqual(validateNewsItem({ ...tr, translations: { pl: { title: 'X', html: '' } } }), ['translation-lang'], 'not into its own language');
+  assert.deepEqual(validateNewsItem({ ...tr, translations: { 'e n': { title: 'X', html: '' } } }), ['translation-lang']);
+  assert.equal(parseNews([serializeNewsItem({ ...tr, translations: { en: { title: '', html: '' } } })]).items.length, 0,
+    'a broken version makes the value invalid (kept untouched)');
+
+  assert.equal(localizeNews(back, 'en').title, 'About');
+  assert.equal(localizeNews(back, 'en').textLang, 'en');
+  assert.equal(localizeNews(back, 'pl').title, 'O repozytorium');
+  assert.equal(localizeNews(back, 'de').textLang, 'pl', 'no version: the item\'s own text, in its language');
+
+  const list = [item({ id: 'p', slug: 'p', lang: 'pl', title: 'Tylko PL' }), back];
+  assert.deepEqual(visibleNews(list, 'en').map((i) => i.title), ['About'], 'a Polish item translated into English is listed in English');
+  assert.deepEqual(visibleNews(list, 'pl').map((i) => i.title).sort(), ['O repozytorium', 'Tylko PL']);
+});
+
+test('news: one address, the reader\'s language version, else the item\'s own text marked with its language', async () => {
+  setSite({
+    'dspace.cms.news': newsValues([
+      item({ id: 'o', slug: 'o-repozytorium', title: 'O repozytorium', lang: 'pl', html: '<p>Tekst polski.</p>', unlisted: true,
+        translations: { en: { title: 'About the repository', html: '<p>English text.</p>' } } }),
+      item({ id: 'n', slug: 'nowosc', title: 'Nowość', lang: 'pl', html: '<p>Tylko po polsku.</p>' }),
+    ]),
+  });
+  let page = await (await get('/news/o-repozytorium', { lang: 'en' })).text();
+  assert.match(page, /<title>About the repository \| T<\/title>/);
+  assert.match(page, /English text\./);
+  assert.doesNotMatch(page, /Tekst polski/);
+  assert.doesNotMatch(page, /data-test="iplweb-news-item" lang=/, 'same language as the page: no lang attribute');
+  page = await (await get('/news/o-repozytorium', { lang: 'pl' })).text();
+  assert.match(page, /<title>O repozytorium \| T<\/title>/);
+  assert.match(page, /Tekst polski\./);
+
+  page = await (await get('/news/nowosc', { lang: 'en' })).text();
+  assert.match(page, /data-test="iplweb-news-item" lang="pl"/, 'Polish text on an English page is marked');
+  assert.match(page, /Tylko po polsku\./);
+  assert.doesNotMatch(await (await get('/news', { lang: 'en' })).text(), /Nowość/, 'not listed in a language it has no text in');
 });
 
 test('news: an unlisted item is a page of its own, not in the home block, the archive or the counts', async () => {
@@ -435,6 +495,38 @@ test('news admin: create (address from the title), edit, validation, flags and d
 
   assert.equal((await post('/admin/news', cookie, { _token: 'bad', id, action: 'pin' })).status, 403, 'form token checked');
   assert.equal((await get('/admin/news/unknown', { cookie })).status, 404);
+});
+
+test('news admin: language versions are edited with the item and kept by other actions', async () => {
+  dspace.state.features = new Set(['administratorOf']);
+  setSite({ 'dspace.cms.news': newsValues([item({ id: 'o', slug: 'o', title: 'O nas', lang: 'pl', html: '<p>PL</p>' })]) });
+  const cookie = await login();
+  let page = await (await get('/admin/news/o', { cookie })).text();
+  assert.match(page, /data-test="iplweb-news-translations"/);
+  assert.match(page, /name="tr-en-title"/, 'a version for the other UI language');
+  assert.doesNotMatch(page, /name="tr-pl-title"/, 'none for the item\'s own language');
+  const base = { _token: tokenOf(page), id: 'o', title: 'O nas', date: '2026-01-10', lang: 'pl', slug: 'o', html: '<p>PL</p>', action: 'save' };
+
+  let r = await post('/admin/news/o', cookie, { ...base, 'tr-en-title': '', 'tr-en-html': '<p>EN</p>' });
+  assert.equal(r.status, 422);
+  assert.match(await r.text(), /A language version needs a title./);
+
+  r = await post('/admin/news/o', cookie, { ...base, 'tr-en-title': 'About us', 'tr-en-html': '<p>EN</p><script>x()</script>' });
+  assert.equal(r.status, 303);
+  let saved = JSON.parse(dspace.state.site.metadata['dspace.cms.news'][0].value);
+  assert.deepEqual(saved.translations, { en: { title: 'About us', html: '<p>EN</p>' } }, 'sanitized like the main text');
+  page = await (await get('/admin/news', { cookie })).text();
+  assert.match(page, /Polski \+ English|Polish \+ English/);
+
+  r = await post('/admin/news', cookie, { _token: tokenOf(page), id: 'o', action: 'pin' });
+  assert.equal(r.status, 303);
+  saved = JSON.parse(dspace.state.site.metadata['dspace.cms.news'][0].value);
+  assert.equal(saved.pinned, true);
+  assert.deepEqual(saved.translations, { en: { title: 'About us', html: '<p>EN</p>' } }, 'kept by the pin action');
+
+  r = await post('/admin/news/o', cookie, { ...base, 'tr-en-title': '', 'tr-en-html': '' });
+  assert.equal(r.status, 303);
+  assert.equal(JSON.parse(dspace.state.site.metadata['dspace.cms.news'][0].value).translations, undefined, 'both fields empty: removed');
 });
 
 test('news admin: a backend without the field gives a clear error', async () => {

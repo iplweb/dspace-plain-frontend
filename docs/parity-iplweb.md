@@ -474,6 +474,13 @@ menu. Plain has the slots `item.actions`, `community.actions` and
   footer); badge, quick action and editor checkbox in `/admin/news`. Unknown
   keys of a stored item are kept on save. dspace-iplweb's Angular UI does not
   know the key (see docs/status/cms.md).
+- **Plain extra:** language versions, JSON key `"translations":
+  {"<lang>": {"title", "html"}}` (optional, written only when there is one):
+  one item, one address, the reader's UI language shown when the item has a
+  version in it, else its own text (marked `lang=`); listed in a language
+  when it has a version in it. Edited in `/admin/news/<id>` ("Other language
+  versions"). dspace-iplweb's Angular UI keeps the key on save (`extra`) and
+  shows the item's own text.
 - **Depends on:** C1, **write foundation**, admin detection, P4, P5.
 
 #### C3. Site texts (CMS texts) — render S, admin M
