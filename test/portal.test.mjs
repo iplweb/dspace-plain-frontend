@@ -477,3 +477,32 @@ test('the iplweb theme checks the contrast of the portal colours', () => {
     assert.ok(names.includes(what), what);
   }
 });
+
+test('nav.phone "menu": one header row on a phone, the rest under a menu button (no JavaScript needed)', async () => {
+  const portal = FULL();
+  portal.nav.phone = 'menu';
+  portal.topbar.scheme = true;
+  const base = await startSite(portal);
+  const page = await (await fetch(`${base}/community-list`)).text();
+  assert.match(page, /<header class="site-header" data-portal-phone="menu"/);
+  const buttons = page.match(/<div class="portal-phone-buttons">[\s\S]*?<\/details>\s*<\/div>/)[0];
+  assert.match(buttons, /<a class="portal-phone-search" href="\/search" data-portal-phone-search title="Szukaj" aria-label="Szukaj">/, 'without JavaScript the search page');
+  assert.match(buttons, /<details class="portal-phone-menu"><summary title="Menu" aria-label="Menu">/);
+  assert.ok(page.indexOf('portal-phone-buttons') < page.indexOf('<nav class="main-nav"'), 'the buttons before the menu');
+  // the utility bar's tools and links in the menu, before the end of the header
+  const extra = page.match(/<div class="portal-phone-extra">[\s\S]*?<\/header>/)[0];
+  assert.match(extra, /data-scheme-toggle/);
+  assert.match(extra, /<nav class="portal-phone-links" aria-label="Więcej"><a href="https:\/\/example.org\/"/);
+  assert.doesNotMatch(extra, /data-instant-region/, 'one instant region per page');
+  const bundle = page.match(/<script src="([^"]+)" defer><\/script>/)?.[1];
+  assert.ok(bundle, 'the script bundle');
+  assert.match(await (await fetch(new URL(bundle, base))).text(), /\[data-portal-phone-search\]/, 'the script of the search button and Escape');
+  const css = readFileSync(new URL('../contrib/plugins/iplweb-portal/portal.css', import.meta.url), 'utf8');
+  assert.match(css, /\.site-header\[data-portal-phone="menu"\]:not\(:has\(\.portal-phone-menu\[open\]\)\) :is\(\.main-nav, \.quick-search, \.tools, \.portal-phone-extra\) \{ display: none; \}/);
+  assert.match(css, /\.portal-topbar:has\(\+ \.site-header\[data-portal-phone="menu"\]\) \{ display: none; \}/);
+
+  const stock = await (await fetch(`${await startSite(FULL())}/community-list`)).text();
+  assert.doesNotMatch(stock, /<header class="site-header" data-portal-phone|<div class="portal-phone-(buttons|extra)">/, '"stack" by default: nothing changes');
+  assert.match(validatePortal({ nav: { phone: 'drawer' } }).errors.join(), /nav\.phone/);
+  assert.equal(validatePortal({ nav: {} }).config.nav.phone, 'stack');
+});

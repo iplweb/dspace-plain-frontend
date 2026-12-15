@@ -200,6 +200,10 @@ export function validatePortal(data) {
       login: oneOf(nav.login, ['link', 'button'], 'nav.login', errors),
       // "large": the menu entries at 16 px, medium weight
       size: oneOf(nav.size, ['normal', 'large'], 'nav.size', errors),
+      // "menu": on a phone the header is one row (logo, search, menu button) and
+      // the menu, search box, login and utility bar open under the menu button;
+      // "stack" (default): everything stays on the page, row under row
+      phone: oneOf(nav.phone, ['stack', 'menu'], 'nav.phone', errors),
     };
   }
 
