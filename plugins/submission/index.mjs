@@ -29,6 +29,7 @@ import angular from './angular-messages.mjs';
 import angularPl from '../common/angular-messages-pl.mjs';
 import messages from './messages.mjs';
 import { useNameVariants } from '../common/name-variants.mjs';
+import { useLicenseMessages } from '../common/licenses.mjs';
 import {
   AUTOSAVE_PATH, KINDS_PATTERN, editPage, handleAutosavePost, handleEditPost, loadEnv,
 } from './edit.mjs';
@@ -47,6 +48,7 @@ export default {
     app.messages(angularPl); // what dspace-angular's pl.json5 leaves in English
     app.messages(messages);
     useNameVariants(app);
+    useLicenseMessages(app);
     app.style(new URL('./submission.css', import.meta.url), { scope: 'user' });
     app.script(new URL('./submission.js', import.meta.url), { scope: 'user' });
     app.script(new URL('./autosave.js', import.meta.url), { scope: 'user' });

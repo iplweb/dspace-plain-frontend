@@ -11,6 +11,7 @@ import { collectionSortSetting } from './plugins/communities/sort.mjs';
 import { bppBaseUrl } from './plugins/item/author-links.mjs';
 import { geospatialFromEnv } from './plugins/geospatial/settings.mjs';
 import { loginLabelsFromEnv } from './plugins/auth/external.mjs';
+import { licensesFromEnv } from './plugins/common/licenses.mjs';
 
 const env = process.env;
 
@@ -117,6 +118,14 @@ export default {
   // pages (plugins/item/author-links.mjs). Empty: no BPP links; not an
   // http(s) address: a warning at start, no links.
   bpp: { url: bppBaseUrl(env.BPP_URL) },
+
+  // The licences editors choose from ("Licence" in item editing and in a
+  // submission form that has both dc.rights and dc.rights.uri): one choice
+  // sets both fields. LICENSES_FILE: a JSON array of { id, name, uri, label }
+  // (README, "Licence list"); empty: CC BY, BY-SA, BY-NC, BY-NC-SA, BY-ND,
+  // BY-NC-ND 4.0, CC BY-NC-ND 3.0 PL, CC0 1.0 and "All rights reserved"
+  // (plugins/common/licenses.mjs). An unreadable or invalid file stops the start.
+  licenses: licensesFromEnv(env),
 
   // Handles internal only (HANDLE_INTERNAL_ONLY=1; dspace-iplweb's setting of
   // the same name): for a repository that cites its items by DOI. No page

@@ -11,6 +11,8 @@
 //   | name | series | lookup | lookup-name | tag | relation (selectableRelationship
 //   without input type) | group | inline-group (nested fields, see group.mjs)
 //   | disabled (unknown input type)
+//   | license (dc.rights and dc.rights.uri together, a choice from the licence
+//     list: licenseField; the field also has licenses and storeLanguage)
 // A group field also has: group (its parsed inner fields), mandatoryField and
 // relationFields (Angular's DynamicRelationGroupModel); its metadata are all of them.
 // securityLevels: the metadata security levels the field allows (common/metadata-security.mjs).
@@ -18,6 +20,9 @@
 // language when parseForm gets translate (form-texts.mjs), as Angular's
 // templates show them; labelParts: the placeholders of a "series" field.
 
+import {
+  NAME_FIELD, OTHER, URI_FIELD, chosenValues,
+} from '../common/licenses.mjs';
 import { postedSecurityLevel, securityLevelsFor } from '../common/metadata-security.mjs';
 
 /** Angular's SubmissionScopeType values. */
@@ -107,7 +112,7 @@ export function fieldKind(config) {
  * @returns {{ rows: object[][], fields: object[] }}
  */
 export function parseForm(formConfig, {
-  scope = SCOPE.workspace, readOnly = false, security = null, translate = (text) => text,
+  scope = SCOPE.workspace, readOnly = false, security = null, translate = (text) => text, licenses = [], licenseLanguage = null,
 } = {}) {
   const rows = [];
   const fields = [];
@@ -163,7 +168,39 @@ export function parseForm(formConfig, {
       rows.push(out);
     }
   }
-  return { rows, fields };
+  return licenses.length ? licenseField({ rows, fields }, licenses, licenseLanguage) : { rows, fields };
+}
+
+/** Kinds of a dc.rights / dc.rights.uri field that the licence list replaces. */
+const LICENSE_KINDS = ['onebox', 'dropdown', 'textarea', 'lookup', 'tag'];
+
+/**
+ * A form with a dc.rights field and a dc.rights.uri field: the two become one
+ * "license" field (a choice from the licence list, common/licenses.mjs) in
+ * the place of dc.rights, holding the values of both, as a qualdrop field
+ * holds several metadata. DSpace only takes values of fields in the form
+ * (DescribeStep), so both have to be there.
+ */
+export function licenseField(parsed, licenses, storeLanguage = null) {
+  const only = (name) => parsed.fields.find((f) => f.metadata.length === 1 && f.metadata[0] === name && LICENSE_KINDS.includes(f.kind));
+  const name = only(NAME_FIELD);
+  const uri = only(URI_FIELD);
+  if (!name || !uri) {
+    return parsed;
+  }
+  Object.assign(name, {
+    kind: 'license',
+    metadata: [NAME_FIELD, URI_FIELD],
+    selectable: [...name.selectable, ...uri.selectable],
+    repeatable: false,
+    vocabulary: null,
+    languageCodes: [],
+    readOnly: name.readOnly || uri.readOnly,
+    licenses,
+    storeLanguage,
+  });
+  const rows = parsed.rows.map((row) => row.filter((f) => f !== uri)).filter((row) => row.length);
+  return { rows, fields: parsed.fields.filter((f) => f !== uri) };
 }
 
 /**
@@ -403,6 +440,21 @@ export function readField(field, sectionId, form, { positional = false } = {}) {
     case 'dropdown':
       get('v').forEach(entry);
       break;
+    case 'license': {
+      // "other" (or an id no longer on the list): keep the stored values (values null)
+      const wanted = chosenValues(field.licenses, form.get(inputName(sectionId, field.key, 'lic')) ?? OTHER, field.storeLanguage);
+      if (!wanted) {
+        return { values: null, invalid: false };
+      }
+      [[NAME_FIELD, wanted.name], [URI_FIELD, wanted.uri]].forEach(([metadata, value]) => {
+        if (value) {
+          values.push({
+            value, language: null, authority: null, confidence: -1, metadata, securityLevel: security(0),
+          });
+        }
+      });
+      break;
+    }
     case 'list':
       // checkboxes (repeatable) or radio buttons: the chosen vocabulary entries
       get('sel').forEach((v) => entry(v, -1));

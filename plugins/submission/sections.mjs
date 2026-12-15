@@ -76,6 +76,7 @@ const formSection = {
     const translate = formTexts(ctx);
     s.parsed = parseForm(s.config, {
       scope: env.scope, readOnly: s.readOnly, security: env.security, translate,
+      licenses: ctx.config.licenses ?? [], licenseLanguage: ctx.config.languages?.[0] ?? null,
     });
     s.entries = new Map();
     s.hierarchical = new Map();
@@ -119,6 +120,9 @@ const formSection = {
         continue;
       }
       const { values, invalid } = readField(field, s.id, form);
+      if (values === null) {
+        continue; // a licence left as it is ("other")
+      }
       if (invalid) {
         s.invalid.push(field);
         continue; // a date that is not one: leave the stored value
