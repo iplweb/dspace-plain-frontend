@@ -86,6 +86,42 @@ export function externalLoginPath(method, next) {
   return `/login/external/${encodeURIComponent(method)}?next=${encodeURIComponent(next)}`;
 }
 
+const LABEL_PART = /^([a-z]{2,3}(?:-[A-Za-z0-9]+)?)\s*=\s*(.*)$/s;
+
+/**
+ * Own button labels of the external methods (LOGIN_LABEL_OIDC, LOGIN_LABEL_SAML,
+ * LOGIN_LABEL_SHIBBOLETH, LOGIN_LABEL_ORCID): { method: { lang | '*': text } }.
+ * A value is one text for every language ("Log in with Microsoft 365") or
+ * texts by language separated by "|" ("pl=Zaloguj przez Microsoft 365|en=Log in
+ * with Microsoft 365"); the languages it leaves out keep the translation.
+ */
+export function loginLabelsFromEnv(env, warn = (message) => console.warn(`[plain] ${message}`)) {
+  const labels = {};
+  for (const method of EXTERNAL_METHODS) {
+    const key = `LOGIN_LABEL_${method.toUpperCase()}`;
+    const value = String(env[key] ?? '').trim();
+    if (!value) {
+      continue;
+    }
+    const parts = value.split('|').map((p) => p.trim()).filter(Boolean);
+    const byLang = parts.map((p) => LABEL_PART.exec(p));
+    if (byLang.every(Boolean)) {
+      labels[method] = Object.fromEntries(byLang.map(([, lang, text]) => [lang, text.trim()]).filter(([, text]) => text));
+    } else if (byLang.some(Boolean)) {
+      warn(`${key}: mixes "lang=text" parts and plain text; ignored, the button keeps its translation`);
+    } else {
+      labels[method] = { '*': value };
+    }
+  }
+  return labels;
+}
+
+/** Text of an external method's button: the site's own label, else the translation (ng:login.form.<method>). */
+export function externalLabel(ctx, method) {
+  const own = ctx.config?.login?.labels?.[method];
+  return own?.[ctx.lang] ?? own?.['*'] ?? ctx.t(`ng:login.form.${method}`);
+}
+
 /** Links that start an external login (the login page and the header menu). */
 export function externalButtons(ctx, methods, next) {
   const list = externalMethods(methods);
@@ -94,7 +130,7 @@ export function externalButtons(ctx, methods, next) {
   }
   const query = next && next !== '/' ? `?next=${encodeURIComponent(next)}` : '';
   return html`<div class="external-logins">${list.map((m) => html`<a class="button external-login" rel="nofollow"
-href="/login/external/${m.name}${query}">${ctx.t(`ng:login.form.${m.name}`)}</a>`)}</div>`;
+href="/login/external/${m.name}${query}">${externalLabel(ctx, m.name)}</a>`)}</div>`;
 }
 
 export function setupExternalLogin(app) {
