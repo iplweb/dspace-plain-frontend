@@ -154,7 +154,9 @@ async function opensearchEnabled(ctx) {
  *                    keep (extra URL parameters to keep), form (search box), scopes (scope selector),
  *                    csvExport (Angular's showCsvExport: the CSV export button for administrators),
  *                    quickSearch (false: the query field without data-quick-search, the hook
- *                    of a quick-search plugin; fixed-filter searches never have it)
+ *                    of a quick-search plugin; fixed-filter searches never have it),
+ *                    defaultSort ("<field>,ASC|DESC" without ?sort=), fallbackSort (used
+ *                    instead when defaultSort is not one of the configuration's sort options)
  * @returns {Promise<{redirect?: string, error?: string, body?: any, head?: any, data?: object}>}
  */
 export async function searchView(ctx, o) {
@@ -176,7 +178,6 @@ export async function searchView(ctx, o) {
   }
   const read = readParams(ctx, keep);
   const { params, rpp, page } = read;
-  const sort = read.sort || o.defaultSort || '';
   const configuration = o.configuration || ctx.query.get('configuration') || 'default';
   const scope = o.scope || params.get('scope') || '';
   const size = PAGE_SIZES.includes(rpp) ? rpp : ctx.config.pageSize;
@@ -196,6 +197,8 @@ export async function searchView(ctx, o) {
     + `${scope ? `&scope=${encodeURIComponent(scope)}` : ''}`, ctx.shared);
   const facets = (config.body?.filters ?? []).filter((f) => f.hasFacets);
   const sortOptions = config.body?.sortOptions ?? [];
+  const defaultSort = o.fallbackSort && !sortValues(sortOptions).includes(o.defaultSort) ? o.fallbackSort : o.defaultSort;
+  const sort = read.sort || defaultSort || '';
   const more = Number(ctx.query.get(`more.${ctx.query.get('more')}`)) || 0;
   const facetValues = (f) => {
     const fp = new URLSearchParams(common);
@@ -247,7 +250,7 @@ export async function searchView(ctx, o) {
     ctx.fail(results.status === 404 ? 404 : 500);
   }
   const data = {
-    basePath, params, configuration, scope, size, sort, sortOptions, feed, defaultSort: o.defaultSort, view,
+    basePath, params, configuration, scope, size, sort, sortOptions, feed, defaultSort, view,
     communities, scopeName: scopeObject?.name ?? null,
     // Angular's searchConfig: the configuration only when one is chosen (route, ?configuration=)
     csv: csv && { state: csv, configuration: o.configuration || ctx.query.get('configuration') || '', fixed: o.fixed ?? [] },
@@ -403,6 +406,11 @@ function appliedChips(ctx, data) {
     chips.push(html`<a class="chip" href="${urlWith(data.basePath, next)}" rel="nofollow" title="${ctx.t('search.remove')}">${label}: ${shown} ✕</a>`);
   }
   return chips.length ? html`<div class="applied">${chips}</div>` : '';
+}
+
+/** The values of the sort select ("<field>,ASC|DESC"; relevance: score,DESC). */
+function sortValues(sortOptions) {
+  return sortOptions.map((o) => `${o.name},${(o.sortOrder || 'desc').toUpperCase()}`);
 }
 
 function settings(ctx, data) {
