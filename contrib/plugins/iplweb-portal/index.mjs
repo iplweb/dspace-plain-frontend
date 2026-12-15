@@ -19,8 +19,10 @@
 //                page's language, never visitors' queries; popular.mjs) and the
 //                advanced search link
 //   stats        a bar of counters (items, authors, items with full text,
-//                downloads this year from the statistics Solr core), each
-//                hidden below its minimum
+//                collections, new items this year / in 30 days, downloads and
+//                item views this year / in total from the statistics Solr
+//                core, visitors online now counted in memory: online.mjs),
+//                each hidden below its minimum
 //   communities  top-level communities as cards: icon, description, item
 //                count, "Browse →"; or their collections (show)
 //   recent       recent items with a type badge (dc.type), an open-access
@@ -41,6 +43,7 @@ import { isBackendDown, list, meta, metaAll } from '../../../src/core/api.mjs';
 import { ROOT, siteDir } from '../../../src/core/catalog.mjs';
 import { html, raw } from '../../../src/core/html.mjs';
 import { metaIn } from '../../../src/core/languages.mjs';
+import { FRAGMENT_PARAM } from '../../../src/core/server.mjs';
 import { languageUrl, loadChrome } from '../../../src/layout/index.mjs';
 import { dsoUrl, itemTitle } from '../../../src/layout/util.mjs';
 import { useAngularMessages } from '../../../plugins/common/i18n.mjs';
@@ -53,6 +56,7 @@ import {
 } from './data.mjs';
 import { iconSvg } from './icons.mjs';
 import messages from './messages.mjs';
+import { createOnlineTracker } from './online.mjs';
 import { PORTAL_FIELD, siteSource } from './source.mjs';
 
 const PREFIX = '/_plugin/iplweb-portal';
@@ -208,8 +212,36 @@ export default {
       return ctx.portal;
     }
     const P = (ctx) => ctx.portal ?? {};
+
+    // ---- visitors online now (stats counter "online") --------------------------
+    // every page a person loads, whatever the configuration (cheap), so the
+    // number is right as soon as the counter is switched on. Anonymous
+    // visitors before the page cache (interceptors run for every page
+    // request of theirs), logged-in ones in a guard (their pages are never
+    // cached). Not counted: other methods, the server's own paths (/_plain/,
+    // /_plugin/), files (a dot in the last segment), fragments asked for by
+    // page scripts, requests that do not accept HTML (scripts, feeds),
+    // robots (online.mjs).
+    const online = createOnlineTracker();
+    const visit = (req, url) => {
+      if (req.method === 'GET' && !url.pathname.startsWith('/_') && !/\.[^/]*$/.test(url.pathname)
+        && !url.searchParams.has(FRAGMENT_PARAM) && /\btext\/html\b/i.test(req.headers.accept ?? '')) {
+        // the client address as the ops plugin derives it (TRUST_PROXY), else the peer
+        online.record(req.clientIp ?? req.socket?.remoteAddress ?? '', req.headers['user-agent']);
+      }
+    };
+    app.intercept((req, url) => {
+      visit(req, url);
+      return null;
+    });
+    app.guard((ctx) => {
+      if (ctx.session && ctx.fragment === null) {
+        visit(ctx.req, ctx.url);
+      }
+    });
+
     app.iplwebPortal = {
-      field: PORTAL_FIELD, file, filePortal, server, resolve: resolvePortal,
+      field: PORTAL_FIELD, file, filePortal, server, resolve: resolvePortal, online,
     };
     useAngularMessages(app);
     app.messages(messages);
@@ -374,7 +406,7 @@ export default {
       }
       const cards = collections ?? data.communities;
       await Promise.all([
-        stats && counters(ctx, stats, browses).then((c) => { portalData.counters = c; }),
+        stats && counters(ctx, stats, browses, { online }).then((c) => { portalData.counters = c; }),
         communities?.counts && Promise.all(cards.map((c) => communityCount(ctx, c)))
           .then((n) => { portalData.communityCounts = n; }),
         recent?.openAccess && data.recent && Promise.all(data.recent.map((item) => accessStatus(ctx, item)))
@@ -447,9 +479,13 @@ export default {
       if (!list.length) {
         return '';
       }
-      const year = new Date().getFullYear();
-      return html`<section class="portal-stats" data-ap-after="banner" aria-label="${stats.title ? tx(ctx, stats.title) : ctx.t('portal.stats')}"><dl class="portal-stats-list">
-${list.map((c) => html`<div class="portal-stat"><dt>${stats.labels[c.id] ? tx(ctx, stats.labels[c.id]).replace('{year}', year) : ctx.t(`portal.stats.${c.id}`, { year })}</dt><dd>${formatCount(c.value, ctx.lang)}</dd></div>`)}
+      const vars = { year: new Date().getFullYear(), minutes: stats.onlineMinutes };
+      const label = (id) => (stats.labels[id]
+        ? tx(ctx, stats.labels[id]).replace(/\{(year|minutes)\}/g, (_, name) => vars[name])
+        : ctx.t(`portal.stats.${id}`, vars));
+      // data-count: how many tiles, for the columns of the grid (portal.css)
+      return html`<section class="portal-stats" data-ap-after="banner" aria-label="${stats.title ? tx(ctx, stats.title) : ctx.t('portal.stats')}"><dl class="portal-stats-list" data-count="${list.length}">
+${list.map((c) => html`<div class="portal-stat${c.id === 'online' ? ' portal-stat-online' : ''}"><dt>${label(c.id)}</dt><dd>${formatCount(c.value, ctx.lang)}</dd></div>`)}
 </dl></section>`;
     }
 
