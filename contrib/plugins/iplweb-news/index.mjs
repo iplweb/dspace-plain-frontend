@@ -11,7 +11,10 @@
 //                how many, default 5, 0 hides the block
 //   /news        every item visitors see, pinned first, then newest, 10 per page
 //   /news/<slug> one item, in the reader's UI language when the item is
-//                translated into it (else its own text, marked with lang=):
+//                translated into it (else its own text, marked with lang=);
+//                a version with its own address (/news/about for the English
+//                version of /news/o-repozytorium) shows that version there,
+//                with hreflang alternates between the addresses:
 //                own <title>, meta description, OpenGraph tags;
 //                404 for unknown or hidden ones (administrators see hidden
 //                items, with a notice). Slot news.actions in the title row
@@ -43,8 +46,9 @@ import {
 } from '../../../plugins/common/site-admin.mjs';
 import messages from './messages.mjs';
 import {
-  NEWS_FIELD, NEWS_LIMITS, excerpt, firstImage, formatNewsDate, localizeNews, newId, newsLanguages, paginate,
-  serializeNewsItem, siteNews, slugify, sortNews, storedSize, today, uniqueSlug, validateNewsItem, visibleNews,
+  NEWS_FIELD, NEWS_LIMITS, excerpt, firstImage, formatNewsDate, localizeNews, newId, newsLanguages, newsSlugs, paginate,
+  serializeNewsItem, siteNews, slugLanguage, slugify, sortNews, storedSize, today, uniqueSlug, validateNewsItem,
+  visibleNews,
 } from './model.mjs';
 
 /** Items per page of /news (dspace-iplweb NEWS_PAGE_SIZE). */
@@ -59,6 +63,17 @@ export function homeNewsCount(value) {
   }
   const n = Number(value);
   return Number.isInteger(n) && n >= 0 ? Math.min(n, 50) : DEFAULT_HOME_NEWS;
+}
+
+/** <link rel="alternate" hreflang> of an item whose language versions have their own addresses ('' when none has). */
+function alternateLinks(ctx, item) {
+  const versions = Object.entries(item.translations ?? {}).filter(([, tr]) => tr.slug);
+  if (!versions.length || !item.lang) {
+    return '';
+  }
+  const origin = siteOrigin(ctx);
+  return [[item.lang, item.slug], ...versions.map(([lang, tr]) => [lang, tr.slug])]
+    .map(([lang, slug]) => html`<link rel="alternate" hreflang="${lang}" href="${origin}/news/${slug}">\n`);
 }
 
 /** <meta> description and OpenGraph tags of a news page (dspace-iplweb news-head.service.ts). */
@@ -113,8 +128,9 @@ function translationsFromForm(form, languages) {
   for (const code of languages) {
     const title = (form.get(`tr-${code}-title`) ?? '').trim();
     const text = sanitizeNewsHtml(form.get(`tr-${code}-html`) ?? '').trim();
-    if (title || text) {
-      translations[code] = { title, html: text };
+    const slug = (form.get(`tr-${code}-slug`) ?? '').trim();
+    if (title || text || slug) {
+      translations[code] = { title, html: text, ...(slug ? { slug } : {}) };
     }
   }
   return translations;
@@ -182,7 +198,8 @@ function editorPage(ctx, { item, isNew, taken, errors = [], error = '', status }
   const fieldErrors = {};
   for (const key of errors) {
     const field = { 'title-required': 'title', 'title-too-long': 'title', date: 'date', lang: 'lang', slug: 'slug',
-      'slug-taken': 'slug', 'html-too-long': 'html', 'translation-title': 'translations', 'translation-lang': 'translations' }[key];
+      'slug-taken': 'slug', 'html-too-long': 'html', 'translation-title': 'translations', 'translation-lang': 'translations',
+      'translation-slug': 'translations', 'translation-slug-taken': 'translations' }[key];
     if (field) {
       fieldErrors[field] = t(`iplweb.news.error.${key}`);
     }
@@ -250,6 +267,11 @@ ${languages.map((code) => {
     return html`<details class="news-translation"${tr.title || tr.html ? ' open' : ''} data-lang="${code}">
 <summary>${languageLabel(code)}${tr.title || tr.html ? '' : html` <span class="muted">(${t('iplweb.news.admin.translation-none')})</span>`}</summary>
 ${ctx.c.uiText({ name: `tr-${code}-title`, label: t('iplweb.news.admin.field.title'), value: tr.title, attrs: { maxlength: NEWS_LIMITS.title, lang: code } })}
+<div class="ui-field news-slug">
+<label for="f-tr-${code}-slug">${t('iplweb.news.admin.translation-slug')}</label>
+<div class="news-slug-input"><span class="news-slug-prefix" aria-hidden="true">/news/</span><input type="text" id="f-tr-${code}-slug" name="tr-${code}-slug" value="${tr.slug ?? ''}" maxlength="${NEWS_LIMITS.slug}" pattern="[a-z0-9]+(-[a-z0-9]+)*" spellcheck="false" aria-describedby="f-tr-${code}-slug-note"></div>
+<div class="ui-note" id="f-tr-${code}-slug-note"><span class="ui-hint">${t('iplweb.news.admin.translation-slug-help', { slug: item.slug || '…' })}</span></div>
+</div>
 ${htmlEditor(ctx, { name: `tr-${code}-html`, value: tr.html, label: t('iplweb.news.admin.field.body'), rows: 10 })}
 </details>`;
   })}
@@ -335,6 +357,10 @@ export default {
         'iplweb.news.admin.translation-none': 'none',
         'iplweb.news.error.translation-title': 'A language version needs a title.',
         'iplweb.news.error.translation-lang': 'A language version must be in another language than the item.',
+        'iplweb.news.admin.translation-slug': 'Own address (optional)',
+        'iplweb.news.admin.translation-slug-help': 'E.g. "about": this version is then also at /news/about, always in this language. Without it, it is shown at /news/{slug} to readers who chose this language.',
+        'iplweb.news.error.translation-slug': 'The address may contain only lower-case letters, digits and hyphens.',
+        'iplweb.news.error.translation-slug-taken': 'Another news item or language version already uses this address.',
       },
       pl: {
         'iplweb.news.admin.confirm-title': 'Usuń aktualność',
@@ -343,6 +369,10 @@ export default {
         'iplweb.news.admin.translation-none': 'brak',
         'iplweb.news.error.translation-title': 'Wersja językowa musi mieć tytuł.',
         'iplweb.news.error.translation-lang': 'Wersja językowa musi być w innym języku niż aktualność.',
+        'iplweb.news.admin.translation-slug': 'Własny adres (opcjonalnie)',
+        'iplweb.news.admin.translation-slug-help': 'Np. „about”: ta wersja będzie wtedy także pod /news/about, zawsze w tym języku. Bez tego pokazuje się pod /news/{slug} czytelnikom, którzy wybrali ten język.',
+        'iplweb.news.error.translation-slug': 'Adres może zawierać tylko małe litery, cyfry i łączniki.',
+        'iplweb.news.error.translation-slug-taken': 'Ten adres ma już inna aktualność albo wersja językowa.',
       },
     });
     app.style(new URL('./news.css', import.meta.url));
@@ -392,8 +422,9 @@ ${ctx.c.pagination({ page: page.page - 1, totalPages: page.pages })}`}
 
     app.route('/news/:slug', async (ctx) => {
       const { t } = ctx;
-      const found = (await allNews(ctx)).find((i) => i.slug === ctx.params.slug);
-      const item = found && localizeNews(found, ctx.lang);
+      const found = (await allNews(ctx)).find((i) => newsSlugs(i).includes(ctx.params.slug));
+      // the address of a language version shows that version, whatever the UI language
+      const item = found && localizeNews(found, slugLanguage(found, ctx.params.slug) ?? ctx.lang);
       const visible = item && (!item.hidden || await isSiteAdmin(ctx));
       if (!visible) {
         const title = t('iplweb.news.not-found');
@@ -413,13 +444,13 @@ ${ctx.c.pagination({ page: page.page - 1, totalPages: page.pages })}`}
       return {
         title: item.title,
         cacheable: !item.hidden,
-        head: headTags(ctx, {
+        head: html`${headTags(ctx, {
           title: item.title,
           description: excerpt(item.html, 200) || item.title,
           type: listed ? 'article' : 'website',
           published: listed ? item.date : undefined,
           image: firstImage(body),
-        }),
+        })}${alternateLinks(ctx, found)}`,
         body: html`${ctx.c.breadcrumbs(listed ? [{ href: '/news', label: t('iplweb.news.breadcrumbs') }, { label: item.title }] : [{ label: item.title }])}
 <article class="news-page news-article${listed ? '' : ' news-unlisted'}" data-test="iplweb-news-item"${langAttr(ctx, item)}>
 ${ctx.c.titleRow(heading, 'news.actions', { item, url: siteOrigin(ctx) + ctx.url.pathname })}
@@ -494,7 +525,7 @@ ${listed ? html`<p><a class="news-back" href="/news">‹ ${t('iplweb.news.all')}
       if (!isNew && !existing) {
         ctx.fail(404);
       }
-      const taken = (id) => news.items.filter((i) => i.id !== id).map((i) => i.slug);
+      const taken = (id) => news.items.filter((i) => i.id !== id).flatMap(newsSlugs);
       if (ctx.req.method !== 'POST') {
         if (isNew && news.items.length >= NEWS_LIMITS.items) {
           ctx.flash(t('iplweb.news.error.too-many'), 'error');
@@ -539,7 +570,7 @@ ${listed ? html`<p><a class="news-back" href="/news">‹ ${t('iplweb.news.all')}
           throw error;
         }
         const fieldKeys = ['title-required', 'title-too-long', 'date', 'html-too-long', 'lang', 'slug', 'slug-taken',
-          'translation-title', 'translation-lang', 'id', 'too-many', 'total-too-big'];
+          'translation-title', 'translation-lang', 'translation-slug', 'translation-slug-taken', 'id', 'too-many', 'total-too-big'];
         return editorPage(ctx, {
           item,
           isNew,

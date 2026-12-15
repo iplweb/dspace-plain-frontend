@@ -352,6 +352,39 @@ test('news: one address, the reader\'s language version, else the item\'s own te
   assert.doesNotMatch(await (await get('/news', { lang: 'en' })).text(), /Nowość/, 'not listed in a language it has no text in');
 });
 
+test('news: a language version with its own address (slug), hreflang alternates, unique addresses', async () => {
+  const o = item({ id: 'o', slug: 'o-repozytorium', title: 'O repozytorium', lang: 'pl', html: '<p>Tekst polski.</p>',
+    translations: { en: { title: 'About the repository', html: '<p>English text.</p>', slug: 'about' } } });
+  const stored = serializeNewsItem(o);
+  assert.match(stored, /"slug":"about"/);
+  assert.equal(serializeNewsItem(parseNews([stored]).items[0]), stored);
+  assert.doesNotMatch(serializeNewsItem({ ...o, translations: { en: { title: 'A', html: '' } } }), /"en":\{[^}]*slug/, 'no slug key when none');
+  assert.deepEqual(validateNewsItem({ ...o, translations: { en: { title: 'A', html: '', slug: 'Bad Slug' } } }), ['translation-slug']);
+  assert.deepEqual(validateNewsItem({ ...o, translations: { en: { title: 'A', html: '', slug: 'o-repozytorium' } } }), ['translation-slug-taken']);
+  assert.deepEqual(validateNewsItem({ ...o, translations: { en: { title: 'A', html: '', slug: 'first' } } }, [item()]), ['translation-slug-taken']);
+  assert.deepEqual(validateNewsItem(item({ id: 'x', slug: 'about' }), [o]), ['slug-taken'], 'an item cannot take a version\'s address');
+  assert.equal(parseNews([stored, serializeNewsItem(item({ id: 'x', slug: 'about' }))]).invalid.length, 1, 'stored duplicate: first wins');
+  assert.equal(localizeNews(parseNews([stored]).items[0], 'en').slug, 'about');
+
+  setSite({ 'dspace.cms.news': newsValues([o]) });
+  let page = await (await get('/news/about', { lang: 'pl' })).text();
+  assert.match(page, /<title>About the repository \| T<\/title>/, 'the version\'s own address shows it whatever the UI language');
+  assert.match(page, /English text\./);
+  assert.match(page, /data-test="iplweb-news-item" lang="en"/);
+  assert.match(page, /<link rel="alternate" hreflang="pl" href="http:\/\/[^"]+\/news\/o-repozytorium">/);
+  assert.match(page, /<link rel="alternate" hreflang="en" href="http:\/\/[^"]+\/news\/about">/);
+  page = await (await get('/news/o-repozytorium', { lang: 'pl' })).text();
+  assert.match(page, /Tekst polski\./);
+  assert.match(page, /hreflang="en"/);
+  assert.match(await (await get('/news/o-repozytorium', { lang: 'en' })).text(), /English text\./, 'the item\'s address still follows the UI language');
+
+  setSite({ 'dspace.cms.news': newsValues([{ ...o, unlisted: false }]) });
+  const archive = await (await get('/news', { lang: 'en' })).text();
+  assert.match(archive, /href="\/news\/about"/, 'lists in English link to the English address');
+  assert.doesNotMatch(archive, /href="\/news\/o-repozytorium"/);
+  assert.match(await (await get('/news', { lang: 'pl' })).text(), /href="\/news\/o-repozytorium"/);
+});
+
 test('news: an unlisted item is a page of its own, not in the home block, the archive or the counts', async () => {
   setSite({
     'dspace.cms.news': newsValues([
@@ -523,6 +556,14 @@ test('news admin: language versions are edited with the item and kept by other a
   saved = JSON.parse(dspace.state.site.metadata['dspace.cms.news'][0].value);
   assert.equal(saved.pinned, true);
   assert.deepEqual(saved.translations, { en: { title: 'About us', html: '<p>EN</p>' } }, 'kept by the pin action');
+
+  r = await post('/admin/news/o', cookie, { ...base, 'tr-en-title': 'About us', 'tr-en-html': '<p>EN</p>', 'tr-en-slug': 'o' });
+  assert.equal(r.status, 422);
+  assert.match(await r.text(), /Another news item or language version already uses this address./);
+  r = await post('/admin/news/o', cookie, { ...base, 'tr-en-title': 'About us', 'tr-en-html': '<p>EN</p>', 'tr-en-slug': 'about-us' });
+  assert.equal(r.status, 303);
+  assert.equal(JSON.parse(dspace.state.site.metadata['dspace.cms.news'][0].value).translations.en.slug, 'about-us');
+  assert.match(await (await get('/admin/news/o', { cookie })).text(), /name="tr-en-slug" value="about-us"/);
 
   r = await post('/admin/news/o', cookie, { ...base, 'tr-en-title': '', 'tr-en-html': '' });
   assert.equal(r.status, 303);
