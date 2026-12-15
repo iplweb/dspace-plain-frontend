@@ -6,7 +6,7 @@
 import { html, raw } from '../../../../src/core/html.mjs';
 import { iconSvg } from '../icons.mjs';
 import { getPath, isOn, textOf } from './model.mjs';
-import { ICON_NAMES, SECTIONS } from './schema.mjs';
+import { ICON_NAMES, fieldsOf, sectionsOf } from './schema.mjs';
 
 export const PATH = '/admin/home-page';
 export const DEVICES = { desktop: '100%', tablet: '820px', phone: '390px' };
@@ -195,8 +195,9 @@ function historyHtml(ctx, data) {
 </section>
 <section class="pe-box"><h3>JSON</h3>
   <p class="pe-small pe-muted">${L(ctx, ['Szkic jako JSON (format pliku portal.json, docs/portal.md). Zmiana tutaj zastępuje szkic.', 'The draft as JSON (the format of portal.json, docs/portal.md). A change here replaces the draft.'])}</p>
-  <textarea name="json" rows="16" class="pe-mono" spellcheck="false">${JSON.stringify(data.draft, null, 2)}</textarea>
-  <p class="pe-row"><button class="button secondary" name="do" value="json">${L(ctx, ['Wczytaj JSON do szkicu', 'Load the JSON into the draft'])}</button>
+  ${data.mode === 'content' ? html`<p class="pe-small pe-muted">${L(ctx, ['Tryb „tylko treść”: wygląd (szerokość, krój i wielkość belki i menu, kolory) ustawia się w pliku na serwerze.', 'Content-only mode: the look (width, style and size of the bars, colours) is set in the file on the server.'])}</p>
+  <p class="pe-row">` : html`<textarea name="json" rows="16" class="pe-mono" spellcheck="false">${JSON.stringify(data.draft, null, 2)}</textarea>
+  <p class="pe-row"><button class="button secondary" name="do" value="json">${L(ctx, ['Wczytaj JSON do szkicu', 'Load the JSON into the draft'])}</button>`}
   <a class="button secondary" href="${PATH}/export">${L(ctx, ['Pobierz szkic (plik)', 'Download the draft (file)'])}</a></p>
 </section>`;
 }
@@ -234,14 +235,14 @@ ${messagesHtml(state)}
 ${errors.length ? html`<div class="pe-errors" role="alert"><p>${L(ctx, ['Do poprawienia (te ustawienia zostaną pominięte):', 'To fix (these settings are left out):'])}</p><ul>${errors.map((e) => html`<li>${e}</li>`)}</ul></div>` : ''}
 <div class="pe-body">
   <nav class="pe-nav" aria-label="${L(ctx, ['Części strony', 'Parts of the page'])}"><ul>
-    ${SECTIONS.map((s) => html`<li><a href="${q({ s: s.id })}"${s.id === section.id ? raw(' aria-current="page"') : ''}><span class="pe-dot${isOn(draft, s.id) ? ' on' : ''}" aria-hidden="true"></span>${L(ctx, s.label)}${isOn(draft, s.id) ? '' : html`<span class="pe-sr"> (${L(ctx, ['wyłączone', 'off'])})</span>`}</a></li>`)}
+    ${sectionsOf(data.mode).map((s) => html`<li><a href="${q({ s: s.id })}"${s.id === section.id ? raw(' aria-current="page"') : ''}><span class="pe-dot${isOn(draft, s.id) ? ' on' : ''}" aria-hidden="true"></span>${L(ctx, s.label)}${isOn(draft, s.id) ? '' : html`<span class="pe-sr"> (${L(ctx, ['wyłączone', 'off'])})</span>`}</a></li>`)}
     <li class="pe-nav-sep"><a href="${q({ s: 'history' })}"${isHistory ? raw(' aria-current="page"') : ''}>${L(ctx, ['Historia, plik, JSON', 'History, file, JSON'])}</a></li>
   </ul></nav>
   <div class="pe-panel">
   ${isHistory ? historyHtml(ctx, data) : html`<h2>${L(ctx, section.label)}</h2>
     ${section.hint ? html`<p class="pe-muted">${L(ctx, section.hint)}</p>` : ''}
     <label class="pe-check pe-switch"><input type="checkbox" name="on" value="1"${on ? raw(' checked') : ''} data-pe-submit> ${L(ctx, ['Pokazuj tę część', 'Show this part'])}</label>
-    ${on ? section.fields.map((f) => field(ctx, f, `${section.id}.${f.key}`, getPath(draft, `${section.id}.${f.key}`), data)) : html`<p class="pe-muted">${L(ctx, ['Wyłączona: strona pokazuje standardowy wygląd tej części. Ustawienia zostają zapamiętane.', 'Off: the page shows the standard look of this part. The settings are kept.'])}</p>`}
+    ${on ? fieldsOf(section, data.mode).map((f) => field(ctx, f, `${section.id}.${f.key}`, getPath(draft, `${section.id}.${f.key}`), data)) : html`<p class="pe-muted">${L(ctx, ['Wyłączona: strona pokazuje standardowy wygląd tej części. Ustawienia zostają zapamiętane.', 'Off: the page shows the standard look of this part. The settings are kept.'])}</p>`}
     <p class="pe-row pe-apply"><button class="button" name="do" value="apply">${L(ctx, ['Zastosuj w podglądzie', 'Apply to the preview'])}</button></p>`}
   </div>
   <div class="pe-preview">

@@ -11,6 +11,7 @@ import { after, before, beforeEach, test } from 'node:test';
 
 import { createApp } from '../src/core/app.mjs';
 import { createServer } from '../src/core/server.mjs';
+import { editorMode } from '../contrib/plugins/iplweb-portal/editor/index.mjs';
 import { applyForm, newState, normalize, runAction, textValue } from '../contrib/plugins/iplweb-portal/editor/model.mjs';
 import { PORTAL_FIELD, PORTAL_HISTORY_FIELD } from '../contrib/plugins/iplweb-portal/source.mjs';
 import { presetById } from '../contrib/themes/iplweb/engine/presets.mjs';
@@ -206,4 +207,73 @@ test('the cards section lists the collections with icons and order; JSON import'
   page = await (await get('/admin/home-page?s=history', cookie)).text();
   assert.match(page, /not valid JSON/);
   await post('/admin/home-page?s=history', cookie, { _token: token, s: 'history', do: 'discard' });
+});
+
+test('PORTAL_EDITOR=content: no look settings in the editor, and posted ones are ignored', async () => {
+  assert.equal(editorMode('content'), 'content');
+  assert.equal(editorMode('Content '), 'content');
+  assert.equal(editorMode(''), 'full');
+  assert.equal(editorMode('true'), 'full');
+  const dir = path.join(root, 'site-content');
+  mkdirSync(path.join(dir, 'appearance'), { recursive: true });
+  writeFileSync(path.join(dir, 'portal.json'), JSON.stringify({ ...FILE, layout: { widths: [1280, 1536] }, topbar: { style: 'smallcaps', size: 'large' } }));
+  writeFileSync(path.join(dir, 'appearance/theme.json'), JSON.stringify(presetById('university').theme));
+  process.env.PORTAL_EDITOR = 'content';
+  let app;
+  try {
+    app = createApp({
+      port: 0, host: '127.0.0.1', rest: dspace.rest, publicRest: dspace.rest, siteName: 'Akademia Pożarnicza', languages: ['pl', 'en'],
+      colorScheme: 'auto', cache: { max: 0, ttlMs: 1, staleMs: 1 }, sharedTtlMs: 1, inlineCss: true, pageSize: 10,
+      endUserAgreement: false, siteDir: dir,
+    });
+    for (const p of ['../src/layout/index.mjs', '../src/ui/index.mjs', '../plugins/home/index.mjs', '../plugins/auth/index.mjs',
+      '../plugins/admin-menu/index.mjs', '../contrib/plugins/iplweb-portal/index.mjs', '../contrib/themes/iplweb/index.mjs']) {
+      await app.use(new URL(p, import.meta.url).href);
+    }
+  } finally {
+    delete process.env.PORTAL_EDITOR;
+  }
+  const server = createServer(app);
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const r0 = await fetch(`${base}/login`, {
+      method: 'POST', redirect: 'manual', headers: { Origin: base },
+      body: new URLSearchParams({ email: ANN.email, password: PASSWORD, next: '/' }),
+    });
+    const cookie = r0.headers.get('set-cookie').split(';')[0];
+    const g = (p) => fetch(`${base}${p}`, { headers: { Cookie: cookie }, redirect: 'manual' });
+    let page = await (await g('/admin/home-page?s=topbar')).text();
+    const token = tokenOf(page);
+    assert.doesNotMatch(page, /name="v:topbar.style"/);
+    assert.doesNotMatch(page, /name="v:topbar.size"/);
+    assert.match(page, /add:topbar.links/);
+    assert.doesNotMatch(page, /\?s=layout"/, 'no page width section');
+    assert.doesNotMatch(page, /name="json"/);
+    page = await (await g('/admin/home-page?s=layout')).text();
+    assert.doesNotMatch(page, /name="m:layout.widths"/);
+    // a crafted post of look settings changes nothing
+    await fetch(`${base}/admin/home-page?s=topbar`, {
+      method: 'POST', redirect: 'manual', headers: { Cookie: cookie, Origin: base },
+      body: new URLSearchParams({ _token: token, s: 'topbar', on: '1', 'v:topbar.style': 'plain', 'v:topbar.size': 'normal', 'v:topbar.links.0.label|pl': 'Uczelnia', 'v:topbar.links.0.href': '/x', do: 'apply' }),
+    });
+    const r = await fetch(`${base}/admin/home-page?s=topbar`, {
+      method: 'POST', redirect: 'manual', headers: { Cookie: cookie, Origin: base },
+      body: new URLSearchParams({ _token: token, s: 'topbar', on: '1', 'v:topbar.links.0.label|pl': 'Uczelnia', 'v:topbar.links.0.href': '/x', do: 'publish' }),
+    });
+    assert.equal(r.status, 303);
+    const published = JSON.parse(dspace.siteMetadata['dspace.cms.portal'][0].value);
+    assert.equal(published.topbar.style, 'smallcaps');
+    assert.equal(published.topbar.size, 'large');
+    assert.deepEqual(published.layout, { widths: [1280, 1536] });
+    assert.equal(published.topbar.links[0].href, '/x');
+    const json = await fetch(`${base}/admin/home-page?s=history`, {
+      method: 'POST', redirect: 'manual', headers: { Cookie: cookie, Origin: base },
+      body: new URLSearchParams({ _token: token, s: 'history', do: 'json', json: '{}' }),
+    });
+    assert.equal(json.status, 400);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
 });
