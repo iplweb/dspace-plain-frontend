@@ -54,6 +54,8 @@ import {
 import { iconSvg } from './icons.mjs';
 import messages from './messages.mjs';
 import { PORTAL_FIELD, siteSource } from './source.mjs';
+import { setupEditor } from './editor/index.mjs';
+import { envFlag } from '../../../src/core/settings.mjs';
 
 const PREFIX = '/_plugin/iplweb-portal';
 const LOGO_TYPES = ['svg', 'png', 'jpg', 'jpeg', 'webp', 'gif'];
@@ -213,6 +215,10 @@ export default {
     };
     useAngularMessages(app);
     app.messages(messages);
+    // the home page editor (/admin/home-page), unless switched off
+    if (envFlag(true, process.env.PORTAL_EDITOR)) {
+      setupEditor(app);
+    }
     app.style(new URL('./portal.css', import.meta.url));
     const tx = (ctx, value) => textIn(value, ctx.lang, ctx.config.languages);
 
