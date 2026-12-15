@@ -6,6 +6,7 @@
 
 import { splitList } from './src/core/catalog.mjs';
 import { envFlag } from './src/core/settings.mjs';
+import { hideAbstractsSetting } from './src/core/result-abstracts.mjs';
 import { bppBaseUrl } from './plugins/item/author-links.mjs';
 import { geospatialFromEnv } from './plugins/geospatial/settings.mjs';
 
@@ -210,6 +211,12 @@ export default {
   // Recent submissions on the home page (homePage.recentSubmissions.pageSize),
   // 0–100; 0 hides the section.
   homeRecent: Math.min(100, Math.max(0, Number.parseInt(env.HOME_RECENT, 10) >= 0 ? Number.parseInt(env.HOME_RECENT, 10) : 5)),
+  // Abstracts in result lists (HIDE_RESULT_ABSTRACTS): "off" (default, shown
+  // as in dspace-angular), "collections" (left out on community and
+  // collection pages) or "all" (left out of every result list: also search,
+  // browse and the home page's recent submissions). Item pages keep their
+  // abstract (src/core/result-abstracts.mjs).
+  results: { hideAbstracts: hideAbstractsSetting(env.HIDE_RESULT_ABSTRACTS) },
 
   // Markdown (dspace-angular's markdown.enabled, off there by default): with
   // MARKDOWN_ENABLED=1 the CMS texts of the Site (home header, home news,

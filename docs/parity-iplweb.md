@@ -303,6 +303,14 @@ search and browse pages).
 (`homeRecent` in `plain.config.mjs`, default 5, 0–100, 0 hides the section).
 News count belongs to C1 (`HOME_NEWS`).
 
+#### S4. Abstracts in result lists — plain only
+
+Not in dspace-iplweb's Angular frontend. `HIDE_RESULT_ABSTRACTS`
+(`results.hideAbstracts` in `plain.config.mjs`; passed by dspace-iplweb's
+docker-compose.yml): `off` (default), `collections` (no abstract in the result
+cards of community and collection pages) or `all` (none in any result list).
+Item pages keep the abstract (`src/core/result-abstracts.mjs`).
+
 ### I. Item, community and collection actions
 
 All three sit in the title row of the object page, in front of DSpace's edit
