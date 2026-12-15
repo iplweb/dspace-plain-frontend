@@ -10,7 +10,9 @@
 //                HOME_NEWS (or dspace-iplweb's DSPACE_HOMEPAGE_NEWS_PAGESIZE):
 //                how many, default 5, 0 hides the block
 //   /news        every item visitors see, pinned first, then newest, 10 per page
-//   /news/<slug> one item: own <title>, meta description, OpenGraph tags;
+//   /news/<slug> one item, in the reader's UI language when the item is
+//                translated into it (else its own text, marked with lang=):
+//                own <title>, meta description, OpenGraph tags;
 //                404 for unknown or hidden ones (administrators see hidden
 //                items, with a notice). Slot news.actions in the title row
 //                (Share…), drawn by the titleRow component. An "unlisted"
@@ -20,7 +22,8 @@
 //   /admin/news  administrators: list (also hidden and unlisted), pin/unpin,
 //                hide/show, unlist/list, delete (confirmed), add and edit
 //                (/admin/news/new, /admin/news/<id>)
-//                with the shared HTML editor. Every save reloads the Site,
+//                with the shared HTML editor and a translation (title and
+//                text) for each other UI language. Every save reloads the Site,
 //                changes only that item and writes the field back (remove +
 //                add), invalid stored values untouched; then the caches are
 //                invalidated (app.invalidate({ site: true })).
@@ -40,8 +43,8 @@ import {
 } from '../../../plugins/common/site-admin.mjs';
 import messages from './messages.mjs';
 import {
-  NEWS_FIELD, NEWS_LIMITS, excerpt, firstImage, formatNewsDate, newId, paginate, serializeNewsItem, siteNews,
-  slugify, sortNews, storedSize, today, uniqueSlug, validateNewsItem, visibleNews,
+  NEWS_FIELD, NEWS_LIMITS, excerpt, firstImage, formatNewsDate, localizeNews, newId, newsLanguages, paginate,
+  serializeNewsItem, siteNews, slugify, sortNews, storedSize, today, uniqueSlug, validateNewsItem, visibleNews,
 } from './model.mjs';
 
 /** Items per page of /news (dspace-iplweb NEWS_PAGE_SIZE). */
@@ -72,13 +75,18 @@ ${image ? html`<meta property="og:image" content="${image}">\n` : ''}${published
 
 const pinIcon = html`<svg class="news-icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M10.5 1.5 14.5 5.5 12.6 6.1 10.4 8.3 10.9 11.8 9.6 13.1 6.9 10.4 3.2 14.1 1.9 14.1 1.9 12.8 5.6 9.1 2.9 6.4 4.2 5.1 7.7 5.6 9.9 3.4z"/></svg>`;
 
-/** One item in a list (home block, /news): date, title, excerpt, Read more. */
+/** lang="…" for content in another language than the page ('' when the same or unknown). */
+function langAttr(ctx, item) {
+  return item.textLang && item.textLang !== ctx.lang ? html` lang="${item.textLang}"` : '';
+}
+
+/** One item in a list (home block, /news), already in the reader's language: date, title, excerpt, Read more. */
 function newsEntry(ctx, item, level) {
   const { t } = ctx;
   const href = `/news/${item.slug}`;
   const title = html`<a href="${href}">${item.title}</a>`;
   const text = excerpt(item.html);
-  return html`<article class="news-entry${item.pinned ? ' news-pinned' : ''}">
+  return html`<article class="news-entry${item.pinned ? ' news-pinned' : ''}"${langAttr(ctx, item)}>
 <div class="news-meta"><time datetime="${item.date}">${formatNewsDate(item.date, ctx.lang)}</time>${item.pinned ? html` <span class="news-badge">${pinIcon}${t('iplweb.news.pinned')}</span>` : ''}</div>
 ${level === 2 ? html`<h2 class="news-title">${title}</h2>` : html`<h3 class="news-title">${title}</h3>`}
 ${text ? html`<p class="news-excerpt">${text}</p>` : ''}
@@ -94,8 +102,28 @@ async function allNews(ctx) {
 
 // ---- admin ------------------------------------------------------------------
 
+/** The UI languages an item can be translated into: all but its own. */
+function translationLanguages(ctx, item) {
+  return ctx.config.languages.filter((code) => code !== item.lang);
+}
+
+/** Translations posted by the editor (tr-<lang>-title, tr-<lang>-html); one left empty is none. */
+function translationsFromForm(form, languages) {
+  const translations = {};
+  for (const code of languages) {
+    const title = (form.get(`tr-${code}-title`) ?? '').trim();
+    const text = sanitizeNewsHtml(form.get(`tr-${code}-html`) ?? '').trim();
+    if (title || text) {
+      translations[code] = { title, html: text };
+    }
+  }
+  return translations;
+}
+
 /** Values of the editor form as an item (trimmed); a new item gets the posted id. */
-function itemFromForm(form, id) {
+function itemFromForm(ctx, form, id) {
+  const lang = (form.get('lang') ?? '').trim();
+  const translations = translationsFromForm(form, ctx.config.languages.filter((code) => code !== lang));
   return {
     id,
     title: (form.get('title') ?? '').trim(),
@@ -106,6 +134,7 @@ function itemFromForm(form, id) {
     hidden: form.get('hidden') === 'on',
     unlisted: form.get('unlisted') === 'on',
     slug: (form.get('slug') ?? '').trim(),
+    ...(Object.keys(translations).length ? { translations } : {}),
   };
 }
 
@@ -153,7 +182,7 @@ function editorPage(ctx, { item, isNew, taken, errors = [], error = '', status }
   const fieldErrors = {};
   for (const key of errors) {
     const field = { 'title-required': 'title', 'title-too-long': 'title', date: 'date', lang: 'lang', slug: 'slug',
-      'slug-taken': 'slug', 'html-too-long': 'html' }[key];
+      'slug-taken': 'slug', 'html-too-long': 'html', 'translation-title': 'translations', 'translation-lang': 'translations' }[key];
     if (field) {
       fieldErrors[field] = t(`iplweb.news.error.${key}`);
     }
@@ -194,7 +223,8 @@ ${ctx.c.uiCheckbox({ name: 'unlisted', label: t('iplweb.news.admin.field.unliste
 <div class="ui-field${fieldErrors.html ? ' has-error' : ''}">
 ${htmlEditor(ctx, { name: 'html', value: item.html, label: t('iplweb.news.admin.field.body'), hint: t('iplweb.news.admin.body-help'), rows: 14 })}
 <div class="ui-note news-size"><span class="ui-hint" data-news-size data-max="${NEWS_LIMITS.html}" data-template="${t('iplweb.news.admin.size', { used: '{used}', max: '{max}' })}">${t('iplweb.news.admin.size', { used: item.html.length, max: NEWS_LIMITS.html })}</span>${fieldErrors.html ? html`<span class="ui-error">${fieldErrors.html}</span>` : ''}</div>
-</div>`,
+</div>
+${translationFields(ctx, item, fieldErrors.translations)}`,
     actions: html`<div class="ui-actions news-editor-actions">
 ${isNew ? '' : html`<a class="news-view" href="/news/${item.slug}" target="_blank">${t('iplweb.news.admin.view')} ↗</a>`}
 <a class="button secondary" href="/admin/news">‹ ${t('iplweb.news.admin.cancel')}</a>
@@ -202,6 +232,28 @@ ${isNew ? '' : html`<a class="news-view" href="/news/${item.slug}" target="_blan
 </div>`,
   })}`,
   };
+}
+
+/** The editor's translation of an item into each other UI language (title and text; both empty = none). */
+function translationFields(ctx, item, error) {
+  const { t } = ctx;
+  const languages = translationLanguages(ctx, item);
+  if (!languages.length) {
+    return '';
+  }
+  return html`<fieldset class="news-translations${error ? ' has-error' : ''}" data-test="iplweb-news-translations">
+<legend>${t('iplweb.news.admin.translations')}</legend>
+<p class="ui-hint">${t('iplweb.news.admin.translations-help')}</p>
+${error ? html`<p class="ui-error">${error}</p>` : ''}
+${languages.map((code) => {
+    const tr = item.translations?.[code] ?? { title: '', html: '' };
+    return html`<details class="news-translation"${tr.title || tr.html ? ' open' : ''} data-lang="${code}">
+<summary>${languageLabel(code)}${tr.title || tr.html ? '' : html` <span class="muted">(${t('iplweb.news.admin.translation-none')})</span>`}</summary>
+${ctx.c.uiText({ name: `tr-${code}-title`, label: t('iplweb.news.admin.field.title'), value: tr.title, attrs: { maxlength: NEWS_LIMITS.title, lang: code } })}
+${htmlEditor(ctx, { name: `tr-${code}-html`, value: tr.html, label: t('iplweb.news.admin.field.body'), rows: 10 })}
+</details>`;
+  })}
+</fieldset>`;
 }
 
 /** The list page. */
@@ -232,7 +284,11 @@ ${items.length ? html`${ctx.c.uiTable({
 <div class="news-admin-slug">/news/${item.slug}</div>`,
       },
       { key: 'date', label: t('iplweb.news.admin.field.date'), render: (item) => html`<time datetime="${item.date}">${formatNewsDate(item.date, ctx.lang)}</time>` },
-      { key: 'lang', label: t('iplweb.news.admin.field.language'), render: (item) => (item.lang ? languageLabel(item.lang) : t('iplweb.news.admin.all-languages')) },
+      {
+        key: 'lang',
+        label: t('iplweb.news.admin.field.language'),
+        render: (item) => newsLanguages(item).map((code) => (code ? languageLabel(code) : t('iplweb.news.admin.all-languages'))).join(' + '),
+      },
       {
         key: 'actions',
         label: t('iplweb.news.admin.actions'),
@@ -270,9 +326,24 @@ export default {
     useHtmlEditor(app);
     useSiteAdmin(app);
     app.messages(messages);
+    // plain's own texts (not in dspace-iplweb's catalogue)
     app.messages({
-      en: { 'iplweb.news.admin.confirm-title': 'Delete the news item' },
-      pl: { 'iplweb.news.admin.confirm-title': 'Usuń aktualność' },
+      en: {
+        'iplweb.news.admin.confirm-title': 'Delete the news item',
+        'iplweb.news.admin.translations': 'Other language versions',
+        'iplweb.news.admin.translations-help': 'The same item in another language of the site, at the same address: a reader who chose that language sees this version, others the text above. Leave both fields empty for no version.',
+        'iplweb.news.admin.translation-none': 'none',
+        'iplweb.news.error.translation-title': 'A language version needs a title.',
+        'iplweb.news.error.translation-lang': 'A language version must be in another language than the item.',
+      },
+      pl: {
+        'iplweb.news.admin.confirm-title': 'Usuń aktualność',
+        'iplweb.news.admin.translations': 'Wersje w innych językach',
+        'iplweb.news.admin.translations-help': 'Ta sama aktualność w innym języku strony, pod tym samym adresem: czytelnik, który wybrał ten język, widzi tę wersję, pozostali tekst powyżej. Zostaw oba pola puste, jeśli wersji nie ma.',
+        'iplweb.news.admin.translation-none': 'brak',
+        'iplweb.news.error.translation-title': 'Wersja językowa musi mieć tytuł.',
+        'iplweb.news.error.translation-lang': 'Wersja językowa musi być w innym języku niż aktualność.',
+      },
     });
     app.style(new URL('./news.css', import.meta.url));
     app.style(new URL('./admin.css', import.meta.url), { scope: 'user' });
@@ -321,7 +392,8 @@ ${ctx.c.pagination({ page: page.page - 1, totalPages: page.pages })}`}
 
     app.route('/news/:slug', async (ctx) => {
       const { t } = ctx;
-      const item = (await allNews(ctx)).find((i) => i.slug === ctx.params.slug);
+      const found = (await allNews(ctx)).find((i) => i.slug === ctx.params.slug);
+      const item = found && localizeNews(found, ctx.lang);
       const visible = item && (!item.hidden || await isSiteAdmin(ctx));
       if (!visible) {
         const title = t('iplweb.news.not-found');
@@ -349,7 +421,7 @@ ${ctx.c.pagination({ page: page.page - 1, totalPages: page.pages })}`}
           image: firstImage(body),
         }),
         body: html`${ctx.c.breadcrumbs(listed ? [{ href: '/news', label: t('iplweb.news.breadcrumbs') }, { label: item.title }] : [{ label: item.title }])}
-<article class="news-page news-article${listed ? '' : ' news-unlisted'}" data-test="iplweb-news-item">
+<article class="news-page news-article${listed ? '' : ' news-unlisted'}" data-test="iplweb-news-item"${langAttr(ctx, item)}>
 ${ctx.c.titleRow(heading, 'news.actions', { item, url: siteOrigin(ctx) + ctx.url.pathname })}
 ${listed ? html`<div class="news-meta"><time datetime="${item.date}">${formatNewsDate(item.date, ctx.lang)}</time>${item.pinned ? html` <span class="news-badge">${pinIcon}${t('iplweb.news.pinned')}</span>` : ''}</div>` : ''}
 ${item.hidden ? html`<p class="news-hidden-notice" role="status">${t('iplweb.news.hidden-notice')}</p>` : ''}
@@ -435,7 +507,7 @@ ${listed ? html`<p><a class="news-back" href="/news">‹ ${t('iplweb.news.all')}
       }
       const form = await ctx.readForm();
       const id = isNew ? form.get('id') ?? '' : existing.id;
-      const item = itemFromForm(form, id);
+      const item = itemFromForm(ctx, form, id);
       if (form.get('action') === 'slug') {
         // "Make the address from the title" without JavaScript: the same form, new address
         item.slug = slugify(item.title) ? uniqueSlug(item.title, taken(id)) : '';
@@ -467,7 +539,7 @@ ${listed ? html`<p><a class="news-back" href="/news">‹ ${t('iplweb.news.all')}
           throw error;
         }
         const fieldKeys = ['title-required', 'title-too-long', 'date', 'html-too-long', 'lang', 'slug', 'slug-taken',
-          'id', 'too-many', 'total-too-big'];
+          'translation-title', 'translation-lang', 'id', 'too-many', 'total-too-big'];
         return editorPage(ctx, {
           item,
           isNew,

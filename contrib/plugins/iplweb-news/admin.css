@@ -17,3 +17,8 @@
 .news-size .over { color: var(--err-text); background: var(--err-bg); padding: 0 .3rem; border-radius: .2rem; }
 .news-editor-actions { justify-content: flex-end; }
 .news-editor-actions .news-view { margin-right: auto; }
+.news-translations { margin: 1rem 0; padding: .6rem .9rem; border: 1px solid var(--border); border-radius: .3rem; }
+.news-translations legend { font-weight: 600; padding: 0 .3rem; }
+.news-translation { margin: .5rem 0; }
+.news-translation > summary { cursor: pointer; font-weight: 600; padding: .2rem 0; }
+.news-translations.has-error { border-color: var(--err-text); }
