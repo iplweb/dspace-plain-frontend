@@ -16,6 +16,7 @@ import {
   computePopular, lastSegment, popularCache, tagHref, termKey,
 } from '../contrib/plugins/iplweb-portal/popular.mjs';
 import { cardCount, coverIndex, formatCount, initials, layoutAttributes } from '../contrib/plugins/iplweb-portal/index.mjs';
+import { createOnlineTracker, isBotAgent, ONLINE_MINUTES } from '../contrib/plugins/iplweb-portal/online.mjs';
 import { presetById } from '../contrib/themes/iplweb/engine/presets.mjs';
 import { contrastPairs, renderTheme } from '../contrib/themes/iplweb/render.mjs';
 import { portalDemo } from './e2e/portal-demo.mjs';
@@ -538,4 +539,130 @@ test('stats.solr of the Site\'s configuration is ignored: the server\'s own (fil
   assert.equal(r.config.stats.solr, 'http://solr:8983/solr');
   assert.equal(parsePortalJson('[1]', {}).config, null);
   assert.match(parsePortalJson('{', {}).errors[0], /not valid JSON/);
+});
+
+test('stats: the new counters, solr-needing ones left out without the server\'s Solr, onlineMinutes', () => {
+  const all = ['online', 'items', 'collections', 'newThisYear', 'new30', 'downloads', 'downloadsTotal', 'views', 'viewsTotal'];
+  let r = validatePortal({ stats: { counters: [...all, 'visitors'] } });
+  assert.deepEqual(r.config.stats.counters, ['online', 'items', 'collections', 'newThisYear', 'new30'], 'the order kept');
+  assert.ok(r.errors.some((e) => e.includes('unknown counter "visitors"')), r.errors.join('\n'));
+  assert.ok(r.errors.some((e) => e.includes('"downloads", "downloadsTotal", "views", "viewsTotal" need "solr"')), r.errors.join('\n'));
+  assert.equal(r.config.stats.onlineMinutes, ONLINE_MINUTES.default);
+  assert.equal(r.config.stats.minimum.online, 2, 'online counts the visitor too');
+  assert.equal(r.config.stats.minimum.items, 1);
+  // from the Site: the server's Solr only
+  r = validatePortal({ stats: { counters: all, solr: 'http://evil.example/solr' } }, { server: { solr: 'http://solr:8983/solr', solrCore: 'statistics' } });
+  assert.deepEqual(r.config.stats.counters, all);
+  assert.equal(r.config.stats.solr, 'http://solr:8983/solr');
+  // minimum: a number for all, or per counter; onlineMinutes 5–60
+  r = validatePortal({ stats: { counters: ['online', 'items'], minimum: 3, onlineMinutes: 30 } });
+  assert.deepEqual(r.config.stats.minimum, { online: 3, items: 3 });
+  assert.equal(r.config.stats.onlineMinutes, 30);
+  assert.deepEqual(r.errors, []);
+  r = validatePortal({ stats: { counters: ['online'], minimum: { online: 1 } } });
+  assert.equal(r.config.stats.minimum.online, 1);
+  for (const bad of [4, 61, 7.5, '15']) {
+    r = validatePortal({ stats: { counters: ['online'], onlineMinutes: bad } });
+    assert.equal(r.config.stats.onlineMinutes, 15, String(bad));
+    assert.match(r.errors.join(), /stats.onlineMinutes: a whole number of minutes from 5 to 60/);
+  }
+  r = validatePortal({ stats: { labels: { online: { pl: 'czytelników w ostatnich {minutes} min', en: 'readers' }, nope: 'x' } } });
+  assert.deepEqual(Object.keys(r.config.stats.labels), ['online']);
+  assert.match(r.errors.join(), /stats.labels.nope ignored/);
+});
+
+const BROWSER = 'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0';
+
+test('online tracker: distinct visitors in a sliding window, robots skipped, salt of the day, memory capped', () => {
+  let t = Date.UTC(2026, 11, 15, 10, 0);
+  let salts = 0;
+  const online = createOnlineTracker({ now: () => t, random: () => Buffer.from(`salt-${++salts}`) });
+  assert.equal(online.record('10.0.0.1', BROWSER), true);
+  online.record('10.0.0.1', BROWSER); // the same visitor again
+  online.record('10.0.0.2', BROWSER);
+  online.record('10.0.0.1', `${BROWSER} Edg/131`); // another browser of the same address
+  assert.equal(online.count(15), 3);
+  for (const ua of ['Googlebot/2.1 (+http://www.google.com/bot.html)', 'Mozilla/5.0 (compatible; bingbot/2.0)', 'curl/8.5.0',
+    'python-requests/2.32', 'Mozilla/5.0 HeadlessChrome/120', 'facebookexternalhit/1.1', '', undefined]) {
+    assert.equal(online.record('10.0.0.9', ua), false, String(ua));
+    assert.ok(isBotAgent(ua));
+  }
+  assert.ok(!isBotAgent(BROWSER));
+  assert.equal(online.count(15), 3, 'robots not counted');
+  // the window slides: 10 minutes later the first two are still there in 15 minutes, not in 5
+  t += 10 * 60_000;
+  online.record('10.0.0.3', BROWSER);
+  assert.equal(online.count(15), 4);
+  assert.equal(online.count(5), 1);
+  t += 6 * 60_000; // 16 minutes after the first ones
+  assert.equal(online.count(15), 1);
+  online.record('10.0.0.2', BROWSER); // seen again: counted again, once
+  assert.equal(online.count(15), 2);
+  // older than the longest window (60 minutes): forgotten
+  t += 61 * 60_000;
+  assert.equal(online.count(60), 0);
+  assert.equal(online.size, 0);
+  // a new day: a new salt (the same visitor gets another key)
+  assert.equal(salts, 1);
+  t = Date.UTC(2026, 11, 15, 23, 58);
+  online.record('10.0.0.1', BROWSER);
+  t = Date.UTC(2026, 11, 16, 0, 1);
+  online.record('10.0.0.1', BROWSER);
+  assert.equal(salts, 2);
+  assert.equal(online.count(15), 2, 'not linked across days (counted twice around midnight)');
+  // the cap: the oldest keys go first
+  const small = createOnlineTracker({ now: () => t, cap: 100 });
+  for (let i = 0; i < 250; i += 1) {
+    small.record(`192.0.2.${i}`, BROWSER);
+  }
+  assert.equal(small.size, 100);
+  assert.equal(small.count(15), 100);
+});
+
+test('stats: every new counter on the page (fake DSpace and statistics core), online after two visitors', async () => {
+  const counters = ['online', 'items', 'collections', 'newThisYear', 'new30', 'downloads', 'downloadsTotal', 'views', 'viewsTotal'];
+  const base = await startSite({ stats: { counters, solr: `${dspace.rest}/solr`, labels: { new30: { pl: 'nowości ({minutes} min online)', en: 'new' } } } });
+  const visit = (ua, extra = {}) => fetch(`${base}/`, { headers: { Accept: 'text/html,application/xhtml+xml', 'User-Agent': ua, ...extra } })
+    .then((r) => r.text()).then((t) => t.replace(/[\u00a0\u202f]/g, ' '));
+  // the first visitor alone: below the minimum of 2 (the visitor counts too)
+  let page = await visit(BROWSER);
+  assert.ok(!page.includes('teraz online'));
+  // robots, scripts, files and fragments are not visitors
+  await visit('Googlebot/2.1');
+  await fetch(`${base}/`, { headers: { 'User-Agent': `${BROWSER} Other` } }); // no text/html in Accept
+  await fetch(`${base}/robots.txt`, { headers: { Accept: 'text/html', 'User-Agent': `${BROWSER} Third` } });
+  page = await visit(BROWSER);
+  assert.ok(!page.includes('teraz online'), 'still one visitor');
+  page = await visit(`${BROWSER} Second`);
+  const year = new Date().getFullYear();
+  const tiles = [...page.matchAll(/<div class="(portal-stat[^"]*)"><dt>([^<]*)<\/dt><dd>([^<]*)<\/dd><\/div>/g)].map((m) => [m[1], m[2], m[3]]);
+  assert.deepEqual(tiles, [
+    ['portal-stat portal-stat-online', 'teraz online', '2'],
+    ['portal-stat', 'pozycji w repozytorium', '7 582'],
+    ['portal-stat', 'kolekcji', '57'],
+    ['portal-stat', `nowych pozycji w ${year} roku`, '318'],
+    ['portal-stat', 'nowości (15 min online)', '23'],
+    ['portal-stat', `pobrań w ${year} roku`, '184 300'],
+    ['portal-stat', 'pobrań łącznie', '1 203 554'],
+    ['portal-stat', `wyświetleń w ${year} roku`, '52 140'],
+    ['portal-stat', 'wyświetleń łącznie', '391 022'],
+  ]);
+  assert.match(page, /<dl class="portal-stats-list" data-count="9">/);
+  // the queries asked: accessioned since the 1st of January and in the last 30 days (the _dt field), item views (type:2)
+  const asked = dspace.state.requests.map((r) => r.query.get('query') ?? r.query.get('q')).filter(Boolean);
+  assert.ok(asked.includes(`dc.date.accessioned_dt:[${year}-01-01T00:00:00Z TO *]`));
+  assert.ok(asked.includes('dc.date.accessioned_dt:[NOW/DAY-30DAYS TO *]'));
+  assert.ok(asked.includes(`type:2 AND statistics_type:view AND -isBot:true AND time:[${year}-01-01T00:00:00Z TO NOW]`));
+  const en = await visit(`${BROWSER} Second`, { Cookie: 'plain_lang=en' });
+  for (const label of ['online now', 'collections', `new items in ${year}`, 'new', `downloads in ${year}`, 'downloads in total',
+    `item views in ${year}`, 'item views in total']) {
+    assert.ok(en.includes(`<dt>${label}</dt>`), label);
+  }
+});
+
+test('stats: the grid wraps 5–8 tiles in even rows and clips the rules of the first row and column', () => {
+  const css = readFileSync(new URL('../contrib/plugins/iplweb-portal/portal.css', import.meta.url), 'utf8');
+  assert.match(css, /\.portal-stats-list:is\(\[data-count="7"\], \[data-count="8"\]\) \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\); \}/);
+  assert.match(css, /\.portal-stats \{[^}]*overflow: hidden/);
+  assert.ok(!/\.portal-stat:first-child/.test(css), 'no first-child rule: a wrapped row starts with a clipped rule too');
 });
