@@ -8,9 +8,11 @@
 // plus the optional "unlisted": true (an item reachable at /news/<slug> but
 // left out of the home page block and the /news archive, e.g. an info page
 // linked from the menu or the footer; written only when true) and the
-// optional "translations": {"<lang>": {"title", "html"}} (the same item in
-// other UI languages: one address, the reader's language shown, else the
-// item's own text; written only when there is one). Keys this
+// optional "translations": {"<lang>": {"title", "html", "slug"?}} (the same
+// item in other UI languages: at the item's address the reader's language
+// is shown, else the item's own text; a version with its own "slug" is also
+// at /news/<that slug>, always in its language; written only when there is
+// one). Slugs are unique across items and versions. Keys this
 // model does not know are kept as they are on save (item.extra). Values are
 // stored without a metadata language (the item's own "lang" says which UI
 // language shows it; '' = every language). The Site object is sent with
@@ -127,10 +129,16 @@ export function validateNewsItem(item, others = []) {
     if ((tr.html ?? '').length > NEWS_LIMITS.html) {
       errors.push('html-too-long');
     }
+    if (tr.slug && (!SLUG_RE.test(tr.slug) || tr.slug.length > NEWS_LIMITS.slug)) {
+      errors.push('translation-slug');
+    } else if (tr.slug && (tr.slug === item.slug || others.some((o) => o.id !== item.id && newsSlugs(o).includes(tr.slug))
+      || Object.entries(item.translations).some(([l, x]) => l !== lang && x.slug === tr.slug))) {
+      errors.push('translation-slug-taken');
+    }
   }
   if (!SLUG_RE.test(item.slug ?? '') || item.slug.length > NEWS_LIMITS.slug) {
     errors.push('slug');
-  } else if (others.some((o) => o.id !== item.id && o.slug === item.slug)) {
+  } else if (others.some((o) => o.id !== item.id && newsSlugs(o).includes(item.slug))) {
     errors.push('slug-taken');
   }
   return errors;
@@ -172,6 +180,9 @@ export function parseNewsValue(value) {
     const translations = {};
     for (const [lang, tr] of Object.entries(raw.translations)) {
       translations[lang] = tr && typeof tr === 'object' ? { title: str(tr.title).trim(), html: str(tr.html) } : { title: '', html: '' };
+      if (tr && typeof tr === 'object' && str(tr.slug)) {
+        translations[lang].slug = str(tr.slug);
+      }
     }
     if (Object.keys(translations).length) {
       item.translations = translations;
@@ -195,12 +206,12 @@ export function parseNews(values) {
   const slugs = new Set();
   for (const value of values ?? []) {
     const item = parseNewsValue(value);
-    if (!item || ids.has(item.id) || slugs.has(item.slug)) {
+    if (!item || ids.has(item.id) || newsSlugs(item).some((s) => slugs.has(s))) {
       invalid.push(value);
       continue;
     }
     ids.add(item.id);
-    slugs.add(item.slug);
+    newsSlugs(item).forEach((s) => slugs.add(s));
     items.push(item);
   }
   return { items, invalid };
@@ -239,7 +250,25 @@ function hasTranslations(item) {
 
 function sortedTranslations(translations) {
   return Object.fromEntries(Object.keys(translations).sort()
-    .map((lang) => [lang, { title: translations[lang].title.trim(), html: translations[lang].html }]));
+    .map((lang) => [lang, {
+      title: translations[lang].title.trim(),
+      html: translations[lang].html,
+      ...(translations[lang].slug ? { slug: translations[lang].slug } : {}),
+    }]));
+}
+
+/** Every address of an item: its own slug and those of its language versions. */
+export function newsSlugs(item) {
+  return [item.slug, ...Object.values(item.translations ?? {}).map((tr) => tr.slug).filter(Boolean)];
+}
+
+/** The language version with this address: { lang } of a version, null for the item's own address, undefined for neither. */
+export function slugLanguage(item, slug) {
+  if (item.slug === slug) {
+    return null;
+  }
+  const found = Object.entries(item.translations ?? {}).find(([, tr]) => tr.slug === slug);
+  return found ? found[0] : undefined;
 }
 
 /** The UI languages an item has its own text in: its language ('' = all) and its translations. */
@@ -248,13 +277,16 @@ export function newsLanguages(item) {
 }
 
 /**
- * The item as a reader of a UI language sees it: title and text of the
- * translation into that language when there is one (marked with
- * textLang), else the item's own (textLang = its language, '' = unknown).
+ * The item as a reader of a UI language sees it: title, text and address
+ * (its own slug, else the item's) of the translation into that language when
+ * there is one (marked with textLang), else the item's own (textLang = its
+ * language, '' = unknown).
  */
 export function localizeNews(item, lang) {
   const tr = item.translations?.[lang];
-  return tr ? { ...item, title: tr.title, html: tr.html, textLang: lang } : { ...item, textLang: item.lang };
+  return tr
+    ? { ...item, title: tr.title, html: tr.html, slug: tr.slug || item.slug, textLang: lang }
+    : { ...item, textLang: item.lang };
 }
 
 /** Characters all items take in the Site object (checked against NEWS_LIMITS.total). */

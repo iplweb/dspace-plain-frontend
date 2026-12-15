@@ -479,8 +479,10 @@ menu. Plain has the slots `item.actions`, `community.actions` and
   one item, one address, the reader's UI language shown when the item has a
   version in it, else its own text (marked `lang=`); listed in a language
   when it has a version in it. Edited in `/admin/news/<id>` ("Other language
-  versions"). dspace-iplweb's Angular UI keeps the key on save (`extra`) and
-  shows the item's own text.
+  versions"). A version may have its own address (`"slug"`, e.g. `about`
+  for the English version of `o-repozytorium`), shown in that language
+  whatever the UI language, with hreflang alternates. dspace-iplweb's
+  Angular UI keeps the key on save (`extra`) and shows the item's own text.
 - **Depends on:** C1, **write foundation**, admin detection, P4, P5.
 
 #### C3. Site texts (CMS texts) — render S, admin M
