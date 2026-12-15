@@ -119,6 +119,7 @@ export default {
 | `HOST`, `PORT` | `127.0.0.1`, `4400` | where to listen |
 | `PAGE_SIZE` | `10` | results per page of search and browse pages (1–100) |
 | `HOME_RECENT` | `5` | recent submissions on the home page (0 hides them) |
+| `HIDE_RESULT_ABSTRACTS` | `off` | abstracts in result lists: `off` = shown under title, authors, date and publisher (as in dspace-angular); `collections` = left out on community and collection pages (their search and browse tabs); `all` = left out of every result list (also `/search`, `/browse/…`, the home page's recent submissions, related-items tabs; list and grid view). Item pages keep their abstract; MyDSpace, the workflow and the admin search are not affected, nor the descriptions of communities and collections in a list. Works with every theme (the cards get the items without `dc.description.abstract`; `src/core/result-abstracts.mjs`) |
 | `SUBMISSION_AUTOSAVE_METADATA` | empty | submission autosave (dspace-angular's `submission.autosave.metadata`): metadata fields, comma-separated (e.g. `dc.title,dc.identifier.doi`), whose change saves the submission in the background |
 | `SUBMISSION_AUTOSAVE_TIMER_MS` | `0` | submission autosave every this many milliseconds when something changed (`submission.autosave.timer`, e.g. `300000` = 5 min); `0` = off, as in dspace-angular |
 | `CACHE_MAX` | `2000` | pages kept in memory (0 = no page cache) |

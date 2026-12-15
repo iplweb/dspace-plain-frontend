@@ -8,6 +8,7 @@ import { safeNext } from '../core/server.mjs';
 import { usedNodes } from '../../plugins/browse/used.mjs';
 import { safeHtml } from '../../plugins/common/sanitize.mjs';
 import { metaIn } from '../core/languages.mjs';
+import { resultsForList } from '../core/result-abstracts.mjs';
 import messages from './messages.mjs';
 import { dsoUrl, hierarchyLabel, hierarchySegments, itemTitle, metaLang, withQuery } from './util.mjs';
 
@@ -338,8 +339,9 @@ ${String(thumb) ? html`<a class="thumb-link" href="${dsoUrl(item)}" tabindex="-1
 </article>`;
     });
 
+    // HIDE_RESULT_ABSTRACTS: the cards get items without the abstract (src/core/result-abstracts.mjs)
     app.component('resultList', (ctx, objects) => (objects.length
-      ? html`<div class="results">${objects.map((o) => (o.type === 'item' ? ctx.c.itemCard(o) : ctx.c.dsoCard(o)))}</div>`
+      ? html`<div class="results">${resultsForList(ctx, objects).map((o) => (o.type === 'item' ? ctx.c.itemCard(o) : ctx.c.dsoCard(o)))}</div>`
       : html`<p class="empty">${ctx.t('results.none')}</p>`));
 
     /** The URL a browser loads a bitstream's content from (plugins/bitstreams: through this server). */
@@ -412,7 +414,7 @@ ${thumb}
 
     /** The results as a grid of cards (?view=grid of the search pages). */
     app.component('resultGrid', (ctx, objects) => (objects.length
-      ? html`<div class="results-grid">${objects.map((o) => html`<div class="grid-element">${ctx.c.gridCard(o)}</div>`)}</div>`
+      ? html`<div class="results-grid">${resultsForList(ctx, objects).map((o) => html`<div class="grid-element">${ctx.c.gridCard(o)}</div>`)}</div>`
       : html`<p class="empty">${ctx.t('results.none')}</p>`));
 
     app.component('metadataValue', metadataValue);
