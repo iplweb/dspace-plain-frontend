@@ -7,6 +7,7 @@
 import { splitList } from './src/core/catalog.mjs';
 import { envFlag } from './src/core/settings.mjs';
 import { hideAbstractsSetting } from './src/core/result-abstracts.mjs';
+import { collectionSortSetting } from './plugins/communities/sort.mjs';
 import { bppBaseUrl } from './plugins/item/author-links.mjs';
 import { geospatialFromEnv } from './plugins/geospatial/settings.mjs';
 
@@ -216,7 +217,15 @@ export default {
   // collection pages) or "all" (left out of every result list: also search,
   // browse and the home page's recent submissions). Item pages keep their
   // abstract (src/core/result-abstracts.mjs).
-  results: { hideAbstracts: hideAbstractsSetting(env.HIDE_RESULT_ABSTRACTS) },
+  // Default order of the items on community and collection pages
+  // (COLLECTION_SORT): "<field>,ASC|DESC", one of the discovery configuration's
+  // sort options, e.g. dc.date.issued,DESC (publication date, newest first).
+  // Default dc.date.accessioned,DESC (date added), as dspace-angular; ?sort=
+  // still wins (plugins/communities/sort.mjs).
+  results: {
+    hideAbstracts: hideAbstractsSetting(env.HIDE_RESULT_ABSTRACTS),
+    collectionSort: collectionSortSetting(env.COLLECTION_SORT),
+  },
 
   // Markdown (dspace-angular's markdown.enabled, off there by default): with
   // MARKDOWN_ENABLED=1 the CMS texts of the Site (home header, home news,

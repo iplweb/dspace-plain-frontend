@@ -311,6 +311,16 @@ docker-compose.yml): `off` (default), `collections` (no abstract in the result
 cards of community and collection pages) or `all` (none in any result list).
 Item pages keep the abstract (`src/core/result-abstracts.mjs`).
 
+#### S5. Default order of community and collection pages — plain only
+
+Not in dspace-iplweb's Angular frontend (dspace-angular 10.1 always lists
+them by date added, `dc.date.accessioned,DESC`). `COLLECTION_SORT`
+(`results.collectionSort` in `plain.config.mjs`; passed by dspace-iplweb's
+docker-compose.yml): one of the discovery configuration's sort options, e.g.
+`dc.date.issued,DESC` (publication date, newest first). An explicit `?sort=`
+wins; a value that is not a sort option of the configuration falls back to
+the date added (`plugins/communities/sort.mjs`).
+
 ### I. Item, community and collection actions
 
 All three sit in the title row of the object page, in front of DSpace's edit

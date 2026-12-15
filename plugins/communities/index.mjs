@@ -18,6 +18,7 @@ import { browseView } from '../browse/index.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { isSafeUrl, safeHtml } from '../common/sanitize.mjs';
 import { localContent } from '../common/rest.mjs';
+import { collectionSort, DEFAULT_COLLECTION_SORT } from './sort.mjs';
 
 function crumbsFor(parent) {
   const crumbs = [];
@@ -110,7 +111,9 @@ async function searchTab(ctx, kind) {
     basePath: ctx.url.pathname.replace(/\/$/, ''),
     scope: loaded.dso.uuid,
     scopes: false,
-    defaultSort: 'dc.date.accessioned,DESC',
+    // COLLECTION_SORT (plugins/communities/sort.mjs); date added when DSpace has no such sort option
+    defaultSort: collectionSort(ctx),
+    fallbackSort: DEFAULT_COLLECTION_SORT,
   });
   if (view.redirect) {
     return { redirect: view.redirect, status: 302 };
