@@ -21,10 +21,74 @@ replaces the home banner with its own, so `hero` has no effect there.
 PLUGINS=…,iplweb-portal      # e.g. after iplweb-site
 ```
 
-and write `<SITE_DIR>/portal.json` (`PORTAL_FILE=<path>` for another file,
-relative to the project root). The file is read at start: restart after a
-change. Problems are reported in the log (`portal: …`) and the faulty part is
-left out.
+and either edit the home page in the UI (**Admin → Home page**, below) or
+write `<SITE_DIR>/portal.json` (`PORTAL_FILE=<path>` for another file,
+relative to the project root). Problems are reported in the log
+(`portal: …`) and the faulty part is left out.
+
+Where a page's configuration comes from, first match wins:
+
+1. the draft of the home page editor, in the editor's own preview frame;
+2. the Site object's `dspace.cms.portal` (one JSON value in the format of
+   the file, no language), as the editor publishes it. It is read with the
+   Site object, which every page loads anyway (shared REST cache), so a
+   published change shows on the next page without a restart. A value that
+   is not valid JSON is logged once and the file is used instead;
+3. the file, read at start (restart after a change): the installation's
+   default, shown while nothing is published.
+
+The Site's configuration replaces the file's as a whole (a part missing
+there is off). `stats.solr` and `stats.solrCore` are server settings: they
+come from the file or `PORTAL_SOLR` / `PORTAL_SOLR_CORE` only, never from
+the Site object, which administrators edit (the server would fetch the
+address).
+
+## Home page editor
+
+`/admin/home-page` (site administrators; the admin menu's "Home page", off
+with `PORTAL_EDITOR=false`): every part below as a form, on the left the
+parts with a dot for those shown, on the right a preview of the home page
+with the draft (desktop, tablet, phone; "Preview in a new tab").
+
+- Texts have a field per UI language; an empty second language shows the
+  first. Lists (links of the utility bar and the menu, searches, footer
+  columns, their lines and links) have add, remove and ↑ ↓.
+- "Show this part" off keeps the part's settings (in `_off`, ignored by the
+  plugin) for when it is turned on again.
+- **Collections**: the cards the repository has now (the collections of the
+  single community with `show` `auto`), each with a grid of icons, ↑ ↓ for
+  the order and a link to the collection's own edit page for its name and
+  description, which stay in DSpace. A collection added in DSpace shows by
+  itself, at the end. New icons and orders are keyed by uuid (they survive
+  a rename); keys the file already used (names, handles) are kept.
+- **Counters**: every counter with a checkbox, ↑ ↓, an own label per
+  language and "hide below"; the Solr counters say so when the server has
+  no Solr.
+- **History, file, JSON**: earlier published versions (with date, who and
+  the note given at publishing) to load into the draft, "Load the file into
+  the draft", "Remove the settings from DSpace" (the site shows the file
+  again), the draft as JSON to edit or paste, and as a file to download
+  (the format of `portal.json`, so it can go back to the server as a file).
+- Settings the validation rejects are listed above the form; they are left
+  out of the page as with the file.
+
+The draft lives in the server session (one per logged-in browser) and only
+the editor's preview frames show it (`Sec-Fetch-Dest: iframe`, or
+`?_pe_frame=1`). **Publish** writes `dspace.cms.portal` (with `$meta`: date,
+the administrator's e-mail, the note) and clears the page cache; the
+previous version goes to the "Administrator" group's
+`dspace.cms.portal-history` (20 kept), as the appearance designer does with
+the theme. Works without JavaScript: each button posts the form (with
+JavaScript a checkbox, select or icon applies at once).
+
+The two fields must be in DSpace's metadata registry: dspace-iplweb
+registers them (`iplweb-cms-types.xml`); on another DSpace add `portal` and
+`portal-history` to the `dspace` schema's `cms` element, else publishing
+reports the missing field.
+
+The banner's eyebrow, title and lead are replaced by the Site's home news
+(`dspace.cms.home-news`) when an administrator wrote one; the editor says
+so in the banner part and links to the Site texts.
 
 ## The file
 
@@ -42,7 +106,7 @@ note for screen readers). Keys starting with `$` or `_` are comments.
 | `nav` | header menu | `home` (false): "Home" first (below 576 px the logo does that, the entry is hidden); `links`: more entries after "Browse"; `search` (true): false hides the header's search box on every page, so that the header is the same everywhere (the home page hides it anyway when the banner has its own search box; the search page has its own form); `hide`: paths whose entries other plugins add to the menu and the site does not want there, e.g. `["/statistics"]` (the entry and its sub-pages go; give the page a link elsewhere, the footer for instance); `login` (`"link"`): `"button"` paints the login menu as a filled button in the primary colour, with the theme's hover and pressed states (contrast-checked; instead of custom CSS); `size` (`"normal"`): `"large"` sets the menu entries at 16 px, medium weight, from 768 px up, and keeps logo, menu and login (or the user menu) on one row: below 992 px the menu has a row of its own under them, from 992 to 1180 px the menu (14 → 16 px), its padding, the logo, the site name, the gaps and the login button's padding scale smoothly, above that everything is at full size; case, weights, letter spacing and colours stay. A long user name is cut with an ellipsis (the whole one is in the opened menu). Checked with four menu entries in Polish and English (`test/e2e/portal_shots.py` for the row at 1280 and 1440 px); `phone` (`"stack"`): `"menu"` makes the header one row on a phone (below 768 px): logo, the site name without its second line, a search button and a menu button (☰). The menu button opens a panel under the header with the search box, the menu entries one under the other, the login button the width of the screen (its form opens in place) and the utility bar's language, A+ and light/dark buttons and links; the utility bar itself is hidden on a phone. The search button opens the panel at its search box. Without JavaScript the menu button still works (a `<details>`) and the search button is a link to `/search`; Escape and a click outside close it (`phone-menu.js`). Colours are the header's and the menus' (contrast-checked); 768 px and wider are not affected |
 | `hero` | the home banner (the theme's `home.banner` variant paints it) | `eyebrow`, `title` (`\n` = line break), `lead`, `placeholder` (texts); `scope` (true): a select of the top communities (of their collections with `communities.show` `"collections"`), joined to the search button as one control in the button's colour, read as one phrase: `[🔍 Szukaj w: | całym repozytorium ▾]` (en: `Search in: | the whole repository`; without `scope` the button reads "Szukaj"). The select is named by a visually hidden label ("Zakres wyszukiwania"), the button by its visible text; the chosen name is left-aligned after the button. The select is as wide as the longest name while there is room (the text box shrinks first, down to 11rem), then the name is cut with an ellipsis (the full one in the option's title); the open list in the colours of a form field; a focus ring in the button's text colour inside either part; below 768 px the text box takes a row, the joined control the next. The Site's home news (`dspace.cms.home-news`), when an administrator wrote one, replaces eyebrow, title and lead. The home page's own search box and the header search are hidden on the home page; `colors`: see below |
 | `popular` | chips under the search box | `source` (`"auto"`): `"auto"` the most frequent keywords of the repository in the page's language, see [Popular chips](#popular-chips) (never visitors' search queries), `"manual"` always `queries`; `queries`: texts (each searches for itself), shown with `"manual"` and when there is no data; `exclude`: texts never shown (any case, spacing, diacritics); `size` (6), `minLength` (3), `subjects` (true), `subjectFacet` (`subject`), `subjectField` (`dc.subject`), `preferKeywords` (true), `cacheMinutes` (60): see below; `advanced` (true): the "Advanced search" link (`/search`, or another link) |
-| `stats` | counters under the banner | `counters` (`["items","authors","fulltext"]`): `items` (anonymously visible items), `authors` (entries of the `author` browse index), `fulltext` (items with files, `has_content_in_original_bundle`), `downloads` (file downloads this year, needs `solr`); `minimum` (1): a number or `{ "counter": n }`, a counter below it is hidden; `labels`: own labels (`{year}`); `solr`: DSpace's Solr address as this server reaches it (`http://solr:8983/solr` in the dspace-iplweb stack), `solrCore` (`statistics`) |
+| `stats` | counters under the banner | `counters` (`["items","authors","fulltext"]`), in the order shown: `items` (anonymously visible items), `authors` (entries of the `author` browse index), `fulltext` (items with files, `has_content_in_original_bundle`), `collections` (collections), `newThisYear` (items accessioned since 1 January), `new30` (items accessioned in the last 30 days), `downloads` (file downloads this year), `downloadsTotal` (all file downloads), `views` (item page views this year), `viewsTotal` (all item page views), `online` (people on the site now, see [Online now](#online-now)); the four download and view counters need `solr` and are left out (reported) without it; `minimum`: a number for every counter or `{ "counter": n }`, a counter below it is hidden (default 1, `online` 2: the visitor counts too); `labels`: `{ "counter": text }` own labels, a text or `{ "pl": …, "en": … }`, with `{year}` and `{minutes}`; `onlineMinutes` (15, 5–60): the window of `online`; `title`: the bar's name for screen readers; `solr`: DSpace's Solr address as this server reaches it (`http://solr:8983/solr` in the dspace-iplweb stack), `solrCore` (`statistics`); both only from `portal.json` or `PORTAL_SOLR` / `PORTAL_SOLR_CORE`, never from the Site |
 | `communities` | top-level communities as cards | `title`; `show` (`"communities"`): `"collections"` makes the cards the collections of the top communities instead (a repository whose collections all sit in one community, e.g. the press of a university, shows them on the home page): each community's by title, in the communities' order, at most `size`, without pages, each card linking to the collection's page; `"auto"` = the collections when there is exactly one top community, else the communities; `hero.scope` then offers the same collections; `order` (`[]`): uuids, handles or names of collections shown first, in that order (with `show` `"collections"` or `"auto"`); `icons`: `{ "<uuid, handle or name>": "<icon>" }` (of collections too); `defaultIcon` (`folder`, `""` for none); `size` (6) per page; the cards fill the row whatever their number (1–3 side by side, 4 in a row from 1200 px, 5 or more in rows of 3; 2 columns from 576 px, 1 on a phone); `counts` (true; a collection with 0 items shows none); `descriptions` (true) |
 | `recent` | recent items (`HOME_RECENT` of them) | `title`; `typeBadge` (true): `dc.type`, labelled with the submission form's translation (`Book` → "Książka") or `types: { "<value>": text }`; `openAccess` (true): "Open access" when the item's access status is `open.access`; `covers` (`{}`): items without a thumbnail get a coloured cover with `label` (default: the site name's initials) and the year, `false` for an empty box |
 | `browse` | "Browse" box next to the recent items | `indexes` (`["author","title","dateissued","subject"]`); `counts` (true): entries of value indexes, items of title indexes, the year range of date indexes; a count of 0 or one that is not known is not shown; `minimum` (0): with fewer items in the repository the box is left out (an empty repository), as the counters below `stats.minimum` |
@@ -110,15 +174,42 @@ minutes; a page asking while a stale list is being recomputed gets the stale
 one at once, so only the very first home page after a start waits for the
 data.
 
+## Online now
+
+The `online` counter shows how many distinct people loaded a page of the site
+in the last `onlineMinutes` minutes. Plain counts them itself, in memory,
+from every page a person asks for (not files, not `/_plain/` or `/_plugin/`
+paths, not the parts of pages that page scripts fetch, not requests that do
+not accept HTML), logged-in visitors included, as soon as the plugin is
+loaded, whatever the configuration. Robots are left out by their User-Agent
+(a conservative list: `bot`, `crawl`, `spider`, `curl`, `python-`,
+headless browsers, …; no User-Agent counts as a robot). It is not DSpace's
+statistics and is not stored there.
+
+Privacy: no cookie, no local storage, nothing written to disk. A visitor is
+a sha256 hash of a random salt, the client address (as the `ops` plugin
+derives it, `TRUST_PROXY`) and the User-Agent, truncated; the salt is
+replaced every day (UTC) and never leaves the process, so the keys cannot be
+turned back into addresses or linked from one day to the next. Keys older
+than an hour are dropped and at most 50 000 are kept. A restart starts from
+zero; around midnight a visitor may count twice for a few minutes (the new
+salt). With `WORKERS` above 1 every worker counts the visitors it served,
+so the number shown is one worker's.
+
+The home page of anonymous visitors is cached whole, so the number is as old
+as that page at most (`CACHE_TTL_MS`, 60 s by default).
+
 ## Cost
 
 Everything is read anonymously through the shared REST cache
 (`SHARED_TTL_MS`): about ten small requests (`size=1` searches and browse
 pages, the access status of the recent items, a search per community when
 DSpace does not count `archivedItemsCount`) at most once per that time, and
-the home page is cached whole on top of it. The downloads counter asks the
-statistics Solr core once an hour (3 s timeout; when it fails, the counter is
-hidden and asked again after 5 minutes). The popular chips cost, once per
+the home page is cached whole on top of it (the `collections`, `newThisYear`
+and `new30` counters are one such request each). The download and view
+counters ask the statistics Solr core once an hour each (3 s timeout; when it
+fails, the counter is hidden and asked again after 5 minutes). `online` costs
+no request. The popular chips cost, once per
 `cacheMinutes` and language, one subject facet page and a search per
 keyword candidate looked up (see [Popular chips](#popular-chips)). Browser JavaScript: about 600 bytes
 (the A+ button), only with `topbar.textSize`.

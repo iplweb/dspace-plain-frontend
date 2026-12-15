@@ -19,8 +19,10 @@
 //                page's language, never visitors' queries; popular.mjs) and the
 //                advanced search link
 //   stats        a bar of counters (items, authors, items with full text,
-//                downloads this year from the statistics Solr core), each
-//                hidden below its minimum
+//                collections, new items this year / in 30 days, downloads and
+//                item views this year / in total from the statistics Solr
+//                core, visitors online now counted in memory: online.mjs),
+//                each hidden below its minimum
 //   communities  top-level communities as cards: icon, description, item
 //                count, "Browse →"; or their collections (show)
 //   recent       recent items with a type badge (dc.type), an open-access
@@ -37,11 +39,12 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
-import { list, meta, metaAll } from '../../../src/core/api.mjs';
+import { isBackendDown, list, meta, metaAll } from '../../../src/core/api.mjs';
 import { ROOT, siteDir } from '../../../src/core/catalog.mjs';
 import { html, raw } from '../../../src/core/html.mjs';
 import { metaIn } from '../../../src/core/languages.mjs';
-import { languageUrl } from '../../../src/layout/index.mjs';
+import { FRAGMENT_PARAM } from '../../../src/core/server.mjs';
+import { languageUrl, loadChrome } from '../../../src/layout/index.mjs';
 import { dsoUrl, itemTitle } from '../../../src/layout/util.mjs';
 import { useAngularMessages } from '../../../plugins/common/i18n.mjs';
 import { markdownViewer } from '../../../plugins/common/markdown.mjs';
@@ -53,6 +56,10 @@ import {
 } from './data.mjs';
 import { iconSvg } from './icons.mjs';
 import messages from './messages.mjs';
+import { createOnlineTracker } from './online.mjs';
+import { PORTAL_FIELD, siteSource } from './source.mjs';
+import { setupEditor } from './editor/index.mjs';
+import { envFlag } from '../../../src/core/settings.mjs';
 
 const PREFIX = '/_plugin/iplweb-portal';
 const LOGO_TYPES = ['svg', 'png', 'jpg', 'jpeg', 'webp', 'gif'];
@@ -170,17 +177,80 @@ export default {
     const { config } = app;
     const dir = siteDir(config);
     const file = process.env.PORTAL_FILE ? path.resolve(ROOT, process.env.PORTAL_FILE) : path.join(dir, 'portal.json');
-    const { config: portal, errors } = loadPortal(file);
+    const { config: filePortal, errors } = loadPortal(file);
     for (const e of errors) {
       console.error(`portal: ${file}: ${e}`);
     }
-    if (!portal) {
-      console.log(`portal: ${file} not found, nothing added`);
-      return;
+    console.log(filePortal
+      ? `portal: ${file}: ${Object.keys(filePortal).join(', ') || 'nothing configured'}`
+      : `portal: ${file} not found; the Site's ${PORTAL_FIELD} is shown when set`);
+    // what only the server may set (addresses it fetches): never from the Site object
+    const server = {
+      solr: process.env.PORTAL_SOLR || filePortal?.stats?.solr || null,
+      solrCore: process.env.PORTAL_SOLR_CORE || filePortal?.stats?.solrCore || 'statistics',
+    };
+    const fromSite = siteSource(server);
+
+    /**
+     * The configuration of this request (ctx.portal): the editor's draft in
+     * its preview frame, else the Site's published one, else the file's; {}
+     * when there is none (every part falls back on plain's own).
+     */
+    async function resolvePortal(ctx) {
+      if (ctx.portal === undefined) {
+        let config = app.portalPreview?.(ctx) ?? null;
+        if (!config) {
+          try {
+            config = fromSite((await loadChrome(ctx)).site);
+          } catch (error) {
+            // the REST API is down (the 503 page): the file's configuration
+            if (!isBackendDown(error)) {
+              throw error;
+            }
+          }
+        }
+        ctx.portal = config ?? filePortal ?? {};
+      }
+      return ctx.portal;
     }
-    console.log(`portal: ${file}: ${Object.keys(portal).join(', ') || 'nothing configured'}`);
+    const P = (ctx) => ctx.portal ?? {};
+
+    // ---- visitors online now (stats counter "online") --------------------------
+    // every page a person loads, whatever the configuration (cheap), so the
+    // number is right as soon as the counter is switched on. Anonymous
+    // visitors before the page cache (interceptors run for every page
+    // request of theirs), logged-in ones in a guard (their pages are never
+    // cached). Not counted: other methods, the server's own paths (/_plain/,
+    // /_plugin/), files (a dot in the last segment), fragments asked for by
+    // page scripts, requests that do not accept HTML (scripts, feeds),
+    // robots (online.mjs).
+    const online = createOnlineTracker();
+    const visit = (req, url) => {
+      if (req.method === 'GET' && !url.pathname.startsWith('/_') && !/\.[^/]*$/.test(url.pathname)
+        && !url.searchParams.has(FRAGMENT_PARAM) && /\btext\/html\b/i.test(req.headers.accept ?? '')) {
+        // the client address as the ops plugin derives it (TRUST_PROXY), else the peer
+        online.record(req.clientIp ?? req.socket?.remoteAddress ?? '', req.headers['user-agent']);
+      }
+    };
+    app.intercept((req, url) => {
+      visit(req, url);
+      return null;
+    });
+    app.guard((ctx) => {
+      if (ctx.session && ctx.fragment === null) {
+        visit(ctx.req, ctx.url);
+      }
+    });
+
+    app.iplwebPortal = {
+      field: PORTAL_FIELD, file, filePortal, server, resolve: resolvePortal, online,
+    };
     useAngularMessages(app);
     app.messages(messages);
+    // the home page editor (/admin/home-page), unless switched off
+    if (envFlag(true, process.env.PORTAL_EDITOR)) {
+      setupEditor(app);
+    }
     app.style(new URL('./portal.css', import.meta.url));
     const tx = (ctx, value) => textIn(value, ctx.lang, ctx.config.languages);
 
@@ -194,27 +264,30 @@ export default {
     // ---- page width and line length (layout) ------------------------------------
     // on <html>: the column's widths (rules in portal.css, one per allowed
     // step) and the measure of reading text (a custom property: style-src-attr)
-    if (portal.layout) {
-      const attrs = layoutAttributes(portal.layout);
-      if (attrs) {
-        app.component('document', async (ctx, page, next) => raw(String(await next(ctx, page)).replace(/<html\b/, `<html${attrs}`)));
-      }
-    }
+    // (the configuration of the page is resolved here, before the header and footer are made)
+    app.component('document', async (ctx, page, next) => {
+      const { layout } = await resolvePortal(ctx);
+      const attrs = layout ? layoutAttributes(layout) : '';
+      const out = await next(ctx, page);
+      return attrs ? raw(String(out).replace(/<html\b/, `<html${attrs}`)) : out;
+    });
 
     // ---- utility bar, brand block, menu ---------------------------------------
-    const { topbar, brand, nav } = portal;
-    if (topbar?.textSize) {
-      app.script(new URL('./portal.js', import.meta.url));
-      // before the first paint, like the colour scheme: cached pages are the same for everybody
-      app.slot('head', () => raw('<script>try{var z=localStorage.getItem("plain-text-size");'
+    // the scripts do nothing on a page without their buttons
+    app.script(new URL('./portal.js', import.meta.url));
+    app.script(new URL('./phone-menu.js', import.meta.url));
+    // before the first paint, like the colour scheme: cached pages are the same for everybody
+    app.slot('head', (ctx) => (P(ctx).topbar?.textSize
+      ? raw('<script>try{var z=localStorage.getItem("plain-text-size");'
         + 'if(z)document.documentElement.setAttribute("data-text-size",z)}'
-        + 'catch(e){if(!(e instanceof DOMException))throw e}</script>'));
-    }
-    if (nav?.phone === 'menu') {
-      app.script(new URL('./phone-menu.js', import.meta.url));
-    }
-    if (topbar || nav) {
+        + 'catch(e){if(!(e instanceof DOMException))throw e}</script>')
+      : ''));
+    {
       app.component('header', (ctx, chrome, next) => {
+        const { topbar, nav } = P(ctx);
+        if (!topbar && !nav) {
+          return next(ctx, chrome);
+        }
         let out = String(next(ctx, chrome));
         if (nav) {
           out = out.replace(/<nav class="main-nav"[\s\S]*?<\/nav>/, (block) => {
@@ -261,10 +334,12 @@ export default {
     }
     // the utility bar's tools and links inside the phone menu (the bar itself is hidden there)
     function phoneExtraHtml(ctx) {
+      const { topbar } = P(ctx);
       return html`<div class="portal-phone-extra">${raw(String(topbarToolsHtml(ctx)).replace(' data-instant-region="portal-langs"', ''))}${topbar.links.length ? html`<nav class="portal-phone-links" aria-label="${ctx.t('portal.footer')}">${topbar.links.map((l) => linkTo(ctx, l))}</nav>` : ''}</div>`;
     }
     function topbarToolsHtml(ctx) {
       const { t } = ctx;
+      const { topbar } = P(ctx);
       const here = ctx.url.pathname + ctx.url.search;
       const langs = topbar.languages && ctx.config.languages.length > 1;
       const scheme = topbar.scheme && ctx.config.colorScheme === 'auto';
@@ -279,6 +354,7 @@ export default {
     }
     function topbarHtml(ctx) {
       const { t } = ctx;
+      const { topbar } = P(ctx);
       const langs = topbar.languages && ctx.config.languages.length > 1;
       const scheme = topbar.scheme && ctx.config.colorScheme === 'auto';
       return html`<div class="portal-topbar${langs ? ' with-langs' : ''}${scheme ? ' with-scheme' : ''}${topbar.style === 'smallcaps' ? ' portal-smallcaps' : ''}${topbar.size === 'large' ? ' portal-large' : ''}"${onBanner(topbar)}><div class="container">
@@ -286,20 +362,36 @@ export default {
   ${topbar.links.length ? html`<nav class="portal-topbar-links${topbar.linksOnPhone ? '' : ' wide-only'}" aria-label="${t('portal.footer')}">${topbar.links.map((l) => linkTo(ctx, l))}</nav>` : ''}
 </div></div>`;
     }
-    if (brand) {
-      // the logo plugins (iplweb-site, the iplweb theme) replace the content of
-      // <a class="brand">; the name is a second link next to it
-      app.component('brand', (ctx, next) => html`<div class="portal-brand">${next(ctx)}<span class="portal-brand-sep" aria-hidden="true"></span><a class="portal-brand-name" href="/" tabindex="-1" aria-hidden="true">${tx(ctx, brand.title)}${brand.subtitle ? html`<small>${tx(ctx, brand.subtitle)}</small>` : ''}</a></div>`);
-    }
-    if (nav?.links.length) {
-      app.slot('header.nav', (ctx) => nav.links.map((l) => linkTo(ctx, l)));
-    }
+    // the logo plugins (iplweb-site, the iplweb theme) replace the content of
+    // <a class="brand">; the name is a second link next to it
+    app.component('brand', (ctx, next) => {
+      const { brand } = P(ctx);
+      return brand
+        ? html`<div class="portal-brand">${next(ctx)}<span class="portal-brand-sep" aria-hidden="true"></span><a class="portal-brand-name" href="/" tabindex="-1" aria-hidden="true">${tx(ctx, brand.title)}${brand.subtitle ? html`<small>${tx(ctx, brand.subtitle)}</small>` : ''}</a></div>`
+        : next(ctx);
+    });
+    app.slot('header.nav', (ctx) => (P(ctx).nav?.links ?? []).map((l) => linkTo(ctx, l)));
 
     // ---- home page data ---------------------------------------------------------
-    const { hero, popular, stats, communities, recent, browse, authors } = portal;
-    // the chips from the repository's data (popular.source "auto"), computed once an hour
-    const popularTags = popular?.source === 'auto' ? popularCache(popular) : null;
+    // the chips from the repository's data (popular.source "auto"), computed once an
+    // hour; one cache per set of chip settings (the file's, the Site's, a draft's)
+    const popularCaches = new Map();
+    const popularTagsOf = (popular) => {
+      if (popular?.source !== 'auto') {
+        return null;
+      }
+      const key = JSON.stringify(popular, (k, v) => (v instanceof Set ? [...v].sort() : v));
+      if (!popularCaches.has(key)) {
+        if (popularCaches.size >= 4) {
+          popularCaches.delete(popularCaches.keys().next().value);
+        }
+        popularCaches.set(key, popularCache(popular));
+      }
+      return popularCaches.get(key);
+    };
     app.hook('home.loaded', async (ctx, data) => {
+      const { popular, stats, communities, recent, browse } = await resolvePortal(ctx);
+      const popularTags = popularTagsOf(popular);
       const browses = data.chrome.browses ?? [];
       const jobs = [];
       if (communities && communities.size !== data.pageInfo.size) {
@@ -320,7 +412,7 @@ export default {
       }
       const cards = collections ?? data.communities;
       await Promise.all([
-        stats && counters(ctx, stats, browses).then((c) => { portalData.counters = c; }),
+        stats && counters(ctx, stats, browses, { online }).then((c) => { portalData.counters = c; }),
         communities?.counts && Promise.all(cards.map((c) => communityCount(ctx, c)))
           .then((n) => { portalData.communityCounts = n; }),
         recent?.openAccess && data.recent && Promise.all(data.recent.map((item) => accessStatus(ctx, item)))
@@ -334,6 +426,7 @@ export default {
 
     // ---- banner, chips, statistics ---------------------------------------------
     function popularHtml(ctx) {
+      const { popular } = P(ctx);
       if (!popular) {
         return '';
       }
@@ -366,6 +459,7 @@ export default {
     }
 
     function heroHtml(ctx, news) {
+      const { hero } = P(ctx);
       const data = ctx.home ?? {};
       const { t } = ctx;
       const placeholder = hero.placeholder ? tx(ctx, hero.placeholder) : t('portal.search.placeholder');
@@ -386,29 +480,40 @@ export default {
     }
 
     function statsHtml(ctx) {
+      const { stats } = P(ctx);
       const list = ctx.home?.portal?.counters ?? [];
       if (!list.length) {
         return '';
       }
-      const year = new Date().getFullYear();
-      return html`<section class="portal-stats" data-ap-after="banner" aria-label="${stats.title ? tx(ctx, stats.title) : ctx.t('portal.stats')}"><dl class="portal-stats-list">
-${list.map((c) => html`<div class="portal-stat"><dt>${stats.labels[c.id] ? tx(ctx, stats.labels[c.id]).replace('{year}', year) : ctx.t(`portal.stats.${c.id}`, { year })}</dt><dd>${formatCount(c.value, ctx.lang)}</dd></div>`)}
+      const vars = { year: new Date().getFullYear(), minutes: stats.onlineMinutes };
+      const label = (id) => (stats.labels[id]
+        ? tx(ctx, stats.labels[id]).replace(/\{(year|minutes)\}/g, (_, name) => vars[name])
+        : ctx.t(`portal.stats.${id}`, vars));
+      // data-count: how many tiles, for the columns of the grid (portal.css)
+      return html`<section class="portal-stats" data-ap-after="banner" aria-label="${stats.title ? tx(ctx, stats.title) : ctx.t('portal.stats')}"><dl class="portal-stats-list" data-count="${list.length}">
+${list.map((c) => html`<div class="portal-stat${c.id === 'online' ? ' portal-stat-online' : ''}"><dt>${label(c.id)}</dt><dd>${formatCount(c.value, ctx.lang)}</dd></div>`)}
 </dl></section>`;
     }
 
-    if (hero || stats) {
-      app.component('homeNews', (ctx, news, next) => html`${hero ? heroHtml(ctx, news) : next(ctx, news)}${stats ? statsHtml(ctx) : ''}`);
-    }
-    if (popular) {
-      // without the banner: the chips under the home page's own search box
-      app.component('searchForm', (ctx, options, next) => (ctx.route?.pattern === '/' && !hero && ctx.home
-        ? html`${next(ctx, options)}${popularHtml(ctx)}` : next(ctx, options)));
-    }
+    app.component('homeNews', (ctx, news, next) => {
+      const { hero, stats } = P(ctx);
+      return html`${hero ? heroHtml(ctx, news) : next(ctx, news)}${stats ? statsHtml(ctx) : ''}`;
+    });
+    // without the banner: the chips under the home page's own search box
+    app.component('searchForm', (ctx, options, next) => {
+      const { hero, popular } = P(ctx);
+      return popular && ctx.route?.pattern === '/' && !hero && ctx.home
+        ? html`${next(ctx, options)}${popularHtml(ctx)}` : next(ctx, options);
+    });
 
     // ---- community cards ----------------------------------------------------------
     const plural = (ctx, n) => ctx.t(`portal.count.${new Intl.PluralRules(ctx.lang).select(n)}`);
-    if (communities) {
+    {
       app.component('homeCommunities', (ctx, data, next) => {
+        const { communities } = P(ctx);
+        if (!communities) {
+          return next(ctx, data);
+        }
         const { t } = ctx;
         const counts = data.portal?.communityCounts ?? [];
         // by name: the name shown (in the visitor's language) or any other of its titles
@@ -444,6 +549,7 @@ ${list.map((c) => html`<div class="portal-stat"><dt>${stats.labels[c.id] ? tx(ct
     // ---- recent items, browse box, call to action ------------------------------------
     function itemHtml(ctx, item, status) {
       const { t } = ctx;
+      const { recent } = P(ctx);
       const type = meta(item, 'dc.type');
       const year = /^\d{4}/.exec(meta(item, 'dc.date.issued'))?.[0] ?? '';
       const authorsList = [...metaAll(item, 'dc.contributor.author'), ...metaAll(item, 'dc.creator')];
@@ -470,6 +576,7 @@ ${list.map((c) => html`<div class="portal-stat"><dt>${stats.labels[c.id] ? tx(ct
 
     function asideHtml(ctx, data) {
       const { t } = ctx;
+      const { browse, authors } = P(ctx);
       const browses = data.chrome.browses ?? [];
       const counts = data.portal?.browseCounts ?? {};
       // the box is left out in a repository with fewer items than browse.minimum
@@ -494,8 +601,12 @@ ${list.map((c) => html`<div class="portal-stat"><dt>${stats.labels[c.id] ? tx(ct
 </aside>`;
     }
 
-    if (recent || browse || authors) {
+    {
       app.component('homeRecent', (ctx, data, next) => {
+        const { recent, browse, authors } = P(ctx);
+        if (!recent && !browse && !authors) {
+          return next(ctx, data);
+        }
         const { t } = ctx;
         const items = data.recent ?? [];
         const list = recent
@@ -510,9 +621,12 @@ ${list.map((c) => html`<div class="portal-stat"><dt>${stats.labels[c.id] ? tx(ct
     }
 
     // ---- footer ---------------------------------------------------------------------
-    const { footer } = portal;
-    if (footer) {
+    {
       app.slot('footer', (ctx) => {
+        const { footer } = P(ctx);
+        if (!footer) {
+          return '';
+        }
         const logo = logoUrl();
         const year = new Date().getFullYear();
         return html`${footer.columns.length ? html`<div class="portal-footer">${footer.columns.map((col) => html`<div class="portal-footer-col">

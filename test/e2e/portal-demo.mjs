@@ -116,6 +116,13 @@ const BROWSES = [
   { id: 'subject', browseType: 'valueList', dataType: 'text', type: 'browse' },
 ];
 
+/** Usage events of the statistics core: downloads (type:0) or item views (type:2), this year (a time range) or in total. */
+const solrCount = (q) => {
+  const views = /\btype:2\b/.test(q);
+  const year = /\btime:\[/.test(q);
+  return views ? (year ? 52140 : 391022) : (year ? 184300 : 1203554);
+};
+
 const page = (totalElements, size = 1) => ({ number: 0, size, totalElements, totalPages: Math.ceil(totalElements / size) });
 const result = (objects, total) => ({
   // as DSpace: the page only in the search result
@@ -131,8 +138,10 @@ export async function portalDemo(port = 0, { empty = false, single = false } = {
   const dspace = await fakeDSpace(port);
   const n = (count) => (empty ? 0 : count);
   const items = empty ? [] : ITEMS;
+  // the Site's metadata: tests set dspace.siteMetadata (e.g. dspace.cms.portal)
+  dspace.siteMetadata = {};
   dspace.on('GET /api/core/sites', () => ({
-    json: { _embedded: { sites: [{ uuid: 'site-1', id: 'site-1', type: 'site', name: 'Repozytorium', metadata: {} }] } },
+    json: { _embedded: { sites: [{ uuid: 'site-1', id: 'site-1', type: 'site', name: 'Repozytorium', metadata: dspace.siteMetadata }] } },
   }));
   dspace.on('GET /api/discover/browses', () => ({ json: { _embedded: { browses: BROWSES }, page: page(BROWSES.length, 20) } }));
   dspace.on('GET /api/discover/browses/author/entries', () => ({ json: { _embedded: { entries: [] }, page: page(n(1946)) } }));
@@ -166,6 +175,11 @@ export async function portalDemo(port = 0, { empty = false, single = false } = {
     if (query.get('f.has_content_in_original_bundle')) {
       return { json: result([], n(6412)) };
     }
+    // new items (the "newThisYear" and "new30" counters): accessioned since a date
+    const accessioned = /^dc\.date\.accessioned_dt:\[(\S+) TO \*\]$/.exec(query.get('query') ?? '');
+    if (accessioned) {
+      return { json: result([], n(accessioned[1].startsWith('NOW') ? 23 : 318)) };
+    }
     // the subject filter (the "Popular:" chips look up the language of a value)
     const subject = SUBJECTS.find(([v]) => v === query.get('f.subject')?.replace(/,equals$/, '') || v.split('::').pop() === query.get('f.subject')?.replace(/,equals$/, ''));
     if (subject) {
@@ -180,6 +194,8 @@ export async function portalDemo(port = 0, { empty = false, single = false } = {
     const scope = [...COMMUNITIES, ...COLLECTIONS].find((c) => c.uuid === query.get('scope'));
     return { json: result([], n(scope ? scope.archivedItemsCount : 7582)) };
   });
+  // all collections (the "collections" counter)
+  dspace.on('GET /api/core/collections', () => ({ json: { _embedded: { collections: [] }, page: page(n(57)) } }));
   dspace.on('GET /api/core/items/*', (req, { path }) => {
     const item = ITEMS.find((i) => path.includes(i.uuid));
     if (path.endsWith('/accessStatus')) {
@@ -209,7 +225,7 @@ export async function portalDemo(port = 0, { empty = false, single = false } = {
   // and its search events (the query facet, as Solr's flat list; never to be asked for)
   dspace.on('GET /solr/statistics/select', (req, { query }) => (query.get('facet.field') === 'query'
     ? { json: { response: { numFound: 0, start: 0, docs: [] }, facet_counts: { facet_fields: { query: empty ? [] : SEARCH_QUERIES.flat() } } } }
-    : { json: { response: { numFound: n(184300), start: 0, docs: [] } } }));
+    : { json: { response: { numFound: n(solrCount(query.get('q') ?? '')), start: 0, docs: [] } } }));
   // the subject facet. The portal's "Popular:" chips (no configuration): no language, a
   // discipline by its last part. The search sidebar (configuration=…): the stored values, a
   // discipline with its path as the APOŻ repository shows them ("Field::Discipline",

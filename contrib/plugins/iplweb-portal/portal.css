@@ -211,19 +211,40 @@ body:has(> main > .portal-hero .portal-search) .site-header .quick-search { disp
 }
 
 /* ---- statistics ------------------------------------------------------------- */
-.portal-stats { margin: 0 0 1rem; background: var(--bg); clip-path: inset(0 -100vmax -1px);
+/* Tiles in a grid that wraps (up to 6 in a row on a wide page; 5–6 tiles in
+   rows of 3 and 7–8 in rows of 4 where a row of all would not fit). Every
+   tile has a left and a top rule; the list is pulled 1px (and on wide
+   screens the tile padding) up and to the left and the section clips it, so
+   the rules of the first row and of the first tile of every row are cut off
+   and those tiles line up with the column, however the rows wrap. */
+.portal-stats { margin: 0 0 1rem; background: var(--bg); clip-path: inset(0 -100vmax -1px); overflow: hidden;
   box-shadow: 0 0 0 100vmax var(--bg), 0 1px 0 100vmax var(--border); }
-.portal-stats-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); margin: 0; }
-.portal-stat { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 1.4rem 0 1.4rem 1.75rem; border-left: 1px solid var(--border); }
-.portal-stat:first-child { padding-left: 0; border-left: 0; }
+.portal-stats-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); margin: -1px 0 0 calc(-1.75rem - 1px); }
+.portal-stat { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 1.4rem 1rem 1.4rem 1.75rem;
+  border-left: 1px solid var(--border); border-top: 1px solid var(--border); }
 .portal-stat dd { margin: 0; font-family: var(--font-heading, inherit); font-size: 1.875rem; font-weight: 600; line-height: 1.3;
   color: var(--ap-primary-ink, var(--text)); font-variant-numeric: tabular-nums; }
 .portal-stat dt { font-size: .875rem; color: var(--text); }
+/* "online now": a dot in the number's own colour before it (the label says what it is) */
+.portal-stat-online dd::before { content: ""; display: inline-block; width: .32em; height: .32em; margin: 0 .3em .12em 0;
+  border-radius: 50%; background: currentColor; vertical-align: middle; }
+@media (prefers-reduced-motion: no-preference) {
+  .portal-stat-online dd::before { animation: portal-live 2.4s ease-in-out infinite; }
+}
+@keyframes portal-live { 50% { opacity: .35; } }
+/* a short last row (3 + 2, 4 + 3, 2 + 1): its last tile takes the rest, so the row's rule runs the whole width */
+@media (min-width: 768px) and (max-width: 1151.98px) {
+  .portal-stats-list:is([data-count="5"], [data-count="6"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .portal-stats-list[data-count="5"] > .portal-stat:last-child { grid-column: span 2; }
+}
+@media (min-width: 768px) {
+  .portal-stats-list:is([data-count="7"], [data-count="8"]) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .portal-stats-list[data-count="7"] > .portal-stat:last-child { grid-column: span 2; }
+}
 @media (max-width: 767.98px) {
-  .portal-stats-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .portal-stat, .portal-stat:first-child { padding: .9rem .75rem; border-left: 0; border-top: 1px solid var(--border); }
-  .portal-stat:nth-child(-n+2) { border-top: 0; }
-  .portal-stat:nth-child(even) { border-left: 1px solid var(--border); }
+  .portal-stats-list { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-left: -1px; }
+  .portal-stats-list:is([data-count="3"], [data-count="5"], [data-count="7"]) > .portal-stat:last-child { grid-column: span 2; }
+  .portal-stat { padding: .9rem .75rem; }
   .portal-stat dd { font-size: 1.5rem; }
 }
 

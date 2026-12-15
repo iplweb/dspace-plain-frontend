@@ -8,9 +8,15 @@
 import { readFileSync } from 'node:fs';
 
 import { ICONS } from './icons.mjs';
+import { ONLINE_MINUTES } from './online.mjs';
 import { termKey } from './popular.mjs';
 
-export const COUNTERS = ['items', 'authors', 'fulltext', 'downloads'];
+export const COUNTERS = ['items', 'authors', 'fulltext', 'downloads', 'downloadsTotal', 'views', 'viewsTotal',
+  'newThisYear', 'new30', 'collections', 'online'];
+/** Counters read from DSpace's statistics Solr core: left out without the server's Solr address. */
+export const SOLR_COUNTERS = ['downloads', 'downloadsTotal', 'views', 'viewsTotal'];
+/** The minimum of a counter without one configured ("online" counts the visitor too). */
+export const DEFAULT_MINIMUM = { online: 2 };
 /** Keys of popular that belonged to the search-query source, removed: reported and ignored. */
 export const REMOVED_POPULAR_KEYS = ['solr', 'solrCore', 'days', 'minCount', 'maxLength', 'checkResults'];
 export const BROWSE_DEFAULT = ['author', 'title', 'dateissued', 'subject'];
@@ -130,7 +136,14 @@ function pageLayout(layout, errors) {
   return out;
 }
 
-export function validatePortal(data) {
+/**
+ * Validates a portal configuration: { config, errors }. `server` holds the
+ * settings that only the server's own file or environment may give, for a
+ * configuration from the Site object (an administrator's edit): its
+ * stats.solr (an address this server would fetch) is ignored and
+ * server.solr / server.solrCore are used instead.
+ */
+export function validatePortal(data, { server = null } = {}) {
   const errors = [];
   const config = {};
   if (!isObject(data)) {
@@ -277,23 +290,35 @@ export function validatePortal(data) {
       return false;
     });
     const minimum = {};
-    const min = stats.minimum ?? 1;
+    const min = stats.minimum;
     for (const c of counters) {
-      const v = typeof min === 'number' ? min : min?.[c] ?? 1;
-      minimum[c] = Number.isFinite(v) && v >= 0 ? v : 1;
+      const v = typeof min === 'number' ? min : min?.[c] ?? DEFAULT_MINIMUM[c] ?? 1;
+      minimum[c] = Number.isFinite(v) && v >= 0 ? v : DEFAULT_MINIMUM[c] ?? 1;
     }
-    if (counters.includes('downloads') && !(typeof stats.solr === 'string' && /^https?:\/\//.test(stats.solr))) {
-      errors.push('stats: the "downloads" counter needs "solr" (e.g. "http://solr:8983/solr"); left out');
-      counters = counters.filter((c) => c !== 'downloads');
+    // the Site's configuration may not name an address for this server to fetch
+    const solr = server ? server.solr : stats.solr;
+    const solrCore = server ? server.solrCore : stats.solrCore;
+    const needSolr = counters.filter((c) => SOLR_COUNTERS.includes(c));
+    if (needSolr.length && !(typeof solr === 'string' && /^https?:\/\//.test(solr))) {
+      errors.push(`stats: ${needSolr.map((c) => `"${c}"`).join(', ')} need${needSolr.length === 1 ? 's' : ''} "solr" (e.g. "http://solr:8983/solr"); left out`);
+      counters = counters.filter((c) => !SOLR_COUNTERS.includes(c));
+    }
+    let onlineMinutes = ONLINE_MINUTES.default;
+    if (stats.onlineMinutes !== undefined) {
+      if (Number.isInteger(stats.onlineMinutes) && stats.onlineMinutes >= ONLINE_MINUTES.min && stats.onlineMinutes <= ONLINE_MINUTES.max) {
+        onlineMinutes = stats.onlineMinutes;
+      } else {
+        errors.push(`stats.onlineMinutes: a whole number of minutes from ${ONLINE_MINUTES.min} to ${ONLINE_MINUTES.max}; ${ONLINE_MINUTES.default} used`);
+      }
     }
     const labels = {};
-    for (const [c, v] of Object.entries(stats.labels ?? {})) {
+    for (const [c, v] of Object.entries(isObject(stats.labels) ? stats.labels : {})) {
       if (COUNTERS.includes(c) && isText(v)) labels[c] = v;
       else errors.push(`stats.labels.${c} ignored`);
     }
     config.stats = {
-      counters, minimum, labels, solr: stats.solr?.replace(/\/+$/, '') ?? null,
-      solrCore: typeof stats.solrCore === 'string' && /^[\w-]+$/.test(stats.solrCore) ? stats.solrCore : 'statistics',
+      counters, minimum, labels, onlineMinutes, solr: typeof solr === 'string' ? solr.replace(/\/+$/, '') : null,
+      solrCore: typeof solrCore === 'string' && /^[\w-]+$/.test(solrCore) ? solrCore : 'statistics',
       title: isText(stats.title) ? stats.title : null,
     };
   }

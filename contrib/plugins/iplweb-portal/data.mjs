@@ -2,9 +2,11 @@
 // counts, browse counts, access status of the recent items. Everything is
 // read anonymously through the shared REST cache (ctx.shared, SHARED_TTL_MS),
 // so a home page costs a few requests at most once per that time; the home
-// page itself is cached whole on top of it. The one exception, downloads in
-// the current year, comes from DSpace's statistics Solr core (configured
-// address, answers kept for an hour).
+// page itself is cached whole on top of it. The exceptions: downloads and
+// item views (this year, in total) come from DSpace's statistics Solr core
+// (the server's address, answers kept for an hour), and "online" from this
+// process's own tracker (online.mjs), read when the page is rendered, so for
+// anonymous visitors it is as old as the cached page (CACHE_TTL_MS) at most.
 
 import { list, meta } from '../../../src/core/api.mjs';
 
@@ -42,21 +44,19 @@ export async function dateRange(ctx, id) {
   return from === to ? from : `${from}–${to}`;
 }
 
-const downloads = new Map(); // solr URL + year -> { until, promise }
+const solrCounts = new Map(); // solr URL + query -> { until, promise }
 
-/** File downloads (ORIGINAL bundle, no bots) this year, from the statistics core; null when it cannot be told. */
-export function downloadsThisYear(solr, core, now = new Date()) {
-  const year = now.getFullYear();
-  const key = `${solr}/${core}#${year}`;
-  const hit = downloads.get(key);
+/** The number of statistics events matching a query of the statistics core (kept for an hour); null when it cannot be told. */
+export function solrCount(solr, core, q, what) {
+  const key = `${solr}/${core}?${q}`;
+  const hit = solrCounts.get(key);
   if (hit && hit.until > Date.now()) {
     return hit.promise;
   }
-  const q = `type:0 AND statistics_type:view AND bundleName:ORIGINAL AND -isBot:true AND time:[${year}-01-01T00:00:00Z TO NOW]`;
   const url = `${solr}/${core}/select?q=${encodeURIComponent(q)}&rows=0&wt=json`;
   const entry = { until: Date.now() + DOWNLOADS_TTL_MS, promise: null };
   const failed = (message) => {
-    console.error(`portal: statistics Solr ${solr}/${core}: ${message}; downloads not shown`);
+    console.error(`portal: statistics Solr ${solr}/${core}: ${message}; ${what} not shown`);
     entry.until = Date.now() + 5 * 60 * 1000; // try again sooner
     return null;
   };
@@ -75,14 +75,36 @@ export function downloadsThisYear(solr, core, now = new Date()) {
       }
       throw error;
     });
-  downloads.set(key, entry);
+  solrCounts.set(key, entry);
   const { promise } = entry;
   return promise;
 }
 
-/** The counters of the statistics bar: [{ id, value }] (those below their minimum left out). */
-export async function counters(ctx, stats, browses) {
+// DSpace's usage events: type 0 a file (bitstream), 2 an item page; views
+// only (searches and workflow events have a statistics_type of their own), no robots
+const DOWNLOADS = 'type:0 AND statistics_type:view AND bundleName:ORIGINAL AND -isBot:true';
+const VIEWS = 'type:2 AND statistics_type:view AND -isBot:true';
+const thisYear = (now) => ` AND time:[${now.getFullYear()}-01-01T00:00:00Z TO NOW]`;
+
+/** File downloads (ORIGINAL bundle, no bots) this year, from the statistics core; null when it cannot be told. */
+export function downloadsThisYear(solr, core, now = new Date()) {
+  return solrCount(solr, core, DOWNLOADS + thisYear(now), 'downloads');
+}
+
+/** Items of a discovery query (Solr syntax), as an anonymous visitor. */
+function itemsMatching(ctx, query) {
+  return ctx.publicApi.get(`/api/discover/search/objects?dsoType=ITEM&size=1&query=${encodeURIComponent(query)}`, ctx.shared)
+    .then(total);
+}
+
+/**
+ * The counters of the statistics bar: [{ id, value }] (those below their
+ * minimum left out, as those that cannot be told). online: the tracker of
+ * online.mjs.
+ */
+export async function counters(ctx, stats, browses, { online = null, now = new Date() } = {}) {
   const has = (id) => browses.some((b) => b.id === id);
+  const solr = (q, what) => solrCount(stats.solr, stats.solrCore, q, what);
   const values = await Promise.all(stats.counters.map((id) => {
     switch (id) {
       case 'items':
@@ -93,7 +115,23 @@ export async function counters(ctx, stats, browses) {
         return ctx.publicApi.get('/api/discover/search/objects?dsoType=ITEM&size=1&f.has_content_in_original_bundle=true,equals', ctx.shared)
           .then(total);
       case 'downloads':
-        return downloadsThisYear(stats.solr, stats.solrCore);
+        return downloadsThisYear(stats.solr, stats.solrCore, now);
+      case 'downloadsTotal':
+        return solr(DOWNLOADS, 'downloads in total');
+      case 'views':
+        return solr(VIEWS + thisYear(now), 'item views');
+      case 'viewsTotal':
+        return solr(VIEWS, 'item views in total');
+      // accessioned: the _dt field of the search core (the sort field; the
+      // plain one is text and matches every item)
+      case 'newThisYear':
+        return itemsMatching(ctx, `dc.date.accessioned_dt:[${now.getFullYear()}-01-01T00:00:00Z TO *]`);
+      case 'new30':
+        return itemsMatching(ctx, 'dc.date.accessioned_dt:[NOW/DAY-30DAYS TO *]');
+      case 'collections':
+        return ctx.publicApi.get('/api/core/collections?size=1', ctx.shared).then(total);
+      case 'online':
+        return online ? online.count(stats.onlineMinutes) : null;
       default:
         return null;
     }
