@@ -22,6 +22,7 @@ import { clearConfigCache } from '../plugins/submission/rest.mjs';
 import { autosaveSettings, isCustomError } from '../plugins/submission/autosave.mjs';
 import { SECTION_TYPES } from '../plugins/submission/sections.mjs';
 import { useAngularMessages } from '../plugins/common/i18n.mjs';
+import { DEFAULT_LICENSES, parseLicenses } from '../plugins/common/licenses.mjs';
 import { ANN, PASSWORD, fakeDSpace } from './helpers/fake-dspace.mjs';
 
 const COLLECTION = '22222222-2222-2222-2222-222222222222';
@@ -1038,4 +1039,37 @@ test('upload: the collection policy notice, with or without access options (as A
   assert.match(page, /class="subm-alert warning">Uploaded files in the [^<]* collection will be accessible according to the following group\(s\):</);
   dspace.on('GET /api/config/submissionuploads/upload', () => ({ json: UPLOAD_CONFIG }));
   clearConfigCache();
+});
+
+test('licence: dc.rights and dc.rights.uri of the form are one choice from the list; a change sends both', async () => {
+  const rights = {
+    fields: [
+      { input: { type: 'onebox' }, label: 'Licence', selectableMetadata: [{ metadata: 'dc.rights' }] },
+      { input: { type: 'onebox' }, label: 'Licence URL', selectableMetadata: [{ metadata: 'dc.rights.uri' }] },
+    ],
+  };
+  dspace.on('GET /api/config/submissionforms/one', () => ({ json: { ...FORM, rows: [...FORM.rows, rights] } }));
+  site.app.config.licenses = parseLicenses(DEFAULT_LICENSES);
+  try {
+    item.sections.one['dc.rights'] = [{ value: 'CC BY-NC-ND 4.0', language: null, authority: null, confidence: -1, place: 0 }];
+    item.sections.one['dc.rights.uri'] = [{ value: 'https://creativecommons.org/licenses/by-nc-nd/4.0/', language: null, authority: null, confidence: -1, place: 0 }];
+    const cookie = await login();
+    const page = await (await get('/workspaceitems/7/edit', cookie)).text();
+    assert.match(page, /<select name="m\.one\.dc\.rights\.lic"[^>]*>[\s\S]*<option value="cc-by-nc-nd-4\.0" selected>/);
+    assert.doesNotMatch(page, /name="m\.one\.dc\.rights\.uri\./, 'no box of its own for the address');
+    // unchanged: the two fields are not in the PATCH
+    await postEdit(cookie, {});
+    const unchanged = JSON.parse(requests('PATCH', '/api/submission/workspaceitems/7')[0]?.text ?? '[]');
+    assert.equal(unchanged.filter((o) => o.path.includes('dc.rights')).length, 0);
+    dspace.state.requests.length = 0;
+    await postEdit(cookie, { 'm.one.dc.rights.lic': 'cc-by-4.0' });
+    const ops = JSON.parse(requests('PATCH', '/api/submission/workspaceitems/7')[0].text).filter((o) => o.path.includes('dc.rights'));
+    assert.deepEqual(ops.map((o) => [o.op, o.path, o.value[0].value]), [
+      ['add', '/sections/one/dc.rights', 'CC BY 4.0'],
+      ['add', '/sections/one/dc.rights.uri', 'https://creativecommons.org/licenses/by/4.0/'],
+    ]);
+  } finally {
+    dspace.on('GET /api/config/submissionforms/one', () => ({ json: FORM }));
+    site.app.config.licenses = undefined;
+  }
 });

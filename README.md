@@ -147,6 +147,7 @@ export default {
 | `STATISTICS_MAP_VIEWS` | `pl,eu,world` | the views of the statistics map, in this order (Poland, Europe, World); one view: no switch |
 | `STATISTICS_MAP_DEFAULT` | `auto` | the view shown first: `auto` = Poland when all views with a known country are from Poland, else Europe when all are from Europe, else World; or `pl`, `eu`, `world` |
 | `IIIF_VIEWER` | `mirador` | IIIF viewer of item pages with `dspace.iiif.enabled` (when the backend has `iiif.enabled`): `mirador` (as dspace-angular; needs `make deps`, until then a link to the IIIF manifest and the images), `links` (only the links) or `off` |
+| `LICENSES_FILE` | empty | the licences editors choose from (see *Licence list* below); empty: the built-in list |
 | `SITE_DIR` | `site` | installation content for the `iplweb` theme and `iplweb-site` (logo, favicon, translations, texts), relative to the project root; e.g. `local/site` |
 | `ENV_FILE`, `CONFIG` | `local/plain.env`, `plain.config.mjs` | the settings file and the configuration module (see above) |
 
@@ -344,6 +345,39 @@ The choice is dspace-angular's (cookie `orejime-anonymous`, or
 logged-in users). Download statistics are sent by the backend itself
 (`google.analytics.api-secret`, Matomo's listener). The CSP sources they need
 are added automatically ([docs/deployment.md](docs/deployment.md)).
+
+### Licence list
+
+The *Metadata* tab of item editing has a **Licence** field above the raw
+values: one choice from a list sets `dc.rights` (the licence's name, e.g.
+`CC BY 4.0`) and `dc.rights.uri` (its address) together, removing other
+values of the two. The same field replaces the two in a submission form that
+has both `dc.rights` and `dc.rights.uri` (DSpace saves only fields of the
+form, so a form with one of them keeps it as it is). The stored licence is
+recognised by its address (`http`/`https`, `www.`, a trailing slash and the
+Creative Commons `legalcode` and `deed.<lang>` pages count as the same
+address), else by its name; anything else is shown as *Other: …* and left as
+it is, and the raw values can still be edited in the table (a licence chosen
+in the field wins over changes to them in the same save). The built-in list:
+CC BY, BY-SA, BY-NC, BY-NC-SA, BY-ND and BY-NC-ND 4.0, CC BY-NC-ND 3.0 PL,
+CC0 1.0, "All rights reserved" (`http://rightsstatements.org/vocab/InC/1.0/`)
+and "no licence". `LICENSES_FILE` names a JSON file with another list:
+
+```json
+[
+  { "id": "cc-by-4.0", "name": "CC BY 4.0", "uri": "https://creativecommons.org/licenses/by/4.0/",
+    "label": { "pl": "Uznanie autorstwa", "en": "Attribution" } },
+  { "id": "in-copyright", "name": { "pl": "Wszelkie prawa zastrzeżone", "en": "All rights reserved" },
+    "uri": "http://rightsstatements.org/vocab/InC/1.0/" }
+]
+```
+
+`name` is what goes into `dc.rights`: one text, or one per language (then the
+first of `LANGUAGES` is stored, and any of them is recognised); `uri` (an
+http(s) address, may be left out) goes into `dc.rights.uri`; `label` (optional)
+follows the name in the list, in the page's language; `id` (optional, from
+the name) must be unique. A file that cannot be read or is not such a list
+stops the start with the reason (`plugins/common/licenses.mjs`).
 
 ### Logged-in users
 

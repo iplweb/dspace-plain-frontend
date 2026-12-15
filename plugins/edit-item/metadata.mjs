@@ -6,7 +6,9 @@
 // and down and adds rows. With metadata security configured for the item's
 // entity type (GET /api/core/securitysettings/<entityType>, as
 // DsoEditMetadataComponent.getSecuritySettings), a field allowing more than
-// one level gets the level switch (ds-edit-metadata-security).
+// one level gets the level switch (ds-edit-metadata-security). Above the
+// table, "Licence" sets dc.rights and dc.rights.uri with one choice from the
+// configured list (common/licenses.mjs); the raw values stay in the table.
 
 import { createApi, list } from '../../src/core/api.mjs';
 import { html, raw } from '../../src/core/html.mjs';
@@ -15,6 +17,9 @@ import {
 } from '../common/metadata-security.mjs';
 import { markdownEditor, useMarkdownEditor } from '../common/markdown-editor/index.mjs';
 import { markdownEnabled } from '../common/markdown.mjs';
+import {
+  NAME_FIELD, OTHER, URI_FIELD, chosenValues, licenseSelect, recognize, useLicenseMessages,
+} from '../common/licenses.mjs';
 import { itemEditPage, loadItem, purgePages, sortedMetadata } from './common.mjs';
 import { CONFIDENCES, buildPatch, isVirtual, metadataVersion, parseForm } from './patch.mjs';
 
@@ -73,6 +78,73 @@ export function rowsFromItem(item) {
   return { existing, added: [] };
 }
 
+/** The item's licence against the list (common/licenses.mjs recognize), from its non-virtual values. */
+export function itemLicense(list, metadata) {
+  const values = (field) => (metadata?.[field] ?? []).filter((v) => !isVirtual(v)).map((v) => v.value);
+  return recognize(list, values(NAME_FIELD), values(URI_FIELD));
+}
+
+/**
+ * The "Licence" box above the table. choice: the posted option when the form
+ * is shown again; "license0" carries the option the form started with, so the
+ * server can tell that the editor changed it.
+ */
+function licenseBox(ctx, list, metadata, { choice, initial } = {}) {
+  const { t } = ctx;
+  const found = itemLicense(list, metadata);
+  const start = initial ?? (found.kind === 'entry' ? found.entry.id : found.kind === 'other' ? OTHER : '');
+  let shown = found;
+  if (choice !== undefined && choice !== start) {
+    const entry = list.find((e) => e.id === choice);
+    shown = entry ? { kind: 'entry', entry } : choice === '' ? { kind: 'none' } : found;
+  }
+  const stored = [NAME_FIELD, URI_FIELD].flatMap((f) => (metadata?.[f] ?? []).map((v) => v.value)).filter(Boolean);
+  return html`<fieldset class="edit-license">
+<legend>${t('license.label')}</legend>
+${licenseSelect(ctx, list, shown, { name: 'license', id: 'edit-license', describedby: 'edit-license-hint' })}
+<input type="hidden" name="license0" value="${start}">
+<p class="hint" id="edit-license-hint">${raw(t('license.hint', { name: '<code>dc.rights</code>', uri: '<code>dc.rights.uri</code>' }))} ${t('license.hint.raw')}</p>
+${stored.length ? html`<p class="hint">${t('license.current')} ${stored.map((v, i) => html`${i ? ' · ' : ''}<code>${v}</code>`)}</p>` : ''}
+</fieldset>`;
+}
+
+/**
+ * The rows with the posted licence choice applied, when the editor changed it
+ * (license differs from license0): the first value of dc.rights and of
+ * dc.rights.uri becomes the chosen one, the others are removed, new rows for
+ * the two fields are dropped. Otherwise the rows as posted.
+ */
+export function applyLicense(rows, list, form, lang) {
+  const choice = form.get('license');
+  if (choice === null || choice === form.get('license0')) {
+    return rows;
+  }
+  const wanted = chosenValues(list, choice, lang);
+  if (!wanted) {
+    return rows; // "other" (keep it) or an entry no longer on the list
+  }
+  const existing = rows.existing.map((r) => ({ ...r }));
+  const added = rows.added.filter((r) => r.field !== NAME_FIELD && r.field !== URI_FIELD);
+  for (const [field, value] of [[NAME_FIELD, wanted.name], [URI_FIELD, wanted.uri]]) {
+    const own = existing.filter((r) => r.field === field && !r.virtual).sort((a, b) => a.place - b.place);
+    own.forEach((r, i) => {
+      if (i === 0 && value) {
+        Object.assign(r, {
+          value, language: null, authority: null, confidence: -1, remove: false,
+        });
+      } else {
+        r.remove = true;
+      }
+    });
+    if (!own.length && value) {
+      added.push({
+        field, value, language: null, authority: null, confidence: undefined,
+      });
+    }
+  }
+  return { existing, added };
+}
+
 function confidenceSelect(ctx, name, value, label) {
   const current = Number(value ?? -1);
   return html`<select name="${name}" aria-label="${label}" title="${ctx.t(`ng:confidence.indicator.help-text.${CONFIDENCE_NAMES[current] ?? 'unknown'}`)}">
@@ -101,7 +173,9 @@ function securityCell(ctx, name, levels, { stored = null, posted, initial, isNew
   return html`${securitySelect(ctx, name, levels, level, { label: ctx.t('edit.security') })}<input type="hidden" name="${name}0" value="${first}">`;
 }
 
-export function metadataForm(ctx, item, rows, { version, fieldNames, error, security = null }) {
+export function metadataForm(ctx, item, rows, {
+  version, fieldNames, error, security = null, licenses = [], license = {},
+}) {
   const { t } = ctx;
   const levelsOf = (field) => securityLevelsFor(security, field);
   // the column is there when some field may get a switch (the default levels or a field's own)
@@ -157,6 +231,7 @@ ${sorted.map((r, i) => {
 <input type="hidden" name="_token" value="${ctx.session.formToken}">
 <input type="hidden" name="version" value="${version}">
 ${error ? html`<div class="form-error ui-errors" role="alert">${error}</div>` : ''}
+${licenses.length ? licenseBox(ctx, licenses, item.metadata, license) : ''}
 ${groups.length ? '' : html`<p class="empty">${t('ng:item.edit.metadata.empty')}</p>`}
 <table class="edit-table">
 <thead><tr><th>${t('ng:item.edit.metadata.headers.field')}</th><th>${t('ng:item.edit.metadata.headers.value')}</th><th>${t('ng:item.edit.metadata.headers.language')}</th><th>${t('ng:item.edit.metadata.headers.authority')}</th><th>${t('edit.confidence')}</th><th>${t('edit.order')}</th>${anySecurity ? html`<th>${t('edit.security')}</th>` : ''}<th></th></tr></thead>
@@ -186,6 +261,8 @@ ${ctx.slot('item.edit.metadata', item)}
 
 export function registerMetadata(app) {
   useMarkdownEditor(app);
+  useLicenseMessages(app);
+  const licenses = app.config.licenses ?? [];
   const fieldNames = createRegistry(app.config);
   app.pageScript('edit-metadata', new URL('./edit.js', import.meta.url));
 
@@ -199,14 +276,16 @@ export function registerMetadata(app) {
     return { item, can, security };
   }
 
-  async function page(ctx, item, can, rows, { error, status, security } = {}) {
+  async function page(ctx, item, can, rows, {
+    error, status, security, license,
+  } = {}) {
     const names = await fieldNames();
     return itemEditPage(ctx, item, can, {
       tab: 'metadata',
       status,
       scripts: ['edit-metadata'],
       body: metadataForm(ctx, item, rows, {
-        version: metadataVersion(item.metadata), fieldNames: names, error, security,
+        version: metadataVersion(item.metadata), fieldNames: names, error, security, licenses, license,
       }),
     });
   }
@@ -221,11 +300,16 @@ export function registerMetadata(app) {
     if (form.get('version') !== metadataVersion(item.metadata)) {
       return page(ctx, item, can, rowsFromItem(item), { error: t('edit.error.conflict'), status: 409, security });
     }
-    const rows = parseForm(form);
+    const posted = parseForm(form);
+    // the posted licence, to show the form again as it was sent
+    const license = form.get('license') === null ? {} : { choice: form.get('license'), initial: form.get('license0') ?? undefined };
+    const rows = applyLicense(posted, licenses, form, ctx.config.languages?.[0]);
     const { operations, errors } = buildPatch(item.metadata, rows, { security });
     if (errors.length) {
       const text = errors.map((e) => t(`edit.error.${e.message}`, { field: e.field })).join(' ');
-      return page(ctx, item, can, { ...rows, existing: mergeVirtual(item, rows.existing) }, { error: text, status: 422, security });
+      return page(ctx, item, can, { ...posted, existing: mergeVirtual(item, posted.existing) }, {
+        error: text, status: 422, security, license,
+      });
     }
     if (!operations.length) {
       ctx.flash(t('edit.nochanges'));
@@ -234,10 +318,11 @@ export function registerMetadata(app) {
     const result = await ctx.api.patch(`/api/core/items/${item.uuid}`, operations);
     if (!result.ok) {
       const { error } = result;
-      return page(ctx, item, can, { ...rows, existing: mergeVirtual(item, rows.existing) }, {
+      return page(ctx, item, can, { ...posted, existing: mergeVirtual(item, posted.existing) }, {
         error: t('edit.error.dspace', { status: error.status, message: error.formMessage(t) }),
         status: error.status >= 400 && error.status < 500 ? error.status : 502,
         security,
+        license,
       });
     }
     purgePages(ctx, item.uuid);

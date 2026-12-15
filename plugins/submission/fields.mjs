@@ -7,6 +7,9 @@
 
 import { html, raw } from '../../src/core/html.mjs';
 import { fieldId } from '../../src/ui/index.mjs';
+import {
+  NAME_FIELD, URI_FIELD, licenseSelect, recognize,
+} from '../common/licenses.mjs';
 import { markdownEditor } from '../common/markdown-editor/index.mjs';
 import { markdownEnabled } from '../common/markdown.mjs';
 import { hasSecurityChoice, initialSecurityLevel, securitySelect } from '../common/metadata-security.mjs';
@@ -197,6 +200,12 @@ export function renderField(ctx, sectionId, field, opts = {}) {
     body = html`${virtualValues(ctx, sectionId, field, virtuals, field.readOnly)}${virtuals.length ? '' : html`<p class="muted subm-empty">${t('subm.relation.none')}</p>`}`;
   } else if (field.kind === 'list') {
     body = listControls(ctx, sectionId, field, plain, opts.entries ?? []);
+  } else if (field.kind === 'license') {
+    const of = (metadata) => plain.filter((v) => v.metadata === metadata).map((v) => v.value);
+    const found = recognize(field.licenses, of(NAME_FIELD), of(URI_FIELD));
+    body = html`<div class="ui-row subm-row">${licenseSelect(ctx, field.licenses, found, {
+      name: inputName(sectionId, field.key, 'lic'), id, required: field.mandatory, disabled: field.readOnly, describedby: `${id}-note`,
+    })}</div>`;
   } else {
     const rows = [...plain];
     const repeatable = field.repeatable || field.kind === 'tag';
