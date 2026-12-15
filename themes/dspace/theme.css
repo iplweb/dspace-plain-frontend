@@ -160,6 +160,8 @@ main > .system-alert { display: none; }
 .site-header .bar { min-height: 80px; height: 80px; gap: .5rem 1rem; flex-wrap: nowrap; padding-top: 0; padding-bottom: 0; }
 .site-header a, .site-header summary { color: var(--header-text); }
 .site-header a:hover, .site-header summary:hover { color: var(--link-hover); }
+.site-header a.button, .site-header a.button:hover { color: var(--primary-text); }
+.site-header a.button.secondary, .site-header a.button.secondary:hover { color: var(--text); }
 .brand { display: block; line-height: 0; font-size: 1rem; }
 .brand:hover { text-decoration: none; }
 .brand img, .brand .header-logo { height: 40px; width: auto; }

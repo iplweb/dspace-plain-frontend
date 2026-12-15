@@ -21,6 +21,9 @@ img { max-width: 100%; height: auto; }
 /* header */
 .site-header { background: var(--header-bg); color: var(--header-text); }
 .site-header a, .site-header summary { color: var(--header-text); text-decoration: none; }
+/* a button in the header (the dropdown's "log in with …" link) keeps the button colours, not the header text colour */
+.site-header a.button, .site-header a.button:hover { color: var(--primary-text); }
+.site-header a.button.secondary, .site-header a.button.secondary:hover { color: var(--text); }
 /* wrap: a search that cannot keep its minimum width moves down instead of shrinking away */
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.4rem; min-height: 3.6rem; padding-block: .4rem; }
 .bar > * { flex: none; }
