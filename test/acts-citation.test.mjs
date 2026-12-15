@@ -1,7 +1,8 @@
 // iplweb-citation (docs/parity-iplweb.md I2): the port of dspace-iplweb's
 // citation.model.ts, its output compared with what dspace-iplweb's own code
 // produces for the same items (test/fixtures/acts-citations.json, made by
-// test/fixtures/acts-citations.make.ts), and the pages: the "Cite" panel, the
+// test/fixtures/acts-citations.make.ts; except RIS with editors, given as ED
+// here: docs/status/acts.md), and the pages: the "Cite" panel, the
 // citation page, its preview block and downloads.
 //
 // Formatting needs citation-js in the plugin's own node_modules

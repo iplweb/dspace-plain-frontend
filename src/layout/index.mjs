@@ -10,7 +10,7 @@ import { safeHtml } from '../../plugins/common/sanitize.mjs';
 import { metaIn } from '../core/languages.mjs';
 import { resultsForList } from '../core/result-abstracts.mjs';
 import messages from './messages.mjs';
-import { dsoUrl, hierarchyLabel, hierarchySegments, itemTitle, metaLang, withQuery } from './util.mjs';
+import { cardPeople, dsoUrl, hierarchyLabel, hierarchySegments, itemTitle, metaLang, withQuery } from './util.mjs';
 
 /**
  * The browse indexes of the menu: a hierarchical one (e.g. srsc) only when
@@ -303,7 +303,8 @@ ${page > 0 ? link(page - 1, ctx.t('prev'), 'prev') : ''}${numbers}${page < total
     app.component('itemCard', (ctx, item) => {
       const hl = item.hitHighlights ?? {};
       const title = hl['dc.title']?.[0] ? highlight(hl['dc.title'][0]) : itemTitle(item);
-      const authors = [...metaAll(item, 'dc.contributor.author'), ...metaAll(item, 'dc.creator')];
+      // the authors, or the editors of an edited volume with "(ed.)"
+      const people = cardPeople(ctx, item, { max: 6 });
       const date = meta(item, 'dc.date.issued');
       const type = item.entityType && item.entityType !== 'Publication' && item.entityType !== 'none'
         ? html`<span class="badge">${ctx.t(`entity.${item.entityType}`)}</span>` : '';
@@ -321,7 +322,7 @@ ${page > 0 ? link(page - 1, ctx.t('prev'), 'prev') : ''}${numbers}${page < total
 ${String(thumb) ? html`<a class="thumb-link" href="${dsoUrl(item)}" tabindex="-1" aria-hidden="true">${thumb}</a>` : ''}
 <div class="card-body">
   ${type}<h3><a href="${dsoUrl(item)}">${title}</a></h3>
-  ${authors.length ? html`<p class="authors">${authors.slice(0, 6).join('; ')}${authors.length > 6 ? ' …' : ''}</p>` : ''}
+  ${people ? html`<p class="authors">${people}</p>` : ''}
   ${date || extra ? html`<p class="sub">${[date, extra].filter(Boolean).join(' · ')}</p>` : ''}
   ${abstract ? html`<p class="abstract">${abstract}${abstract.length >= 240 ? '…' : ''}</p>` : ''}
 </div>

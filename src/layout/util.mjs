@@ -1,6 +1,6 @@
 // Helpers shared by the layout and plugins.
 
-import { meta } from '../core/api.mjs';
+import { meta, metaAll } from '../core/api.mjs';
 import { hierarchyLeaf, hierarchyPath } from '../core/hierarchy.mjs';
 import { html } from '../core/html.mjs';
 
@@ -87,6 +87,22 @@ export function isUuid(text) {
 export function itemTitle(item) {
   const person = [meta(item, 'person.familyName'), meta(item, 'person.givenName')].filter(Boolean).join(', ');
   return meta(item, 'dc.title') || meta(item, 'organization.legalName') || person || item?.name || '';
+}
+
+/**
+ * The people a result card names: the authors (dc.contributor.author,
+ * dc.creator) or, when there are none, the editors (dc.contributor.editor) of
+ * an edited volume, marked "(ed.)" / "(red.)" after the names. max: how
+ * many names before " …".
+ */
+export function cardPeople(ctx, item, { max = Infinity, separator = '; ' } = {}) {
+  const authors = [...metaAll(item, 'dc.contributor.author'), ...metaAll(item, 'dc.creator')];
+  const names = authors.length ? authors : metaAll(item, 'dc.contributor.editor');
+  if (!names.length) {
+    return '';
+  }
+  const text = names.slice(0, max).join(separator) + (names.length > max ? ' …' : '');
+  return authors.length ? text : `${text} ${ctx.t(names.length > 1 ? 'people.editors' : 'people.editor')}`;
 }
 
 /**

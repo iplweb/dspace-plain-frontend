@@ -16,11 +16,11 @@
 // dsoCard and typeBadge (Angular's list elements), field (keywords on one
 // line), pagination (Angular's). The rest is CSS (theme.css).
 
-import { meta, metaAll } from '../../src/core/api.mjs';
+import { meta } from '../../src/core/api.mjs';
 import { escape, html, raw } from '../../src/core/html.mjs';
 import { metaIn } from '../../src/core/languages.mjs';
 import { languageUrl } from '../../src/layout/index.mjs';
-import { dsoUrl, itemTitle, withQuery } from '../../src/layout/util.mjs';
+import { cardPeople, dsoUrl, itemTitle, withQuery } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../../plugins/common/i18n.mjs';
 import { markdownViewer } from '../../plugins/common/markdown.mjs';
 import { safeHtml } from '../../plugins/common/sanitize.mjs';
@@ -145,7 +145,8 @@ export default {
       const { t } = ctx;
       const hl = item.hitHighlights ?? {};
       const title = hl['dc.title']?.[0] ? highlight(hl['dc.title'][0]) : itemTitle(item);
-      const authors = [...metaAll(item, 'dc.contributor.author'), ...metaAll(item, 'dc.creator')];
+      // the authors, or the editors of an edited volume with "(ed.)"
+      const people = cardPeople(ctx, item);
       const date = meta(item, 'dc.date.issued');
       const publisher = meta(item, 'dc.publisher');
       const abstract = hl['dc.description.abstract']?.[0]
@@ -154,7 +155,7 @@ export default {
       const person = item.entityType === 'Person';
       const sub = person
         ? [meta(item, 'person.jobTitle'), meta(item, 'person.affiliation.name')].filter(Boolean).join(', ')
-        : html`${publisher || date ? html`(${publisher ? html`<span class="item-list-publisher">${publisher}</span>${date ? ', ' : ''}` : ''}${date ? html`<span class="item-list-date">${date}</span>` : ''}) ` : ''}${authors.length ? html`<span class="item-list-authors">${authors.join('; ')}</span>` : ''}`;
+        : html`${publisher || date ? html`(${publisher ? html`<span class="item-list-publisher">${publisher}</span>${date ? ', ' : ''}` : ''}${date ? html`<span class="item-list-date">${date}</span>` : ''}) ` : ''}${people ? html`<span class="item-list-authors">${people}</span>` : ''}`;
       const thumb = ctx.c.thumbnail(item, { width: 125, placeholder: false });
       const badge = ctx.c.typeBadge(item);
       return html`<article class="card ds-result">
