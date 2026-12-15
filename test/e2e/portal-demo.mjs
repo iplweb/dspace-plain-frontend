@@ -131,8 +131,10 @@ export async function portalDemo(port = 0, { empty = false, single = false } = {
   const dspace = await fakeDSpace(port);
   const n = (count) => (empty ? 0 : count);
   const items = empty ? [] : ITEMS;
+  // the Site's metadata: tests set dspace.siteMetadata (e.g. dspace.cms.portal)
+  dspace.siteMetadata = {};
   dspace.on('GET /api/core/sites', () => ({
-    json: { _embedded: { sites: [{ uuid: 'site-1', id: 'site-1', type: 'site', name: 'Repozytorium', metadata: {} }] } },
+    json: { _embedded: { sites: [{ uuid: 'site-1', id: 'site-1', type: 'site', name: 'Repozytorium', metadata: dspace.siteMetadata }] } },
   }));
   dspace.on('GET /api/discover/browses', () => ({ json: { _embedded: { browses: BROWSES }, page: page(BROWSES.length, 20) } }));
   dspace.on('GET /api/discover/browses/author/entries', () => ({ json: { _embedded: { entries: [] }, page: page(n(1946)) } }));

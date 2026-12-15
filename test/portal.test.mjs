@@ -72,7 +72,8 @@ async function startSite(portal, { rest = dspace.rest, plugins = [] } = {}) {
 
 test('without portal.json the home page is the stock one', async () => {
   const base = await startSite(null);
-  const page = await (await fetch(`${base}/`)).text();
+  // the plugin's style sheet and scripts are there (a Site configuration may come any time), its markup is not
+  const page = (await (await fetch(`${base}/`)).text()).replace(/<style\b[\s\S]*?<\/style>|<script\b[\s\S]*?<\/script>/g, '');
   assert.ok(!page.includes('portal-'), 'no portal markup');
   assert.match(page, /<section class="top-communities">/);
   assert.match(page, /<ul class="plain comcol-list">/);
@@ -505,4 +506,36 @@ test('nav.phone "menu": one header row on a phone, the rest under a menu button 
   assert.doesNotMatch(stock, /<header class="site-header" data-portal-phone|<div class="portal-phone-(buttons|extra)">/, '"stack" by default: nothing changes');
   assert.match(validatePortal({ nav: { phone: 'drawer' } }).errors.join(), /nav\.phone/);
   assert.equal(validatePortal({ nav: {} }).config.nav.phone, 'stack');
+});
+
+test('the Site\'s dspace.cms.portal replaces portal.json, without a restart; not valid JSON: the file', async () => {
+  const base = await startSite({ hero: { title: 'Z pliku' }, communities: true });
+  const home = async () => (await fetch(`${base}/`)).text();
+  try {
+    assert.match(await home(), /<h1 class="portal-title">Z pliku<\/h1>/);
+    dspace.siteMetadata = { 'dspace.cms.portal': [{ value: JSON.stringify({ hero: { title: { pl: 'Z DSpace', en: 'From DSpace' } } }), language: null }] };
+    let page = await home();
+    assert.match(page, /<h1 class="portal-title">Z DSpace<\/h1>/);
+    // the Site's configuration is the whole one: no cards without "communities"
+    assert.doesNotMatch(page, /<ul class="portal-cards"/);
+    dspace.siteMetadata = { 'dspace.cms.portal': [{ value: '{"hero": ', language: null }] };
+    page = await home();
+    assert.match(page, /<h1 class="portal-title">Z pliku<\/h1>/);
+    assert.match(page, /<ul class="portal-cards"/);
+  } finally {
+    dspace.siteMetadata = {};
+  }
+});
+
+test('stats.solr of the Site\'s configuration is ignored: the server\'s own (file, PORTAL_SOLR)', async () => {
+  const { parsePortalJson } = await import('../contrib/plugins/iplweb-portal/source.mjs');
+  const json = JSON.stringify({ stats: { counters: ['items', 'downloads'], solr: 'http://evil.example/solr' } });
+  let r = parsePortalJson(json, { solr: null });
+  assert.deepEqual(r.config.stats.counters, ['items']);
+  assert.equal(r.config.stats.solr, null);
+  r = parsePortalJson(json, { solr: 'http://solr:8983/solr/', solrCore: 'statistics' });
+  assert.deepEqual(r.config.stats.counters, ['items', 'downloads']);
+  assert.equal(r.config.stats.solr, 'http://solr:8983/solr');
+  assert.equal(parsePortalJson('[1]', {}).config, null);
+  assert.match(parsePortalJson('{', {}).errors[0], /not valid JSON/);
 });

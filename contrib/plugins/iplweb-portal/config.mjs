@@ -130,7 +130,14 @@ function pageLayout(layout, errors) {
   return out;
 }
 
-export function validatePortal(data) {
+/**
+ * Validates a portal configuration: { config, errors }. `server` holds the
+ * settings that only the server's own file or environment may give, for a
+ * configuration from the Site object (an administrator's edit): its
+ * stats.solr (an address this server would fetch) is ignored and
+ * server.solr / server.solrCore are used instead.
+ */
+export function validatePortal(data, { server = null } = {}) {
   const errors = [];
   const config = {};
   if (!isObject(data)) {
@@ -282,7 +289,10 @@ export function validatePortal(data) {
       const v = typeof min === 'number' ? min : min?.[c] ?? 1;
       minimum[c] = Number.isFinite(v) && v >= 0 ? v : 1;
     }
-    if (counters.includes('downloads') && !(typeof stats.solr === 'string' && /^https?:\/\//.test(stats.solr))) {
+    // the Site's configuration may not name an address for this server to fetch
+    const solr = server ? server.solr : stats.solr;
+    const solrCore = server ? server.solrCore : stats.solrCore;
+    if (counters.includes('downloads') && !(typeof solr === 'string' && /^https?:\/\//.test(solr))) {
       errors.push('stats: the "downloads" counter needs "solr" (e.g. "http://solr:8983/solr"); left out');
       counters = counters.filter((c) => c !== 'downloads');
     }
@@ -292,8 +302,8 @@ export function validatePortal(data) {
       else errors.push(`stats.labels.${c} ignored`);
     }
     config.stats = {
-      counters, minimum, labels, solr: stats.solr?.replace(/\/+$/, '') ?? null,
-      solrCore: typeof stats.solrCore === 'string' && /^[\w-]+$/.test(stats.solrCore) ? stats.solrCore : 'statistics',
+      counters, minimum, labels, solr: typeof solr === 'string' ? solr.replace(/\/+$/, '') : null,
+      solrCore: typeof solrCore === 'string' && /^[\w-]+$/.test(solrCore) ? solrCore : 'statistics',
       title: isText(stats.title) ? stats.title : null,
     };
   }
