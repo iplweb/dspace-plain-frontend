@@ -9,7 +9,8 @@
 // content, the copyright text (dc.rights). Names and texts are shown in the
 // visitor's language when the object has them in it (src/core/languages.mjs).
 
-import { list, meta } from '../../src/core/api.mjs';
+import { list, meta, metaAll } from '../../src/core/api.mjs';
+import { handlesInternal, withoutHandles } from '../../src/core/handles.mjs';
 import { html } from '../../src/core/html.mjs';
 import { metaIn } from '../../src/core/languages.mjs';
 import { isUuid } from '../../src/layout/util.mjs';
@@ -74,7 +75,8 @@ function page(ctx, kind, { dso, browses }, tab, content, extra = {}) {
     ...(kind === 'community' ? [{ id: 'subcoms-cols', href: `${base}/subcoms-cols`, label: t('ng:community.all-lists.head') }] : []),
     ...browses.map((b) => ({ id: `browse/${b.id}`, href: `${base}/browse/${b.id}`, label: tabLabel(ctx, b.id) })),
   ];
-  const uri = meta(dso, 'dc.identifier.uri');
+  // HANDLE_INTERNAL_ONLY: no handle address as the permanent URI (src/core/handles.mjs)
+  const uri = handlesInternal(ctx.config) ? withoutHandles(metaAll(dso, 'dc.identifier.uri'))[0] ?? '' : meta(dso, 'dc.identifier.uri');
   const abstract = metaIn(dso, 'dc.description.abstract', ctx.lang);
   return {
     title: dso.name,

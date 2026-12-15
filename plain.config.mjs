@@ -109,6 +109,15 @@ export default {
   // http(s) address: a warning at start, no links.
   bpp: { url: bppBaseUrl(env.BPP_URL) },
 
+  // Handles internal only (HANDLE_INTERNAL_ONLY=1; dspace-iplweb's setting of
+  // the same name): for a repository that cites its items by DOI. No page
+  // shows or cites a handle (item "URI" field, full record, citations, share
+  // links, Signposting, collection and community pages, editor screens);
+  // instead the DOI, else the item's own address /items/<uuid>. DSpace keeps
+  // its handles (REST API, OAI-PMH) and /handle/… addresses keep redirecting
+  // (src/core/handles.mjs). Off: handles are shown as in dspace-angular.
+  handles: { internalOnly: envFlag(false, env.HANDLE_INTERNAL_ONLY) },
+
   // Logged-in visitors (plugins/auth): sessions live in server memory.
   session: { idleMs: Number(env.SESSION_IDLE_MS ?? 8 * 60 * 60 * 1000) },
   // Send logged-in users who have not accepted the end user agreement to it

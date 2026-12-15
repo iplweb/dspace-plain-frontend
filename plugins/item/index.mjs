@@ -35,6 +35,9 @@
 
 import { list, meta, metaAll } from '../../src/core/api.mjs';
 import { html, raw } from '../../src/core/html.mjs';
+import {
+  handleOf, handlesInternal, signpostingWithoutHandles, visibleMetadata,
+} from '../../src/core/handles.mjs';
 import { metaAllIn, metaIn, valueLanguage } from '../../src/core/languages.mjs';
 import { dsoUrl, formatSize, hierarchyLeaf, isUuid, itemTitle, searchObjects, siteOrigin } from '../../src/layout/util.mjs';
 import { inboxLinks, joinLinks } from '../common/coar.mjs';
@@ -467,7 +470,9 @@ function section(ctx, data, s) {
         ? ctx.c.field(t('ng:item.page.collections'), data.collections.map((c) => ({ href: `/collections/${c.uuid}`, label: c.name })))
         : '';
     case 'uri': {
-      const values = valuesOf(item, s.fields, ctx.lang);
+      // HANDLE_INTERNAL_ONLY: the item's handle addresses are not shown (src/core/handles.mjs)
+      const hide = handlesInternal(ctx.config) && s.fields.includes('dc.identifier.uri');
+      const values = valuesOf(item, s.fields, ctx.lang).filter((v) => !(hide && handleOf(v)));
       return values.length
         ? ctx.c.field(t(s.label), values.map((v) => (/^https?:\/\//.test(v) ? { href: v, label: v } : v)), { field: s.fields[0] })
         : '';
@@ -593,7 +598,8 @@ ${ctx.slot('item.after', data)}
     app.component('itemFullPage', (ctx, data) => {
       const { item, type } = data;
       const { t } = ctx;
-      const rows = Object.entries(item.metadata).flatMap(([field, values]) => values.map((v) => html`<tr>
+      const shown = handlesInternal(ctx.config) ? visibleMetadata(item) : item.metadata;
+      const rows = Object.entries(shown).flatMap(([field, values]) => values.map((v) => html`<tr>
 <td class="field-name">${field}</td><td>${ctx.c.metadataValue(field, v.value)}</td><td>${v.language ?? ''}</td></tr>`));
       const bundles = Object.entries(data.bundles).filter(([name, files]) => files.length && name !== 'THUMBNAIL' && name !== 'TEXT');
       const bundleLabel = (name) => (name === 'ORIGINAL' ? t('ng:item.page.filesection.original.bundle')
@@ -630,7 +636,9 @@ ${ctx.slot('item.full', data)}
       if (!full && data.type.tabs?.length && ctx.app.relatedSearch) {
         data.tabs = await ctx.app.relatedSearch(ctx, item, data.type.tabs);
       }
-      const sp = signposting(data.signposting);
+      const sp = signposting(handlesInternal(ctx.config)
+        ? signpostingWithoutHandles(data.signposting, item, `${siteOrigin(ctx)}${dsoUrl(item)}`)
+        : data.signposting);
       const link = joinLinks(sp.header, inbox.header);
       await ctx.app.runHooks('item.loaded', ctx, data);
       return {
@@ -672,7 +680,7 @@ ${ctx.slot('item.full', data)}
         return {
           status: 404, cacheable: false, title: ctx.t('ng:error.identifier'),
           body: html`<div class="error-page"><h1>${ctx.t('ng:error.identifier')}</h1>
-<h2><small><em>${kind}: ${id}</em></small></h2><p><a class="button" href="/">${ctx.t('ng:404.link.home-page')}</a></p></div>`,
+${handlesInternal(ctx.config) && kind === 'handle' ? '' : html`<h2><small><em>${kind}: ${id}</em></small></h2>`}<p><a class="button" href="/">${ctx.t('ng:404.link.home-page')}</a></p></div>`,
         };
       }
       return { redirect: dsoUrl(dso), status: 301 };

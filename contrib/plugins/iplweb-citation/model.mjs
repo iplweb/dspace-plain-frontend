@@ -10,6 +10,7 @@
 // into a formatted reference (citation-js with the bundled CSL styles) or into
 // a BibTeX / RIS / CSL-JSON file.
 
+import { handleOf } from '../../../src/core/handles.mjs';
 import { hierarchyLeaf } from '../../../src/core/hierarchy.mjs';
 
 const TEXT = 'text/plain;charset=utf-8';
@@ -281,9 +282,11 @@ function pages(md) {
 /**
  * One item as CSL-JSON. md: the item's metadata as the REST API gives it
  * (field → [{ value }]); url: the address used when the item has no
- * dc.identifier.uri (the item page).
+ * dc.identifier.uri (the item page). options.handlesInternal
+ * (HANDLE_INTERNAL_ONLY, src/core/handles.mjs): no handle address as the
+ * URL; the DOI's address (https://doi.org/…) instead, else url.
  */
-export function itemToCsl(md, id, url) {
+export function itemToCsl(md, id, url, options = {}) {
   const csl = { id, type: cslType(md) };
   const set = (key, value) => {
     if (value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0)) {
@@ -314,8 +317,9 @@ export function itemToCsl(md, id, url) {
   set('DOI', doi);
   set('ISBN', first(md, FIELDS.isbn));
   set('ISSN', first(md, FIELDS.issn));
-  const uri = values(md, FIELDS.uri).find((u) => /^https?:\/\//i.test(u) && !normalizeDoi(u));
-  set('URL', uri ?? url);
+  const uri = values(md, FIELDS.uri)
+    .find((u) => /^https?:\/\//i.test(u) && !normalizeDoi(u) && !(options.handlesInternal && handleOf(u)));
+  set('URL', uri ?? (options.handlesInternal && doi ? `https://doi.org/${doi}` : url));
   set('abstract', first(md, FIELDS.abstract));
   // a hierarchical vocabulary's value ("Field::Discipline"): the discipline
   const subjects = values(md, FIELDS.subject).map(hierarchyLeaf);

@@ -152,6 +152,16 @@ test('filtered items page: REST calls, results table, paging, CSV export', async
   assert.match(page, /<div>An item<\/div><div>Second<\/div>/);
   assert.match(page, /Page 2 of 2/);
   assert.match(page, /action="\/admin\/reports\/queries\/export"/);
+  assert.match(page, /<a href="\/handle\/1\/9" target="_blank">1\/9<\/a>/);
+  // HANDLE_INTERNAL_ONLY: no handle column, the title links to the item
+  site.app.config.handles = { internalOnly: true };
+  try {
+    const internal = await (await get('/admin/reports/queries?collections=&pf=dc.title&po=exists&pv=&pageLimit=10&additionalFields=dc.title&page=2', cookie)).text();
+    assert.doesNotMatch(internal, /1\/9|>URI</);
+    assert.match(internal, /<td><a href="\/items\/it1" target="_blank">An item<\/a><\/td>/);
+  } finally {
+    delete site.app.config.handles;
+  }
   // export
   const token = /name="_token" value="([^"]+)"/.exec(page)[1];
   n = dspace.state.requests.length;

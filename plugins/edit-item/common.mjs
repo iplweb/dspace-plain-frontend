@@ -6,6 +6,7 @@
 
 import { list, meta } from '../../src/core/api.mjs';
 import { objectFeatures } from '../../src/core/authz.mjs';
+import { handlesInternal, visibleMetadata } from '../../src/core/handles.mjs';
 import { html, raw } from '../../src/core/html.mjs';
 import { angularHref } from '../../src/core/menu.mjs';
 import { dsoUrl, isUuid, itemTitle } from '../../src/layout/util.mjs';
@@ -160,8 +161,10 @@ export function sortedMetadata(metadata) {
 export function metadataOverview(ctx, item) {
   const { t } = ctx;
   const rows = [];
-  for (const field of Object.keys(item.metadata ?? {}).sort()) {
-    for (const v of item.metadata[field]) {
+  // HANDLE_INTERNAL_ONLY: the handle addresses are left out (src/core/handles.mjs)
+  const metadata = handlesInternal(ctx.config) ? visibleMetadata(item) : item.metadata ?? {};
+  for (const field of Object.keys(metadata).sort()) {
+    for (const v of metadata[field]) {
       rows.push(html`<tr><td>${field}</td><td>${v.value}</td><td>${v.language ?? ''}</td></tr>`);
     }
   }

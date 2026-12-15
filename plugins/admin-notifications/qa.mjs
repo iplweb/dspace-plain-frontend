@@ -6,6 +6,7 @@
 // (any logged-in user; the REST API decides what they see) and under
 // /admin/notifications/quality-assurance (site administrators).
 
+import { handlesInternal } from '../../src/core/handles.mjs';
 import { html } from '../../src/core/html.mjs';
 import { confirmed, listParams } from '../../src/ui/forms.mjs';
 import { withQuery } from '../../src/layout/util.mjs';
@@ -188,7 +189,7 @@ function projectCell(ctx, base, sourceId, topicId, event, related) {
 ${badge('acronym', m.acronym)}${badge('code', m.code)}${badge('funder', m.funder)}${badge('fundingProgram', m.fundingProgram)}${badge('jurisdiction', m.jurisdiction)}
 <hr>
 <p>${related
-    ? html`${t('ng:quality-assurance.event.project.found')} <a href="/items/${related.uuid}" target="_blank" rel="noopener noreferrer" title="${related.name}">${related.handle ?? related.uuid}</a>`
+    ? html`${t('ng:quality-assurance.event.project.found')} <a href="/items/${related.uuid}" target="_blank" rel="noopener noreferrer" title="${related.name}">${(handlesInternal(ctx.config) ? related.name : related.handle) ?? related.uuid}</a>`
     : html`<i>${t('ng:quality-assurance.event.project.notFound')}</i>`}</p>
 <div class="admin-row-actions">${related
     ? actionForm(ctx, 'unbind', event, { label: t('ng:quality-assurance.event.modal.project.remove'), danger: true })

@@ -4,8 +4,9 @@
 // PUT the same with { acceptRequest, responseMessage, subject, suggestOpenAccess, accessPeriod };
 // access periods from request.item.grant.link.period.
 
+import { citeAsUrl, handlesInternal } from '../../src/core/handles.mjs';
 import { html, raw } from '../../src/core/html.mjs';
-import { dsoUrl } from '../../src/layout/util.mjs';
+import { dsoUrl, siteOrigin } from '../../src/layout/util.mjs';
 import { failure, meta, nameOf } from './common.mjs';
 import { epersonName } from '../resource-policies/index.mjs';
 
@@ -63,7 +64,9 @@ async function decide(ctx, grant) {
     subject: t(`ng:${prefix}.email.subject`),
     message: grant ? '' : t('ng:deny-request-copy.email.message', {
       recipientName: itemRequest.requestName ?? '',
-      itemUrl: meta(item, 'dc.identifier.uri') || item?.handle || '',
+      // HANDLE_INTERNAL_ONLY: the DOI, else the item's page, instead of its handle (src/core/handles.mjs)
+      itemUrl: handlesInternal(ctx.config) ? (item ? citeAsUrl(item, `${siteOrigin(ctx)}${dsoUrl(item)}`) : '')
+        : meta(item, 'dc.identifier.uri') || item?.handle || '',
       itemName: item ? nameOf(item) : '',
       authorName: epersonName(ctx.user) || ctx.user?.name || '',
       authorEmail: ctx.user?.email ?? '',

@@ -24,6 +24,7 @@
 // CSL-JSON works and the other formats say so.
 
 import { meta } from '../../../src/core/api.mjs';
+import { handlesInternal } from '../../../src/core/handles.mjs';
 import { html, raw } from '../../../src/core/html.mjs';
 import { dsoUrl, isUuid, siteOrigin } from '../../../src/layout/util.mjs';
 import { sanitizeHtml } from '../../../plugins/common/sanitize.mjs';
@@ -116,9 +117,10 @@ ${formatForm(ctx, item, settings.defaultStyle, `iplweb-cite-${item.uuid}`)}
       return r.body;
     }
 
-    /** CSL-JSON of the item; its address: the item page in this frontend. */
+    /** CSL-JSON of the item; its address: the item page in this frontend (with HANDLE_INTERNAL_ONLY the DOI first). */
     function cslOf(ctx, item) {
-      return itemToCsl(item.metadata ?? {}, item.uuid, `${siteOrigin(ctx)}${dsoUrl(item)}`);
+      return itemToCsl(item.metadata ?? {}, item.uuid, `${siteOrigin(ctx)}${dsoUrl(item)}`,
+        { handlesInternal: handlesInternal(ctx.config) });
     }
 
     /** { result, error } — a failed format is logged and reported, the page still works. */
