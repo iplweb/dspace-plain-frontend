@@ -23,8 +23,8 @@ import { confirmed } from '../../../../src/ui/forms.mjs';
 import { COUNTERS, SOLR_COUNTERS } from '../config.mjs';
 import { cardCollections } from '../index.mjs';
 import { PORTAL_FIELD, PORTAL_HISTORY_FIELD, parsePortalJson, publishedPortalJson } from '../source.mjs';
-import { applyForm, isDirty, newState, normalize, runAction } from './model.mjs';
-import { SECTIONS, sectionById } from './schema.mjs';
+import { applyForm, getPath, isDirty, newState, normalize, runAction, setPath } from './model.mjs';
+import { lookPaths, sectionsOf } from './schema.mjs';
 import { DEVICES, L, PATH, editorPage } from './view.mjs';
 
 const ADMIN = 'administratorOf';
@@ -141,7 +141,10 @@ const withoutMeta = (data) => {
   return rest;
 };
 
-export function setupEditor(app) {
+/** PORTAL_EDITOR=content: texts, lists, cards and counters only, the look stays as it is. */
+export const editorMode = (value = process.env.PORTAL_EDITOR) => (String(value ?? '').trim().toLowerCase() === 'content' ? 'content' : 'full');
+
+export function setupEditor(app, mode = editorMode()) {
   const portal = app.iplwebPortal;
   app.menu('admin', { id: 'home-page', label: 'portal.editor.menu', href: PATH, feature: ADMIN, icon: '⌂', order: 404 });
   app.messages({ pl: { 'portal.editor.menu': 'Strona główna' }, en: { 'portal.editor.menu': 'Home page' } });
@@ -208,7 +211,7 @@ export function setupEditor(app) {
   async function render(ctx, site) {
     const state = stateOf(ctx, site);
     const sid = ctx.query.get('s');
-    const section = sid === 'history' ? { id: 'history' } : sectionById(sid);
+    const section = sid === 'history' ? { id: 'history' } : sectionsOf(mode).find((s) => s.id === sid) ?? sectionsOf(mode)[0];
     const device = ctx.query.get('device') in DEVICES ? ctx.query.get('device') : 'desktop';
     const { errors } = parsePortalJson(JSON.stringify(state.draft), portal.server);
     let history = [];
@@ -226,7 +229,7 @@ export function setupEditor(app) {
     }
     const chrome = await loadChrome(ctx);
     const body = editorPage(ctx, {
-      state, section, device, draft: state.draft, errors,
+      state, section, device, draft: state.draft, errors, mode,
       dirty: isDirty(state), published: Boolean(publishedPortalJson(site)),
       cards: section.id === 'communities' ? await cardsOf(ctx, state.draft) : [],
       counters: COUNTERS, solrCounters: SOLR_COUNTERS, solr: Boolean(portal.server.solr),
@@ -281,10 +284,18 @@ export function setupEditor(app) {
     const action = String(form.get('do') ?? 'apply');
     const [name, arg] = action.split(':');
     // the fields first (what was changed before pressing a button), then the button
-    if (SECTIONS.some((s) => s.id === sid)) {
+    const posted = sectionsOf(mode).find((s) => s.id === sid);
+    if (posted) {
+      // content only: the look fields keep their values, whatever was posted
+      const kept = mode === 'content' ? lookPaths(posted).map((p) => [p, structuredClone(getPath(state.draft, p))]) : [];
       applyForm(state, form, sid, ctx.config.languages);
+      if (mode === 'content' && state.draft[posted.id] && typeof state.draft[posted.id] === 'object') {
+        for (const [p, v] of kept) {
+          setPath(state.draft, p, v);
+        }
+      }
     }
-    const back = `${PATH}?${new URLSearchParams({ s: sid || SECTIONS[0].id, ...(ctx.query.get('device') ? { device: ctx.query.get('device') } : {}) })}`;
+    const back = `${PATH}?${new URLSearchParams({ s: sid || sectionsOf(mode)[0].id, ...(ctx.query.get('device') ? { device: ctx.query.get('device') } : {}) })}`;
     if (name === 'publish') {
       const note = String(form.get('publishNote') ?? '').trim().slice(0, 200);
       const data = { $meta: { savedAt: new Date().toISOString(), savedBy: ctx.realUser?.email ?? undefined, note: note || undefined }, ...withoutMeta(state.draft) };
@@ -316,6 +327,8 @@ export function setupEditor(app) {
     } else if (name === 'file') {
       state.draft = normalize(fileData(portal.file) ?? {});
       say(state, L(ctx, ['Plik wczytany do szkicu.', 'The file was loaded into the draft.']), 'success');
+    } else if (name === 'json' && mode === 'content') {
+      ctx.fail(400, 'Not in the content-only mode');
     } else if (name === 'json') {
       const r = parsePortalJson(String(form.get('json') ?? ''), portal.server);
       if (r.data) {

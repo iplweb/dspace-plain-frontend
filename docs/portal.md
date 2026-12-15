@@ -46,7 +46,13 @@ address).
 ## Home page editor
 
 `/admin/home-page` (site administrators; the admin menu's "Home page", off
-with `PORTAL_EDITOR=false`): every part below as a form, on the left the
+with `PORTAL_EDITOR=false`; `PORTAL_EDITOR=content` for the content only:
+texts, links, chips, cards, counters and which parts show, without the
+settings of the look — page width, style and size of the utility bar and the
+menu, the language switch's form, the phone header, the colours of the
+banner, bar and box — which stay as published or in the file, posted ones
+are ignored, and without the JSON box; for a site whose look is fixed, e.g.
+with the appearance designer off): every part below as a form, on the left the
 parts with a dot for those shown, on the right a preview of the home page
 with the draft (desktop, tablet, phone; "Preview in a new tab").
 

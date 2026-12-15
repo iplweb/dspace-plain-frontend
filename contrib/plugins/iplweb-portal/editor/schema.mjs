@@ -16,6 +16,10 @@
 //   counters       stats: the counters in their order, each with label and minimum
 //   cards          communities: the cards of the repository (icon, order)
 //   note           a remark (no value)
+//
+// `look: true` (a field or a whole section): a setting of the look, not of
+// the content; PORTAL_EDITOR=content leaves these out of the editor and keeps
+// them as they are.
 
 import { BROWSE_DEFAULT, CARD_KINDS, COUNTERS, WIDTH_STEPS } from '../config.mjs';
 import { ICONS } from '../icons.mjs';
@@ -35,7 +39,7 @@ export const SECTIONS = [
       { type: 'area', key: 'lead', rows: 3, label: ['Opis pod tytułem', 'Lead under the title'] },
       { type: 'text', key: 'placeholder', label: ['Podpowiedź w polu wyszukiwania', 'Placeholder of the search box'] },
       { type: 'bool', key: 'scope', def: true, label: ['Wybór zakresu „Szukaj w:” (zbiory)', 'Scope select "Search in:" (collections)'] },
-      { type: 'choice', key: 'colors', options: COLORS, label: ['Kolor tła', 'Background colour'] },
+      { look: true, type: 'choice', key: 'colors', options: COLORS, label: ['Kolor tła', 'Background colour'] },
     ],
   },
   {
@@ -102,7 +106,7 @@ export const SECTIONS = [
       { type: 'text', key: 'title', label: ['Nagłówek', 'Heading'] },
       { type: 'area', key: 'text', rows: 3, label: ['Tekst', 'Text'] },
       { type: 'link', key: 'button', label: ['Przycisk', 'Button'] },
-      { type: 'choice', key: 'colors', options: COLORS, label: ['Kolor tła', 'Background colour'] },
+      { look: true, type: 'choice', key: 'colors', options: COLORS, label: ['Kolor tła', 'Background colour'] },
     ],
   },
   {
@@ -111,14 +115,14 @@ export const SECTIONS = [
     hint: ['Wąski pasek nad nagłówkiem, na każdej stronie.', 'The narrow bar above the header, on every page.'],
     fields: [
       { type: 'bool', key: 'languages', def: true, label: ['Wybór języka', 'Language switch'] },
-      { type: 'choice', key: 'language', def: 'menu', options: [['menu', ['menu', 'menu']], ['flags', ['flagi', 'flags']]], label: ['Wybór języka jako', 'Language switch as'] },
+      { look: true, type: 'choice', key: 'language', def: 'menu', options: [['menu', ['menu', 'menu']], ['flags', ['flagi', 'flags']]], label: ['Wybór języka jako', 'Language switch as'] },
       { type: 'bool', key: 'textSize', def: true, label: ['Przycisk „A+” (większy tekst)', '"A+" button (larger text)'] },
       { type: 'bool', key: 'scheme', def: true, label: ['Przełącznik jasny/ciemny', 'Light/dark switch'] },
       { type: 'list', key: 'links', item: LINK_ITEM, label: ['Linki po prawej', 'Links on the right'], add: ['Dodaj link', 'Add a link'] },
-      { type: 'bool', key: 'linksOnPhone', def: false, label: ['Linki także na telefonie', 'Links on phones too'] },
-      { type: 'choice', key: 'style', def: 'plain', options: [['plain', ['zwykły', 'plain']], ['smallcaps', ['kapitaliki', 'small capitals']]], label: ['Krój', 'Style'] },
-      { type: 'choice', key: 'size', def: 'normal', options: [['normal', ['zwykła', 'normal']], ['large', ['duża', 'large']]], label: ['Wielkość', 'Size'] },
-      { type: 'choice', key: 'colors', options: COLORS, label: ['Kolor tła', 'Background colour'] },
+      { look: true, type: 'bool', key: 'linksOnPhone', def: false, label: ['Linki także na telefonie', 'Links on phones too'] },
+      { look: true, type: 'choice', key: 'style', def: 'plain', options: [['plain', ['zwykły', 'plain']], ['smallcaps', ['kapitaliki', 'small capitals']]], label: ['Krój', 'Style'] },
+      { look: true, type: 'choice', key: 'size', def: 'normal', options: [['normal', ['zwykła', 'normal']], ['large', ['duża', 'large']]], label: ['Wielkość', 'Size'] },
+      { look: true, type: 'choice', key: 'colors', options: COLORS, label: ['Kolor tła', 'Background colour'] },
     ],
   },
   {
@@ -136,10 +140,10 @@ export const SECTIONS = [
       { type: 'bool', key: 'home', def: false, label: ['„Strona główna” jako pierwsza pozycja', '"Home" as the first entry'] },
       { type: 'list', key: 'links', item: LINK_ITEM, label: ['Dodatkowe pozycje', 'More entries'], add: ['Dodaj pozycję', 'Add an entry'] },
       { type: 'words', key: 'hide', label: ['Ukryj pozycje o adresach (np. /statistics, jeden w wierszu)', 'Hide the entries of these paths (e.g. /statistics, one per line)'] },
-      { type: 'bool', key: 'search', def: true, label: ['Pole wyszukiwania w nagłówku', 'Search box in the header'] },
-      { type: 'choice', key: 'login', def: 'link', options: [['link', ['link', 'link']], ['button', ['przycisk', 'button']]], label: ['„Zaloguj” jako', '"Log in" as'] },
-      { type: 'choice', key: 'size', def: 'normal', options: [['normal', ['zwykłe', 'normal']], ['large', ['duże', 'large']]], label: ['Wielkość menu', 'Menu size'] },
-      { type: 'choice', key: 'phone', def: 'stack', options: [['stack', ['pod sobą', 'stacked']], ['menu', ['przycisk menu ☰', 'menu button ☰']]], label: ['Nagłówek na telefonie', 'Header on a phone'] },
+      { look: true, type: 'bool', key: 'search', def: true, label: ['Pole wyszukiwania w nagłówku', 'Search box in the header'] },
+      { look: true, type: 'choice', key: 'login', def: 'link', options: [['link', ['link', 'link']], ['button', ['przycisk', 'button']]], label: ['„Zaloguj” jako', '"Log in" as'] },
+      { look: true, type: 'choice', key: 'size', def: 'normal', options: [['normal', ['zwykłe', 'normal']], ['large', ['duże', 'large']]], label: ['Wielkość menu', 'Menu size'] },
+      { look: true, type: 'choice', key: 'phone', def: 'stack', options: [['stack', ['pod sobą', 'stacked']], ['menu', ['przycisk menu ☰', 'menu button ☰']]], label: ['Nagłówek na telefonie', 'Header on a phone'] },
     ],
   },
   {
@@ -157,6 +161,7 @@ export const SECTIONS = [
   },
   {
     id: 'layout',
+    look: true,
     label: ['Szerokość strony', 'Page width'],
     fields: [
       { type: 'widths', key: 'widths', options: WIDTH_STEPS, label: ['Szerokości kolumny strony (px)', 'Widths of the page column (px)'] },
@@ -169,3 +174,12 @@ export const ICON_NAMES = Object.keys(ICONS);
 export { COUNTERS };
 
 export const sectionById = (id) => SECTIONS.find((s) => s.id === id) ?? SECTIONS[0];
+
+/** The sections of a mode ("content": without the look sections). */
+export const sectionsOf = (mode) => SECTIONS.filter((s) => mode !== 'content' || !s.look);
+
+/** The fields of a section in a mode ("content": without the look fields). */
+export const fieldsOf = (section, mode) => section.fields.filter((f) => mode !== 'content' || !f.look);
+
+/** Paths (from the root) of the look fields of a section. */
+export const lookPaths = (section) => (section.look ? [section.id] : section.fields.filter((f) => f.look).map((f) => `${section.id}.${f.key}`));
