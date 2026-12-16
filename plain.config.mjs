@@ -239,8 +239,8 @@ export default {
   // sort options, e.g. dc.date.issued,DESC (publication date, newest first).
   // Default dc.date.accessioned,DESC (date added), as dspace-angular; ?sort=
   // still wins (plugins/communities/sort.mjs).
-  // The view modes of the search pages (SEARCH_VIEWS): list, grid, covers, in
-  // the switch's order, the first the default; default all three, list first.
+  // The view modes of the search pages (SEARCH_VIEWS): list, cards, grid,
+  // covers, in the switch's order, the first the default; default all four, list first.
   // The covers view's columns a visitor may choose (COVERS_COLUMNS: "2-5" or
   // "3,4,5", from 2 to 6; one number: no choice) and the columns without a
   // choice (COVERS_COLUMNS_DEFAULT, default 4) (plugins/search/views.mjs).

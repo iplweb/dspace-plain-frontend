@@ -1,11 +1,11 @@
 // Which view modes the search pages offer, and the covers view's columns
 // (config.results.views, config.results.coverColumns; plain.config.mjs):
 //
-//   SEARCH_VIEWS=list,grid,covers   the modes of the view switch, in this
-//                                   order; the first is the default (a page
-//                                   without ?view=, an unknown or a switched
-//                                   off ?view=). Default: all three, list
-//                                   first. One mode alone: no switch.
+//   SEARCH_VIEWS=list,cards,grid,covers   the modes of the view switch, in
+//                                   this order; the first is the default (a
+//                                   page without ?view=, an unknown or a
+//                                   switched off ?view=). Default: all four,
+//                                   list first. One mode alone: no switch.
 //   COVERS_COLUMNS=2-5              how many covers a row may have, the
 //                                   visitor's choice (?cols=): a range "2-5"
 //                                   or a list "3,4,5", from 2 to 6; one
@@ -18,7 +18,7 @@
 //
 // Modes added by plugins (the geospatial map) are not affected.
 
-export const VIEW_IDS = ['list', 'grid', 'covers'];
+export const VIEW_IDS = ['list', 'cards', 'grid', 'covers'];
 export const DEFAULT_VIEWS = [...VIEW_IDS];
 export const MIN_COLUMNS = 2;
 export const MAX_COLUMNS = 6;
@@ -27,7 +27,7 @@ export const DEFAULT_COLUMN = 4;
 
 /**
  * SEARCH_VIEWS read: known modes, in order, each once; empty or none known:
- * all three. Unknown names warn at start.
+ * all four. Unknown names warn at start.
  * @param {unknown} value
  * @param {(message: string) => void} [warn]
  * @returns {string[]}

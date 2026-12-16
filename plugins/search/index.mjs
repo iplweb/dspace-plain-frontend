@@ -3,9 +3,10 @@
 //   ?query=…&scope=<uuid>&sort=<field>,<ASC|DESC>&rpp=…&page=…
 //   &f.<filter>=<value>,<operator>   facet filters
 //   &f.dateIssued.min=…&f.dateIssued.max=…   date range
-//   &view=list|grid|covers   Angular's view-mode switch (ds-view-mode-switch): the
+//   &view=list|cards|grid|covers   Angular's view-mode switch (ds-view-mode-switch): the
 //                     results as a list (default), as a grid of cards, or (not
-//                     in Angular) as pages with their whole covers;
+//                     in Angular) as horizontal cards with a small cover or as
+//                     pages with their whole covers;
 //                     plugins add modes with app.searchViewModes.push(…)
 // Angular's own parameters (spc.page, spc.rpp, spc.sf, spc.sd) are accepted too,
 // so links copied from the Angular UI work.
@@ -42,6 +43,8 @@ const ICONS = {
   grid: '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M48 32h144a48 48 0 0 1 48 48v96a48 48 0 0 1-48 48H48a48 48 0 0 1-48-48V80a48 48 0 0 1 48-48Zm272 0h144a48 48 0 0 1 48 48v96a48 48 0 0 1-48 48H320a48 48 0 0 1-48-48V80a48 48 0 0 1 48-48ZM48 288h144a48 48 0 0 1 48 48v96a48 48 0 0 1-48 48H48a48 48 0 0 1-48-48v-96a48 48 0 0 1 48-48Zm272 0h144a48 48 0 0 1 48 48v96a48 48 0 0 1-48 48H320a48 48 0 0 1-48-48v-96a48 48 0 0 1 48-48Z"/></svg>',
   // a sheet with a folded corner (Font Awesome's fa-file), the covers view
   covers: '<svg viewBox="0 0 384 512" aria-hidden="true"><path fill="currentColor" d="M0 64C0 28.7 28.7 0 64 0h160v128c0 17.7 14.3 32 32 32h128v288c0 35.3-28.7 64-64 64H64c-35.3 0-64-28.7-64-64V64zm384 64H256V0l128 128z"/></svg>',
+  // two rows of a small sheet and two lines of text, the cards view
+  cards: '<svg viewBox="0 0 512 512" aria-hidden="true" fill="currentColor"><rect x="16" y="40" width="112" height="168" rx="16"/><rect x="168" y="64" width="328" height="44" rx="22"/><rect x="168" y="140" width="232" height="44" rx="22"/><rect x="16" y="304" width="112" height="168" rx="16"/><rect x="168" y="328" width="328" height="44" rx="22"/><rect x="168" y="404" width="232" height="44" rx="22"/></svg>',
   map: '<svg viewBox="0 0 576 512" aria-hidden="true"><path fill="currentColor" d="M384 476.1 192 421.2V35.9l192 54.9v385.3zm32-1.2V88.4l127.1-50.8A24 24 0 0 1 576 59.9v338.8a24 24 0 0 1-15.1 22.3L416 474.9zM15.1 95.1 160 37.2v386.4L32.9 474.4A24 24 0 0 1 0 452.1V117.4a24 24 0 0 1 15.1-22.3z"/></svg>',
   sliders: '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M0 416a32 32 0 0 0 32 32h54.7a80 80 0 0 0 146.6 0H480a32 32 0 0 0 0-64H233.3a80 80 0 0 0-146.6 0H32a32 32 0 0 0-32 32zm128 0a32 32 0 1 1 64 0 32 32 0 1 1-64 0zm192-160a32 32 0 1 1 64 0 32 32 0 1 1-64 0zm32-80a80 80 0 0 0-73.3 48H32a32 32 0 0 0 0 64h246.7a80 80 0 0 0 146.6 0H480a32 32 0 0 0 0-64h-54.7A80 80 0 0 0 352 176zm-160-48a32 32 0 1 1 0-64 32 32 0 1 1 0 64zm73.3-64A80 80 0 0 0 118.7 64H32a32 32 0 0 0 0 64h86.7a80 80 0 0 0 146.6 0H480a32 32 0 0 0 0-64H265.3z"/></svg>',
   back: '<svg viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="M438.6 278.6a32 32 0 0 0 0-45.3l-160-160a32 32 0 0 0-45.3 45.3L338.8 224H32a32 32 0 0 0 0 64h306.7L233.4 393.4a32 32 0 0 0 45.3 45.3l160-160z"/></svg>',
@@ -55,6 +58,8 @@ const ICONS = {
  */
 export const DEFAULT_VIEW_MODES = [
   { id: 'list', param: 'list', label: 'ng:search.view-switch.show-list', icon: ICONS.list, test: 'list-view' },
+  // not in Angular: horizontal cards, a small whole cover beside the title, authors and abstract
+  { id: 'cards', param: 'cards', label: 'search.view-switch.show-cards', icon: ICONS.cards, test: 'cards-view' },
   { id: 'grid', param: 'grid', label: 'ng:search.view-switch.show-grid', icon: ICONS.grid, test: 'grid-view' },
   // not in Angular: the whole covers, as pages
   { id: 'covers', param: 'covers', label: 'search.view-switch.show-covers', icon: ICONS.covers, test: 'covers-view' },
@@ -243,7 +248,7 @@ export async function searchView(ctx, o) {
   resultParams.set('page', page - 1);
   resultParams.set('size', size);
   const view = currentViewMode(ctx);
-  if (view.id === 'grid' || view.id === 'covers') {
+  if (view.id === 'grid' || view.id === 'covers' || view.id === 'cards') {
     resultParams.append('embed', 'logo'); // community / collection cards show their logo
   }
   if (sort && sort !== 'score,DESC') {
@@ -573,6 +578,7 @@ ${data.facetConfigs.map((f) => facetPlaceholder(ctx, data.params, f))}`
     ${dsLoading(t('ng:loading.search-results'), { className: 'live-loading', hidden: true })}
     ${ctx.slot('search.results', data)}
     ${data.objects.length ? (data.view.id === 'covers' ? ctx.c.resultCovers(data.objects, { columns: currentCoverColumns(ctx) })
+      : data.view.id === 'cards' ? ctx.c.resultCards(data.objects)
       : data.view.id === 'grid' ? ctx.c.resultGrid(data.objects) : ctx.c.resultList(data.objects))
     : html`<p class="empty">${t('ng:search.results.empty')}</p>`}
     ${ctx.c.pagination({ page: page.number, totalPages: page.totalPages })}
@@ -597,12 +603,12 @@ export default {
       en: {
         'search.remove': 'Remove filter', 'search.error': 'The search could not be run: {message}', 'search.filters.nojs': 'Show the filters',
         'search.year.oldest': 'the oldest', 'search.year.newest': 'the newest',
-        'search.view-switch.show-covers': 'Show as covers', 'search.covers.columns': 'Covers in a row',
+        'search.view-switch.show-covers': 'Show as covers', 'search.view-switch.show-cards': 'Show as cards', 'search.covers.columns': 'Covers in a row',
       },
       pl: {
         'search.remove': 'Usuń filtr', 'search.error': 'Nie udało się wyszukać: {message}', 'search.filters.nojs': 'Pokaż filtry',
         'search.year.oldest': 'najstarsze', 'search.year.newest': 'najnowsze',
-        'search.view-switch.show-covers': 'Wyświetl jako okładki', 'search.covers.columns': 'Okładek w rzędzie',
+        'search.view-switch.show-covers': 'Wyświetl jako okładki', 'search.view-switch.show-cards': 'Wyświetl jako karty', 'search.covers.columns': 'Okładek w rzędzie',
       },
     });
 
@@ -614,7 +620,7 @@ export default {
     });
 
     app.searchView = searchView;
-    // SEARCH_VIEWS: which of list, grid and covers, in which order (the first the default)
+    // SEARCH_VIEWS: which of list, cards, grid and covers, in which order (the first the default)
     app.searchViewModes = (app.config.results?.views ?? DEFAULT_VIEWS)
       .map((id) => DEFAULT_VIEW_MODES.find((m) => m.id === id)).filter(Boolean);
 

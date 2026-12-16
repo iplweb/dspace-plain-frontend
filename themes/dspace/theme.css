@@ -579,6 +579,20 @@ table.full-meta td:last-child { white-space: nowrap; width: 1%; }
 .grid-card mark { background: none; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .grid-card { transition: none; } }
 
+/* ---- cards view (?view=cards, not in Angular): the grid card's colours and focus ring ---- */
+.results-cards { gap: 16px; margin: 8px 0; }
+.row-card { border-color: rgba(0, 0, 0, .176); transition: box-shadow .15s ease; }
+:root[data-scheme="dark"] .row-card { border-color: var(--border); }
+@media (prefers-color-scheme: dark) { :root:not([data-scheme="light"]) .row-card { border-color: var(--border); } }
+.row-card:hover { box-shadow: var(--shadow); }
+.row-card:focus-within { outline: 0; box-shadow: 0 0 0 .25rem var(--focus); }
+.row-card .card-title { font-size: 1.15rem; font-weight: 500; }
+.row-card .card-link { color: var(--heading, inherit); }
+.row-card:hover .card-link { color: var(--link); }
+.row-card .card-text.abstract { color: var(--text); }
+.row-card mark { background: none; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .row-card { transition: none; } }
+
 /* ---- covers view (?view=covers, not in Angular): the sheets on the page's background ---- */
 .results-covers { margin: 16px 0; }
 .cover-title { color: var(--heading, inherit); font-weight: 500; }

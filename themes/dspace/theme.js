@@ -23,7 +23,7 @@
   window.plainDspaceTheme = true;
   // Angular's @fadeIn / @fadeInOut hosts (theme.css has the same list)
   const FADE = '.item-page, .page-community main > :not(.breadcrumbs), .page-collection main > :not(.breadcrumbs), '
-    + '.results-section > .results, .results-grid, .page-browse .results, .page-browse .entries, .recent > .results';
+    + '.results-section > .results, .results-grid, .results-cards, .page-browse .results, .page-browse .entries, .recent > .results';
   const play = (el, name) => {
     el.classList.remove(name);
     el.classList.add(name);

@@ -450,6 +450,44 @@ ${thumb}
     });
 
     /**
+     * One result as a horizontal card (?view=cards): the whole cover on a
+     * small sheet of A4 proportions on the left (the covers view's sheet,
+     * with its title page when there is no image), on the right the type
+     * badge (not on publications), the title, the authors, year and
+     * publisher, and the abstract, faded out where it is too long. The
+     * title's link covers the whole card.
+     */
+    app.component('rowCard', (ctx, dso) => {
+      const href = dsoUrl(dso);
+      const image = cardImage(ctx, dso);
+      const { title, lines, authors, year } = cardContent(ctx, dso);
+      const plainItem = dso.type === 'item' && (!dso.entityType || ['Publication', 'none'].includes(dso.entityType));
+      const names = authors.slice(0, 3).join('; ') + (authors.length > 3 ? ' …' : '');
+      const generated = html`<span class="cover-generated">${names ? html`<span class="cover-generated-authors">${names}</span>` : ''}<span class="cover-generated-title">${title}</span>${year ? html`<span class="cover-generated-year">${year}</span>` : ''}</span>`;
+      let text;
+      if (dso.type === 'item' && (plainItem || authors.length)) {
+        const abstract = lines.find(([, cls]) => cls === 'abstract')?.[0];
+        const facts = [year, metaIn(dso, 'dc.publisher', ctx.lang)].filter(Boolean).join(' · ');
+        text = [[names, 'authors'], [facts, 'muted'], [abstract, 'abstract']];
+      } else {
+        text = lines;
+      }
+      return html`<article class="row-card">
+<span class="row-card-cover cover-page${image ? ' has-image' : ''}" aria-hidden="true">${generated}${image ? html`<img src="${image}" alt="" loading="lazy" decoding="async">` : ''}</span>
+<div class="row-card-body">
+  ${plainItem ? '' : ctx.c.typeBadge(dso)}
+  <h3 class="card-title"><a class="card-link" href="${href}">${title}</a></h3>
+  ${text.filter(([value]) => value && String(value)).map(([value, cls]) => html`<p class="card-text${cls ? ` ${cls}` : ''}">${value}</p>`)}
+</div>
+</article>`;
+    });
+
+    /** The results as horizontal cards, two columns where there is room (?view=cards of the search pages). */
+    app.component('resultCards', (ctx, objects) => (objects.length
+      ? html`<div class="results-cards">${resultsForList(ctx, objects).map((o) => ctx.c.rowCard(o))}</div>`
+      : html`<p class="empty">${ctx.t('results.none')}</p>`));
+
+    /**
      * The results as pages with their covers (?view=covers of the search
      * pages). columns: at most this many in a row (2 to 6, COVERS_COLUMNS);
      * fewer on a narrow page.

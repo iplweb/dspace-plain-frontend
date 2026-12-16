@@ -15,11 +15,11 @@ const warnings = () => {
   return Object.assign((m) => log.push(m), { log });
 };
 
-test('SEARCH_VIEWS: known modes in order, each once; empty or nothing known: all three', () => {
-  assert.deepEqual(searchViewsSetting(undefined), ['list', 'grid', 'covers']);
+test('SEARCH_VIEWS: known modes in order, each once; empty or nothing known: all four', () => {
+  assert.deepEqual(searchViewsSetting(undefined), ['list', 'cards', 'grid', 'covers']);
   assert.deepEqual(searchViewsSetting(' covers, List ,covers'), ['covers', 'list']);
   const warn = warnings();
-  assert.deepEqual(searchViewsSetting('tiles', warn), ['list', 'grid', 'covers']);
+  assert.deepEqual(searchViewsSetting('tiles', warn), ['list', 'cards', 'grid', 'covers']);
   assert.match(warn.log[0], /unknown "tiles"/);
 });
 
