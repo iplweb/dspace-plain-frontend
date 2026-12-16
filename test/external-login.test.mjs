@@ -234,6 +234,32 @@ test('a failed ORCID login (DSpace sends it to /error) ends the pending login: n
   assert.equal((await get('/error?status=200', pending)).headers.get('x-cache'), 'off');
 });
 
+test('a failed OIDC login: /error says why, offers to log in again, ends the pending login', async () => {
+  site.app.pageCache?.clear?.();
+  const { pending } = await start('orcid'); // the fake DSpace offers no OIDC; the pending login is the same
+  const r = await get('/error?status=401&code=oidc.email-missing', pending);
+  assert.equal(r.status, 401);
+  assert.match(cookieOf(r, 'plain_external_login'), /Max-Age=0/);
+  const page = await r.text();
+  assert.match(page, /role="alert">Logging in through the external login service did not succeed: the account has no email address\./);
+  assert.match(page, /href="\/login\?next=%2Fitems%2Fx">Log in again</);
+  // every reason DSpace names has its own text, in Polish too
+  for (const code of ['generic-error', 'email-unverified', 'account-disabled', 'registration-disabled']) {
+    const text = await (await get(`/error?status=401&code=oidc.${code}`)).text();
+    assert.match(text, /did not succeed/, code);
+  }
+  const pl = await (await get('/error?status=401&code=oidc.email-missing', 'plain_lang=pl')).text();
+  assert.match(pl, /konto nie ma adresu e-mail/);
+  // a reason this frontend does not know yet: the generic text, not the key
+  const unknown = await (await get('/error?status=401&code=oidc.something-new')).text();
+  assert.match(unknown, /did not succeed\. Please try again/);
+  assert.doesNotMatch(unknown, /<p[^>]*>[^<]*error-page\.oidc/);
+  // without a login in progress the link goes back to the home page's login
+  assert.match(unknown, /href="\/login\?next=%2F"/);
+  // other errors keep the page as it was: no login link
+  assert.doesNotMatch(await (await get('/error?status=404')).text(), /Log in again/);
+});
+
 test('CSP: the REST API may be fetched from (external login page)', () => {
   const policy = pagePolicy({ frameAncestors: "'self'" }, {}, { connectSrc: ['https://rest.example'] });
   assert.match(policy, /connect-src 'self' https:\/\/rest\.example/);

@@ -105,14 +105,36 @@ A failed ORCID login goes to `dspace.ui.url/error?status=401&code=orcid.generic-
 which plain shows with Angular's text. ORCID users without an account go
 through the registration below.
 
+A failed OIDC login goes to the same page with `code=oidc.<reason>` in DSpace
+10.2 and later, and in the DSpace 10.1 of the
+[dspace-iplweb](https://github.com/iplweb/dspace-iplweb) stack; plain DSpace
+10.1 answers with its own 401 error page instead. plain has its own texts for
+the reasons, in English and Polish, because dspace-angular 10.1 has none:
+
+| `code` | Why |
+|---|---|
+| `oidc.email-missing` | the provider sent no email address (e.g. a Microsoft 365 account without a mailbox; dspace-iplweb only) |
+| `oidc.email-unverified` | the provider has not verified the email address (DSpace 10.2) |
+| `oidc.account-disabled` | the DSpace account with that address may not log in (dspace-iplweb only) |
+| `oidc.registration-disabled` | no DSpace account with that address and `authentication-oidc.can-self-register = false` (dspace-iplweb only) |
+| `oidc.generic-error` | anything else (no or expired code, the provider's token or user info endpoint failed, OIDC disabled) |
+
+An `oidc.` reason it does not know gets the generic text. After an `oidc.` or
+`orcid.` reason the page also offers *Log in again*, back to where the login
+started. A site may name its provider in the texts, in its
+`i18n/<lang>.json`: `{ "plain:auth.error-page.oidc.email-missing": "Logowanie
+przez Microsoft 365 nie powiodło się: konto nie ma adresu e-mail. Skontaktuj
+się z administratorem repozytorium." }`.
+
 A failed or abandoned login must not leave `plain_external_login` behind,
 or the next visit to `/` (within its 15 minutes) would detour through the
 return page, which Angular never does. It ends wherever DSpace sends the
 browser after a failure: `/error` (the ORCID failure above; that page is
 therefore never cached, so its `Set-Cookie` cannot reach another visitor),
 `/external-login/<token>` (below), and the return page itself when DSpace
-has no login in its cookie (OIDC and SAML failures end on DSpace's own error
-response; a visitor who gave up at the provider): the server then clears the
+has no login in its cookie (SAML failures, and OIDC failures of a DSpace
+without the redirect above, end on DSpace's own error response; a visitor
+who gave up at the provider): the server then clears the
 cookie and sends the visitor to `/` without an error message, as Angular
 stays on its home page when there is no DSpace cookie. Only that last case
 still shows the return page for a moment.
