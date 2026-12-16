@@ -22,6 +22,7 @@
 
 import { objectFeatures } from '../../src/core/authz.mjs';
 import { html } from '../../src/core/html.mjs';
+import { useAccessConditionMessages } from '../common/access-conditions.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { useMarkdownEditor } from '../common/markdown-editor/index.mjs';
 import { proxy } from '../common/rest.mjs';
@@ -47,6 +48,7 @@ export default {
     app.messages(angular);
     app.messages(angularPl); // what dspace-angular's pl.json5 leaves in English
     app.messages(messages);
+    useAccessConditionMessages(app);
     useNameVariants(app);
     useLicenseMessages(app);
     app.style(new URL('./submission.css', import.meta.url), { scope: 'user' });

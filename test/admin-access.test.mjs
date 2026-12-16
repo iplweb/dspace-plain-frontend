@@ -268,6 +268,13 @@ test('bulk access: the script gets -f data.json, -u per object and Angular\'s JS
   dspace.on('GET /api/discover/search/objects', () => ({ json: { _embedded: { searchResult: { _embedded: { objects: [] }, page: { totalElements: 0 } } } } }));
   const page = await (await get(`/access-control/bulk-access?sel=${BOB.uuid}`, cookie)).text();
   assert.match(page, /Current selection\(1\)/);
+  // the options by their labels, the names stay the values
+  assert.match(page, /<option value="openaccess">Open access<\/option><option value="embargo">Embargo \(from date\)<\/option>/);
+  assert.match(page, /<option value="lease">Lease \(until date\)<\/option>/);
+  assert.match(page, /\(Embargo \(from date\)\)<\/span>/);
+  const polish = await (await fetch(`${site.base}/access-control/bulk-access?sel=${BOB.uuid}`, { headers: { Cookie: cookie, 'Accept-Language': 'pl' } })).text();
+  assert.match(polish, /<option value="openaccess">Dostęp otwarty<\/option><option value="embargo">Embargo \(od daty\)<\/option>/);
+  assert.match(polish, /<option value="lease">Dostęp czasowy \(do daty\)<\/option>/);
   const token = tokenOf(page);
   let multipart = null;
   dspace.on('POST /api/system/scripts/bulk-access-control/processes', (req, q) => {

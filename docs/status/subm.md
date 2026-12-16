@@ -95,6 +95,12 @@ unsaved changes and autosave.
   handling for media types).
 - Access conditions (embargo / lease / …), with date limits and
   clamping to the maximum dates.
+- Access condition names shown by labels in the page's language
+  (`openaccess` → "Open access" / "Dostęp otwarty", also `lease`, `embargo`,
+  `administrator`, `restricted`; `plugins/common/access-conditions.mjs`),
+  also on the item access control and bulk access pages; Angular shows the
+  bare names. A site's own name stays as it is unless the site adds
+  `access.condition.<name>` with `app.messages`.
 
 ### Missing or different (and why)
 

@@ -12,6 +12,7 @@
 import { html, raw } from '../../src/core/html.mjs';
 import { meta } from '../../src/core/api.mjs';
 import { formatBytes } from '../../src/ui/index.mjs';
+import { accessConditionLabel } from '../common/access-conditions.mjs';
 import { safeHtml } from '../common/sanitize.mjs';
 import { autosaveSettings, fieldTriggers } from './autosave.mjs';
 import { renderFormFields } from './fields.mjs';
@@ -157,7 +158,7 @@ export function accessBadges(ctx, conditions) {
     if (c.name === 'embargo') {
       return html`<span class="subm-badge dark">${ctx.t('subm.access.embargo', { name: c.name, date: (c.startDate ?? '').slice(0, 10) })}</span> `;
     }
-    return html`<span class="subm-badge">${c.name} ${(c.startDate ?? '').slice(0, 10)} ${(c.endDate ?? '').slice(0, 10)}</span> `;
+    return html`<span class="subm-badge">${accessConditionLabel(ctx.t, c.name)} ${(c.startDate ?? '').slice(0, 10)} ${(c.endDate ?? '').slice(0, 10)}</span> `;
   })}`;
 }
 
@@ -369,7 +370,7 @@ export function accessRows(ctx, prefix, options, conditions, { labels = 'accesse
 <label>${k('access-condition-label')}
 <select name="${prefix}.name"${readOnly ? raw(' disabled') : ''}>
 <option value=""></option>
-${options.map((o) => html`<option value="${o.name}"${o.name === c.name ? raw(' selected') : ''} data-start="${o.hasStartDate ? (o.maxStartDate ?? '').slice(0, 10) || '1' : ''}" data-end="${o.hasEndDate ? (o.maxEndDate ?? '').slice(0, 10) || '1' : ''}">${o.name}</option>`)}
+${options.map((o) => html`<option value="${o.name}"${o.name === c.name ? raw(' selected') : ''} data-start="${o.hasStartDate ? (o.maxStartDate ?? '').slice(0, 10) || '1' : ''}" data-end="${o.hasEndDate ? (o.maxEndDate ?? '').slice(0, 10) || '1' : ''}">${accessConditionLabel(ctx.t, o.name)}</option>`)}
 </select></label>
 <label data-access-start${option && !option.hasStartDate ? raw(' hidden') : ''}>${k('from-label')}
 <input type="date" name="${prefix}.start" value="${(c.startDate ?? '').slice(0, 10)}"${option?.maxStartDate ? html` max="${option.maxStartDate.slice(0, 10)}"` : ''}${readOnly ? raw(' readonly') : ''}></label>

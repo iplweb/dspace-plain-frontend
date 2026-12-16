@@ -577,6 +577,35 @@ test('file edit: metadata, primary and embargo in one PATCH', async () => {
   ]);
 });
 
+test('access conditions: labels in the page\'s language, a name without one as DSpace sends it', async () => {
+  const options = [...UPLOAD_CONFIG.accessConditionOptions, { name: 'administrator' }, { name: 'restricted' }, { name: 'campus-only' }];
+  dspace.on('GET /api/config/submissionuploads/upload', () => ({ json: { ...UPLOAD_CONFIG, accessConditionOptions: options } }));
+  clearConfigCache();
+  item.sections.upload.files[0].accessConditions = [{ name: 'openaccess' }, { name: 'campus-only' }];
+  try {
+    const cookie = await login();
+    const path = `/workspaceitems/7/edit/files/${FILE}?section=upload`;
+    const page = async (lang) => (await fetch(`${site.base}${path}`, { headers: { Cookie: cookie, 'Accept-Language': lang } })).text();
+    const labels = (html) => Object.fromEntries([...html.matchAll(/<option value="([^"]+)"[^>]*>([^<]*)<\/option>/g)]
+      .filter(([, value]) => options.some((o) => o.name === value)).map(([, value, label]) => [value, label]));
+    assert.deepEqual(labels(await page('pl')), {
+      openaccess: 'Dostęp otwarty', embargo: 'Embargo (od daty)', lease: 'Dostęp czasowy (do daty)',
+      administrator: 'Tylko administrator', restricted: 'Dostęp ograniczony', 'campus-only': 'campus-only',
+    });
+    assert.deepEqual(labels(await page('en')), {
+      openaccess: 'Open access', embargo: 'Embargo (from date)', lease: 'Lease (until date)',
+      administrator: 'Administrator only', restricted: 'Restricted', 'campus-only': 'campus-only',
+    });
+    // the badges of the file list on the edit page
+    const edit = await (await fetch(`${site.base}/workspaceitems/7/edit`, { headers: { Cookie: cookie, 'Accept-Language': 'pl' } })).text();
+    assert.match(edit, /<span class="subm-badge">Dostęp otwarty  <\/span>/);
+    assert.match(edit, /<span class="subm-badge">campus-only  <\/span>/);
+  } finally {
+    dspace.on('GET /api/config/submissionuploads/upload', () => ({ json: UPLOAD_CONFIG }));
+    clearConfigCache();
+  }
+});
+
 test('anonymous pages stay as they were: no submission script or style', async () => {
   const page = await (await get('/')).text();
   assert.doesNotMatch(page, /subm-|_subm\//);

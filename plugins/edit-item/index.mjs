@@ -21,6 +21,7 @@ import { registerBitstreams } from './bitstreams.mjs';
 import { registerClaim } from './claim.mjs';
 import { ITEM_FEATURES, itemFeatures } from './common.mjs';
 import { registerCurate } from './curate.mjs';
+import { useAccessConditionMessages } from '../common/access-conditions.mjs';
 import { useEditMessages } from './i18n.mjs';
 import { registerLicense } from './license.mjs';
 import { registerMapper } from './mapper.mjs';
@@ -49,6 +50,7 @@ export default {
   setup(app) {
     useEditMessages(app);
     app.messages(messages);
+    useAccessConditionMessages(app);
     useNameVariants(app);
     app.style(new URL('./toolbar.css', import.meta.url), { scope: 'user' });
     app.style(new URL('./edit.css', import.meta.url), { scope: 'user' });

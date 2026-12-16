@@ -138,7 +138,7 @@ export default {
     /**
      * Angular's ds-item-list-preview: badges, title, (publisher, date) authors,
      * abstract, submitter (tasks) and collection (tasks).
-     * o: { item, hitHighlights, badge, submitter (EPerson), collection }
+     * o: { item, hitHighlights, badge, submitter (EPerson, or the name when only that is known), collection }
      */
     app.component('mydspaceItemPreview', (ctx, o) => {
       const { t } = ctx;
@@ -146,6 +146,7 @@ export default {
       if (!item) {
         return '';
       }
+      const submitter = typeof o.submitter === 'string' ? o.submitter : personName(o.submitter);
       const hl = o.hitHighlights ?? {};
       const titleValue = meta(item, 'dc.title');
       const title = hl['dc.title']?.[0] ? highlight(hl['dc.title'][0]) : (titleValue || item.name || t('ng:mydspace.results.no-title'));
@@ -163,7 +164,7 @@ ${ctx.c.thumbnail(item, { width: 70 })}
   <p class="sub">(${publisher ? html`<span>${publisher}</span>, ` : ''}${date || t('ng:mydspace.results.no-date')})${authorFields.length
     ? html` <span class="authors">${authors.length ? [...new Set(authors)].join('; ') : t('ng:mydspace.results.no-authors')}</span>` : ''}</p>
   <p class="abstract">${abstract || html`<span class="muted">${t('ng:mydspace.results.no-abstract')}</span>`}</p>
-  ${o.submitter !== undefined ? html`<p class="sub">${t('ng:submission.workflow.tasks.generic.submitter')}: <span class="badge">${personName(o.submitter) || t('ng:submitter.empty')}</span></p>` : ''}
+  ${o.submitter !== undefined ? html`<p class="sub">${t('ng:submission.workflow.tasks.generic.submitter')}: <span class="badge">${submitter || t('ng:submitter.empty')}</span></p>` : ''}
   ${o.collection ? html`<p class="sub">${t('ng:collection.listelement.badge')}: <a href="/collections/${o.collection.uuid}">${o.collection.name}</a></p>` : ''}
 </div></div>`;
     });
@@ -251,7 +252,7 @@ ${entry.item ? ctx.c.mydspaceItemPreview({
     item: entry.item,
     hitHighlights: result.hitHighlights,
     badge: entry.badge,
-    submitter: task ? entry.wfi?._embedded?.submitter ?? null : undefined,
+    submitter: task ? entry.wfi?._embedded?.submitter ?? data.submitters.get(entry.task.id) ?? null : undefined,
     collection: task ? entry.wfi?._embedded?.collection : null,
   }) : html`<p class="muted">${result.object.type} ${result.object.id ?? result.object.uuid}</p>`}
 ${duplicates > 0 ? html`<p class="mds-warning">${duplicates} ${ctx.t('ng:submission.workflow.tasks.duplicates')}</p>` : ''}
@@ -520,15 +521,16 @@ ${ctx.c.uiForm({
 /**
  * What the result cards need besides the search results, in parallel:
  * canEditItem of the workspace items' items (one request for all; Angular
- * asks per item), the actions of claimed tasks DSpace did not embed, and the
- * duplicates of task items when duplicate detection is on.
+ * asks per item), the actions of claimed tasks DSpace did not embed, the
+ * submitters DSpace did not embed (submitterNames) and the duplicates of
+ * task items when duplicate detection is on.
  */
 async function enrich(ctx, data) {
   const entries = data.results.map((r) => describe(r.object));
   const workspaceItems = entries.filter((e) => e.kind === 'workspaceitem' && e.item).map((e) => e.item.uuid);
   const missingActions = entries.filter((e) => e.kind === 'claimedtask' && !e.task._embedded?.action);
   const taskItems = entries.filter((e) => (e.kind === 'pooltask' || e.kind === 'claimedtask') && e.item).map((e) => e.item.uuid);
-  const [canEdit, actions, duplicates] = await Promise.all([
+  const [canEdit, actions, submitters, duplicates] = await Promise.all([
     featuresOfMany(ctx.api, 'core.items', workspaceItems, ['canEditItem']),
     Promise.all(missingActions.map(async (e) => {
       const href = e.task._links?.action?.href;
@@ -536,6 +538,7 @@ async function enrich(ctx, data) {
       const r = id ? await ctx.api.get(`/api/config/workflowactions/${encodeURIComponent(id)}`, ctx.shared) : null;
       return [e.task.id, r?.ok ? r.body : null];
     })),
+    submitterNames(ctx, data.configuration, entries),
     taskItems.length
       ? ctx.publicApi.get('/api/config/properties/duplicate.enable', ctx.shared).then(async (r) => {
         if (!(r.ok && r.body?.values?.[0] === 'true')) {
@@ -550,5 +553,34 @@ async function enrich(ctx, data) {
   ]);
   data.canEdit = canEdit;
   data.actions = new Map(actions);
+  data.submitters = submitters;
   data.duplicates = new Map(duplicates);
+}
+
+// Discovery's names of the in-progress submission types (search.uniqueid is <type>-<id>)
+const TASK_INDEX_TYPE = { pooltask: 'PoolTask', claimedtask: 'ClaimedTask' };
+
+/**
+ * The submitters of the tasks whose workflow item came without one, by task
+ * id. DSpace embeds the submitter (embed=workflowitem/submitter) only for
+ * those who may read that EPerson: an administrator or the submitter. For a
+ * reviewer, who is neither, ConverterService drops it (Angular then shows
+ * "N/A" too). Discovery indexes every in-progress submission with the
+ * submitter's full name (or e-mail when the EPerson has no name) in the
+ * "submitter" facet of the task configuration, and a reviewer may see it:
+ * one facet request per task, narrowed to that task's index document.
+ * @returns {Promise<Map<number, string>>}
+ */
+export async function submitterNames(ctx, configuration, entries) {
+  const missing = entries.filter((e) => TASK_INDEX_TYPE[e.kind] && e.wfi && !e.wfi._embedded?.submitter);
+  const names = await Promise.all(missing.map(async (e) => {
+    const params = new URLSearchParams({
+      configuration: configuration ?? 'workflow',
+      query: `search.uniqueid:"${TASK_INDEX_TYPE[e.kind]}-${e.task.id}"`,
+      size: '1',
+    });
+    const r = await ctx.api.get(`/api/discover/facets/submitter?${params}`);
+    return [e.task.id, r.ok ? r.body?._embedded?.values?.[0]?.label : undefined];
+  }));
+  return new Map(names.filter(([, name]) => name));
 }

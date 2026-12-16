@@ -351,6 +351,24 @@ test('item status: withdraw PATCHes /withdrawn, move PUTs owningCollection', asy
   assert.match(move.text, new RegExp(`/api/core/collections/${target}$`));
 });
 
+test('item access control: the access condition options by their labels in the page\'s language', async () => {
+  dspace.on(`GET /api/core/items/${ITEM}`, () => ({ json: item({ _embedded: { owningCollection: collection() } }) }));
+  dspace.on(`GET /api/core/items/${ITEM}/bundles`, () => ({ json: { _embedded: { bundles: [] } } }));
+  dspace.on('GET /api/config/bulkaccessconditionoptions/default', () => ({
+    json: {
+      itemAccessConditionOptions: [{ name: 'openaccess' }, { name: 'administrator' }, { name: 'embargo', hasStartDate: true }],
+      bitstreamAccessConditionOptions: [{ name: 'lease', hasEndDate: true }, { name: 'restricted' }, { name: 'campus-only' }],
+    },
+  }));
+  const cookie = await login();
+  const page = await (await fetch(`${site.base}/items/${ITEM}/edit/access-control`, { headers: { Cookie: cookie, 'Accept-Language': 'pl' } })).text();
+  const labels = [...page.matchAll(/<option value="([a-z-]+)"[^>]*>([^<]*)<\/option>/g)].map((m) => `${m[1]}=${m[2]}`);
+  for (const pair of ['openaccess=Dostęp otwarty', 'administrator=Tylko administrator', 'embargo=Embargo (od daty)',
+    'lease=Dostęp czasowy (do daty)', 'restricted=Dostęp ograniczony', 'campus-only=campus-only']) {
+    assert.ok(labels.includes(pair), `${pair} in ${labels}`);
+  }
+});
+
 test('item bitstreams: removing sends one PATCH on /bitstreams', async () => {
   dspace.state.features = new Set(['canEditItem', 'canManageBitstreamBundles']);
   const bs = '77777777-7777-7777-7777-777777777777';
