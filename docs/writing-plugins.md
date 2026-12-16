@@ -132,7 +132,8 @@ in the arguments (do not fetch the object again).
 
 Core layout: `document`, `header`, `brand`, `languageSwitch`, `headerSearch`, `footer`, `errorPage`,
 `breadcrumbs`, `pagination`, `thumbnail`, `itemCard`, `dsoCard`,
-`resultList`, `gridCard`, `resultGrid` (the grid view, `?view=grid`), `typeBadge`,
+`resultList`, `gridCard`, `resultGrid` (the grid view, `?view=grid`), `coverCard`,
+`resultCovers` (the covers view, `?view=covers`), `typeBadge`,
 `contentUrl` (where a browser loads a bitstream from), `metadataValue`, `field`,
 `searchForm`, `titleRow`; item plugin: `itemPage`, `itemFullPage`; home plugin:
 `homeNews` (the news on the home page; the dspace theme makes it Angular's banner),

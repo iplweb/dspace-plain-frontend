@@ -3,8 +3,9 @@
 //   ?query=…&scope=<uuid>&sort=<field>,<ASC|DESC>&rpp=…&page=…
 //   &f.<filter>=<value>,<operator>   facet filters
 //   &f.dateIssued.min=…&f.dateIssued.max=…   date range
-//   &view=list|grid   Angular's view-mode switch (ds-view-mode-switch): the
-//                     results as a list (default) or as a grid of cards;
+//   &view=list|grid|covers   Angular's view-mode switch (ds-view-mode-switch): the
+//                     results as a list (default), as a grid of cards, or (not
+//                     in Angular) as pages with their whole covers;
 //                     plugins add modes with app.searchViewModes.push(…)
 // Angular's own parameters (spc.page, spc.rpp, spc.sf, spc.sd) are accepted too,
 // so links copied from the Angular UI work.
@@ -28,6 +29,7 @@ import { dsLoading } from '../common/loading.mjs';
 import { findByUuid } from '../common/rest.mjs';
 import { yearOptions, yearParam, yearsWithItems } from '../common/years.mjs';
 import { exportButton, exportState, startExport } from './export-csv.mjs';
+import { DEFAULT_COLUMNS, DEFAULT_VIEWS, currentCoverColumns } from './views.mjs';
 
 const FACET_SIZE = 5;
 const FACET_STEP = 5;
@@ -38,6 +40,8 @@ const RANGE = /^\[(\S+) TO (\S+)\],equals$/;
 const ICONS = {
   list: '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M40 48h48a24 24 0 0 1 24 24v48a24 24 0 0 1-24 24H40a24 24 0 0 1-24-24V72a24 24 0 0 1 24-24Zm152 16h288a32 32 0 0 1 0 64H192a32 32 0 0 1 0-64Zm0 160h288a32 32 0 0 1 0 64H192a32 32 0 0 1 0-64Zm0 160h288a32 32 0 0 1 0 64H192a32 32 0 0 1 0-64ZM40 208h48a24 24 0 0 1 24 24v48a24 24 0 0 1-24 24H40a24 24 0 0 1-24-24v-48a24 24 0 0 1 24-24Zm0 160h48a24 24 0 0 1 24 24v48a24 24 0 0 1-24 24H40a24 24 0 0 1-24-24v-48a24 24 0 0 1 24-24Z"/></svg>',
   grid: '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M48 32h144a48 48 0 0 1 48 48v96a48 48 0 0 1-48 48H48a48 48 0 0 1-48-48V80a48 48 0 0 1 48-48Zm272 0h144a48 48 0 0 1 48 48v96a48 48 0 0 1-48 48H320a48 48 0 0 1-48-48V80a48 48 0 0 1 48-48ZM48 288h144a48 48 0 0 1 48 48v96a48 48 0 0 1-48 48H48a48 48 0 0 1-48-48v-96a48 48 0 0 1 48-48Zm272 0h144a48 48 0 0 1 48 48v96a48 48 0 0 1-48 48H320a48 48 0 0 1-48-48v-96a48 48 0 0 1 48-48Z"/></svg>',
+  // a sheet with a folded corner (Font Awesome's fa-file), the covers view
+  covers: '<svg viewBox="0 0 384 512" aria-hidden="true"><path fill="currentColor" d="M0 64C0 28.7 28.7 0 64 0h160v128c0 17.7 14.3 32 32 32h128v288c0 35.3-28.7 64-64 64H64c-35.3 0-64-28.7-64-64V64zm384 64H256V0l128 128z"/></svg>',
   map: '<svg viewBox="0 0 576 512" aria-hidden="true"><path fill="currentColor" d="M384 476.1 192 421.2V35.9l192 54.9v385.3zm32-1.2V88.4l127.1-50.8A24 24 0 0 1 576 59.9v338.8a24 24 0 0 1-15.1 22.3L416 474.9zM15.1 95.1 160 37.2v386.4L32.9 474.4A24 24 0 0 1 0 452.1V117.4a24 24 0 0 1 15.1-22.3z"/></svg>',
   sliders: '<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M0 416a32 32 0 0 0 32 32h54.7a80 80 0 0 0 146.6 0H480a32 32 0 0 0 0-64H233.3a80 80 0 0 0-146.6 0H32a32 32 0 0 0-32 32zm128 0a32 32 0 1 1 64 0 32 32 0 1 1-64 0zm192-160a32 32 0 1 1 64 0 32 32 0 1 1-64 0zm32-80a80 80 0 0 0-73.3 48H32a32 32 0 0 0 0 64h246.7a80 80 0 0 0 146.6 0H480a32 32 0 0 0 0-64h-54.7A80 80 0 0 0 352 176zm-160-48a32 32 0 1 1 0-64 32 32 0 1 1 0 64zm73.3-64A80 80 0 0 0 118.7 64H32a32 32 0 0 0 0 64h86.7a80 80 0 0 0 146.6 0H480a32 32 0 0 0 0-64H265.3z"/></svg>',
   back: '<svg viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="M438.6 278.6a32 32 0 0 0 0-45.3l-160-160a32 32 0 0 0-45.3 45.3L338.8 224H32a32 32 0 0 0 0 64h306.7L233.4 393.4a32 32 0 0 0 45.3 45.3l160-160z"/></svg>',
@@ -52,6 +56,8 @@ const ICONS = {
 export const DEFAULT_VIEW_MODES = [
   { id: 'list', param: 'list', label: 'ng:search.view-switch.show-list', icon: ICONS.list, test: 'list-view' },
   { id: 'grid', param: 'grid', label: 'ng:search.view-switch.show-grid', icon: ICONS.grid, test: 'grid-view' },
+  // not in Angular: the whole covers, as pages
+  { id: 'covers', param: 'covers', label: 'search.view-switch.show-covers', icon: ICONS.covers, test: 'covers-view' },
 ];
 export const VIEW_ICONS = ICONS;
 
@@ -165,7 +171,7 @@ export async function searchView(ctx, o) {
   const { t } = ctx;
   const basePath = o.basePath ?? '/search';
   // the view mode stays when filters, sorting or the query change (Angular: queryParamsHandling merge)
-  const keep = [...(o.scope ? [] : ['scope']), ...(o.keep ?? []), 'view'];
+  const keep = [...(o.scope ? [] : ['scope']), ...(o.keep ?? []), 'view', 'cols'];
   // facet value search: ?fq.author=smi → f.author=smi,query
   for (const [key, value] of ctx.query.entries()) {
     if (key.startsWith('fq.')) {
@@ -237,7 +243,7 @@ export async function searchView(ctx, o) {
   resultParams.set('page', page - 1);
   resultParams.set('size', size);
   const view = currentViewMode(ctx);
-  if (view.id === 'grid') {
+  if (view.id === 'grid' || view.id === 'covers') {
     resultParams.append('embed', 'logo'); // community / collection cards show their logo
   }
   if (sort && sort !== 'score,DESC') {
@@ -483,6 +489,9 @@ ${hiddenInputs(data.params, ['query', 'scope', 'page'].concat([...data.params.ke
 function viewSwitch(ctx, data) {
   const { t } = ctx;
   const modes = ctx.app.searchViewModes ?? DEFAULT_VIEW_MODES;
+  if (modes.length < 2) {
+    return ''; // one mode (SEARCH_VIEWS): nothing to switch
+  }
   return html`<div class="view-mode-switch">${modes.map((m) => {
     const label = t(m.label);
     const href = withQuery(ctx.url, {
@@ -491,6 +500,21 @@ function viewSwitch(ctx, data) {
     const current = m.id === data.view.id;
     return html`<a class="view-mode${current ? ' active' : ''}" href="${href}" aria-current="${String(current)}" aria-label="${label}" title="${label}" rel="nofollow" data-test="${m.test}">${raw(m.icon)}</a>`;
   })}</div>`;
+}
+
+/**
+ * The covers view's "Covers in a row" switch (?cols=, COVERS_COLUMNS): one
+ * link per allowed number, the current one marked; none with one number.
+ * Keeps the rest of the URL and the page.
+ */
+function columnSwitch(ctx) {
+  const allowed = ctx.config.results?.coverColumns ?? DEFAULT_COLUMNS;
+  if (allowed.length < 2) {
+    return '';
+  }
+  const current = currentCoverColumns(ctx);
+  const label = ctx.t('search.covers.columns');
+  return html`<div class="cover-columns" role="group" aria-label="${label}"><span class="cover-columns-label" aria-hidden="true">${label}</span>${allowed.map((n) => html`<a class="cover-column${n === current ? ' active' : ''}" href="${withQuery(ctx.url, { cols: n })}" aria-current="${String(n === current)}" rel="nofollow">${n}</a>`)}</div>`;
 }
 
 function render(ctx, data, o) {
@@ -502,7 +526,7 @@ function render(ctx, data, o) {
     range: `${from} - ${to}`, total: page.totalElements,
   })}`;
   const reset = new URLSearchParams();
-  for (const key of ['query', ...(o.keep ?? []), ...(o.scope ? [] : ['scope']), 'view']) {
+  for (const key of ['query', ...(o.keep ?? []), ...(o.scope ? [] : ['scope']), 'view', 'cols']) {
     if (data.params.get(key)) {
       reset.set(key, data.params.get(key));
     }
@@ -542,12 +566,14 @@ ${data.facetConfigs.map((f) => facetPlaceholder(ctx, data.params, f))}`
     <div class="search-head">
       <p class="showing" data-instant-announce>${page.totalElements ? showing : ''}</p>
       ${data.feed ? html`<a class="rss" href="${feedUrl(data)}" title="${t('ng:feed.description')}" rel="nofollow">RSS</a>` : ''}
+      ${data.view.id === 'covers' ? columnSwitch(ctx) : ''}
       ${ctx.slot('search.head', data)}
     </div>
     ${appliedChips(ctx, data)}
     ${dsLoading(t('ng:loading.search-results'), { className: 'live-loading', hidden: true })}
     ${ctx.slot('search.results', data)}
-    ${data.objects.length ? (data.view.id === 'grid' ? ctx.c.resultGrid(data.objects) : ctx.c.resultList(data.objects))
+    ${data.objects.length ? (data.view.id === 'covers' ? ctx.c.resultCovers(data.objects, { columns: currentCoverColumns(ctx) })
+      : data.view.id === 'grid' ? ctx.c.resultGrid(data.objects) : ctx.c.resultList(data.objects))
     : html`<p class="empty">${t('ng:search.results.empty')}</p>`}
     ${ctx.c.pagination({ page: page.number, totalPages: page.totalPages })}
   </section>
@@ -571,10 +597,12 @@ export default {
       en: {
         'search.remove': 'Remove filter', 'search.error': 'The search could not be run: {message}', 'search.filters.nojs': 'Show the filters',
         'search.year.oldest': 'the oldest', 'search.year.newest': 'the newest',
+        'search.view-switch.show-covers': 'Show as covers', 'search.covers.columns': 'Covers in a row',
       },
       pl: {
         'search.remove': 'Usuń filtr', 'search.error': 'Nie udało się wyszukać: {message}', 'search.filters.nojs': 'Pokaż filtry',
         'search.year.oldest': 'najstarsze', 'search.year.newest': 'najnowsze',
+        'search.view-switch.show-covers': 'Wyświetl jako okładki', 'search.covers.columns': 'Okładek w rzędzie',
       },
     });
 
@@ -586,7 +614,9 @@ export default {
     });
 
     app.searchView = searchView;
-    app.searchViewModes = [...DEFAULT_VIEW_MODES];
+    // SEARCH_VIEWS: which of list, grid and covers, in which order (the first the default)
+    app.searchViewModes = (app.config.results?.views ?? DEFAULT_VIEWS)
+      .map((id) => DEFAULT_VIEW_MODES.find((m) => m.id === id)).filter(Boolean);
 
     /** Related-items search under an entity page (Angular's tabbed-related-entities-search). */
     app.relatedSearch = async (ctx, item, tabs) => {

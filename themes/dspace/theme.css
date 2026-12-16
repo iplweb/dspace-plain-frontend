@@ -552,18 +552,23 @@ table.full-meta td:last-child { white-space: nowrap; width: 1%; }
 }
 
 /* ---- grid view: ds-object-grid (.card-columns, .col-sm-6 .col-lg-4) and the
-   *-search-result-grid-element cards (.card, thumbnail 240 px high, .card-body) ---- */
-.results-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; margin: 8px 0; }
+   *-search-result-grid-element cards (.card, thumbnail 240 px high, .card-body); unlike Angular
+   the cards of a row are equally high, the thumbnail is shown whole and the whole card is the link ---- */
+.results-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: stretch; margin: 8px 0; }
 @media (min-width: 576px) { .results-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 992px) { .results-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.grid-card { display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid rgba(0, 0, 0, .176); border-radius: var(--radius); }
+.grid-card { position: relative; display: flex; flex-direction: column; min-width: 0; background: var(--surface); border: 1px solid rgba(0, 0, 0, .176); border-radius: var(--radius);
+  transition: box-shadow .15s ease; }
 :root[data-scheme="dark"] .grid-card { border-color: var(--border); }
 @media (prefers-color-scheme: dark) { :root:not([data-scheme="light"]) .grid-card { border-color: var(--border); } }
-.grid-thumb { display: block; height: 240px; overflow: hidden; border-radius: 3px 3px 0 0; }
-.grid-thumb:hover { text-decoration: none; }
-.grid-thumb img { display: block; width: 100%; height: 100%; min-width: 100%; object-fit: cover; object-position: 50% 15%; }
+.grid-card:hover { box-shadow: var(--shadow); }
+.grid-card:focus-within { outline: 0; box-shadow: 0 0 0 .25rem var(--focus); }
+.grid-card .card-link { color: var(--heading, inherit); }
+.grid-card:hover .card-link { color: var(--link); }
+.grid-thumb { display: block; height: 240px; padding: 12px; overflow: hidden; border-radius: 3px 3px 0 0; background: var(--light-bg); border-bottom: 1px solid var(--border); }
+.grid-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .2)); }
 .grid-thumb-placeholder { display: flex; height: 100%; align-items: center; justify-content: center; padding: .5rem; text-align: center;
-  background: var(--light-bg); border: 1px solid var(--border); color: var(--text); font-weight: 700; font-size: 1rem; }
+  color: var(--text); font-weight: 700; font-size: 1rem; }
 .grid-card .card-body { padding: 1rem; }
 .grid-card .badge { margin-bottom: 0; vertical-align: top; }
 .grid-card .card-title { margin: 0 0 .5rem; font-size: 1.25rem; font-weight: 500; line-height: 1.2;
@@ -572,8 +577,13 @@ table.full-meta td:last-child { white-space: nowrap; width: 1%; }
 .grid-card .card-text.muted { color: var(--muted); font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .grid-card .card-text.abstract { color: var(--text); font-size: 1rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .grid-card mark { background: none; font-weight: 700; }
-.grid-card .grid-view { margin: .5rem 0 0; text-align: center; }
-.grid-card .grid-view .button { padding: 6px 12px; }
+@media (prefers-reduced-motion: reduce) { .grid-card { transition: none; } }
+
+/* ---- covers view (?view=covers, not in Angular): the sheets on the page's background ---- */
+.results-covers { margin: 16px 0; }
+.cover-title { color: var(--heading, inherit); font-weight: 500; }
+.cover-link:hover .cover-title { color: var(--link); }
+.cover-link:focus-visible .cover-page { outline: 0; box-shadow: 0 0 0 .25rem var(--focus), 0 .35rem .9rem rgba(0, 0, 0, .12); }
 
 /* ---- cookie consent (plugins/cookies): Orejime 2.3's own theme (orejime/dist/orejime.scss, which Angular
    imports in src/styles/_vendor.scss) with Angular's changes (src/styles/_global-styles.scss: the save

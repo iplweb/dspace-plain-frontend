@@ -86,19 +86,60 @@ mark, em.hl { background: var(--mark); color: inherit; }
 .thumb { flex: none; border: 1px solid var(--border); background: var(--muted-bg); object-fit: contain; align-self: flex-start; }
 .thumb.placeholder { display: inline-block; aspect-ratio: 3 / 4; }
 .thumb-link { flex: none; align-self: flex-start; line-height: 0; }
-/* grid view of results (?view=grid): cards in 1, 2 or 3 columns */
-.results-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
+/* grid view of results (?view=grid): cards in 1, 2 or 3 columns, the cards of a row equally high;
+   the title's link covers the whole card (.card-link::after), the thumbnail shown whole */
+.results-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: stretch; }
 @media (min-width: 576px) { .results-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 992px) { .results-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.grid-card { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-.grid-thumb { display: block; height: 12rem; background: var(--muted-bg); }
-.grid-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; }
+.grid-element { display: flex; flex-direction: column; min-width: 0; }
+.grid-card { position: relative; flex: 1 0 auto; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.grid-card:hover { box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .12); }
+.grid-card:focus-within { outline: 2px solid var(--link, currentColor); outline-offset: 2px; }
+.grid-card .card-link { color: inherit; text-decoration: none; }
+.grid-card .card-link::after { content: ""; position: absolute; inset: 0; }
+.grid-card .card-link:focus-visible { outline: none; }
+.grid-card:hover .card-link { text-decoration: underline; }
+.grid-thumb { display: block; box-sizing: border-box; height: 12rem; padding: .6rem; background: var(--muted-bg); }
+.grid-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .grid-thumb-placeholder { display: flex; height: 100%; align-items: center; justify-content: center; padding: .5rem; color: var(--muted); font-weight: 600; text-align: center; }
 .grid-card .card-body { padding: .8rem; }
 .grid-card .card-title { margin: .3rem 0; font-size: 1.05rem; }
 .grid-card .card-text { margin: .2rem 0; overflow-wrap: anywhere; }
 .grid-card .abstract { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-.grid-card .grid-view { margin: .6rem 0 0; text-align: center; }
+/* covers view (?view=covers): every result a sheet of A4 proportions with its whole cover, scaled
+   to fit; without one, a title page; title and year · author under it; the whole card one link */
+/* at most --cols in a row (.cols-2 … .cols-6, COVERS_COLUMNS), fewer where a cover would be under 8rem */
+.results-covers { --cols: 4; --gap: 1.25rem; display: grid; gap: 1.6rem var(--gap); margin: .5rem 0 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(max(8rem, calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols))), 1fr)); }
+.results-covers.cols-2 { --cols: 2; } .results-covers.cols-3 { --cols: 3; } .results-covers.cols-5 { --cols: 5; } .results-covers.cols-6 { --cols: 6; }
+.cover-columns { display: inline-flex; align-items: center; gap: .25rem; margin-left: auto; font-size: .875rem; }
+.cover-columns-label { margin-right: .25rem; color: var(--muted); }
+.cover-column { min-width: 1.9rem; padding: .15rem .45rem; text-align: center; border: 1px solid var(--border); border-radius: var(--radius); text-decoration: none; }
+.cover-column.active { background: var(--primary); border-color: var(--primary); color: var(--primary-text, #fff); }
+.cover-card { min-width: 0; }
+.cover-link { display: flex; flex-direction: column; gap: .55rem; color: inherit; text-decoration: none; }
+.cover-link:focus-visible { outline: none; }
+.cover-page { position: relative; display: block; aspect-ratio: 210 / 297; overflow: hidden; container-type: inline-size;
+  background: #fdfdfb; border: 1px solid rgba(0, 0, 0, .12); border-radius: 2px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .18), 0 .35rem .9rem rgba(0, 0, 0, .12); transition: box-shadow .15s ease; }
+.cover-page img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fdfdfb; }
+.cover-page.has-image .cover-generated { visibility: hidden; }
+.cover-link:hover .cover-page { box-shadow: 0 2px 4px rgba(0, 0, 0, .22), 0 .5rem 1.2rem rgba(0, 0, 0, .2); }
+.cover-link:focus-visible .cover-page { outline: 3px solid var(--link, currentColor); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .cover-page { transition: none; } }
+/* the title page: dark type on the white sheet in both colour schemes, sized to the sheet (cqw) */
+.cover-generated { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 13cqw 11cqw 10cqw; color: #212529; text-align: center;
+  border-top: 4cqw solid var(--primary, #43515f); font-family: Georgia, "Times New Roman", serif; }
+.cover-generated-authors { font-size: 6.5cqw; line-height: 1.3; color: #495057; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.cover-generated-title { margin: auto 0; font-size: 9.5cqw; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; overflow: hidden; }
+.cover-generated-year { font-size: 6.5cqw; color: #495057; }
+.cover-generated mark { background: none; color: inherit; }
+.cover-caption { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; min-width: 0; }
+.cover-caption .badge { font-size: .7rem; }
+.cover-title { font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.cover-link:hover .cover-title { text-decoration: underline; }
+.cover-meta { max-width: 100%; color: var(--muted); font-size: .875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pagination { display: flex; flex-wrap: wrap; gap: .3rem; margin: 1.2rem 0; }
 .pagination a, .pagination span { padding: .3rem .65rem; border: 1px solid var(--border); border-radius: var(--radius); text-decoration: none; }
 .pagination .current { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }

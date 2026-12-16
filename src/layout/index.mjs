@@ -355,22 +355,13 @@ ${String(thumb) ? html`<a class="thumb-link" href="${dsoUrl(item)}" tabindex="-1
     });
 
     /**
-     * One result as a card of the grid view (Angular's
-     * *-search-result-grid-element): the thumbnail (or logo) on top, the type
-     * badge, the title, a few lines of metadata and a "View" button. Only the
-     * thumbnail and the button are links, as in Angular.
+     * The title and the metadata lines of a result's card (grid and covers
+     * view): [text, class] pairs, as Angular's *-search-result-grid-element.
      */
-    app.component('gridCard', (ctx, dso) => {
-      const { t } = ctx;
-      const href = dsoUrl(dso);
-      const content = dso._embedded?.thumbnail?._links?.content?.href ?? dso._embedded?.logo?._links?.content?.href;
-      const image = content ? ctx.c.contentUrl(content) : null;
-      // data-placeholder: what a script may show instead of an image that does not load (themes/dspace)
-      const thumb = html`<a class="grid-thumb" href="${href}" tabindex="-1" aria-hidden="true" title="${t('results.view')}"${image ? html` data-placeholder="${t('thumbnail.none')}"` : ''}>${image
-        ? html`<img src="${image}" alt="" loading="lazy" decoding="async">`
-        : html`<span class="grid-thumb-placeholder">${t('thumbnail.none')}</span>`}</a>`;
+    const cardContent = (ctx, dso) => {
       let title;
       let lines = [];
+      let authors = [];
       if (dso.type === 'item') {
         const hl = dso.hitHighlights ?? {};
         title = hl['dc.title']?.[0] ? highlight(hl['dc.title'][0]) : itemTitle(dso);
@@ -392,7 +383,7 @@ ${String(thumb) ? html`<a class="thumb-link" href="${dsoUrl(item)}" tabindex="-1
           default: {
             // date, then dc.contributor.author, dc.creator and the other dc.contributor.* (Angular's order)
             const others = Object.keys(dso.metadata ?? {}).filter((k) => k.startsWith('dc.contributor.') && k !== 'dc.contributor.author');
-            const authors = [...metaAll(dso, 'dc.contributor.author'), ...metaAll(dso, 'dc.creator'), ...others.flatMap((k) => metaAll(dso, k))];
+            authors = [...metaAll(dso, 'dc.contributor.author'), ...metaAll(dso, 'dc.creator'), ...others.flatMap((k) => metaAll(dso, k))];
             const abstract = hl['dc.description.abstract']?.[0]
               ? highlight(`…${hl['dc.description.abstract'][0]}…`) : first('dc.description.abstract');
             lines = [[[first('dc.date.issued'), ...authors].filter(Boolean).join(', '), 'muted authors'], [abstract, 'abstract']];
@@ -402,16 +393,70 @@ ${String(thumb) ? html`<a class="thumb-link" href="${dsoUrl(item)}" tabindex="-1
         title = dso.name;
         lines = [[metaIn(dso, 'dc.description.abstract', ctx.lang).replace(/<[^>]+>/g, ''), 'abstract']];
       }
+      return { title, lines, authors, year: dso.type === 'item' ? String(meta(dso, 'dc.date.issued') ?? '').slice(0, 4) : '' };
+    };
+    /** The address of a result's thumbnail (an item) or logo (a community, a collection), null without one. */
+    const cardImage = (ctx, dso) => {
+      const content = dso._embedded?.thumbnail?._links?.content?.href ?? dso._embedded?.logo?._links?.content?.href;
+      return content ? ctx.c.contentUrl(content) : null;
+    };
+
+    /**
+     * One result as a card of the grid view (after Angular's
+     * *-search-result-grid-element): the whole thumbnail (or logo) on top,
+     * scaled to fit, the type badge, the title, a few lines of metadata. The
+     * title is the card's one link, stretched over the whole card, so a click
+     * anywhere on it opens the result (Angular's "View" button is left out).
+     */
+    app.component('gridCard', (ctx, dso) => {
+      const { t } = ctx;
+      const href = dsoUrl(dso);
+      const image = cardImage(ctx, dso);
+      // data-placeholder: what a script may show instead of an image that does not load (themes/dspace)
+      const thumb = html`<div class="grid-thumb" aria-hidden="true"${image ? html` data-placeholder="${t('thumbnail.none')}"` : ''}>${image
+        ? html`<img src="${image}" alt="" loading="lazy" decoding="async">`
+        : html`<span class="grid-thumb-placeholder">${t('thumbnail.none')}</span>`}</div>`;
+      const { title, lines } = cardContent(ctx, dso);
       return html`<article class="grid-card">
 ${thumb}
 <div class="card-body">
   ${ctx.c.typeBadge(dso)}
-  <h3 class="card-title">${title}</h3>
+  <h3 class="card-title"><a class="card-link" href="${href}">${title}</a></h3>
   ${lines.filter(([text]) => text && String(text)).map(([text, cls]) => html`<p class="card-text${cls ? ` ${cls}` : ''}">${text}</p>`)}
-  <p class="grid-view"><a class="button" href="${href}">${t('results.view')}</a></p>
 </div>
 </article>`;
     });
+
+    /**
+     * One result as a page of the covers view (?view=covers): the whole
+     * thumbnail on a sheet of A4 proportions, scaled to fit; without one, a
+     * title page made of the title, the authors and the year. Under it the
+     * title and a line of year and authors. The whole card is one link.
+     */
+    app.component('coverCard', (ctx, dso) => {
+      const href = dsoUrl(dso);
+      const image = cardImage(ctx, dso);
+      const { title, authors, year } = cardContent(ctx, dso);
+      const names = authors.slice(0, 3).join('; ') + (authors.length > 3 ? ' …' : '');
+      const byline = [year, authors.length ? authors[0] + (authors.length > 1 ? ' …' : '') : ''].filter(Boolean).join(' · ');
+      // the type badge only where it tells something: not on every publication
+      const plainItem = dso.type === 'item' && (!dso.entityType || ['Publication', 'none'].includes(dso.entityType));
+      // the title page is there under the image too: shown when the image does not load (themes/dspace)
+      const generated = html`<span class="cover-generated">${names ? html`<span class="cover-generated-authors">${names}</span>` : ''}<span class="cover-generated-title">${title}</span>${year ? html`<span class="cover-generated-year">${year}</span>` : ''}</span>`;
+      return html`<article class="cover-card"><a class="cover-link" href="${href}">
+<span class="cover-page${image ? ' has-image' : ''}" aria-hidden="true">${generated}${image ? html`<img src="${image}" alt="" loading="lazy" decoding="async">` : ''}</span>
+<span class="cover-caption">${plainItem ? '' : ctx.c.typeBadge(dso)}<span class="cover-title">${title}</span>${byline ? html`<span class="cover-meta">${byline}</span>` : ''}</span>
+</a></article>`;
+    });
+
+    /**
+     * The results as pages with their covers (?view=covers of the search
+     * pages). columns: at most this many in a row (2 to 6, COVERS_COLUMNS);
+     * fewer on a narrow page.
+     */
+    app.component('resultCovers', (ctx, objects, { columns = 4 } = {}) => (objects.length
+      ? html`<div class="results-covers cols-${Math.min(6, Math.max(2, Number(columns) || 4))}">${resultsForList(ctx, objects).map((o) => ctx.c.coverCard(o))}</div>`
+      : html`<p class="empty">${ctx.t('results.none')}</p>`));
 
     /** The results as a grid of cards (?view=grid of the search pages). */
     app.component('resultGrid', (ctx, objects) => (objects.length

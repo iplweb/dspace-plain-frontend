@@ -16,8 +16,9 @@ submission, workflow, editing and the administration pages.
   in the default theme the phone menu and search sidebar, hover menus,
   remembered filters; the live search). Everything works without JavaScript.
   Search results and filters change in place, without loading a page
-  ([docs/live-search.md](docs/live-search.md)); they come as a list or a grid
-  (`?view=list|grid`, Angular's switch); the default
+  ([docs/live-search.md](docs/live-search.md)); they come as a list, a grid
+  or as covers (`?view=list|grid|covers`, Angular's switch plus a view of whole
+  covers on A4 sheets); the default
   theme copies Angular's animations in CSS (off with `prefers-reduced-motion`).
 - **Talks only to the REST API.** No database access, nothing to install in
   DSpace. Login by password, Shibboleth, ORCID, OIDC or SAML (the external
@@ -122,6 +123,9 @@ export default {
 | `HIDE_RESULT_ABSTRACTS` | `off` | abstracts in result lists: `off` = shown under title, authors, date and publisher (as in dspace-angular); `collections` = left out on community and collection pages (their search and browse tabs); `all` = left out of every result list (also `/search`, `/browse/…`, the home page's recent submissions, related-items tabs; list and grid view). Item pages keep their abstract; MyDSpace, the workflow and the admin search are not affected, nor the descriptions of communities and collections in a list. Works with every theme (the cards get the items without `dc.description.abstract`; `src/core/result-abstracts.mjs`) |
 | `LOGIN_LABEL_OIDC` | empty | own text of the "Log in with OIDC" button (login page and header menu), e.g. `pl=Zaloguj przez Microsoft 365\|en=Log in with Microsoft 365`; one text without `lang=` is used for every language, languages left out keep the translation. Also `LOGIN_LABEL_SAML`, `LOGIN_LABEL_SHIBBOLETH`, `LOGIN_LABEL_ORCID` (`plugins/auth/external.mjs`) |
 | `COLLECTION_SORT` | `dc.date.accessioned,DESC` | default order of the items on community and collection pages: `<field>,ASC` or `<field>,DESC`, one of the sort options of DSpace's discovery configuration, e.g. `dc.date.issued,DESC` = publication date, newest first (the default is the date added, newest first, as in dspace-angular). The page's sort select shows it as chosen and a `?sort=` in the URL still wins; a value DSpace does not offer as a sort option means the default (`plugins/communities/sort.mjs`) |
+| `SEARCH_VIEWS` | `list,grid,covers` | the views of search results (the view switch), in its order; the first is the default (a page without `?view=`, or with one switched off). `list`, `grid` (Angular's cards), `covers` (the whole covers on A4 sheets, not in Angular); one view alone: no switch (`plugins/search/views.mjs`) |
+| `COVERS_COLUMNS` | `2-5` | how many covers a row of the covers view may have, the visitor's choice (*Covers in a row*, `?cols=`): a range `2-5` or a list `3,4,5`, from 2 to 6; one number: no choice. A narrow page shows fewer (a cover is at least 8 rem wide) |
+| `COVERS_COLUMNS_DEFAULT` | `4` | covers in a row without `?cols=`: one of `COVERS_COLUMNS`, else the nearest |
 | `SUBMISSION_AUTOSAVE_METADATA` | empty | submission autosave (dspace-angular's `submission.autosave.metadata`): metadata fields, comma-separated (e.g. `dc.title,dc.identifier.doi`), whose change saves the submission in the background |
 | `SUBMISSION_AUTOSAVE_TIMER_MS` | `0` | submission autosave every this many milliseconds when something changed (`submission.autosave.timer`, e.g. `300000` = 5 min); `0` = off, as in dspace-angular |
 | `CACHE_MAX` | `2000` | pages kept in memory (0 = no page cache) |
