@@ -106,6 +106,29 @@ mark, em.hl { background: var(--mark); color: inherit; }
 .grid-card .card-title { margin: .3rem 0; font-size: 1.05rem; }
 .grid-card .card-text { margin: .2rem 0; overflow-wrap: anywhere; }
 .grid-card .abstract { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+/* cards view (?view=cards): horizontal cards, the whole cover on a small A4 sheet (the covers view's
+   .cover-page) on the left, title, authors, year · publisher and the abstract on the right; two
+   columns where each card gets at least 24rem; the title's link covers the whole card */
+.results-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap: 1rem; align-items: stretch; margin: .5rem 0 1rem; }
+.row-card { position: relative; display: flex; gap: 1rem; min-width: 0; padding: .9rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.row-card:hover { box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .12); }
+.row-card:focus-within { outline: 2px solid var(--link, currentColor); outline-offset: 2px; }
+.row-card-cover { flex: none; align-self: flex-start; width: 6.5rem; }
+.row-card-body { flex: 1; min-width: 0; }
+.row-card .badge { font-size: .7rem; }
+.row-card .card-title { margin: .15rem 0 .35rem; font-size: 1.05rem; line-height: 1.25; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.row-card .card-link { color: inherit; text-decoration: none; }
+.row-card .card-link::after { content: ""; position: absolute; inset: 0; z-index: 1; } /* above the abstract (positioned) */
+.row-card .card-link:focus-visible { outline: none; }
+.row-card:hover .card-link { text-decoration: underline; }
+.row-card .card-text { margin: .15rem 0; overflow-wrap: anywhere; }
+.row-card .card-text.authors { font-size: .9rem; }
+.row-card .card-text.muted { color: var(--muted); font-size: .875rem; }
+/* five lines; a longer abstract fades out in the fifth (the fade sits below a shorter one, clipped) */
+.row-card .card-text.abstract { position: relative; max-height: 7.5em; margin-top: .45rem; overflow: hidden; font-size: .9rem; line-height: 1.5; }
+.row-card .card-text.abstract::after { content: ""; position: absolute; left: 0; right: 0; top: 6em; height: 1.5em;
+  background: linear-gradient(to bottom, transparent, var(--surface)); pointer-events: none; }
 /* covers view (?view=covers): every result a sheet of A4 proportions with its whole cover, scaled
    to fit; without one, a title page; title and year · author under it; the whole card one link */
 /* at most --cols in a row (.cols-2 … .cols-6, COVERS_COLUMNS), fewer where a cover would be under 8rem */

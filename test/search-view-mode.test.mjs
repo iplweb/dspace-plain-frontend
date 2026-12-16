@@ -103,12 +103,12 @@ const switchOf = (page) => {
     .map(([, href, current, label]) => ({ href: new URL(unescape(href), 'http://x'), current: current === 'true', label }));
 };
 
-test('list by default: the switch with "Show as list" current, links to view=list, view=grid and view=covers', async () => {
+test('list by default: the switch with "Show as list" current, links to view=list, view=cards, view=grid and view=covers', async () => {
   const n = dspace.state.requests.length;
   const page = await get('/search?query=x');
   const modes = switchOf(page);
   assert.deepEqual(modes.map((m) => [m.label, m.current, m.href.searchParams.get('view')]),
-    [['Show as list', true, 'list'], ['Show as grid', false, 'grid'], ['Show as covers', false, 'covers']]);
+    [['Show as list', true, 'list'], ['Show as cards', false, 'cards'], ['Show as grid', false, 'grid'], ['Show as covers', false, 'covers']]);
   assert.match(page, /data-test="list-view"/);
   assert.match(page, /data-test="grid-view"/);
   assert.match(page, /<div class="results">/);
@@ -144,7 +144,7 @@ test('grid: cards with thumbnail or placeholder, badge, title (the card\'s link)
   // a community without a logo: the placeholder, its description as text
   assert.match(page, /<div class="grid-thumb" aria-hidden="true"><span class="grid-thumb-placeholder">No Thumbnail Available<\/span><\/div>/);
   assert.match(page, new RegExp(`<h3 class="card-title"><a class="card-link" href="/communities/${COMMUNITY}">A community</a></h3>\\s*<p class="card-text abstract">Short</p>`));
-  assert.deepEqual(switchOf(page).map((m) => m.current), [false, true, false]);
+  assert.deepEqual(switchOf(page).map((m) => m.current), [false, false, true, false]);
   // Angular's labels in Polish
   const pl = await (await fetch(`${site.base}/search?view=grid`, { headers: { 'Accept-Language': 'pl' } })).text();
   assert.match(pl, /aria-label="Wyświetl jako siatkę"/);
@@ -187,9 +187,35 @@ test('covers: every result one link, the whole thumbnail on a sheet over a title
   assert.doesNotMatch(community, /cover-meta/);
   // the type badge on the community only, not on every publication
   assert.match(community, /<span class="cover-caption"><span class="badge">Community<\/span><span class="cover-title">A community<\/span><\/span>/);
-  assert.deepEqual(switchOf(page).map((m) => m.current), [false, false, true]);
+  assert.deepEqual(switchOf(page).map((m) => m.current), [false, false, false, true]);
   const pl = await (await fetch(`${site.base}/search?view=covers`, { headers: { 'Accept-Language': 'pl' } })).text();
   assert.match(pl, /aria-label="Wyświetl jako okładki"/);
+});
+
+test('cards: a small sheet with the whole cover beside title, authors, year, abstract; the title the card\'s link', async () => {
+  const n = dspace.state.requests.length;
+  const page = await get('/search?query=x&view=cards');
+  const search = since(n).find((q) => q.path === '/api/discover/search/objects');
+  assert.deepEqual(search.query.getAll('embed'), ['logo']);
+  assert.match(page, /<div class="results-cards"><article class="row-card">/);
+  assert.doesNotMatch(page, /<div class="results(-grid|-covers)?[ "]/);
+  assert.doesNotMatch(page, /class="cover-columns"/);
+  const item = new RegExp(`<article class="row-card">((?:(?!</article>)[\\s\\S])*?href="/items/${ITEM}"[\\s\\S]*?)</article>`).exec(page)[1];
+  assert.match(item, new RegExp(`<span class="row-card-cover cover-page has-image" aria-hidden="true"><span class="cover-generated">[\\s\\S]*?</span><img src="/bitstreams/${THUMB}/content" alt=""`));
+  // a publication: no badge; authors, the year, the abstract
+  assert.doesNotMatch(item, /class="badge"/);
+  assert.match(item, new RegExp(`<h3 class="card-title"><a class="card-link" href="/items/${ITEM}">A title</a></h3>`));
+  assert.match(item, /<p class="card-text authors">Doe, John; Roe, Jane<\/p>/);
+  assert.match(item, /<p class="card-text muted">2020<\/p>/);
+  assert.match(item, /<p class="card-text abstract">About it\.<\/p>/);
+  // a community without a logo: the title page, its badge, its description
+  const community = new RegExp(`<article class="row-card">((?:(?!</article>)[\\s\\S])*?href="/communities/${COMMUNITY}"[\\s\\S]*?)</article>`).exec(page)[1];
+  assert.match(community, /<span class="row-card-cover cover-page" aria-hidden="true"><span class="cover-generated"><span class="cover-generated-title">A community<\/span><\/span><\/span>/);
+  assert.match(community, /<span class="badge">Community<\/span>/);
+  assert.match(community, /<p class="card-text abstract">Short<\/p>/);
+  assert.deepEqual(switchOf(page).map((m) => m.current), [false, true, false, false]);
+  const pl = await (await fetch(`${site.base}/search?view=cards`, { headers: { 'Accept-Language': 'pl' } })).text();
+  assert.match(pl, /aria-label="Wyświetl jako karty"/);
 });
 
 test('the view stays when filtering, sorting, paging, searching; a switch keeps the rest and starts at page 1', async () => {
@@ -225,7 +251,7 @@ test('a page size of 1 becomes 10 on a switch (SearchService.setViewMode); an un
   const page = await get('/search?view=grid&rpp=1');
   assert.equal(switchOf(page)[0].href.searchParams.get('rpp'), '10');
   const unknown = await get('/search?view=detailed');
-  assert.deepEqual(switchOf(unknown).map((m) => m.current), [true, false, false]);
+  assert.deepEqual(switchOf(unknown).map((m) => m.current), [true, false, false, false]);
   assert.match(unknown, /<div class="results">/);
 });
 

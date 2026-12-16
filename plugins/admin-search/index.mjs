@@ -92,6 +92,16 @@ ${badges(ctx, o)}${ctx.c.gridCard(o)}
 ${actions(ctx, o)}</div>`)}</div>`;
     });
 
+    // and the cards view (?view=cards)
+    app.component('resultCards', (ctx, objects, next) => {
+      if (!ctx.adminSearch || !objects?.length) {
+        return next(ctx, objects);
+      }
+      return html`<div class="results-cards admin-results">${objects.map((o) => html`<div class="admin-result">
+${badges(ctx, o)}${ctx.c.rowCard(o)}
+${actions(ctx, o)}</div>`)}</div>`;
+    });
+
     app.route('/admin/search', async (ctx) => {
       await ctx.requireFeature(ADMIN);
       const { t } = ctx;
