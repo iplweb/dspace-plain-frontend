@@ -21,7 +21,7 @@ unsaved changes and autosave.
 | `…/edit/lookup?…&tab=<source>&entry=` | ExternalSourceEntryImportModalComponent | local matches: discover search with the entry's value (`size=5`, the field's configuration and filter), related as they are; or a new entity: `POST core/items?owningCollection=` (uri-list), then the relationship |
 | `/import-external?entity=&sourceId=&query=&entry=` | SubmissionImportExternalComponent | `externalsources/search/findByEntityType`, `/<src>/entries`, `/<src>/entryValues/<id>`; `POST workspaceitems?owningCollection=` (uri-list) |
 | `/_subm/files/<uuid>` | the bitstream download link | streamed with the user's token (and `X-On-Behalf-Of` when impersonating) |
-| `/_subm/vocab?name=&filter=` | the typeahead | JSON for `submission.js` |
+| `/_subm/vocab?name=&filter=` | the typeahead | JSON for `submission.js`: `{ entries: [{ display, value, authority, detail }], status, keep }` |
 | `POST /_subm/save/<workspaceitems\|workflowitems>/<id>` | autosave: SubmissionService.startAutoSave (timer) and dispatchSave from SectionFormComponent.onChange | the same `PATCH …/<id>` as a save (every section's operations, none when nothing changed); JSON for `autosave.js` |
 
 ### Done (counts against dspace-angular 10.1)
@@ -42,6 +42,21 @@ unsaved changes and autosave.
   tag, qualdrop, relation (virtual values as chips, plus the lookup page),
   onebox with a vocabulary (Browse / Lookup), and **group / inline-group**
   (nested fields, `plugins/submission/group.mjs`).
+- Suggestions while typing in a field with a vocabulary or an authority
+  (Angular's typeahead), e.g. authors from BPP and ORCID (dspace-iplweb's
+  `AUTHOR_SUGGEST`): a list under the field from `/_subm/vocab` (REST
+  `vocabularies/<name>/entries?filter=`, 10 entries), each entry's value with
+  the rest of its display (unit, ORCID iD) smaller under it, and in an open
+  vocabulary a last option that keeps what was typed. ARIA combobox (the
+  field `role="combobox"` with `aria-expanded`, `aria-controls`,
+  `aria-activedescendant`; the list a listbox; a status region with the
+  number found); ↓/↑ move, Enter takes the highlighted option (with none it
+  only closes the list instead of saving the form), Escape closes. Choosing
+  fills the row's authority (`.a`), its value (`.o`) and confidence 600
+  (`.c`); the save keeps the key only while the text is still that value, so
+  editing the name afterwards stores it without a key. Drawn like
+  `iplweb-name-suggest`'s list, in the theme's colours. Tests:
+  `test/submission-suggest.test.mjs`.
 - Group fields: one row per value of the group's own (mandatory) metadata,
   the related metadata beside it (e.g. author + affiliation). Rows are
   added (an empty row; "Add" with JavaScript), changed, removed and moved
