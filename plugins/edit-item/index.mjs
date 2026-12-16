@@ -3,7 +3,7 @@
 //
 //   - item pages: the context menu (Edit, New version, Claim, ORCID) by the item's
 //     authorization features, fetched in one request;
-//   - /items/<id>/edit/<tab>: Status, Bitstreams, Metadata, Curate,
+//   - /items/<id>/edit/<tab>: Status, Bitstreams, Metadata, Licence (plain's own), Curate,
 //     Relationships, Version history, Access control, Collection mapper;
 //   - the pages the status tab opens (withdraw, reinstate, private, public,
 //     move, delete, register DOI, authorizations), uploading a bitstream,
@@ -22,6 +22,7 @@ import { registerClaim } from './claim.mjs';
 import { ITEM_FEATURES, itemFeatures } from './common.mjs';
 import { registerCurate } from './curate.mjs';
 import { useEditMessages } from './i18n.mjs';
+import { registerLicense } from './license.mjs';
 import { registerMapper } from './mapper.mjs';
 import messages from './messages.mjs';
 import { useNameVariants } from '../common/name-variants.mjs';
@@ -97,6 +98,7 @@ export default {
 
     registerStatus(app);
     registerMetadata(app);
+    registerLicense(app);
     registerBitstreams(app);
     registerRelationships(app);
     registerVersions(app);

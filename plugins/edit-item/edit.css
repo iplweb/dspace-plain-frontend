@@ -23,12 +23,17 @@
 .edit-table .remove { white-space: nowrap; font-size: .9rem; }
 .new-values td:first-child { width: 15rem; }
 /* "Licence" above the metadata table */
-.edit-license { margin: .5rem 0 1rem; padding: .6rem .9rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+/* licence tab */
+.edit-license fieldset { margin: .5rem 0 1rem; padding: .6rem .9rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .edit-license legend { font-weight: 600; padding: 0 .3rem; }
-.edit-license select { max-width: 100%; padding: .35rem .45rem; border: 1px solid var(--border); border-radius: .3rem; font: inherit;
-  background: var(--surface); color: var(--text); }
-.edit-license .hint { margin: .45rem 0 0; font-size: .88rem; color: var(--muted); }
+.edit-license .hint { margin: .45rem 0; font-size: .88rem; color: var(--muted); }
 .edit-license code { font-size: .82rem; color: var(--text); background: var(--muted-bg); padding: 0 .25rem; border-radius: .2rem; word-break: break-all; }
+.license-choices { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .15rem; }
+.license-choices label { display: flex; gap: .6rem; align-items: flex-start; padding: .35rem .5rem; border-radius: .3rem; cursor: pointer; color: var(--text); }
+.license-choices label:hover, .license-choices label:has(input:checked) { background: var(--muted-bg); }
+.license-choices input { margin-top: .25rem; flex: none; }
+.license-choices code { font-size: .78rem; }
+.edit-license .actions { display: flex; gap: .6rem; padding: .8rem 0; }
 .edit-metadata .actions { position: sticky; bottom: 0; display: flex; gap: .6rem; padding: .8rem 0; background: var(--bg);
   border-top: 1px solid var(--border); z-index: 1; }
 .badge { display: inline-block; padding: .05rem .45rem; border-radius: .7rem; font-size: .78rem; background: var(--muted-bg);

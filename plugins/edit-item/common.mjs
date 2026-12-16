@@ -22,11 +22,12 @@ export const ITEM_FEATURES = [
 export const STATUS_FEATURES = ['canManageMappings', 'withdrawItem', 'reinstateItem', 'canManagePolicies',
   'canMakePrivate', 'canDelete', 'canMove', 'canRegisterDOI'];
 
-/** Angular's edit tabs in its order: [path, feature(s) of the route guard]. */
+/** Angular's edit tabs in its order: [path, feature(s) of the route guard, label key (else Angular's)]. */
 export const TABS = [
   ['status', STATUS_FEATURES],
   ['bitstreams', ['canManageBitstreamBundles']],
   ['metadata', ['canEditMetadata']],
+  ['license', ['canEditMetadata'], 'license.label'], // plain's own, with a licence list
   ['curate', ['administratorOf']],
   ['relationships', ['canManageRelationships']],
   ['versionhistory', ['canManageVersions']],
@@ -102,9 +103,12 @@ export function itemCrumbs(ctx, item, extra = []) {
 export function itemTabs(ctx, item, can, current) {
   const { t } = ctx;
   return html`<nav class="ui-tabs edit-tabs" aria-label="${t('ng:item.edit.head')}"><ul>
-${TABS.map(([path]) => (tabAllowed(can, path)
-    ? html`<li><a href="/items/${item.uuid}/edit/${path}" data-tab="${path}"${path === current ? raw(' aria-current="page"') : ''}>${t(`ng:item.edit.tabs.${path}.head`)}</a></li>`
-    : html`<li><span class="disabled" title="${t('ng:item.edit.tabs.disabled.tooltip')}">${t(`ng:item.edit.tabs.${path}.head`)}</span></li>`))}
+${TABS.filter(([path]) => path !== 'license' || ctx.config.licenses?.length).map(([path, , key]) => {
+    const label = t(key ?? `ng:item.edit.tabs.${path}.head`);
+    return tabAllowed(can, path)
+      ? html`<li><a href="/items/${item.uuid}/edit/${path}" data-tab="${path}"${path === current ? raw(' aria-current="page"') : ''}>${label}</a></li>`
+      : html`<li><span class="disabled" title="${t('ng:item.edit.tabs.disabled.tooltip')}">${label}</span></li>`;
+  })}
 </ul></nav>`;
 }
 

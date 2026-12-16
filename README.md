@@ -348,17 +348,18 @@ are added automatically ([docs/deployment.md](docs/deployment.md)).
 
 ### Licence list
 
-The *Metadata* tab of item editing has a **Licence** field above the raw
-values: one choice from a list sets `dc.rights` (the licence's name, e.g.
-`CC BY 4.0`) and `dc.rights.uri` (its address) together, removing other
-values of the two. The same field replaces the two in a submission form that
-has both `dc.rights` and `dc.rights.uri` (DSpace saves only fields of the
-form, so a form with one of them keeps it as it is). The stored licence is
-recognised by its address (`http`/`https`, `www.`, a trailing slash and the
-Creative Commons `legalcode` and `deed.<lang>` pages count as the same
-address), else by its name; anything else is shown as *Other: …* and left as
-it is, and the raw values can still be edited in the table (a licence chosen
-in the field wins over changes to them in the same save). The built-in list:
+Item editing has a **Licence** tab next to *Metadata*: one choice from a
+list (radio buttons) sets `dc.rights` (the licence's name, e.g. `CC BY 4.0`)
+and `dc.rights.uri` (its address) together, adding them when the item has
+none and removing other values of the two; "no licence" removes both. The
+same field replaces the two in a submission form that has both `dc.rights`
+and `dc.rights.uri` (DSpace saves only fields of the form, so a form with one
+of them keeps it as it is). The stored licence is recognised by its address
+(`http`/`https`, `www.`, a trailing slash and the Creative Commons
+`legalcode` and `deed.<lang>` pages count as the same address), else by its
+name; anything else is shown as *Other: …* and left as it is while it stays
+chosen. The raw values stay editable in the *Metadata* tab. The tab is not
+shown when the list is empty. The built-in list:
 CC BY, BY-SA, BY-NC, BY-NC-SA, BY-ND and BY-NC-ND 4.0, CC BY-NC-ND 3.0 PL,
 CC0 1.0, "All rights reserved" (`http://rightsstatements.org/vocab/InC/1.0/`)
 and "no licence". `LICENSES_FILE` names a JSON file with another list:

@@ -53,16 +53,18 @@ const messages = {
     'license.none': '— no licence —',
     'license.other': 'Other: {value}',
     'license.hint': 'One choice sets both fields: {name} (the name) and {uri} (the address).',
-    'license.hint.raw': 'The fields themselves are in the table below, for advanced changes; a licence chosen here wins over changes made to them there.',
+    'license.none.choice': 'No licence (removes both fields)',
     'license.current': 'Stored now:',
+    'license.current.none': 'The item has no licence now; a choice adds both fields.',
   },
   pl: {
     'license.label': 'Licencja',
     'license.none': '— brak licencji —',
     'license.other': 'Inna: {value}',
     'license.hint': 'Jeden wybór ustawia oba pola: {name} (nazwę) i {uri} (adres).',
-    'license.hint.raw': 'Same pola są w tabeli niżej, do zmian zaawansowanych; licencja wybrana tutaj ma pierwszeństwo przed zmianami wpisanymi tam.',
+    'license.none.choice': 'Brak licencji (usuwa oba pola)',
     'license.current': 'Zapisane teraz:',
+    'license.current.none': 'Pozycja nie ma teraz licencji; wybór doda oba pola.',
   },
 };
 
