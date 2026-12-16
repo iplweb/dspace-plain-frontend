@@ -55,7 +55,7 @@ unless marked opt-in. Details per package: [status/](status/).
 | **Metadata tab**: change/add/remove/reorder values, language | M | ✅ |
 | Metadata tab: authority/confidence editing, virtual (relationship) values shown read-only | S | ✅ |
 | Metadata tab: security level | S | ✅ (the level switch from `core/securitysettings/<entityType>`; also in the submission form) |
-| Licence (`dc.rights` + `dc.rights.uri`): Angular has only the raw values (and the CC licence step, off in the stock submission) | S | ✅ plain's own: one choice from a list sets both, in the metadata tab and in a submission form with both fields (README, *Licence list*) |
+| Licence (`dc.rights` + `dc.rights.uri`): Angular has only the raw values (and the CC licence step, off in the stock submission) | S | ✅ plain's own: one choice from a list sets both, in its own edit tab (radio buttons) and in a submission form with both fields (README, *Licence list*) |
 | Abstract (`dc.description.abstract`) with `markdown.enabled`: Angular renders it as Markdown on the item page, edits it in a textarea | S | ✅ the Markdown editor (toolbar, shortcuts, Preview tab rendered by the server) in the metadata tab and the submission form, only with `MARKDOWN_ENABLED=1` ([editors.md](editors.md)) |
 | Status tab: withdraw/reinstate, make private/public, move to another collection, delete, register DOI, identifiers | M | ✅ (`plugins/edit-item`) |
 | Bitstreams tab: bundles, upload, reorder, delete, edit bitstream (name, description, format, primary, embargo) | L | ✅ (`plugins/edit-item`, `plugins/edit-bitstream`) |

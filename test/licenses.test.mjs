@@ -10,7 +10,8 @@ import { createServer } from '../src/core/server.mjs';
 import {
   DEFAULT_LICENSES, OTHER, chosenValues, entryText, licensesFromEnv, normalizeUri, parseLicenses, recognize,
 } from '../plugins/common/licenses.mjs';
-import { applyLicense } from '../plugins/edit-item/metadata.mjs';
+import { itemTabs } from '../plugins/edit-item/common.mjs';
+import { applyLicense } from '../plugins/edit-item/license.mjs';
 import { buildPatch, parseForm as parseMetadataForm } from '../plugins/edit-item/patch.mjs';
 import { renderField } from '../plugins/submission/fields.mjs';
 import { parseForm, readField } from '../plugins/submission/model.mjs';
@@ -168,43 +169,88 @@ const item = (metadata) => ({
   uuid: ITEM, id: ITEM, type: 'item', name: 'Paper', handle: '123/4', inArchive: true, discoverable: true, withdrawn: false, metadata,
 });
 
-test('item metadata tab: the licence box shows the stored licence and saves a new one', async () => {
+const choicesOf = (page) => [...page.matchAll(/<input type="radio" name="license" value="([^"]*)"( checked)?>/g)].map((m) => [m[1], Boolean(m[2])]);
+async function postLicense(cookie, page, license) {
+  const token = /name="_token" value="([^"]+)"/.exec(page)[1];
+  const version = /name="version" value="([^"]+)"/.exec(page)[1];
+  return fetch(`${site.base}/items/${ITEM}/edit/license`, {
+    method: 'POST', redirect: 'manual', headers: { Origin: site.base, Cookie: cookie },
+    body: new URLSearchParams({ _token: token, version, license }),
+  });
+}
+const patches = () => dspace.state.requests.filter((q) => q.method === 'PATCH' && q.path === `/api/core/items/${ITEM}`)
+  .map((q) => JSON.parse(q.text).map((o) => [o.op, o.path, o.value?.value]));
+
+test('licence tab: shows the stored licence as radio buttons and saves a new one; the metadata tab has no licence box', async () => {
   dspace.on(`GET /api/core/items/${ITEM}`, () => ({
     json: item({ 'dc.title': [{ value: 'Paper' }], 'dc.rights': [{ value: 'CC BY-NC-ND 4.0' }], 'dc.rights.uri': [{ value: BY_NC_ND }] }),
   }));
   dspace.on(`PATCH /api/core/items/${ITEM}`, () => ({ json: item({}) }));
   const cookie = await login();
-  const page = await (await get(`/items/${ITEM}/edit/metadata`, cookie)).text();
-  assert.match(page, /<fieldset class="edit-license">\s*<legend>Licencja<\/legend>/);
-  assert.match(page, /<option value="cc-by-nc-nd-4\.0" selected>CC BY-NC-ND 4\.0 — Uznanie autorstwa – Użycie niekomercyjne – Bez utworów zależnych<\/option>/);
-  assert.match(page, /<input type="hidden" name="license0" value="cc-by-nc-nd-4\.0">/);
-  assert.doesNotMatch(page, /value="!other"/, 'a known licence: no "other"');
-  assert.match(page, /name="m\.dc\.rights\.uri\.0\.value"/, 'the raw values stay in the table');
-  const token = /name="_token" value="([^"]+)"/.exec(page)[1];
-  const version = /name="version" value="([^"]+)"/.exec(page)[1];
-  const r = await fetch(`${site.base}/items/${ITEM}/edit/metadata`, {
-    method: 'POST', redirect: 'manual', headers: { Origin: site.base, Cookie: cookie },
-    body: new URLSearchParams({
-      _token: token, version, license: 'cc-by-sa-4.0', license0: 'cc-by-nc-nd-4.0',
-      'm.dc.title.0.value': 'Paper', 'm.dc.rights.0.value': 'CC BY-NC-ND 4.0', 'm.dc.rights.uri.0.value': BY_NC_ND,
-    }),
-  });
+  const page = await (await get(`/items/${ITEM}/edit/license`, cookie)).text();
+  assert.match(page, /<a href="\/items\/[^"]+\/edit\/license" data-tab="license" aria-current="page">Licencja<\/a>/);
+  assert.match(page, /<legend>Licencja<\/legend>/);
+  assert.match(page, /Jeden wybór ustawia oba pola: <code>dc\.rights<\/code> \(nazwę\) i <code>dc\.rights\.uri<\/code> \(adres\)\.<\/p>/);
+  assert.doesNotMatch(page, /tabeli/);
+  const choices = choicesOf(page);
+  assert.equal(choices.length, LIST.length + 1, 'the list and "no licence"; no "other" for a known licence');
+  assert.deepEqual(choices.filter(([, c]) => c), [['cc-by-nc-nd-4.0', true]]);
+  assert.match(page, /CC BY-NC-ND 4\.0 — Uznanie autorstwa – Użycie niekomercyjne – Bez utworów zależnych<br><code>https:\/\/creativecommons\.org\/licenses\/by-nc-nd\/4\.0\/<\/code>/);
+  assert.match(page, /Zapisane teraz: <code>CC BY-NC-ND 4\.0<\/code>/);
+  const r = await postLicense(cookie, page, 'cc-by-sa-4.0');
   assert.equal(r.status, 303);
-  const patch = dspace.state.requests.filter((q) => q.method === 'PATCH' && q.path === `/api/core/items/${ITEM}`);
-  assert.deepEqual(JSON.parse(patch[0].text).map((o) => [o.op, o.path, o.value.value]), [
+  assert.equal(r.headers.get('location'), `/items/${ITEM}/edit/license`);
+  assert.deepEqual(patches(), [[
     ['replace', '/metadata/dc.rights/0', 'CC BY-SA 4.0'],
     ['replace', '/metadata/dc.rights.uri/0', 'https://creativecommons.org/licenses/by-sa/4.0/'],
-  ]);
+  ]]);
+  // the same choice again: nothing sent
+  dspace.state.requests.length = 0;
+  assert.equal((await postLicense(cookie, page, 'cc-by-nc-nd-4.0')).status, 303);
+  assert.deepEqual(patches(), []);
+  const metadata = await (await get(`/items/${ITEM}/edit/metadata`, cookie)).text();
+  assert.doesNotMatch(metadata, /edit-license|name="license/);
+  assert.match(metadata, /data-tab="license">Licencja<\/a>/);
 });
 
-test('item metadata tab: a licence not on the list is shown as "other" and kept', async () => {
+test('licence tab: an item without a licence gets both fields added', async () => {
+  dspace.on(`GET /api/core/items/${ITEM}`, () => ({ json: item({ 'dc.title': [{ value: 'Paper' }] }) }));
+  dspace.on(`PATCH /api/core/items/${ITEM}`, () => ({ json: item({}) }));
+  const cookie = await login();
+  const page = await (await get(`/items/${ITEM}/edit/license`, cookie)).text();
+  assert.deepEqual(choicesOf(page).filter(([, c]) => c), [['', true]]);
+  assert.match(page, /Pozycja nie ma teraz licencji; wybór doda oba pola\./);
+  assert.equal((await postLicense(cookie, page, 'in-copyright')).status, 303);
+  assert.deepEqual(patches(), [[
+    ['add', '/metadata/dc.rights/-', 'Wszelkie prawa zastrzeżone'],
+    ['add', '/metadata/dc.rights.uri/-', 'http://rightsstatements.org/vocab/InC/1.0/'],
+  ]]);
+});
+
+test('licence tab: a licence not on the list is shown as "other" and kept; "none" removes both', async () => {
   dspace.on(`GET /api/core/items/${ITEM}`, () => ({
     json: item({ 'dc.title': [{ value: 'Paper' }], 'dc.rights': [{ value: 'CC BY 3.0 <b>' }], 'dc.rights.uri': [{ value: 'https://creativecommons.org/licenses/by/3.0/' }] }),
   }));
+  dspace.on(`PATCH /api/core/items/${ITEM}`, () => ({ json: item({}) }));
   const cookie = await login();
-  const page = await (await get(`/items/${ITEM}/edit/metadata`, cookie)).text();
-  assert.match(page, /<option value="!other" selected>Inna: CC BY 3\.0 &lt;b&gt; \(https:\/\/creativecommons\.org\/licenses\/by\/3\.0\/\)<\/option>/);
-  assert.match(page, /name="license0" value="!other"/);
+  const page = await (await get(`/items/${ITEM}/edit/license`, cookie)).text();
+  assert.deepEqual(choicesOf(page).filter(([, c]) => c), [['!other', true]]);
+  assert.match(page, /Inna: CC BY 3\.0 &lt;b&gt; \(https:\/\/creativecommons\.org\/licenses\/by\/3\.0\/\)/);
+  assert.equal((await postLicense(cookie, page, '!other')).status, 303);
+  assert.deepEqual(patches(), []);
+  assert.equal((await postLicense(cookie, page, '')).status, 303);
+  assert.deepEqual(patches(), [[['remove', '/metadata/dc.rights/0', undefined], ['remove', '/metadata/dc.rights.uri/0', undefined]]]);
+});
+
+test('licence tab: a stale form is refused; without a list there is no tab', async () => {
+  dspace.on(`GET /api/core/items/${ITEM}`, () => ({ json: item({ 'dc.title': [{ value: 'Paper' }] }) }));
+  const cookie = await login();
+  const page = (await (await get(`/items/${ITEM}/edit/license`, cookie)).text()).replace(/name="version" value="[^"]+"/, 'name="version" value="old"');
+  assert.equal((await postLicense(cookie, page, 'cc-by-4.0')).status, 409);
+  assert.deepEqual(patches(), []);
+  const tabs = (licenses) => String(itemTabs({ t: (k) => k, config: { licenses } }, { uuid: ITEM }, new Set(['canEditMetadata']), 'metadata'));
+  assert.match(tabs(LIST), /data-tab="license">license\.label</);
+  assert.doesNotMatch(tabs([]), /license/);
 });
 
 // ---- the submission form ----------------------------------------------------
