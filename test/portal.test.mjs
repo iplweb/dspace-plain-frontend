@@ -461,6 +461,14 @@ test('nav.search false: no search box in the header on any page (the home page h
   }
   const stock = await (await fetch(`${await startSite(FULL())}/community-list`)).text();
   assert.doesNotMatch(stock, /<nav class="main-nav"[^>]*data-portal-no-search/, 'the search box stays by default');
+  // a magnifier opens the hidden box (a link to /search without JavaScript), before the login menu
+  const page = await (await fetch(`${base}/community-list`)).text();
+  const tools = page.slice(page.indexOf('<div class="tools">'));
+  assert.match(tools, /<a class="portal-search-toggle" href="\/search" data-quick-search-open title="Szukaj \(\/\)" aria-label="Szukaj">/);
+  if (tools.includes('login-menu')) {
+    assert.ok(tools.indexOf('<a class="portal-search-toggle"') < tools.indexOf('<details class="menu login-menu'), 'the magnifier comes before the login menu');
+  }
+  assert.doesNotMatch(stock, /<a class="portal-search-toggle"/, 'no magnifier while the header has its box');
 });
 
 test('hero search: "Szukaj w:" before the scope, plain "Szukaj" without one', async () => {

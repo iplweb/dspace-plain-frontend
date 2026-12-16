@@ -276,6 +276,7 @@ export default {
     // the scripts do nothing on a page without their buttons
     app.script(new URL('./portal.js', import.meta.url));
     app.script(new URL('./phone-menu.js', import.meta.url));
+    app.script(new URL('./search-toggle.js', import.meta.url));
     // before the first paint, like the colour scheme: cached pages are the same for everybody
     app.slot('head', (ctx) => (P(ctx).topbar?.textSize
       ? raw('<script>try{var z=localStorage.getItem("plain-text-size");'
@@ -302,6 +303,14 @@ export default {
             return marked;
           });
         }
+        if (nav && !nav.search) {
+          // no search box in the header: a magnifier before the login (or user) menu
+          // opens it under the header (portal.js; "/" too); without JavaScript a link to /search
+          const toggle = searchToggleHtml(ctx);
+          const at = out.search(/<details class="menu (?:login|user)-menu/);
+          out = at >= 0 ? `${out.slice(0, at)}${toggle}${out.slice(at)}`
+            : out.replace(/(<div class="tools">)/, (tag) => `${tag}${toggle}`);
+        }
         if (nav?.size === 'large') {
           // portal.css keeps logo, menu and login on one row (or the menu on a row of its own)
           out = out.replace('<header class="site-header"', '<header class="site-header" data-portal-size="large"');
@@ -323,6 +332,10 @@ export default {
         }
         return raw(`${topbar ? topbarHtml(ctx) : ''}${out}`);
       });
+    }
+    function searchToggleHtml(ctx) {
+      const label = ctx.t('portal.menu.search');
+      return html`<a class="portal-search-toggle" href="/search" data-quick-search-open title="${label} (/)" aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></a>`;
     }
     function phoneButtonsHtml(ctx) {
       const { t } = ctx;

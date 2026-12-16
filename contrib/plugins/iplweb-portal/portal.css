@@ -178,6 +178,17 @@ html[data-text-size="2"] body { zoom: 1.25; }
 main:has(> .portal-hero .portal-search) > .home-search { display: none; }
 body:has(> main > .portal-hero .portal-search) .site-header .quick-search { display: none; }
 .site-header:has(.main-nav[data-portal-no-search]) .quick-search { display: none; }
+/* nav.search false: a magnifier before the login menu opens the box (search-toggle.js,
+   "/" too) on the row under the header's; without JavaScript it is a link to /search */
+:root .site-header .portal-search-toggle { display: flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem;
+  border-radius: var(--ap-btn-radius, 6px); color: var(--header-text); text-decoration: none; }
+.site-header .portal-search-toggle svg { width: 1.3rem; height: 1.3rem; }
+:root .site-header .portal-search-toggle:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+:root .site-header .portal-search-toggle:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+:root .site-header .portal-search-toggle[aria-expanded="true"] { box-shadow: inset 0 0 0 2px var(--ap-accent, currentColor); }
+:root .site-header.site-header[data-portal-search-open] .quick-search.quick-search { display: block; order: 5; flex: 1 1 100%; max-width: none; margin: 0 0 .4rem; }
+:root .site-header[data-portal-search-open] .quick-search input[type=search] { width: 100%; }
+:root .site-header[data-portal-search-open] .bar { flex-wrap: wrap; height: auto; }
 /* a portal menu is longer than the stock one: the header's search box takes the
    row under it, so that the login button stays next to the menu */
 .site-header:has(.main-nav[data-portal-nav]) .quick-search { order: 5; flex: 1 1 100%; max-width: none; margin: 0 0 .4rem; }
@@ -396,6 +407,8 @@ html[data-portal-measure] main :is(.cms, .item-page .field.long) > :is(p, ul, ol
 
   /* closed: only the row */
   :root .site-header[data-portal-phone="menu"]:not(:has(.portal-phone-menu[open])) :is(.main-nav, .quick-search, .tools, .portal-phone-extra) { display: none; }
+  /* the phone header has its own search button */
+  :root .site-header[data-portal-phone="menu"] .portal-search-toggle { display: none; }
   /* open: the panel, one part under the other, the header's width */
   :root .site-header[data-portal-phone="menu"]:has(.portal-phone-menu[open]) :is(.main-nav, .quick-search, .tools, .portal-phone-extra) {
     display: flex; flex: 1 1 100%; max-width: none; margin: 0; }
