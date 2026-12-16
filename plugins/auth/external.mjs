@@ -12,10 +12,11 @@
 //    or to dspace.ui.url (ORCID, OIDC, SAML). On "/" the pending cookie sends
 //    the browser on to /login/external/return. A failed login ends the
 //    pending one, so the next visit to "/" goes straight home, as in
-//    Angular: DSpace's /error page (failed ORCID login), /external-login/
-//    <token> (ORCID without an account) and the return page itself when
-//    DSpace has no login (OIDC and SAML failures end on DSpace's own error;
-//    an abandoned login) all clear the cookie.
+//    Angular: DSpace's /error page (failed ORCID login; failed OIDC login
+//    from DSpace 10.2 or dspace-iplweb's backend), /external-login/<token>
+//    (ORCID without an account) and the return page itself when DSpace has
+//    no login (OIDC failures of DSpace 10.1 and SAML failures end on
+//    DSpace's own error; an abandoned login) all clear the cookie.
 // 3. That page runs a small script in the browser, because only the browser
 //    holds DSpace's cookie: GET /api/security/csrf, GET /api/authn/status and
 //    POST /api/authn/login, all with credentials (Angular: initXSRFToken,
@@ -133,6 +134,25 @@ export function externalButtons(ctx, methods, next) {
 href="/login/external/${m.name}${query}">${externalLabel(ctx, m.name)}</a>`)}</div>`;
 }
 
+/** Codes of failed external logins on /error (DSpace's OidcLoginFilter, OrcidLoginFilter). */
+const LOGIN_ERROR = /^(?:oidc|orcid)\./;
+
+/**
+ * Text of /error's code: this plugin's own (auth.error-page.<code>: the OIDC
+ * reasons, which dspace-angular 10.1 has no text for; a site may reword them
+ * in its i18n/<lang>.json as plain:auth.error-page.<code>), else Angular's
+ * (ng:error-page.<code>), else for an unknown OIDC reason the generic one.
+ */
+function errorText(t, code) {
+  for (const key of [`auth.error-page.${code}`, `ng:error-page.${code}`]) {
+    const text = t(key);
+    if (text && text !== key) {
+      return text;
+    }
+  }
+  return code.startsWith('oidc.') ? t('auth.error-page.oidc.generic-error') : '';
+}
+
 export function setupExternalLogin(app) {
   app.pageScript('external-login', new URL('./external-login.js', import.meta.url));
 
@@ -229,15 +249,19 @@ export function setupExternalLogin(app) {
   });
 
   // dspace-angular's error page (page-error): DSpace sends failed ORCID logins
-  // to dspace.ui.url/error?status=401&code=orcid.generic-error. That ends the
-  // pending login; with its Set-Cookie the page must never be shared, hence
-  // not cached at all (cache: false also keeps concurrent renders apart).
+  // to dspace.ui.url/error?status=401&code=orcid.generic-error, and failed
+  // OIDC logins (DSpace 10.2, dspace-iplweb's 10.1) to ...&code=oidc.<reason>.
+  // That ends the pending login; with its Set-Cookie the page must never be
+  // shared, hence not cached at all (cache: false also keeps concurrent
+  // renders apart).
   app.route('/error', (ctx) => {
+    const pending = readPending(ctx.req);
     const end = endPendingLogin(ctx);
     const status = /^[1-5]\d\d$/.test(ctx.query.get('status') ?? '') ? ctx.query.get('status') : '500';
     const code = /^[\w.-]{1,80}$/.test(ctx.query.get('code') ?? '') ? ctx.query.get('code') : '';
     const { t } = ctx;
-    const text = code ? t(`ng:error-page.${code}`) : '';
+    const text = code ? errorText(t, code) : '';
+    const login = LOGIN_ERROR.test(code);
     return {
       title: t(`ng:error-page.description.${status}`),
       status: Number(status) >= 400 ? Number(status) : 200,
@@ -246,8 +270,8 @@ export function setupExternalLogin(app) {
       body: html`<section class="page-error">
 <h1>${status}</h1>
 <h2><small>${t(`ng:error-page.description.${status}`)}</small></h2>
-${text && text !== `ng:error-page.${code}` ? html`<p>${text}</p>` : ''}
-<p><a class="button" href="/">${t('ng:404.link.home-page')}</a></p>
+${text ? html`<p${login ? html` role="alert"` : ''}>${text}</p>` : ''}
+<p>${login ? html`<a class="button" href="/login?next=${encodeURIComponent(pending?.next ?? '/')}">${t('auth.error-page.login-again')}</a> ` : ''}<a class="button" href="/">${t('ng:404.link.home-page')}</a></p>
 </section>`,
     };
   }, { cache: false });
