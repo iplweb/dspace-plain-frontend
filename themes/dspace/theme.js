@@ -157,9 +157,15 @@
   // ds-thumbnail: an image that does not load (a restricted thumbnail: 403) gives way to the
   // placeholder, as Angular falls back to it. Angular's spinner while it loads is left out on
   // purpose: the image simply appears.
-  const THUMBS = '.ds-thumb > img, .grid-thumb > img';
+  // In the covers view the generated title page under the image shows instead.
+  const THUMBS = '.ds-thumb > img, .grid-thumb > img, .cover-page > img';
   const thumbFailed = (img) => {
     const box = img.parentElement;
+    if (box.classList.contains('cover-page')) {
+      box.classList.remove('has-image');
+      img.remove();
+      return;
+    }
     if (!box.dataset.placeholder) {
       return;
     }

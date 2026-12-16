@@ -8,6 +8,7 @@ import { splitList } from './src/core/catalog.mjs';
 import { envFlag } from './src/core/settings.mjs';
 import { hideAbstractsSetting } from './src/core/result-abstracts.mjs';
 import { collectionSortSetting } from './plugins/communities/sort.mjs';
+import { coverColumnDefaultSetting, coverColumnsSetting, searchViewsSetting } from './plugins/search/views.mjs';
 import { bppBaseUrl } from './plugins/item/author-links.mjs';
 import { geospatialFromEnv } from './plugins/geospatial/settings.mjs';
 import { loginLabelsFromEnv } from './plugins/auth/external.mjs';
@@ -238,9 +239,19 @@ export default {
   // sort options, e.g. dc.date.issued,DESC (publication date, newest first).
   // Default dc.date.accessioned,DESC (date added), as dspace-angular; ?sort=
   // still wins (plugins/communities/sort.mjs).
+  // The view modes of the search pages (SEARCH_VIEWS): list, grid, covers, in
+  // the switch's order, the first the default; default all three, list first.
+  // The covers view's columns a visitor may choose (COVERS_COLUMNS: "2-5" or
+  // "3,4,5", from 2 to 6; one number: no choice) and the columns without a
+  // choice (COVERS_COLUMNS_DEFAULT, default 4) (plugins/search/views.mjs).
   results: {
     hideAbstracts: hideAbstractsSetting(env.HIDE_RESULT_ABSTRACTS),
     collectionSort: collectionSortSetting(env.COLLECTION_SORT),
+    views: searchViewsSetting(env.SEARCH_VIEWS),
+    ...(() => {
+      const coverColumns = coverColumnsSetting(env.COVERS_COLUMNS);
+      return { coverColumns, coverColumnDefault: coverColumnDefaultSetting(env.COVERS_COLUMNS_DEFAULT, coverColumns) };
+    })(),
   },
 
   // Own labels of the external login buttons (plugins/auth/external.mjs),

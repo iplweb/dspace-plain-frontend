@@ -103,12 +103,12 @@ const switchOf = (page) => {
     .map(([, href, current, label]) => ({ href: new URL(unescape(href), 'http://x'), current: current === 'true', label }));
 };
 
-test('list by default: the switch with "Show as list" current, links to view=list and view=grid', async () => {
+test('list by default: the switch with "Show as list" current, links to view=list, view=grid and view=covers', async () => {
   const n = dspace.state.requests.length;
   const page = await get('/search?query=x');
   const modes = switchOf(page);
   assert.deepEqual(modes.map((m) => [m.label, m.current, m.href.searchParams.get('view')]),
-    [['Show as list', true, 'list'], ['Show as grid', false, 'grid']]);
+    [['Show as list', true, 'list'], ['Show as grid', false, 'grid'], ['Show as covers', false, 'covers']]);
   assert.match(page, /data-test="list-view"/);
   assert.match(page, /data-test="grid-view"/);
   assert.match(page, /<div class="results">/);
@@ -126,7 +126,7 @@ test('list by default: the switch with "Show as list" current, links to view=lis
   assert.match(page, /data-search-tools-close>[\s\S]*?Back to results<\/button>/);
 });
 
-test('grid: cards with thumbnail or placeholder, badge, title, date and authors, abstract, "View"; logos asked for', async () => {
+test('grid: cards with thumbnail or placeholder, badge, title (the card\'s link), date and authors, abstract; logos asked for', async () => {
   const n = dspace.state.requests.length;
   const page = await get('/search?query=x&view=grid');
   const search = since(n).find((q) => q.path === '/api/discover/search/objects');
@@ -134,21 +134,62 @@ test('grid: cards with thumbnail or placeholder, badge, title, date and authors,
   assert.match(page, /<div class="results-grid"><div class="grid-element"><article class="grid-card">/);
   assert.doesNotMatch(page, /<div class="results">/);
   // the thumbnail through this server (plugins/bitstreams), as in the list
-  assert.match(page, new RegExp(`<a class="grid-thumb" href="/items/${ITEM}" tabindex="-1" aria-hidden="true" title="View" data-placeholder="No Thumbnail Available"><img src="/bitstreams/${THUMB}/content" alt=""`));
-  assert.match(page, /<h3 class="card-title">A title<\/h3>/);
+  assert.match(page, new RegExp(`<div class="grid-thumb" aria-hidden="true" data-placeholder="No Thumbnail Available"><img src="/bitstreams/${THUMB}/content" alt=""`));
+  // the title is the one link (stretched over the card by CSS); no "View" button
+  assert.match(page, new RegExp(`<h3 class="card-title"><a class="card-link" href="/items/${ITEM}">A title</a></h3>`));
+  assert.doesNotMatch(page, /class="grid-view"/);
   // date, then dc.contributor.author and the other dc.contributor.* (Angular's item grid element)
   assert.match(page, /<p class="card-text muted authors">2020, Doe, John, Roe, Jane<\/p>/);
   assert.match(page, /<p class="card-text abstract">About it\.<\/p>/);
-  assert.match(page, new RegExp(`<p class="grid-view"><a class="button" href="/items/${ITEM}">View</a></p>`));
   // a community without a logo: the placeholder, its description as text
-  assert.match(page, new RegExp(`<a class="grid-thumb" href="/communities/${COMMUNITY}"[^>]*><span class="grid-thumb-placeholder">No Thumbnail Available</span></a>`));
-  assert.match(page, /<h3 class="card-title">A community<\/h3>\s*<p class="card-text abstract">Short<\/p>/);
-  assert.deepEqual(switchOf(page).map((m) => m.current), [false, true]);
+  assert.match(page, /<div class="grid-thumb" aria-hidden="true"><span class="grid-thumb-placeholder">No Thumbnail Available<\/span><\/div>/);
+  assert.match(page, new RegExp(`<h3 class="card-title"><a class="card-link" href="/communities/${COMMUNITY}">A community</a></h3>\\s*<p class="card-text abstract">Short</p>`));
+  assert.deepEqual(switchOf(page).map((m) => m.current), [false, true, false]);
   // Angular's labels in Polish
   const pl = await (await fetch(`${site.base}/search?view=grid`, { headers: { 'Accept-Language': 'pl' } })).text();
   assert.match(pl, /aria-label="Wyświetl jako siatkę"/);
-  assert.match(pl, />Widok<\/a>/);
+  assert.doesNotMatch(pl, />Widok<\/a>/);
   assert.match(pl, />Brak miniatury</);
+});
+
+test('covers: every result one link, the whole thumbnail on a sheet over a title page; without one the title page alone', async () => {
+  const n = dspace.state.requests.length;
+  const page = await get('/search?query=x&view=covers');
+  const search = since(n).find((q) => q.path === '/api/discover/search/objects');
+  assert.deepEqual(search.query.getAll('embed'), ['logo']);
+  assert.match(page, /<div class="results-covers cols-4"><article class="cover-card">/);
+  // "Covers in a row": 2 to 5 (the default), 4 current, each keeping the rest of the URL
+  const cols = /<div class="cover-columns" role="group" aria-label="Covers in a row">([\s\S]*?)<\/div>/.exec(page)[1];
+  const links = [...cols.matchAll(/<a class="cover-column( active)?" href="([^"]*)" aria-current="(true|false)" rel="nofollow">(\d)<\/a>/g)];
+  assert.deepEqual(links.map((m) => [m[4], m[3]]), [['2', 'false'], ['3', 'false'], ['4', 'true'], ['5', 'false']]);
+  const two = new URL(unescape(links[0][2]), 'http://x').searchParams;
+  assert.equal(two.get('cols'), '2');
+  assert.equal(two.get('view'), 'covers');
+  assert.equal(two.get('query'), 'x');
+  const narrow = await get('/search?query=x&view=covers&cols=2');
+  assert.match(narrow, /<div class="results-covers cols-2">/);
+  // the choice stays on the pages
+  const pages = [...narrow.matchAll(/<nav class="pagination"[\s\S]*?<\/nav>/g)][0][0];
+  for (const [, h] of pages.matchAll(/href="([^"]*)"/g)) {
+    assert.equal(new URL(unescape(h), 'http://x').searchParams.get('cols'), '2');
+  }
+  // a number not allowed: the default
+  assert.match(await get('/search?query=x&view=covers&cols=9'), /<div class="results-covers cols-4">/);
+  // no switch in the other views
+  assert.doesNotMatch(await get('/search?query=x&view=grid'), /class="cover-columns"/);
+  assert.doesNotMatch(page, /<div class="results(-grid)?">/);
+  const item = new RegExp(`<article class="cover-card"><a class="cover-link" href="/items/${ITEM}">([\\s\\S]*?)</a></article>`).exec(page)[1];
+  assert.match(item, new RegExp(`<span class="cover-page has-image" aria-hidden="true"><span class="cover-generated"><span class="cover-generated-authors">Doe, John; Roe, Jane</span><span class="cover-generated-title">A title</span><span class="cover-generated-year">2020</span></span><img src="/bitstreams/${THUMB}/content" alt=""`));
+  assert.match(item, /<span class="cover-caption"><span class="cover-title">A title<\/span><span class="cover-meta">2020 · Doe, John …<\/span><\/span>/);
+  // a community without a logo: the title page, no year, no authors
+  const community = new RegExp(`<a class="cover-link" href="/communities/${COMMUNITY}">([\\s\\S]*?)</a>`).exec(page)[1];
+  assert.match(community, /<span class="cover-page" aria-hidden="true"><span class="cover-generated"><span class="cover-generated-title">A community<\/span><\/span><\/span>/);
+  assert.doesNotMatch(community, /cover-meta/);
+  // the type badge on the community only, not on every publication
+  assert.match(community, /<span class="cover-caption"><span class="badge">Community<\/span><span class="cover-title">A community<\/span><\/span>/);
+  assert.deepEqual(switchOf(page).map((m) => m.current), [false, false, true]);
+  const pl = await (await fetch(`${site.base}/search?view=covers`, { headers: { 'Accept-Language': 'pl' } })).text();
+  assert.match(pl, /aria-label="Wyświetl jako okładki"/);
 });
 
 test('the view stays when filtering, sorting, paging, searching; a switch keeps the rest and starts at page 1', async () => {
@@ -184,7 +225,7 @@ test('a page size of 1 becomes 10 on a switch (SearchService.setViewMode); an un
   const page = await get('/search?view=grid&rpp=1');
   assert.equal(switchOf(page)[0].href.searchParams.get('rpp'), '10');
   const unknown = await get('/search?view=detailed');
-  assert.deepEqual(switchOf(unknown).map((m) => m.current), [true, false]);
+  assert.deepEqual(switchOf(unknown).map((m) => m.current), [true, false, false]);
   assert.match(unknown, /<div class="results">/);
 });
 
