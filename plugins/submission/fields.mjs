@@ -70,7 +70,7 @@ function rowControls(ctx, sectionId, field, v, index, opts) {
   const label = labelOf(field);
   const required = field.mandatory && index === 0 && !field.repeatable ? raw(' required') : '';
   const pattern = field.regex && opts.pattern ? html` pattern="${opts.pattern}"` : '';
-  const vocab = field.vocabulary ? html` data-vocab="${field.vocabulary}" data-section="${sectionId}" data-key="${field.key}" autocomplete="off"` : '';
+  const vocab = field.vocabulary ? html` data-vocab="${field.vocabulary}" data-section="${sectionId}" data-key="${field.key}" autocomplete="off"${field.closed ? raw(' data-vocab-closed') : ''}` : '';
   switch (field.kind) {
     case 'textarea':
       if (field.metadata[0] === MARKDOWN_FIELD && markdownEnabled(ctx.config) && !field.readOnly) {

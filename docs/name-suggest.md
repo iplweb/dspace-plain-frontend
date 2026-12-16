@@ -52,7 +52,9 @@ PLUGINS=iplweb-name-suggest    # with your other plugins, comma separated
 
 Fields that already have their own suggestions are left alone: those with a
 controlled vocabulary or authority (`lookup`, `lookup-name`, a `onebox` with a
-vocabulary) and relationship lookups. In a group (`inline-group`) of authors,
+vocabulary) and relationship lookups. (With dspace-iplweb's `AUTHOR_SUGGEST`, authors
+and editors have an authority, so they get the form's own suggestions, from
+BPP and ORCID, instead of these.) In a group (`inline-group`) of authors,
 the author cell gets suggestions with JavaScript; without it there is no Find
 button there.
 

@@ -21,6 +21,19 @@ import { patchSubmission, vocabulary, vocabularyEntries } from './rest.mjs';
 import { editUrl, loadEnv, mydspaceUrl } from './edit.mjs';
 
 const SEP = '\u001f';
+
+/**
+ * An entry for the suggestions: display, value, authority, and detail, the
+ * display after the value and a separator ("Nowak, Jan — Unit — ORCID …" →
+ * "Unit — ORCID …"), or '' when the display is the value or something else.
+ */
+export function suggestion(e) {
+  const value = e.value ?? '';
+  const display = e.display ?? value;
+  const rest = value && display.startsWith(value) ? display.slice(value.length) : '';
+  const detail = /^\s*[—–(:;,·|-]/.test(rest) ? rest.replace(/^\s*[—–:;,·|-]?\s*/, '').trim() : '';
+  return { display, value, authority: e.authority ?? null, detail };
+}
 const PAGE = 20;
 
 /**
@@ -189,7 +202,11 @@ ${field.closed ? '' : html`${ctx.c.uiText({ name: 'free', label: t('subm.vocab.f
     }, { methods: ['POST'], cache: false });
   }
 
-  // suggestions while typing (Angular's typeahead): { entries: [{ display, value, authority }] }
+  // suggestions while typing (Angular's typeahead):
+  // { entries: [{ display, value, authority, detail }], status, keep }
+  // detail: the rest of the display after the value (e.g. "Unit — ORCID …" of
+  // an author), shown smaller under it; status: for the screen reader's status
+  // region; keep: the label of the option that keeps what was typed.
   app.endpoint('GET', '/_subm/vocab', async (req, res, ctx) => {
     const name = ctx.query.get('name') ?? '';
     const filter = (ctx.query.get('filter') ?? '').trim();
@@ -198,8 +215,10 @@ ${field.closed ? '' : html`${ctx.c.uiText({ name: 'free', label: t('subm.vocab.f
       return;
     }
     const body = await vocabularyEntries(ctx.api, name, { filter, exact: false, size: 10 });
-    const entries = (body?._embedded?.entries ?? []).map((e) => ({ display: e.display ?? e.value, value: e.value, authority: e.authority ?? null }));
+    const entries = (body?._embedded?.entries ?? []).map(suggestion);
+    const t = ctx.t;
+    const status = entries.length ? t('subm.vocab.status', { count: entries.length }) : t('subm.vocab.status.none');
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store' });
-    res.end(JSON.stringify({ entries }));
+    res.end(JSON.stringify({ entries, status, keep: t('subm.vocab.keep', { text: filter }) }));
   });
 }
