@@ -165,6 +165,32 @@ test('mydspace: cards, badges and the actions of every result type', async () =>
   assert.match(page, /href="http:\/\/ng\.example\/workflowitems\/88\/edit"/);
   assert.match(page, /Submitter: <span class="badge">Ann Lee/);
   assert.match(page, /href="\/collections\/44444444/);
+  // the submitter came embedded: no facet requests
+  assert.equal(sent('GET', '/api/discover/facets/submitter').length, 0);
+});
+
+test('mydspace: a reviewer\'s tasks name the submitter DSpace did not embed, from the "submitter" facet', async () => {
+  const cookie = await login();
+  // DSpace drops the EPerson a reviewer may not read: the workflow item comes without its submitter
+  const hidden = { ...WFI, _embedded: { item: ITEM, collection: COLLECTION } };
+  results = [
+    { id: 6, type: 'pooltask', _embedded: { workflowitem: hidden } },
+    { id: 7, type: 'claimedtask', _embedded: { workflowitem: { ...hidden, id: 89 }, action: { id: 'editaction', options: ['submit_approve'] } } },
+    { id: 8, type: 'pooltask', _embedded: { workflowitem: { ...hidden, id: 90 } } },
+  ];
+  const names = { 'PoolTask-6': 'Bob Smith', 'ClaimedTask-7': 'carol@example.org' }; // full name, else the e-mail (EPerson.getFullName)
+  dspace.on('GET /api/discover/facets/submitter', (req, q) => {
+    const id = /^search\.uniqueid:"(\w+-\d+)"$/.exec(q.query.get('query'))?.[1];
+    const label = names[id];
+    return { json: { name: 'submitter', _embedded: { values: label ? [{ label, count: 1, authorityKey: 'x' }] : [] } } };
+  });
+  const page = await (await get('/mydspace?configuration=workflow', cookie)).text();
+  const asked = sent('GET', '/api/discover/facets/submitter').map((r) => r.query);
+  assert.deepEqual(asked.map((q) => q.get('query')).sort(),
+    ['search.uniqueid:"ClaimedTask-7"', 'search.uniqueid:"PoolTask-6"', 'search.uniqueid:"PoolTask-8"']);
+  assert.ok(asked.every((q) => q.get('configuration') === 'workflow'));
+  const badges = [...page.matchAll(/Submitter: <span class="badge">([^<]*)</g)].map((m) => m[1]);
+  assert.deepEqual(badges, ['Bob Smith', 'carol@example.org', 'N/A']); // N/A only when the index has no submitter either
 });
 
 test('tasks: claim, approve, reject with a reason and return to pool send Angular\'s requests', async () => {
