@@ -11,6 +11,7 @@
 // condition rows and "Add more" posts the form back with one more.
 
 import { html, raw } from '../../src/core/html.mjs';
+import { accessConditionLabel } from '../common/access-conditions.mjs';
 import { failure, processHref, runScript } from './common.mjs';
 
 const CURATION_CFG = 'plugin.named.org.dspace.curate.CurationTask';
@@ -147,7 +148,7 @@ function conditionRows(ctx, key, options, rows, errors) {
     return html`<div class="access-condition${rowErrors.length ? ' has-error' : ''}">
 <div class="ui-field"><label for="${key}-name-${i}">${t('ng:access-control-option-label')}</label>
 <select id="${key}-name-${i}" name="${key}.name" aria-describedby="${key}-note-${i}"><option value=""></option>
-${options.map((o) => html`<option value="${o.name}"${o.name === row.name ? raw(' selected') : ''} data-start="${o.hasStartDate ? o.maxStartDate ?? 'yes' : ''}" data-end="${o.hasEndDate ? o.maxEndDate ?? 'yes' : ''}">${o.name}</option>`)}
+${options.map((o) => html`<option value="${o.name}"${o.name === row.name ? raw(' selected') : ''} data-start="${o.hasStartDate ? o.maxStartDate ?? 'yes' : ''}" data-end="${o.hasEndDate ? o.maxEndDate ?? 'yes' : ''}">${accessConditionLabel(t, o.name)}</option>`)}
 </select><small id="${key}-note-${i}" class="ui-hint">${t('ng:access-control-option-note')}</small></div>
 <div class="ui-row">
 <div class="ui-field" data-when="start"><label for="${key}-start-${i}">${t('ng:access-control-option-start-date')}</label>

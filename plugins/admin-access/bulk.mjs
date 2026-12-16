@@ -6,6 +6,7 @@
 // the search form is a GET form whose checkboxes are the selection.
 
 import { html } from '../../src/core/html.mjs';
+import { accessConditionLabel } from '../common/access-conditions.mjs';
 import { withQuery } from '../../src/layout/util.mjs';
 import { keepSelection } from '../../src/ui/index.mjs';
 import {
@@ -103,14 +104,14 @@ function conditionRow(ctx, prefix, options, value, index) {
   const maxEnd = options.map((o) => o.maxEndDate).filter(Boolean).sort().pop();
   return html`<div class="bulk-condition">
 <div class="ui-field"><label for="${id}-name">${t('ng:access-control-option-label')}</label>
-<select name="${prefix}_name" id="${id}-name"><option value=""></option>${options.map((o) => html`<option value="${o.name}"${o.name === value.name ? html` selected` : ''}>${o.name}</option>`)}</select>
+<select name="${prefix}_name" id="${id}-name"><option value=""></option>${options.map((o) => html`<option value="${o.name}"${o.name === value.name ? html` selected` : ''}>${accessConditionLabel(t, o.name)}</option>`)}</select>
 <div class="ui-note"><span class="ui-hint">${t('ng:access-control-option-note')}</span></div></div>
 <div class="ui-field"><label for="${id}-start">${t('ng:access-control-option-start-date')}</label>
 <input type="date" name="${prefix}_start" id="${id}-start" value="${value.startDate ?? ''}"${maxStart ? html` max="${maxStart}"` : ''}>
-<div class="ui-note"><span class="ui-hint">${t('ng:access-control-option-start-date-note')} (${options.filter((o) => o.hasStartDate).map((o) => o.name).join(', ')})</span></div></div>
+<div class="ui-note"><span class="ui-hint">${t('ng:access-control-option-start-date-note')} (${options.filter((o) => o.hasStartDate).map((o) => accessConditionLabel(t, o.name)).join(', ')})</span></div></div>
 <div class="ui-field"><label for="${id}-end">${t('ng:access-control-option-end-date')}</label>
 <input type="date" name="${prefix}_end" id="${id}-end" value="${value.endDate ?? ''}"${maxEnd ? html` max="${maxEnd}"` : ''}>
-<div class="ui-note"><span class="ui-hint">${t('ng:access-control-option-end-date-note')} (${options.filter((o) => o.hasEndDate).map((o) => o.name).join(', ')})</span></div></div>
+<div class="ui-note"><span class="ui-hint">${t('ng:access-control-option-end-date-note')} (${options.filter((o) => o.hasEndDate).map((o) => accessConditionLabel(t, o.name)).join(', ')})</span></div></div>
 </div>`;
 }
 
