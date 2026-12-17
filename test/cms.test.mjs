@@ -18,7 +18,7 @@ import { homeNewsCount } from '../contrib/plugins/iplweb-news/index.mjs';
 import { footerBottomHtml, siteTextFor, standardFooterBottom } from '../contrib/plugins/iplweb-site-texts/index.mjs';
 import { imageSize, uiLanguages } from '../contrib/plugins/iplweb-site/index.mjs';
 import { formTexts } from '../plugins/submission/form-texts.mjs';
-import { footerCredit } from '../plugins/common/footer-credit.mjs';
+import { dspaceLink, footerCredit } from '../plugins/common/footer-credit.mjs';
 import { siteFieldOperations } from '../plugins/common/site-admin.mjs';
 import { ANN, PASSWORD, fakeDSpace } from './helpers/fake-dspace.mjs';
 
@@ -222,6 +222,14 @@ test('site texts helpers: language order, bottom bar, standard bar, JSON Patch',
   assert.equal(String(footerCredit(tc, { credits: { dspaceIplweb: true, dspaceIplwebVersion: '0.4.3' } })),
     `with ${iplwebLink} improvements and the ${plainLink} front end`, 'no versions unless asked');
   assert.match(String(footerCredit(tc, { credits: { dspaceIplweb: true, versions: true, dspaceIplwebVersion: '<b>' } })), /dspace-iplweb &lt;b&gt;</, 'version escaped');
+  // the DSpace link carries the DSpace version with credits.versions, when known
+  assert.equal(String(dspaceLink(t, {})), '<a href="https://www.dspace.org/">DSpace &lt;software&gt;</a>');
+  assert.equal(String(dspaceLink(t, { credits: { dspaceVersion: '10.2' } })), '<a href="https://www.dspace.org/">DSpace &lt;software&gt;</a>', 'no version unless asked');
+  assert.equal(String(dspaceLink(t, { credits: { versions: true } })), '<a href="https://www.dspace.org/">DSpace &lt;software&gt;</a>', 'no version when unknown');
+  assert.equal(String(dspaceLink(t, { credits: { versions: true, dspaceVersion: '10.2' } }, ' rel="noopener"')),
+    '<a href="https://www.dspace.org/" rel="noopener">DSpace &lt;software&gt; 10.2</a>');
+  assert.match(String(dspaceLink(t, { credits: { versions: true, dspaceVersion: '<b>' } })), /&lt;software&gt; &lt;b&gt;</, 'version escaped');
+  assert.match(standardFooterBottom(t, { config: { credits: { versions: true, dspaceVersion: '10.2' } } }), /^<p><a href="https:\/\/www.dspace.org\/">DSpace &lt;software&gt; 10.2<\/a> copyright/);
   assert.deepEqual(siteFieldOperations({ metadata: { f: [{ value: 'x' }] } }, 'f', [{ value: 'a', language: 'pl' }, { value: 'b' }]), [
     { op: 'remove', path: '/metadata/f' },
     { op: 'add', path: '/metadata/f/-', value: { value: 'a', language: 'pl' } },

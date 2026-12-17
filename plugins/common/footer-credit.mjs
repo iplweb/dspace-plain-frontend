@@ -11,7 +11,9 @@
 // With config.credits.versions (CREDIT_VERSIONS=1) the link texts carry the
 // versions: "dspace-plain 0.1.10" (this frontend's package.json) and
 // "dspace-iplweb 0.4.3" (config.credits.dspaceIplwebVersion,
-// DSPACE_IPLWEB_VERSION, set by dspace-iplweb's docker-compose.yml).
+// DSPACE_IPLWEB_VERSION, set by dspace-iplweb's docker-compose.yml), and the
+// DSpace link of the copyright line too: "DSpace software 10.2"
+// (config.credits.dspaceVersion, DSPACE_VERSION; dspaceLink below).
 
 import { readFileSync } from 'node:fs';
 import { escape, html, raw } from '../../src/core/html.mjs';
@@ -41,4 +43,16 @@ export function footerCredit(t, config) {
   return raw(text
     .replace(PLAIN, `<a href="${escape(DSPACE_PLAIN_URL)}" rel="noopener">${name('dspace-plain', PLAIN_VERSION)}</a>`)
     .replace(IPLWEB, `<a href="${escape(DSPACE_IPLWEB_URL)}" rel="noopener">${name('dspace-iplweb', config?.credits?.dspaceIplwebVersion)}</a>`));
+}
+
+/**
+ * The "DSpace software" link of the copyright line as HTML, for a translator
+ * t (key "ng:footer.link.dspace") and the configuration: with
+ * config.credits.versions and a known DSpace version, "DSpace software 10.2".
+ * attrs: the link's attributes after href (e.g. ' rel="noopener"').
+ */
+export function dspaceLink(t, config, attrs = '') {
+  const version = config?.credits?.versions ? config?.credits?.dspaceVersion : '';
+  const text = String(t('ng:footer.link.dspace'));
+  return raw(`<a href="https://www.dspace.org/"${attrs}>${escape(version ? `${text} ${version}` : text)}</a>`);
 }

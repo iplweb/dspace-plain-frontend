@@ -106,11 +106,13 @@ export default {
   // the dspace-plain front end", for installations on the dspace-iplweb
   // stack (plugins/common/footer-credit.mjs). CREDIT_VERSIONS=1 adds the
   // versions to the names: "dspace-plain 0.1.10", and "dspace-iplweb 0.4.3"
-  // from DSPACE_IPLWEB_VERSION (also set by dspace-iplweb's compose file).
+  // from DSPACE_IPLWEB_VERSION (also set by dspace-iplweb's compose file),
+  // and the DSpace link "DSpace software 10.2" from DSPACE_VERSION.
   credits: {
     dspaceIplweb: envFlag(false, env.CREDIT_DSPACE_IPLWEB),
     versions: envFlag(false, env.CREDIT_VERSIONS),
     dspaceIplwebVersion: env.DSPACE_IPLWEB_VERSION?.trim() || '',
+    dspaceVersion: env.DSPACE_VERSION?.trim() || '',
   },
 
   // The BPP bibliography (Bibliografia Publikacji Pracowników) the repository
