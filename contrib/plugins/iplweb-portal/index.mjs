@@ -278,7 +278,8 @@ export default {
     app.script(new URL('./phone-menu.js', import.meta.url));
     app.script(new URL('./search-toggle.js', import.meta.url));
     // before the first paint, like the colour scheme: cached pages are the same for everybody
-    app.slot('head', (ctx) => (P(ctx).topbar?.textSize
+    // (plugins/accessibility, when loaded, brings its own: its panel takes the A+ button's place)
+    app.slot('head', (ctx) => (P(ctx).topbar?.textSize && !app.accessibilityPanel
       ? raw('<script>try{var z=localStorage.getItem("plain-text-size");'
         + 'if(z)document.documentElement.setAttribute("data-text-size",z)}'
         + 'catch(e){if(!(e instanceof DOMException))throw e}</script>')
@@ -356,20 +357,24 @@ export default {
       const here = ctx.url.pathname + ctx.url.search;
       const langs = topbar.languages && ctx.config.languages.length > 1;
       const scheme = topbar.scheme && ctx.config.colorScheme === 'auto';
+      // plugins/accessibility: its panel instead of the A+ and light/dark buttons
+      const panel = app.accessibilityPanel && (topbar.scheme || topbar.textSize);
       const label = (l) => LANGUAGE_LABELS[l] ?? l.toUpperCase();
       return html`<div class="portal-topbar-tools" role="group" aria-label="${t('portal.topbar')}">
     ${langs && topbar.language === 'flags' ? ctx.config.languages.filter((l) => l !== ctx.lang).map((l) => html`<a class="portal-flag" href="${languageUrl(l, here)}" hreflang="${l}" lang="${l}" rel="nofollow" title="${label(l)}" aria-label="${label(l)}">${FLAGS[l] ? raw(FLAGS[l]) : l.toUpperCase()}</a>`) : ''}
     ${langs && topbar.language !== 'flags' ? html`<details class="portal-langs" data-instant-region="portal-langs"><summary class="portal-chip" aria-label="${t('portal.language')}: ${label(ctx.lang)}"><span lang="${ctx.lang}">${label(ctx.lang)}</span></summary>
       <ul>${ctx.config.languages.filter((l) => l !== ctx.lang).map((l) => html`<li><a href="${languageUrl(l, here)}" hreflang="${l}" lang="${l}" rel="nofollow">${label(l)}</a></li>`)}</ul></details>` : ''}
-    ${topbar.textSize ? html`<button type="button" class="portal-chip portal-round" data-text-size-toggle hidden title="${t('portal.text-size')}" aria-label="${t('portal.text-size')}">A+</button>` : ''}
-    ${scheme ? html`<button type="button" class="portal-chip portal-round scheme" data-scheme-toggle title="${t('portal.scheme')}" aria-label="${t('portal.scheme')}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>` : ''}
+    ${panel ? ctx.c.accessibility('topbar') : ''}
+    ${!panel && topbar.textSize ? html`<button type="button" class="portal-chip portal-round" data-text-size-toggle hidden title="${t('portal.text-size')}" aria-label="${t('portal.text-size')}">A+</button>` : ''}
+    ${!panel && scheme ? html`<button type="button" class="portal-chip portal-round scheme" data-scheme-toggle title="${t('portal.scheme')}" aria-label="${t('portal.scheme')}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>` : ''}
   </div>`;
     }
     function topbarHtml(ctx) {
       const { t } = ctx;
       const { topbar } = P(ctx);
       const langs = topbar.languages && ctx.config.languages.length > 1;
-      const scheme = topbar.scheme && ctx.config.colorScheme === 'auto';
+      // "with-scheme": the header's own switch (or accessibility panel) is hidden, the bar has it
+      const scheme = app.accessibilityPanel ? Boolean(topbar.scheme || topbar.textSize) : topbar.scheme && ctx.config.colorScheme === 'auto';
       return html`<div class="portal-topbar${langs ? ' with-langs' : ''}${scheme ? ' with-scheme' : ''}${topbar.style === 'smallcaps' ? ' portal-smallcaps' : ''}${topbar.size === 'large' ? ' portal-large' : ''}"${onBanner(topbar)}><div class="container">
   ${topbarToolsHtml(ctx)}
   ${topbar.links.length ? html`<nav class="portal-topbar-links${topbar.linksOnPhone ? '' : ' wide-only'}" aria-label="${t('portal.footer')}">${topbar.links.map((l) => linkTo(ctx, l))}</nav>` : ''}

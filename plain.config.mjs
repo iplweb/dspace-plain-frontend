@@ -51,6 +51,10 @@ export const DEFAULT_PLUGINS = [
   'statistics',
   'info',
   'chrome',
+  // the accessibility panel in the header: light/dark, high contrast, text
+  // size, spacing, an easy-to-read font, focus, no animations (instead of
+  // the plain light/dark switch)
+  'accessibility',
   // cookie consent ("Cookie settings"), Google Analytics and Matomo when the
   // backend configures them (docs/parity-anonymous.md)
   'cookies',
@@ -173,6 +177,9 @@ export default {
   // published by dspace-iplweb's appearance designer and brings the designer,
   // /admin/appearance), or one of local/themes/.
   theme: setting('THEME'),
+  // The site's accessibility statement (deklaracja dostępności): a link at
+  // the bottom of the accessibility panel (plugins/accessibility). Empty: none.
+  accessibility: { statementUrl: env.ACCESSIBILITY_STATEMENT_URL?.trim() || '' },
   // Colour scheme offered to visitors: "auto" (follows the system, with a
   // switch), "light" or "dark".
   colorScheme: setting('COLOR_SCHEME'),

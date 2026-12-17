@@ -6,7 +6,8 @@
 //   /info/accessibility        accessibility settings. Angular's two settings
 //                              (notification and live-region time-outs) have
 //                              nothing to act on here: this frontend shows no
-//                              timed pop-ups. The page offers the colour scheme.
+//                              timed pop-ups. The page offers the colour scheme,
+//                              or with plugins/accessibility all its settings.
 //   /info/coar-notify-support  COAR Notify protocol and the LDN inbox URL
 //                              (ldn.notify.inbox); 404 unless the Site grants
 //                              coarNotifyEnabled (Angular's notifyInfoGuard)
@@ -89,6 +90,16 @@ ${ctx.slot(`info.${slug}`)}`,
     app.route('/info/accessibility', (ctx) => {
       const { t } = ctx;
       const title = t('ng:info.accessibility-settings.title');
+      // plugins/accessibility: all its settings here, open (the footer links to this page)
+      if (ctx.app.accessibilityPanel) {
+        return {
+          title,
+          body: html`${ctx.c.breadcrumbs([{ label: t('ng:info.accessibility-settings.breadcrumbs') }])}<h1>${title}</h1>
+${ctx.c.accessibility('page')}
+<noscript><p>${t('a11y.nojs')}</p></noscript>
+<p>${t('info.a11y.none')}</p>`,
+        };
+      }
       const schemes = ctx.config.colorScheme === 'auto' ? ['auto', 'light', 'dark'] : [];
       return {
         title,
