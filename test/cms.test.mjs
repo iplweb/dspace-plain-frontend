@@ -53,14 +53,24 @@ function applyPatch(metadata, ops) {
   }
 }
 
-const KNOWN_FIELDS = new Set(['dspace.cms.news', 'dspace.cms.footer', 'dspace.cms.footer-bottom', 'dspace.cms.home-header',
+const KNOWN_FIELDS = new Set(['dspace.cms.news', 'dspace.cms.news-hidden', 'dspace.cms.footer', 'dspace.cms.footer-bottom', 'dspace.cms.home-header',
   'dspace.cms.home-news', 'dspace.cms.privacy-statement', 'dspace.cms.deposit-license', 'dspace.cms.robots', 'dc.rights']);
+
+/** The Site as DSpace returns it to this user: dspace-iplweb's metadata.hide keeps the hidden news from non-administrators. */
+function siteFor(r) {
+  const admin = r.user && dspace.state.features.has('administratorOf');
+  if (admin) {
+    return dspace.state.site;
+  }
+  const { 'dspace.cms.news-hidden': hidden, ...metadata } = dspace.state.site.metadata;
+  return { ...dspace.state.site, metadata };
+}
 
 before(async () => {
   dspace = await fakeDSpace();
   setSite({});
-  dspace.on('GET /api/core/sites', () => ({ json: { _embedded: { sites: [dspace.state.site] } } }));
-  dspace.on(`GET /api/core/sites/${SITE_UUID}`, () => ({ json: dspace.state.site }));
+  dspace.on('GET /api/core/sites', (req, r) => ({ json: { _embedded: { sites: [siteFor(r)] } } }));
+  dspace.on(`GET /api/core/sites/${SITE_UUID}`, (req, r) => ({ json: siteFor(r) }));
   dspace.on(`PATCH /api/core/sites/${SITE_UUID}`, (req, r) => {
     const ops = r.json();
     dspace.state.patches.push(ops);
@@ -72,7 +82,7 @@ before(async () => {
       return { status: 422, json: { message: 'Unprocessable or invalid entity' } };
     }
     applyPatch(dspace.state.site.metadata, ops);
-    return { json: dspace.state.site };
+    return { json: siteFor(r) };
   });
   dspace.on('GET /api/core/metadatafields/search/byFieldName', (req, r) => {
     const name = r.query.get('exactName');
@@ -268,7 +278,8 @@ test('news: archive with pages, item with OpenGraph tags, 404 for unknown and hi
   setSite({
     'dspace.cms.news': newsValues([...many,
       item({ id: 'img', slug: 'with-image', title: 'With <image>', date: '2025-05-05', html: '<h1>Big</h1><p>Text &amp; more</p><img src="https://img.example/a.png?x=1&amp;y=2" alt=""><script>alert(1)</script>' }),
-      item({ id: 'hid', slug: 'secret', hidden: true, title: 'Secret' }), 'garbage']),
+      item({ id: 'old', slug: 'old-secret', hidden: true, title: 'Old secret' }), 'garbage']),
+    'dspace.cms.news-hidden': newsValues([item({ id: 'hid', slug: 'secret', hidden: true, title: 'Secret' })]),
   });
   let r = await get('/news');
   let page = await r.text();
@@ -298,16 +309,70 @@ test('news: archive with pages, item with OpenGraph tags, 404 for unknown and hi
   r = await get('/news/secret');
   assert.equal(r.status, 404);
   assert.match(await r.text(), /News item not found/);
+  assert.equal((await get('/news/old-secret')).status, 404, 'an item still marked hidden in the public field');
 });
 
 test('news: an administrator sees a hidden item with a notice', async () => {
-  setSite({ 'dspace.cms.news': newsValues([item({ slug: 'secret', hidden: true, title: 'Secret' })]) });
+  setSite({
+    'dspace.cms.news': newsValues([item({ id: 'old', slug: 'old-secret', hidden: true, title: 'Old secret' })]),
+    'dspace.cms.news-hidden': newsValues([item({ slug: 'secret', hidden: true, title: 'Secret' })]),
+  });
   const cookie = await login();
   assert.equal((await get('/news/secret', { cookie })).status, 404, 'not an administrator');
   dspace.state.features = new Set(['administratorOf']);
-  const r = await get('/news/secret', { cookie });
-  assert.equal(r.status, 200);
-  assert.match(await r.text(), /This item is hidden: only administrators see it./);
+  for (const slug of ['secret', 'old-secret']) {
+    const r = await get(`/news/${slug}`, { cookie });
+    assert.equal(r.status, 200, slug);
+    assert.match(await r.text(), /This item is hidden: only administrators see it./);
+  }
+  const list = await (await get('/admin/news', { cookie })).text();
+  assert.match(list, /Secret/);
+  assert.match(list, /Old secret/);
+  // an administrator's page is not cached for visitors
+  dspace.state.features = new Set();
+  assert.equal((await get('/news/secret')).status, 404);
+  assert.doesNotMatch(await (await get('/')).text(), /Secret/);
+});
+
+test('news admin: hidden items are written to the hidden field only, hiding and showing move them', async () => {
+  dspace.state.features = new Set(['administratorOf']);
+  const legacy = item({ id: 'old', slug: 'old', hidden: true, title: 'Old secret' });
+  setSite({
+    'dspace.cms.news': newsValues([item(), legacy, 'garbage']),
+    'dspace.cms.news-hidden': newsValues([item({ id: 'h1', slug: 'h1', hidden: true, title: 'Secret' }), 'secret garbage']),
+  });
+  const cookie = await login();
+  const token = tokenOf(await (await get('/admin/news', { cookie })).text());
+  const fields = () => Object.fromEntries(['dspace.cms.news', 'dspace.cms.news-hidden']
+    .map((f) => [f, (dspace.state.site.metadata[f] ?? []).map((v) => (v.value.startsWith('{') ? JSON.parse(v.value).id : v.value))]));
+
+  // any save moves an item still marked hidden in the public field (stored before the hidden field)
+  let r = await post('/admin/news', cookie, { _token: token, id: 'a1', action: 'pin' });
+  assert.equal(r.status, 303);
+  assert.deepEqual(fields(), { 'dspace.cms.news': ['a1', 'garbage'], 'dspace.cms.news-hidden': ['old', 'h1', 'secret garbage'] });
+  assert.equal(dspace.state.patches.at(-1).length, 7, 'one PATCH: remove + add for both fields');
+
+  r = await post('/admin/news', cookie, { _token: token, id: 'a1', action: 'hide' });
+  assert.deepEqual(fields(), { 'dspace.cms.news': ['garbage'], 'dspace.cms.news-hidden': ['a1', 'old', 'h1', 'secret garbage'] });
+  r = await post('/admin/news', cookie, { _token: token, id: 'h1', action: 'show' });
+  assert.deepEqual(fields(), { 'dspace.cms.news': ['h1', 'garbage'], 'dspace.cms.news-hidden': ['a1', 'old', 'secret garbage'] });
+  for (const v of dspace.state.site.metadata['dspace.cms.news']) {
+    assert.doesNotMatch(v.value, /"hidden":true/);
+  }
+
+  // the editor's checkbox too
+  const page = await (await get('/admin/news/h1', { cookie })).text();
+  r = await post('/admin/news/h1', cookie, {
+    _token: tokenOf(page), id: 'h1', title: 'Secret', date: '2026-01-10', lang: '', slug: 'h1', html: '<p>x</p>', hidden: 'on', action: 'save',
+  });
+  assert.equal(r.status, 303);
+  assert.deepEqual(fields()['dspace.cms.news'], ['garbage']);
+  assert.ok(fields()['dspace.cms.news-hidden'].includes('h1'));
+
+  // visitors: neither the pages nor the Site they get have the hidden items
+  dspace.state.features = new Set();
+  assert.doesNotMatch(await (await get('/news')).text(), /Secret/);
+  assert.equal((await get('/news/h1')).status, 404);
 });
 
 test('news model: language versions (translations) parse, validate, serialize and localize', () => {
@@ -492,35 +557,39 @@ test('news admin: create (address from the title), edit, validation, flags and d
   // flags
   r = await post('/admin/news', cookie, { _token: token, id: 'a1', action: 'hide' });
   assert.equal(r.status, 303);
-  assert.equal(JSON.parse(dspace.state.site.metadata['dspace.cms.news'][0].value).hidden, true);
+  assert.equal(JSON.parse(dspace.state.site.metadata['dspace.cms.news-hidden'][0].value).hidden, true);
   r = await post('/admin/news', cookie, { _token: token, id: 'a1', action: 'pin' });
-  assert.equal(JSON.parse(dspace.state.site.metadata['dspace.cms.news'][0].value).pinned, true);
+  assert.equal(JSON.parse(dspace.state.site.metadata['dspace.cms.news-hidden'][0].value).pinned, true);
+  r = await post('/admin/news', cookie, { _token: token, id: 'a1', action: 'show' });
+  const a1Stored = () => dspace.state.site.metadata['dspace.cms.news'].find((v) => v.value.includes('"id":"a1"'));
+  assert.ok(a1Stored(), 'shown: back in the public field');
+  assert.equal(dspace.state.site.metadata['dspace.cms.news-hidden'], undefined);
 
   // not listed: quick action, badge, checkbox; keys the editor does not know are kept
   r = await post('/admin/news', cookie, { _token: token, id: 'a1', action: 'unlist' });
   assert.equal(r.status, 303);
-  assert.equal(JSON.parse(dspace.state.site.metadata['dspace.cms.news'][0].value).unlisted, true);
+  assert.equal(JSON.parse(a1Stored().value).unlisted, true);
   page = await (await get('/admin/news', { cookie })).text();
   assert.match(page, /The news item is no longer listed/);
   assert.match(page, /data-test="iplweb-news-unlisted-badge">Not listed</);
   assert.match(page, /name="action" value="list" aria-pressed="true">Show on the list</);
   assert.match(await (await get('/admin/news/a1', { cookie })).text(), /name="unlisted"[^>]*checked/);
-  const stored = JSON.parse(dspace.state.site.metadata['dspace.cms.news'][0].value);
-  dspace.state.site.metadata['dspace.cms.news'][0].value = JSON.stringify({ ...stored, future: 'kept' });
+  const stored = JSON.parse(a1Stored().value);
+  a1Stored().value = JSON.stringify({ ...stored, future: 'kept' });
   site.app.invalidate({ site: true });
   r = await post('/admin/news/a1', cookie, { ...base, id: 'a1', title: 'First', slug: 'first', unlisted: 'on' });
   assert.equal(r.status, 303);
-  let edited = JSON.parse(dspace.state.site.metadata['dspace.cms.news'][0].value);
+  let edited = JSON.parse(a1Stored().value);
   assert.equal(edited.unlisted, true);
   assert.equal(edited.future, 'kept', 'unknown key kept by the editor');
   r = await post('/admin/news/a1', cookie, { ...base, id: 'a1', title: 'First', slug: 'first' });
-  edited = JSON.parse(dspace.state.site.metadata['dspace.cms.news'][0].value);
+  edited = JSON.parse(a1Stored().value);
   assert.equal(edited.unlisted, undefined, 'unticked: listed again');
   assert.equal(edited.future, 'kept');
   r = await post('/admin/news', cookie, { _token: token, id: 'a1', action: 'unlist' });
   r = await post('/admin/news', cookie, { _token: token, id: 'a1', action: 'list' });
-  assert.equal(JSON.parse(dspace.state.site.metadata['dspace.cms.news'][0].value).unlisted, undefined);
-  assert.equal(JSON.parse(dspace.state.site.metadata['dspace.cms.news'][0].value).future, 'kept', 'kept by quick actions');
+  assert.equal(JSON.parse(a1Stored().value).unlisted, undefined);
+  assert.equal(JSON.parse(a1Stored().value).future, 'kept', 'kept by quick actions');
 
   // delete: confirmation page without JavaScript, then the delete
   const before = dspace.state.patches.length;
@@ -591,6 +660,23 @@ test('news admin: a backend without the field gives a clear error', async () => 
     assert.match(await r.text(), /This DSpace has no metadata field dspace.cms.news/);
   } finally {
     KNOWN_FIELDS.add('dspace.cms.news');
+  }
+});
+
+test('news admin: a backend without the hidden field refuses to hide, nothing goes public', async () => {
+  dspace.state.features = new Set(['administratorOf']);
+  setSite({ 'dspace.cms.news': newsValues([item()]) });
+  KNOWN_FIELDS.delete('dspace.cms.news-hidden');
+  try {
+    const cookie = await login();
+    const token = tokenOf(await (await get('/admin/news', { cookie })).text());
+    await post('/admin/news', cookie, { _token: token, id: 'a1', action: 'pin' });
+    assert.equal(JSON.parse(dspace.state.site.metadata['dspace.cms.news'][0].value).pinned, true, 'other saves work');
+    await post('/admin/news', cookie, { _token: token, id: 'a1', action: 'hide' });
+    assert.equal(JSON.parse(dspace.state.site.metadata['dspace.cms.news'][0].value).hidden, false, 'not hidden in public');
+    assert.match(await (await get('/admin/news', { cookie })).text(), /dspace.cms.news-hidden/);
+  } finally {
+    KNOWN_FIELDS.add('dspace.cms.news-hidden');
   }
 });
 

@@ -441,7 +441,9 @@ menu. Plain has the slots `item.actions`, `community.actions` and
   `news-home.component.*`, `news-list.component.*`, `news-item.component.*`,
   `news-entry.component.*`, `news-head.service.ts`, `news-routes.ts`,
   `news-page.scss`; `FE/news/build.js`; `docs/news.md`.
-- **Data:** repeatable Site field `dspace.cms.news`, each value a JSON object
+- **Data:** repeatable Site fields `dspace.cms.news` (items visitors may see)
+  and `dspace.cms.news-hidden` (hidden items; dspace-iplweb returns it to site
+  administrators only, `metadata.hide`), each value a JSON object
   `{id,title,date,html,lang,pinned,hidden,slug}` (no metadata language).
   Setting `homePage.news.pageSize` (`DSPACE_HOMEPAGE_NEWS_PAGESIZE`, 5; 0
   hides the block). With a published theme the home block is a section in
@@ -465,8 +467,10 @@ menu. Plain has the slots `item.actions`, `community.actions` and
 - **Where:** `OV/iplweb-news/admin/news-admin.component.*`,
   `OV/iplweb-news/news.menu.ts`; editor
   `OV/shared/iplweb-html-editor/html-editor.component.*` (TipTap).
-- **Data:** PATCH `/api/core/sites/<uuid>` on `dspace.cms.news`, changing
-  only the value being saved after reloading the Site.
+- **Data:** PATCH `/api/core/sites/<uuid>` on `dspace.cms.news` and
+  `dspace.cms.news-hidden` (one request; hiding or showing moves an item
+  between them, a hidden item is never written to the public field),
+  changing only the value being saved after reloading the Site.
 - **Plain mapping:** in **`contrib/plugins/iplweb-news/`** (admin routes
   `/admin/news`, `/admin/news/<id>`), forms that work without JS; HTML editor
   shared with C3 (see P5). Purge page cache + shared Site after save.
