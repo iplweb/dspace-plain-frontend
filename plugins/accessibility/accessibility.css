@@ -45,7 +45,8 @@ html[data-ap]:not([data-ap-toggle]) .a11y .a11y-toggle { display: inline-flex; }
 .a11y-sizes label:nth-child(3) .a11y-a { font-size: 1.4em; }
 .a11y-sizes label:nth-child(4) .a11y-a { font-size: 1.7em; }
 .a11y-actions { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; padding-top: .75rem; border-top: 1px solid var(--border); }
-.a11y-panel a { color: var(--link); }
+/* links of the utility bar and header (their own colours) must not reach into the panel */
+.a11y .a11y-panel a[href] { color: var(--link); text-decoration-line: underline; text-underline-offset: .15em; }
 .a11y-note { margin: .6rem 0 0; font-size: .8rem; color: var(--muted); }
 
 /* ---- text size (zoom: px and rem alike; the old iplweb-portal A+ values) ---- */
