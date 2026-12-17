@@ -37,7 +37,7 @@ import { escape, html } from '../../../src/core/html.mjs';
 import { isBackendDown } from '../../../src/core/api.mjs';
 import { loadChrome, sitemapUrl, standardRobotsTxt } from '../../../src/layout/index.mjs';
 import { confirmed } from '../../../src/ui/forms.mjs';
-import { footerCredit } from '../../../plugins/common/footer-credit.mjs';
+import { dspaceLink, footerCredit } from '../../../plugins/common/footer-credit.mjs';
 import { htmlEditor, useHtmlEditor } from '../../../plugins/common/html-editor/index.mjs';
 import { useAngularMessages } from '../../../plugins/common/i18n.mjs';
 import { safeHtml, sanitizeHtml } from '../../../plugins/common/sanitize.mjs';
@@ -120,7 +120,7 @@ function standardLinks({ feedback }) {
 export function standardFooterBottom(t, { feedback = false, config } = {}) {
   const e = (key) => String(html`${t(`ng:${key}`)}`);
   const copyright = String(html`${t('ng:footer.copyright', { year: '\u0000' })}`).replace('\u0000', '{year}');
-  return `<p><a href="https://www.dspace.org/">${e('footer.link.dspace')}</a> ${copyright} `
+  return `<p>${dspaceLink(t, config)} ${copyright} `
     + `<a href="https://www.lyrasis.org/">${e('footer.link.lyrasis')}</a> ${footerCredit(t, config)}</p>`
     + `<ul>${standardLinks({ feedback }).map(([href, key]) => `<li><a href="${href}">${e(key)}</a></li>`).join('')}</ul>`;
 }
@@ -238,7 +238,7 @@ export default {
 <div class="container">
   ${top ? html`<div class="custom">${safeHtml(top)}</div>` : ''}
   ${ctx.slot('footer')}
-  ${bottom ? html`<div class="footer-bottom cms">${safeHtml(footerBottomHtml(bottom, year, ctx.app.cookieSettingsUrl?.(ctx)))}</div>` : html`<p class="copyright"><a href="https://www.dspace.org/" rel="noopener">${t('ng:footer.link.dspace')}</a>
+  ${bottom ? html`<div class="footer-bottom cms">${safeHtml(footerBottomHtml(bottom, year, ctx.app.cookieSettingsUrl?.(ctx)))}</div>` : html`<p class="copyright">${dspaceLink(t, ctx.config, ' rel="noopener"')}
   ${t('ng:footer.copyright', { year })}
   <a href="https://www.lyrasis.org/" rel="noopener">${t('ng:footer.link.lyrasis')}</a>
   <span class="credit">${footerCredit(t, ctx.config)}</span></p>

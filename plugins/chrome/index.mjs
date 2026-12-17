@@ -15,7 +15,7 @@ import { list } from '../../src/core/api.mjs';
 import { isAuthorized } from '../../src/core/authz.mjs';
 import { html } from '../../src/core/html.mjs';
 import { metaLang } from '../../src/layout/util.mjs';
-import { footerCredit } from '../common/footer-credit.mjs';
+import { dspaceLink, footerCredit } from '../common/footer-credit.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { markdownViewer } from '../common/markdown.mjs';
 import { safeHtml } from '../common/sanitize.mjs';
@@ -72,7 +72,7 @@ ${a.countdownTo ? countdown(ctx, a.countdownTo) : ''}<span class="system-alert-m
 <div class="container">
   ${custom ? html`<div class="custom">${markdownViewer(ctx, custom)}</div>` : ''}
   ${ctx.slot('footer')}
-  <p class="copyright"><a href="https://www.dspace.org/" rel="noopener">${t('ng:footer.link.dspace')}</a>
+  <p class="copyright">${dspaceLink(t, ctx.config, ' rel="noopener"')}
   ${t('ng:footer.copyright', { year })}
   <a href="https://www.lyrasis.org/" rel="noopener">${t('ng:footer.link.lyrasis')}</a>
   <span class="credit">${footerCredit(t, ctx.config)}</span></p>
