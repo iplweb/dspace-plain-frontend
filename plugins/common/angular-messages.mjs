@@ -2103,6 +2103,8 @@ export default {
 "Learning Object": "Materiał dydaktyczny",
 "Licence": "Licencja",
 "Licence URL": "Adres licencji",
+"National Library of Poland descriptors": "Deskryptory Biblioteki Narodowej",
+"Choose descriptors of the National Library of Poland (DBN): start typing and pick from the list.": "Wybierz deskryptory Biblioteki Narodowej (DBN): zacznij pisać i wybierz z listy.",
 "Map": "Mapa",
 "Musical Score": "Partytura",
 "N/A": "Nie dotyczy",
