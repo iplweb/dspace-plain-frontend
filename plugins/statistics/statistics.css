@@ -75,7 +75,7 @@
 .dl-scroll { overflow-x: auto; }
 .dl-table { width: 100%; }
 .dl-table th { text-align: left; }
-.dl-table th.num { text-align: right; }
+.dl-table th.num, .dl-table td.num { text-align: right; }
 .dl-table tfoot th, .dl-table tfoot td { font-weight: 600; }
 .dl-deleted { color: var(--muted); }
 .dl-error { font-weight: 600; }
