@@ -769,14 +769,40 @@ export function createServer(app) {
     await sendPage(req, res, value, state, extraHeaders);
   }
 
-  const server = http.createServer((req, res) => {
-    handle(req, res).catch((error) => {
+  /**
+   * The answer to an error no handler caught (an endpoint, the logged-in
+   * path): the site's own error page, 503 with Retry-After when DSpace does not
+   * answer, else 500. Plain text only when that page cannot be rendered either
+   * or the response has already started.
+   */
+  async function uncaught(req, res, error) {
+    const down = isBackendDown(error);
+    if (down) {
+      console.error(req.method, req.url, 'backend unavailable:', error.cause ?? error.message);
+    } else {
       console.error(req.method, req.url, error);
+    }
+    if (res.headersSent) {
+      res.end();
+      return;
+    }
+    const status = down ? 503 : 500;
+    try {
+      const url = new URL(req.url, 'http://localhost');
+      const ctx = makeContext(req, url, pickLanguage(req, config.languages), {}, null);
+      const headers = { 'Cache-Control': 'no-store', ...(down ? { 'Retry-After': '30' } : {}) };
+      await sendPage(req, res, await errorPage(ctx, status, error), 'off', headers);
+    } catch (renderError) {
+      console.error(req.method, req.url, 'error page failed:', renderError);
       if (!res.headersSent) {
-        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
       }
-      res.end('Internal error');
-    });
+      res.end(down ? 'Service unavailable' : 'Internal error');
+    }
+  }
+
+  const server = http.createServer((req, res) => {
+    handle(req, res).catch((error) => uncaught(req, res, error));
   });
   server.keepAliveTimeout = 65000;
   server.pageCache = cache;
