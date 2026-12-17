@@ -273,13 +273,16 @@ export async function searchView(ctx, o) {
     communities, scopeName: scopeObject?.name ?? null,
     // Angular's searchConfig: the configuration only when one is chosen (route, ?configuration=)
     csv: csv && { state: csv, configuration: o.configuration || ctx.query.get('configuration') || '', fixed: o.fixed ?? [] },
-    objects: await attachThumbnails(ctx.api, searchObjects(results.body), ctx.shared),
+    objects: await attachThumbnails(ctx.api, searchObjects(results.body), ctx.shared)
+      .then((objects) => (view.id === 'covers' || view.id === 'cards' ? attachItemCounts(ctx, objects) : objects)),
     page: searchPage(results.body),
     lazy,
     facetConfigs: facets,
     facets: loaded.map(facetData),
     searchEvent: o.trackStatistics ? searchEvent(results.body, { params, configuration, scope, sort, page }) : null,
   };
+  // plugins may load more for their components (contrib iplweb-portal: the collections' icons)
+  await ctx.app.runHooks('search.loaded', ctx, data);
   const head = feed
     ? html`<link rel="alternate" type="application/atom+xml" title="${t('ng:feed.description')}" href="${feedUrl(data)}">` : '';
   const body = render(ctx, data, o);
@@ -288,6 +291,31 @@ export async function searchView(ctx, o) {
     ctx.sendFragment(body);
   }
   return { data, head, body };
+}
+
+/**
+ * The item counts of the communities and collections among the results (the
+ * covers and cards views show them on their sheets): archivedItemsCount, which
+ * DSpace leaves at -1, filled in by a search in each one's scope (shared
+ * between visitors for a while, as the thumbnails). A count that cannot be
+ * told is left out.
+ */
+async function attachItemCounts(ctx, objects) {
+  const comcols = objects.filter((o) => (o?.type === 'community' || o?.type === 'collection') && o.uuid
+    && !(Number.isFinite(o.archivedItemsCount) && o.archivedItemsCount >= 0));
+  await Promise.all(comcols.map(async (o) => {
+    try {
+      const r = await ctx.api.get(`/api/discover/search/objects?dsoType=ITEM&size=1&scope=${o.uuid}`, ctx.shared);
+      const n = r.ok ? r.body?._embedded?.searchResult?.page?.totalElements : null;
+      if (Number.isFinite(n)) {
+        o.archivedItemsCount = n;
+      }
+    } catch (error) {
+      // a timeout or reset: this sheet goes without its count, the page is still rendered
+      console.error('item count', o.uuid, error);
+    }
+  }));
+  return objects;
 }
 
 /**

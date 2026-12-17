@@ -395,6 +395,40 @@ ${String(thumb) ? html`<a class="thumb-link" href="${dsoUrl(item)}" tabindex="-1
       }
       return { title, lines, authors, year: dso.type === 'item' ? String(meta(dso, 'dc.date.issued') ?? '').slice(0, 4) : '' };
     };
+    const isComcol = (dso) => dso.type === 'community' || dso.type === 'collection';
+    /** Items in a community or collection (archivedItemsCount; the search plugin counts them in the covers and cards views), '' when not known. */
+    const itemCountText = (ctx, dso) => {
+      const n = dso.archivedItemsCount;
+      if (!Number.isFinite(n) || n < 0) {
+        return '';
+      }
+      const key = `cover.count.${new Intl.PluralRules(ctx.lang).select(n)}`;
+      const word = ctx.t(key);
+      // a language without that plural form among the messages: its "other"
+      return `${new Intl.NumberFormat(ctx.lang).format(n)} ${word === key ? ctx.t('cover.count.other') : word}`;
+    };
+    /**
+     * An icon for the sheet of a community or collection without a logo
+     * (SVG markup, aria-hidden), '' for none; contrib iplweb-portal gives the
+     * icons of its home page cards.
+     */
+    app.component('comcolIcon', () => '');
+    /**
+     * What a cover sheet shows under the image, or alone without one: for an
+     * item a title page of authors, title and year; for a community or a
+     * collection without a logo a sheet in the primary colour with its icon
+     * (comcolIcon), name and item count, so it does not pass for a book.
+     */
+    const coverSheet = (ctx, dso, { image, title, names, year }, cls = '') => {
+      if (!image && isComcol(dso)) {
+        const icon = ctx.c.comcolIcon(dso);
+        const count = itemCountText(ctx, dso);
+        return html`<span class="${cls}cover-page cover-page-comcol" aria-hidden="true"><span class="cover-comcol">${icon ? html`<span class="cover-comcol-icon">${icon}</span>` : ''}<span class="cover-comcol-name">${title}</span>${count ? html`<span class="cover-comcol-count">${count}</span>` : ''}</span></span>`;
+      }
+      // the title page is there under the image too: shown when the image does not load (themes/dspace)
+      const generated = html`<span class="cover-generated">${names ? html`<span class="cover-generated-authors">${names}</span>` : ''}<span class="cover-generated-title">${title}</span>${year ? html`<span class="cover-generated-year">${year}</span>` : ''}</span>`;
+      return html`<span class="${cls}cover-page${image ? ' has-image' : ''}" aria-hidden="true">${generated}${image ? html`<img src="${image}" alt="" loading="lazy" decoding="async">` : ''}</span>`;
+    };
     /** The address of a result's thumbnail (an item) or logo (a community, a collection), null without one. */
     const cardImage = (ctx, dso) => {
       const content = dso._embedded?.thumbnail?._links?.content?.href ?? dso._embedded?.logo?._links?.content?.href;
@@ -438,13 +472,15 @@ ${thumb}
       const image = cardImage(ctx, dso);
       const { title, authors, year } = cardContent(ctx, dso);
       const names = authors.slice(0, 3).join('; ') + (authors.length > 3 ? ' …' : '');
-      const byline = [year, authors.length ? authors[0] + (authors.length > 1 ? ' …' : '') : ''].filter(Boolean).join(' · ');
+      const comcol = isComcol(dso);
+      // a community or collection: its item count, under its logo (without one the sheet shows it)
+      const byline = comcol
+        ? (image ? itemCountText(ctx, dso) : '')
+        : [year, authors.length ? authors[0] + (authors.length > 1 ? ' …' : '') : ''].filter(Boolean).join(' · ');
       // the type badge only where it tells something: not on every publication
       const plainItem = dso.type === 'item' && (!dso.entityType || ['Publication', 'none'].includes(dso.entityType));
-      // the title page is there under the image too: shown when the image does not load (themes/dspace)
-      const generated = html`<span class="cover-generated">${names ? html`<span class="cover-generated-authors">${names}</span>` : ''}<span class="cover-generated-title">${title}</span>${year ? html`<span class="cover-generated-year">${year}</span>` : ''}</span>`;
       return html`<article class="cover-card"><a class="cover-link" href="${href}">
-<span class="cover-page${image ? ' has-image' : ''}" aria-hidden="true">${generated}${image ? html`<img src="${image}" alt="" loading="lazy" decoding="async">` : ''}</span>
+${coverSheet(ctx, dso, { image, title, names, year })}
 <span class="cover-caption">${plainItem ? '' : ctx.c.typeBadge(dso)}<span class="cover-title">${title}</span>${byline ? html`<span class="cover-meta">${byline}</span>` : ''}</span>
 </a></article>`;
     });
@@ -463,17 +499,19 @@ ${thumb}
       const { title, lines, authors, year } = cardContent(ctx, dso);
       const plainItem = dso.type === 'item' && (!dso.entityType || ['Publication', 'none'].includes(dso.entityType));
       const names = authors.slice(0, 3).join('; ') + (authors.length > 3 ? ' …' : '');
-      const generated = html`<span class="cover-generated">${names ? html`<span class="cover-generated-authors">${names}</span>` : ''}<span class="cover-generated-title">${title}</span>${year ? html`<span class="cover-generated-year">${year}</span>` : ''}</span>`;
       let text;
       if (dso.type === 'item' && (plainItem || authors.length)) {
         const abstract = lines.find(([, cls]) => cls === 'abstract')?.[0];
         const facts = [year, metaIn(dso, 'dc.publisher', ctx.lang)].filter(Boolean).join(' · ');
         text = [[names, 'authors'], [facts, 'muted'], [abstract, 'abstract']];
+      } else if (isComcol(dso)) {
+        // a community or collection: its item count over the description
+        text = [[itemCountText(ctx, dso), 'muted'], ...lines];
       } else {
         text = lines;
       }
       return html`<article class="row-card">
-<span class="row-card-cover cover-page${image ? ' has-image' : ''}" aria-hidden="true">${generated}${image ? html`<img src="${image}" alt="" loading="lazy" decoding="async">` : ''}</span>
+${coverSheet(ctx, dso, { image, title, names, year }, 'row-card-cover ')}
 <div class="row-card-body">
   ${plainItem ? '' : ctx.c.typeBadge(dso)}
   <h3 class="card-title"><a class="card-link" href="${href}">${title}</a></h3>

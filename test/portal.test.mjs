@@ -19,7 +19,7 @@ import { cardCount, coverIndex, formatCount, initials, layoutAttributes } from '
 import { createOnlineTracker, isBotAgent, ONLINE_MINUTES } from '../contrib/plugins/iplweb-portal/online.mjs';
 import { presetById } from '../contrib/themes/iplweb/engine/presets.mjs';
 import { contrastPairs, renderTheme } from '../contrib/themes/iplweb/render.mjs';
-import { portalDemo } from './e2e/portal-demo.mjs';
+import { COLLECTIONS, portalDemo } from './e2e/portal-demo.mjs';
 
 let dspace;
 let root;
@@ -174,6 +174,26 @@ test('communities.show: the collections of a single top community as the cards, 
   const all = await (await fetch(`${await startSite({ communities: { show: 'collections' } })}/`)).text();
   assert.equal((all.match(/<li class="portal-card">/g) ?? []).length, 3);
   assert.match(all, /<h3><a href="\/collections\/f0000000-0000-4000-8000-000000000003">Inne publikacje<\/a><\/h3>/);
+});
+
+test('search results: the collections\' sheets carry the home page cards\' icons (covers and cards views)', async () => {
+  const portal = { communities: { icons: { Monografie: 'open-book', '123456789/12': 'graduation' }, defaultIcon: 'folder' } };
+  const base = await startSite(portal, { plugins: ['../plugins/chrome/index.mjs', '../plugins/search/index.mjs'] });
+  const get = async (q) => (await (await fetch(`${base}/search?query=kolekcje&${q}`)).text()).replace(/[\u00a0\u202f]/g, ' ');
+  const sheet = (page, uuid) => new RegExp(`href="/collections/${uuid}">\\s*(<span class="cover-page cover-page-comcol"[\\s\\S]*?</span></span></span>)`).exec(page)?.[1];
+  const covers = await get('view=covers');
+  // by name, by handle, the default icon; the count a search in each one's scope (Polish plurals)
+  const [mono, text, other] = COLLECTIONS.map((c) => sheet(covers, c.uuid));
+  assert.match(mono, /<span class="cover-comcol"><span class="cover-comcol-icon"><svg [^>]*aria-hidden="true"[^>]*><path d="M2 4h7a3 3/);
+  assert.match(mono, /<span class="cover-comcol-name">Monografie<\/span><span class="cover-comcol-count">120 pozycji<\/span>/);
+  assert.match(text, /<path d="M2 9l10-5 10 5-10 5z"\/>/, 'graduation (by handle)');
+  assert.match(text, /214 pozycji/);
+  assert.match(other, /<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8/, 'folder (defaultIcon)');
+  // the small sheets of the cards view too
+  assert.match(await get('view=cards'), /<span class="row-card-cover cover-page cover-page-comcol" aria-hidden="true"><span class="cover-comcol"><span class="cover-comcol-icon"><svg/);
+  // without an icon for it (defaultIcon ""): the sheet without one
+  const bare = await (await fetch(`${await startSite({ communities: { icons: {}, defaultIcon: '' } }, { plugins: ['../plugins/chrome/index.mjs', '../plugins/search/index.mjs'] })}/search?query=kolekcje&view=covers`)).text();
+  assert.match(bare, /<span class="cover-comcol"><span class="cover-comcol-name">Monografie<\/span>/);
 });
 
 test('counters below their minimum and unreachable statistics are left out', async () => {

@@ -158,6 +158,20 @@ mark, em.hl { background: var(--mark); color: inherit; }
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; overflow: hidden; }
 .cover-generated-year { font-size: 6.5cqw; color: #495057; }
 .cover-generated mark { background: none; color: inherit; }
+/* a community or collection without a logo: not a title page but a sheet in the primary colour (the
+   pair the theme checks for buttons and the current page) with its icon, name and item count, two
+   sheets of a pile behind it; the count left out on the cards view's small sheet */
+.cover-page-comcol { background: var(--primary, #43515f); border-color: var(--primary, #43515f); color: var(--primary-text, #fff);
+  box-shadow: 5px -5px 0 -1px #f3f4f1, 5px -5px 0 0 rgba(0, 0, 0, .2), 10px -10px 0 -1px #e7e8e4, 10px -10px 0 0 rgba(0, 0, 0, .2), 0 .35rem .9rem rgba(0, 0, 0, .12); }
+.cover-link:hover .cover-page-comcol { box-shadow: 5px -5px 0 -1px #f3f4f1, 5px -5px 0 0 rgba(0, 0, 0, .2), 10px -10px 0 -1px #e7e8e4, 10px -10px 0 0 rgba(0, 0, 0, .2), 0 .5rem 1.2rem rgba(0, 0, 0, .2); }
+.cover-page-comcol::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3.5cqw; background: var(--ap-accent, currentColor); }
+.cover-comcol { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7cqw; padding: 10cqw; text-align: center; }
+.cover-comcol-icon { display: flex; align-items: center; justify-content: center; width: 36cqw; height: 36cqw; border: max(1.5px, .9cqw) solid currentColor; border-radius: 50%; }
+.cover-comcol-icon svg { width: 52%; height: 52%; stroke-width: 1.75; }
+.cover-comcol-name { font-family: var(--font-heading, inherit); font-weight: 700; font-size: max(.7rem, 9.5cqw); line-height: 1.2; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.cover-comcol-count { font-size: max(.75rem, 6cqw); }
+@container (max-width: 9rem) { .cover-comcol-count { display: none; } }
 .cover-caption { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; min-width: 0; }
 .cover-caption .badge { font-size: .7rem; }
 .cover-title { font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }

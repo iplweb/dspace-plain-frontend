@@ -188,6 +188,10 @@ export async function portalDemo(port = 0, { empty = false, single = false } = {
       const item = { ...items[0], metadata: { ...items[0]?.metadata, 'dc.subject': [{ value: other[0], language: other[1], place: 0 }, { value, language, place: 1 }] } };
       return { json: result(empty ? [] : [item], n(count)) };
     }
+    // the collections as search results (query "kolekcje"): as DSpace, without their item counts (-1) and logos
+    if (query.get('query') === 'kolekcje') {
+      return { json: result(COLLECTIONS.map((c) => ({ ...c, archivedItemsCount: -1, _embedded: { logo: null } })), COLLECTIONS.length) };
+    }
     if (NO_RESULTS.includes(query.get('query'))) {
       return { json: result([], 0) };
     }
