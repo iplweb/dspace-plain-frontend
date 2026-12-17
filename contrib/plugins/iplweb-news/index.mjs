@@ -2,8 +2,9 @@
 // dspace-iplweb's dspace.cms.* fields).
 //
 // dspace-iplweb news ("Aktualności", dspace-iplweb docs/news.md), on the same
-// data as dspace-iplweb's Angular UI (Site field dspace.cms.news, one JSON
-// value per item, see model.mjs):
+// data as dspace-iplweb's Angular UI (Site fields dspace.cms.news and, for
+// hidden items, dspace.cms.news-hidden, which only site administrators can
+// read; one JSON value per item, see model.mjs):
 //
 //   home page    block of the latest items for the UI language, pinned first
 //                (slot home.top, data-ap-section="news"); absent when empty.
@@ -27,12 +28,17 @@
 //                (/admin/news/new, /admin/news/<id>)
 //                with the shared HTML editor and a translation (title and
 //                text) for each other UI language. Every save reloads the Site,
-//                changes only that item and writes the field back (remove +
-//                add), invalid stored values untouched; then the caches are
-//                invalidated (app.invalidate({ site: true })).
+//                changes only that item and writes both fields back (remove +
+//                add; hidden items to the hidden field, so hiding or showing
+//                moves an item, and an item still marked hidden in the public
+//                field moves there at the next save), invalid stored values
+//                untouched in their field; then the caches are invalidated
+//                (app.invalidate({ site: true })).
 //
 // Opt-in: PLUGINS=iplweb-news. On a DSpace without the
-// dspace.cms.news field nothing is shown; saving reports the missing field.
+// dspace.cms.news field nothing is shown; saving reports the missing field
+// (hiding an item needs dspace.cms.news-hidden too, dspace-iplweb 0.5.4).
+// A hidden item is never written to the public field.
 
 import { html } from '../../../src/core/html.mjs';
 import { siteOrigin } from '../../../src/layout/util.mjs';
@@ -46,8 +52,8 @@ import {
 } from '../../../plugins/common/site-admin.mjs';
 import messages from './messages.mjs';
 import {
-  NEWS_FIELD, NEWS_LIMITS, excerpt, firstImage, formatNewsDate, localizeNews, newId, newsLanguages, newsSlugs, paginate,
-  serializeNewsItem, siteNews, slugLanguage, slugify, sortNews, storedSize, today, uniqueSlug, validateNewsItem,
+  NEWS_FIELD, NEWS_HIDDEN_FIELD, NEWS_LIMITS, excerpt, firstImage, formatNewsDate, localizeNews, newId, newsFieldValues,
+  newsLanguages, newsSlugs, paginate, siteNews, slugLanguage, slugify, sortNews, storedSize, today, uniqueSlug, validateNewsItem,
   visibleNews,
 } from './model.mjs';
 
@@ -109,7 +115,10 @@ ${text ? html`<p class="news-excerpt">${text}</p>` : ''}
 </article>`;
 }
 
-/** The news of the Site as visitors get it (shared cache, already loaded for the page). */
+/**
+ * The news of the Site as the visitor gets it (already loaded for the page;
+ * shared between anonymous visitors only): hidden items only for administrators.
+ */
 async function allNews(ctx) {
   const { site } = await loadChrome(ctx);
   return siteNews(site).items;
@@ -164,22 +173,28 @@ class NewsSaveError extends Error {
 
 /**
  * Reloads the Site, applies change(news) → new item list, checks the limits
- * and writes the field (remove + add, invalid values kept at the end), as
- * dspace-iplweb's NewsService.update. Returns the saved { items, invalid }.
+ * and writes both fields in one PATCH (remove + add, invalid values kept at
+ * the end of their field; hidden items to the hidden field), as
+ * dspace-iplweb's NewsService.update. Returns the saved { items, invalid, invalidHidden }.
  */
 async function updateNews(ctx, change) {
   const site = await loadSite(ctx);
   const news = siteNews(site);
   const items = change(news);
-  if (storedSize(items, news.invalid) > NEWS_LIMITS.total) {
+  if (storedSize(items, news.invalid, news.invalidHidden) > NEWS_LIMITS.total) {
     throw new NewsSaveError('total-too-big');
   }
-  const values = [...items.map(serializeNewsItem), ...news.invalid].map((value) => ({ value, language: null }));
-  const r = await patchSite(ctx, siteFieldOperations(site, NEWS_FIELD, values), { site });
+  const { visible, hidden } = newsFieldValues(items, news);
+  const asValues = (list) => list.map((value) => ({ value, language: null }));
+  const operations = [
+    ...siteFieldOperations(site, NEWS_FIELD, asValues(visible)),
+    ...siteFieldOperations(site, NEWS_HIDDEN_FIELD, asValues(hidden)),
+  ];
+  const r = await patchSite(ctx, operations, { site });
   if (!r.ok) {
     throw new NewsSaveError('save', r.message);
   }
-  return { items, invalid: news.invalid };
+  return { items, invalid: news.invalid, invalidHidden: news.invalidHidden };
 }
 
 function saveErrorText(ctx, error) {
@@ -284,7 +299,8 @@ async function listPage(ctx) {
   const site = await loadSite(ctx);
   const news = siteNews(site);
   const items = sortNews(news.items);
-  const used = Math.min(100, Math.round(storedSize(news.items, news.invalid) * 100 / NEWS_LIMITS.total));
+  const used = Math.min(100, Math.round(storedSize(news.items, news.invalid, news.invalidHidden) * 100 / NEWS_LIMITS.total));
+  const invalidCount = news.invalid.length + news.invalidHidden.length;
   const token = html`<input type="hidden" name="_token" value="${ctx.session.formToken}">`;
   const actionButton = (item, action, label, extra = {}) => html`<form method="post" action="/admin/news">${token}<input type="hidden" name="id" value="${item.id}">${extra.confirm
     ? ctx.c.uiDangerButton({ label, name: 'action', value: action, confirm: extra.confirm })
@@ -328,7 +344,7 @@ ${actionButton(item, 'delete', t('iplweb.news.admin.delete'), { confirm: t('iplw
   })}
 <p class="muted">${t('iplweb.news.admin.usage', { count: news.items.length, max: NEWS_LIMITS.items, percent: used })}</p>`
     : html`<p class="muted">${t('iplweb.news.admin.none')}</p>`}
-${news.invalid.length ? html`<p class="flash flash-warning" role="status">${t('iplweb.news.admin.invalid', { count: news.invalid.length })}</p>` : ''}`,
+${invalidCount ? html`<p class="flash flash-warning" role="status">${t('iplweb.news.admin.invalid', { count: invalidCount })}</p>` : ''}`,
   };
 }
 

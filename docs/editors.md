@@ -54,7 +54,7 @@ edit" the form. MD = Markdown when `markdown.enabled`, else sanitized HTML.
 | Group description | `dc.description` (group) | text | textarea | text | unchanged |
 | LDN service description, COAR Notify texts | service `description` | text | textarea | text | unchanged |
 | E-mail templates | — | not editable in Angular | — | — | — |
-| News (dspace-iplweb) | Site `dspace.cms.news` | HTML (dspace-iplweb) | dspace-iplweb's HTML editor | HTML editor, sanitized on save | unchanged |
+| News (dspace-iplweb) | Site `dspace.cms.news`, hidden items `dspace.cms.news-hidden` | HTML (dspace-iplweb) | dspace-iplweb's HTML editor | HTML editor, sanitized on save | unchanged |
 | Site texts (dspace-iplweb) | `dspace.cms.*`, Site `dc.rights` | HTML (dspace-iplweb) | dspace-iplweb's HTML editor | HTML editor, sanitized on save | unchanged (HTML, as dspace-iplweb, also with `MARKDOWN_ENABLED`) |
 
 Angular 10.1 also puts many metadata values into pages as sanitized HTML
