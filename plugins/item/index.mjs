@@ -138,7 +138,9 @@ function citationTags(ctx, item, files) {
   add('citation_issue', metaAll(item, 'oaire.citation.issue'));
   add('citation_keywords', [metaAll(item, 'dc.subject').map(hierarchyLeaf).join('; ')]);
   add('citation_language', metaAll(item, 'dc.language.iso'));
-  const pdf = files.find((f) => f.mimetype === 'application/pdf');
+  // Only a PDF anyone can download: Scholar treats a citation_pdf_url that
+  // answers 403 (a hidden file, a file under embargo) as a broken full text.
+  const pdf = files.find((f) => f.mimetype === 'application/pdf' && f.access === 'open.access');
   if (pdf) {
     add('citation_pdf_url', [`${origin}/bitstreams/${pdf.uuid}/download`]);
   }
