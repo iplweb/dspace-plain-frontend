@@ -335,7 +335,7 @@ export default {
     }
     function searchToggleHtml(ctx) {
       const label = ctx.t('portal.menu.search');
-      return html`<a class="portal-search-toggle" href="/search" data-quick-search-open title="${label} (/)" aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></a>`;
+      return html`<a class="portal-search-toggle" href="/search" data-quick-search-open data-placeholder="${ctx.t('portal.search.type')}" data-placeholder-keys="${ctx.t('portal.search.type.keys')}" title="${label} (/)" aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></a>`;
     }
     function phoneButtonsHtml(ctx) {
       const { t } = ctx;

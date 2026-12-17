@@ -284,8 +284,8 @@ plain's admin sidebar (`plugins/admin-menu`).
   nothing selected) sends the field's own form, so its scope, filters and
   target stay and its `submit` event bubbles to page scripts. `/` focuses the
   search page's field when there is one, else the header field (hidden by
-  iplweb-portal `nav.search` false: the magnifier before the login menu
-  opens it under the header); Esc closes
+  iplweb-portal `nav.search` false: `search-toggle.js` opens it in a panel
+  under the header, or the phone menu below 768 px); Esc closes
   the list, a second Esc goes back where `/` came from or leaves the field.
   The search page's query (the value the page came with) does not open the
   list by itself.

@@ -1,6 +1,6 @@
 // Quick search loader (iplweb-quick-search, see index.mjs): "/" focuses the
-// search page's field, else the header one (hidden: clicks its opener,
-// [data-quick-search-open]); qs.js loads on the first focus of a field.
+// search page's field, else the header one; qs.js loads on the first focus
+// of any input[data-quick-search].
 (() => {
   const FIELD = 'input[data-quick-search]';
   let loaded = false;
@@ -25,8 +25,7 @@
     const page = document.querySelector('input[data-quick-search=page]');
     const c = config();
     const input = shown(page) ? page : c && c.querySelector('input[name=query]');
-    const open = document.querySelector('[data-quick-search-open]');
-    if (!shown(input)) { if (shown(open)) { e.preventDefault(); open.click(); } return; }
+    if (!shown(input)) return;
     e.preventDefault();
     input.qsBack = document.activeElement !== document.body ? document.activeElement : null;
     input.focus();

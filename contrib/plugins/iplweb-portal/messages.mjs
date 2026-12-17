@@ -43,6 +43,8 @@ export default {
     'portal.footer': 'More',
     'portal.menu': 'Menu',
     'portal.menu.search': 'Search',
+    'portal.search.type': 'Type to search titles, authors, collections…',
+    'portal.search.type.keys': 'Type a title, an author, a collection… · “/” opens the search on any page',
   },
   pl: {
     'portal.topbar': 'Dostępność i odnośniki',
@@ -89,5 +91,7 @@ export default {
     'portal.footer': 'Więcej',
     'portal.menu': 'Menu',
     'portal.menu.search': 'Szukaj',
+    'portal.search.type': 'Wpisz, aby wyszukać tytuły, autorów, kolekcje…',
+    'portal.search.type.keys': 'Wpisz, aby wyszukać tytuły, autorów, kolekcje… · „/” otwiera wyszukiwanie na każdej stronie',
   },
 };
