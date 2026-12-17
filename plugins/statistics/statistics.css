@@ -64,3 +64,18 @@
   .stat-map-radio-pl:checked ~ .stat-map-tabs .stat-map-tab-pl, .stat-map-radio-eu:checked ~ .stat-map-tabs .stat-map-tab-eu,
   .stat-map-radio-world:checked ~ .stat-map-tabs .stat-map-tab-world { border-width: 3px; }
 }
+
+/* file downloads over a period (downloads.mjs): the form in one row where it fits, the table scrolls */
+.dl-form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem 1rem; margin: 1rem 0; }
+.dl-form .ui-field { min-width: 10rem; }
+.dl-form select { max-width: 24rem; }
+.dl-zero, .dl-submit { margin: 0; }
+.dl-period { font-weight: 600; }
+.dl-export { display: flex; flex-wrap: wrap; gap: .5rem; }
+.dl-scroll { overflow-x: auto; }
+.dl-table { width: 100%; }
+.dl-table th { text-align: left; }
+.dl-table th.num { text-align: right; }
+.dl-table tfoot th, .dl-table tfoot td { font-weight: 600; }
+.dl-deleted { color: var(--muted); }
+.dl-error { font-weight: 600; }
