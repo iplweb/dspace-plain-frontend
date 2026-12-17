@@ -124,7 +124,9 @@ export function downloadsTable(body, { t, lang }) {
 <tbody>${rows.map((r) => {
     const title = r.item?.title || r.item?.handle || r.item?.id || '';
     const href = isUuid(r.item?.id ?? '') ? `/items/${r.item.id}` : null;
-    const file = r.bitstream?.deleted ? html`<span class="dl-deleted">${r.bitstream?.name || ''} (${t('dl.deleted')})</span>` : (r.bitstream?.name ?? '');
+    const name = r.bitstream?.name ?? '';
+    const deleted = r.bitstream?.deleted ? html`<span class="dl-deleted">${name ? `${name} ` : ''}(${t('dl.deleted')})</span>` : '';
+    const file = deleted || name;
     return html`<tr><td>${href ? html`<a href="${href}">${title}</a>` : title}</td><td>${r.collection ?? ''}</td><td>${file}</td><td>${r.bitstream?.format ?? ''}</td><td class="num">${number(downloadsOf(r), lang)}</td></tr>`;
   })}</tbody>
 <tfoot><tr><th scope="row" colspan="4">${t('dl.total', { files: number(rows.length, lang) })}</th><td class="num">${number(total, lang)}</td></tr></tfoot>

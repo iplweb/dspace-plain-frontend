@@ -60,6 +60,9 @@ test('table: items linked and escaped, deleted files marked, numbers in the page
   assert.match(out, /<span class="dl-deleted">old\.pdf \(dl\.deleted\)<\/span>/);
   assert.match(out, /<tfoot><tr><th scope="row" colspan="4">dl\.total\{&quot;files&quot;:&quot;2&quot;\}<\/th><td class="num">12\s347<\/td>/);
   assert.match(String(downloadsTable({ rows: [] }, { t, lang: 'pl' })), /dl\.none/);
+  // DSpace no longer knows the deleted file's name
+  assert.match(String(downloadsTable({ rows: [{ item: { id: ITEM, title: 'X' }, bitstream: { id: 'b3', name: '', format: '', deleted: true }, downloads: 1 }] }, { t, lang: 'pl' })),
+    /<td><span class="dl-deleted">\(dl\.deleted\)<\/span><\/td>/);
 });
 
 // ---- pages ----------------------------------------------------------------------
