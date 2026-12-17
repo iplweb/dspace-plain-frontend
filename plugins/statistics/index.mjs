@@ -40,6 +40,7 @@ import { html } from '../../src/core/html.mjs';
 import { dsoUrl, isUuid } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { readBody, sendJson } from '../common/rest.mjs';
+import { registerItemDownloads } from './downloads-item.mjs';
 import { registerDownloads } from './downloads.mjs';
 import { countryCode, countryName, monthLabel, number } from './labels.mjs';
 import { POLAND_SVG, WORLD_SVG, statsMap } from './map.mjs';
@@ -218,10 +219,11 @@ async function statisticsPage(ctx, kind, id) {
   }
   const back = object ? dsoUrl(object.body) : '/';
   // site administrators: the file downloads over a period (downloads.mjs), of
-  // this community or collection
+  // this community or collection; an item's downloads over time (downloads-item.mjs)
   const scoped = kind === 'community' || kind === 'collection' ? `?scope=${id}` : '';
+  const downloadsHref = kind === 'item' ? `/statistics/downloads/items/${id}` : `/statistics/downloads${scoped}`;
   const downloads = ctx.session && await ctx.can('administratorOf')
-    ? html`<p class="stat-downloads"><a class="button secondary" href="/statistics/downloads${scoped}">${t('dl.link')}</a></p>` : '';
+    ? html`<p class="stat-downloads"><a class="button secondary" href="${downloadsHref}">${t(kind === 'item' ? 'dl.item.link' : 'dl.link')}</a></p>` : '';
   return {
     title: `${t('stats.title')}: ${name}`,
     head: html`<meta name="robots" content="noindex">`,
@@ -271,6 +273,7 @@ export default {
 
     app.route('/statistics', (ctx) => statisticsPage(ctx, 'site'));
     registerDownloads(app); // before /statistics/:kind/:id
+    registerItemDownloads(app);
     app.route('/statistics/:kind/:id', (ctx) => {
       const kind = KINDS[ctx.params.kind];
       if (!kind) {

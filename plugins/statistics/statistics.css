@@ -73,9 +73,43 @@
 .dl-period { font-weight: 600; }
 .dl-export { display: flex; flex-wrap: wrap; gap: .5rem; }
 .dl-scroll { overflow-x: auto; }
-.dl-table { width: 100%; }
+/* fixed columns: the item at most ~40 % of the width, every cell on one line, cut with an
+   ellipsis (the whole text stays in the page for screen readers and in the tooltip) */
+.dl-table { width: 100%; table-layout: fixed; }
+.dl-table col.dl-col-item { width: 40%; }
+.dl-table col.dl-col-collection { width: 17%; }
+.dl-table col.dl-col-file { width: 23%; }
+.dl-table col.dl-col-format { width: 10%; }
+.dl-table col.dl-col-num { width: 10%; }
+.dl-files col.dl-col-file { width: 65%; }
+.dl-files col.dl-col-format { width: 20%; }
+.dl-files col.dl-col-num { width: 15%; }
+.dl-table th, .dl-table td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl-cut { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-item { display: flex; align-items: baseline; gap: .35rem; min-width: 0; }
+.dl-item .dl-cut { flex: 0 1 auto; min-width: 0; }
+.dl-open { flex: none; text-decoration: none; }
+/* narrow screens: the table keeps readable columns and scrolls sideways */
+@media (max-width: 48rem) { .dl-table:not(.dl-files) { min-width: 44rem; } }
+.dl-range { margin: .5rem 0 .25rem; color: var(--muted); }
 .dl-table th { text-align: left; }
 .dl-table th.num, .dl-table td.num { text-align: right; }
 .dl-table tfoot th, .dl-table tfoot td { font-weight: 600; }
 .dl-deleted { color: var(--muted); }
 .dl-error { font-weight: 600; }
+
+/* one item's downloads over time (downloads-item.mjs): presets as buttons, the chart, its data */
+.dl-presets ul { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.dl-figure { margin: 1rem 0 .5rem; }
+.dl-chart { display: block; width: 100%; max-width: 60rem; height: auto; color: var(--text); }
+.dl-chart .dl-bar { fill: var(--primary); } /* on the page colour: 3:1, like .stat-bar .fill */
+.dl-chart .dl-grid { stroke: color-mix(in srgb, var(--text) 25%, var(--bg)); stroke-width: 1; }
+.dl-chart .dl-axis { fill: currentColor; font-size: 12px; font-variant-numeric: tabular-nums; }
+.dl-figure figcaption { margin-top: .25rem; color: var(--muted); font-size: .9rem; }
+.dl-data { margin: 0 0 1rem; }
+.dl-data table { width: auto; min-width: 16rem; }
+@media (forced-colors: active) {
+  .dl-chart .dl-bar { fill: Highlight; }
+  .dl-chart .dl-grid { stroke: CanvasText; }
+  .dl-chart .dl-axis { fill: CanvasText; }
+}
