@@ -22,6 +22,7 @@ import {
 import { fontStack } from './engine/fonts.mjs';
 import { defaultScheme, flatten, otherMode, schemeColors } from './engine/palette.mjs';
 import { checkCustomCss } from './engine/sanitize.mjs';
+import { paletteById, withPalette } from './engine/schemes.mjs';
 import { layoutCss } from './layouts.mjs';
 import { ORCID_GREEN, ORCID_RING } from '../../../plugins/item/author-links.mjs';
 
@@ -95,6 +96,8 @@ export const COVER_COLORS = ['#7a1f2b', '#2f4a3a', '#3b4a63'];
  * badges, generated covers, the call-to-action box), derived like the rest.
  */
 function portalColors(theme, c, { fill, fillText, bannerFlat, cardBg, dark }) {
+  // text on the portal's coloured parts: 7:1 (AAA) in the visitor's high contrast
+  const min = theme.highContrast ? 7 : 4.5;
   // the banner the portal's text sits on: the theme's banner variant
   const banner = theme.home.banner;
   const heroBg = banner === 'image' || banner === 'tall' ? bannerFlat : banner === 'split' ? c.surface : fill;
@@ -106,22 +109,22 @@ function portalColors(theme, c, { fill, fillText, bannerFlat, cardBg, dark }) {
     topbarBg: fill,
     topbarText: fillText,
     topbarChip: chip,
-    topbarChipText: readableHsl(fillText, chip),
+    topbarChipText: readableHsl(fillText, chip, min),
     heroBg,
-    heroText: readableHsl(heroText, heroBg),
-    heroEyebrow: readableHsl(c.accent, heroBg),
-    heroMuted: readableHsl(mix(heroText, heroBg, 0.15), heroBg),
+    heroText: readableHsl(heroText, heroBg, min),
+    heroEyebrow: readableHsl(c.accent, heroBg, min),
+    heroMuted: readableHsl(mix(heroText, heroBg, 0.15), heroBg, min),
     searchBtn,
     searchBtnText: textOn(searchBtn),
     oaBg,
-    oaText: readableHsl(dark ? '#86efac' : '#14532d', oaBg),
+    oaText: readableHsl(dark ? '#86efac' : '#14532d', oaBg, min),
     covers: [fill, ...COVER_COLORS].map((bg) => [bg, textOn(bg)]),
     ctaBg: fill,
-    ctaTitle: readableHsl(c.accent, fill),
-    ctaText: readableHsl(mix(fillText, fill, 0.15), fill),
+    ctaTitle: readableHsl(c.accent, fill, min),
+    ctaText: readableHsl(mix(fillText, fill, 0.15), fill, min),
     ctaButton: fillText,
     ctaButtonText: readableHsl(fill, fillText),
-    ...bannerColours(c, bannerFlat),
+    ...bannerColours(c, bannerFlat, min),
   };
 }
 
@@ -131,17 +134,17 @@ function portalColors(theme, c, { fill, fillText, bannerFlat, cardBg, dark }) {
  * primary colour: a dark banner in a mode whose primary colour has to be light
  * enough for buttons and links on the page.
  */
-function bannerColours(c, bg) {
-  const text = readableHsl(c.bannerText, bg);
+function bannerColours(c, bg, min = 4.5) {
+  const text = readableHsl(c.bannerText, bg, min);
   const chip = shade(bg, 0.12);
   return {
     onBannerBg: bg,
     onBannerText: text,
-    onBannerAccent: readableHsl(c.accent, bg),
-    onBannerMuted: readableHsl(mix(text, bg, 0.15), bg),
+    onBannerAccent: readableHsl(c.accent, bg, min),
+    onBannerMuted: readableHsl(mix(text, bg, 0.15), bg, min),
     onBannerChip: chip,
-    onBannerChipText: readableHsl(text, chip),
-    onBannerButtonText: readableHsl(bg, text),
+    onBannerChipText: readableHsl(text, chip, min),
+    onBannerButtonText: readableHsl(bg, text, min),
   };
 }
 
@@ -410,6 +413,41 @@ function colorCss(theme, warnings) {
       css.push(block(`html[data-ap][data-scheme="${mode}"]:root`, vars));
       if (defaultScheme(theme) === 'system') {
         css.push(`@media (prefers-color-scheme: ${mode}) {\n${block('html[data-ap]:not([data-scheme]):root', vars)}\n}`);
+      }
+    }
+  }
+  css.push(highContrastCss(theme, warnings));
+  return css.join('\n');
+}
+
+/**
+ * The visitor's high contrast (plugins/accessibility: <html data-contrast="high">):
+ * the theme with the high-contrast palette in place of its own colours (its
+ * layout, fonts and custom CSS kept), in each mode the theme renders. The
+ * selectors outrank the theme's own mode rules (one more attribute).
+ */
+export function highContrastTheme(theme) {
+  return { ...withPalette(theme, paletteById('accessible')), highContrast: true };
+}
+function highContrastCss(theme, warnings) {
+  const hc = highContrastTheme(theme);
+  const modes = renderedModes(theme);
+  const first = initialMode(theme);
+  const css = [];
+  for (const mode of modes) {
+    for (const p of contrastPairs(hc, mode)) {
+      if (p.ratio < p.min) {
+        warnings.push(`high contrast, ${mode} mode: low contrast (${p.ratio.toFixed(1)}:1, needs ${p.min}:1) for ${p.what}`);
+      }
+    }
+    const vars = modeVars(hc, schemeColors(hc, mode), mode);
+    if (mode === first) {
+      const other = modes.length > 1 ? `:not([data-scheme="${otherMode(mode)}"])` : '';
+      css.push(block(`html[data-ap][data-contrast="high"]${other}:root`, vars));
+    } else {
+      css.push(block(`html[data-ap][data-contrast="high"][data-scheme="${mode}"]:root`, vars));
+      if (defaultScheme(theme) === 'system') {
+        css.push(`@media (prefers-color-scheme: ${mode}) {\n${block('html[data-ap][data-contrast="high"]:not([data-scheme]):root', vars)}\n}`);
       }
     }
   }

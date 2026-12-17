@@ -192,6 +192,15 @@ ${pageFiles(ctx, page, 'scripts').map((id) => html`<script src="${a.pageFileUrl(
         : html`<a href="${languageUrl(l, here)}" hreflang="${l}" rel="nofollow">${l.toUpperCase()}</a>`))}</nav>`;
     });
 
+    /**
+     * The display settings in the header: the light/dark switch, which
+     * plugins/accessibility replaces with its panel. `variant`: where it is
+     * ("header", or "topbar" in iplweb-portal's utility bar).
+     */
+    app.component('accessibility', (ctx, variant) => (ctx.config.colorScheme === 'auto'
+      ? html`<button type="button" class="scheme" data-scheme-toggle title="${ctx.t('scheme')}" aria-label="${ctx.t('scheme')}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>`
+      : ''));
+
     app.component('header', (ctx, chrome) => {
       const { t } = ctx;
       const browses = chrome.browses.map((b) => html`<li><a href="/browse/${b.id}">${t(`browse.by.${b.id}`)}</a></li>`);
@@ -206,7 +215,7 @@ ${pageFiles(ctx, page, 'scripts').map((id) => html`<script src="${a.pageFileUrl(
   ${ctx.c.headerSearch()}
   <div class="tools">
     ${ctx.c.languageSwitch()}
-    ${ctx.config.colorScheme === 'auto' ? html`<button type="button" class="scheme" data-scheme-toggle title="${t('scheme')}" aria-label="${t('scheme')}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>` : ''}
+    ${ctx.c.accessibility('header')}
     ${ctx.hasSlot('header.tools') ? ctx.slot('header.tools') : ctx.config.loginUrl ? html`<a class="login" href="${ctx.config.loginUrl}">${t('login')}</a>` : ''}
   </div>
 </div>
