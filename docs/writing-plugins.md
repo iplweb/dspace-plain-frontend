@@ -134,7 +134,9 @@ Core layout: `document`, `header`, `brand`, `languageSwitch`, `headerSearch`, `f
 `breadcrumbs`, `pagination`, `thumbnail`, `itemCard`, `dsoCard`,
 `resultList`, `gridCard`, `resultGrid` (the grid view, `?view=grid`), `coverCard`,
 `resultCovers` (the covers view, `?view=covers`), `rowCard`, `resultCards` (the cards
-view, `?view=cards`), `typeBadge`,
+view, `?view=cards`), `typeBadge`, `comcolIcon(ctx, dso)` (the icon, SVG markup, on the
+sheet of a community or collection without a logo in the covers and cards views; none
+by default, contrib `iplweb-portal` gives its home page cards' icons),
 `contentUrl` (where a browser loads a bitstream from), `metadataValue`, `field`,
 `searchForm`, `titleRow`; item plugin: `itemPage`, `itemFullPage`; home plugin:
 `homeNews` (the news on the home page; the dspace theme makes it Angular's banner),
@@ -175,6 +177,10 @@ search plugin replaces `typeBadge`.
   plugin may add its own (`data.myPlugin = …`) or replace the communities; the
   same object is `ctx.home` while the page renders and is passed to the home
   slots and the `homeCommunities` / `homeRecent` components.
+- `search.loaded` (ctx, data) — after a search page's results are loaded
+  (awaited), before they are drawn: `objects`, `view`, `page` and the rest of
+  the search data; also for the results alone (live search). Contrib
+  `iplweb-portal` resolves its configuration here for `comcolIcon`.
 - `render.error` ({ error, status, ctx, req, url }) — a page or endpoint
   failed unexpectedly (status 500) or the REST API did not answer (503).
   Not called for 404/403/redirects. Called **without waiting**, after the

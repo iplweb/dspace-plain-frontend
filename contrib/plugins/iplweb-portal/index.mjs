@@ -520,6 +520,17 @@ ${list.map((c) => html`<div class="portal-stat${c.id === 'online' ? ' portal-sta
     });
 
     // ---- community cards ----------------------------------------------------------
+    // a card's icon: by uuid, handle or name (the name shown, in the visitor's language, or any other of its titles)
+    const iconFor = (communities, c) => communities.icons[c.uuid] ?? communities.icons[c.handle] ?? communities.icons[c.name]
+      ?? metaAll(c, 'dc.title').map((name) => communities.icons[name]).find(Boolean) ?? communities.defaultIcon;
+    // the same icons on the sheets of the communities and collections without a logo among the
+    // search results (covers and cards views); the configuration is resolved before they are drawn
+    app.hook('search.loaded', async (ctx) => { await resolvePortal(ctx); });
+    app.component('comcolIcon', (ctx, dso, next) => {
+      const { communities } = P(ctx);
+      const icon = communities && iconFor(communities, dso);
+      return icon ? raw(iconSvg(icon)) : next(ctx, dso);
+    });
     const plural = (ctx, n) => ctx.t(`portal.count.${new Intl.PluralRules(ctx.lang).select(n)}`);
     {
       app.component('homeCommunities', (ctx, data, next) => {
@@ -529,9 +540,7 @@ ${list.map((c) => html`<div class="portal-stat${c.id === 'online' ? ' portal-sta
         }
         const { t } = ctx;
         const counts = data.portal?.communityCounts ?? [];
-        // by name: the name shown (in the visitor's language) or any other of its titles
-        const iconOf = (c) => communities.icons[c.uuid] ?? communities.icons[c.handle] ?? communities.icons[c.name]
-          ?? metaAll(c, 'dc.title').map((name) => communities.icons[name]).find(Boolean) ?? communities.defaultIcon;
+        const iconOf = (c) => iconFor(communities, c);
         // collections instead of the top communities: one list, no pages
         const collections = data.portal?.collections;
         const cards = collections ?? data.communities;

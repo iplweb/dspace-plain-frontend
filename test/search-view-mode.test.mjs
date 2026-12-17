@@ -181,15 +181,25 @@ test('covers: every result one link, the whole thumbnail on a sheet over a title
   const item = new RegExp(`<article class="cover-card"><a class="cover-link" href="/items/${ITEM}">([\\s\\S]*?)</a></article>`).exec(page)[1];
   assert.match(item, new RegExp(`<span class="cover-page has-image" aria-hidden="true"><span class="cover-generated"><span class="cover-generated-authors">Doe, John; Roe, Jane</span><span class="cover-generated-title">A title</span><span class="cover-generated-year">2020</span></span><img src="/bitstreams/${THUMB}/content" alt=""`));
   assert.match(item, /<span class="cover-caption"><span class="cover-title">A title<\/span><span class="cover-meta">2020 · Doe, John …<\/span><\/span>/);
-  // a community without a logo: the title page, no year, no authors
+  // a community without a logo: not a title page but its sheet, name and item count (no icon without a plugin)
   const community = new RegExp(`<a class="cover-link" href="/communities/${COMMUNITY}">([\\s\\S]*?)</a>`).exec(page)[1];
-  assert.match(community, /<span class="cover-page" aria-hidden="true"><span class="cover-generated"><span class="cover-generated-title">A community<\/span><\/span><\/span>/);
-  assert.doesNotMatch(community, /cover-meta/);
+  assert.match(community, /<span class="cover-page cover-page-comcol" aria-hidden="true"><span class="cover-comcol"><span class="cover-comcol-name">A community<\/span><span class="cover-comcol-count">50 items<\/span><\/span><\/span>/);
+  assert.doesNotMatch(community, /cover-generated|cover-comcol-icon|cover-meta/);
+  // the count: a search in the community's scope
+  const count = since(n).find((q) => q.path === '/api/discover/search/objects' && q.query.get('scope') === COMMUNITY);
+  assert.equal(count.query.get('dsoType'), 'ITEM');
+  assert.equal(count.query.get('size'), '1');
   // the type badge on the community only, not on every publication
   assert.match(community, /<span class="cover-caption"><span class="badge">Community<\/span><span class="cover-title">A community<\/span><\/span>/);
   assert.deepEqual(switchOf(page).map((m) => m.current), [false, false, false, true]);
   const pl = await (await fetch(`${site.base}/search?view=covers`, { headers: { 'Accept-Language': 'pl' } })).text();
   assert.match(pl, /aria-label="Wyświetl jako okładki"/);
+  assert.match(pl, /<span class="cover-comcol-count">50 pozycji<\/span>/);
+  // the list and the grid show no counts: no searches for them
+  const m = dspace.state.requests.length;
+  await get('/search?query=x&view=grid');
+  await get('/search?query=x');
+  assert.equal(since(m).filter((q) => q.query.get('scope') === COMMUNITY).length, 0);
 });
 
 test('cards: a small sheet with the whole cover beside title, authors, year, abstract; the title the card\'s link', async () => {
@@ -208,11 +218,11 @@ test('cards: a small sheet with the whole cover beside title, authors, year, abs
   assert.match(item, /<p class="card-text authors">Doe, John; Roe, Jane<\/p>/);
   assert.match(item, /<p class="card-text muted">2020<\/p>/);
   assert.match(item, /<p class="card-text abstract">About it\.<\/p>/);
-  // a community without a logo: the title page, its badge, its description
+  // a community without a logo: its sheet, its badge, the item count over its description
   const community = new RegExp(`<article class="row-card">((?:(?!</article>)[\\s\\S])*?href="/communities/${COMMUNITY}"[\\s\\S]*?)</article>`).exec(page)[1];
-  assert.match(community, /<span class="row-card-cover cover-page" aria-hidden="true"><span class="cover-generated"><span class="cover-generated-title">A community<\/span><\/span><\/span>/);
+  assert.match(community, /<span class="row-card-cover cover-page cover-page-comcol" aria-hidden="true"><span class="cover-comcol"><span class="cover-comcol-name">A community<\/span><span class="cover-comcol-count">50 items<\/span><\/span><\/span>/);
   assert.match(community, /<span class="badge">Community<\/span>/);
-  assert.match(community, /<p class="card-text abstract">Short<\/p>/);
+  assert.match(community, /<p class="card-text muted">50 items<\/p>\s*<p class="card-text abstract">Short<\/p>/);
   assert.deepEqual(switchOf(page).map((m) => m.current), [false, true, false, false]);
   const pl = await (await fetch(`${site.base}/search?view=cards`, { headers: { 'Accept-Language': 'pl' } })).text();
   assert.match(pl, /aria-label="Wyświetl jako karty"/);
