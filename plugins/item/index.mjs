@@ -98,6 +98,8 @@ export const DEFAULT_TYPE = {
     { label: 'ng:item.page.doi', fields: ['dc.identifier.doi', 'dc.relation.hasversion'] },
     { label: 'ng:item.page.description', fields: ['dc.description'], long: true },
     { label: 'ng:item.page.subject', fields: ['dc.subject'], link: 'subject' },
+    // the National Library of Poland's descriptors (dspace-iplweb SUBJECT_DBN), a search by subject like the keywords
+    { label: 'item.dbn', fields: ['dc.subject.dbn'], link: 'subject' },
     { label: 'ng:item.page.citation', fields: ['dc.identifier.citation'] },
     PLACES,
     { kind: 'uri', label: 'ng:item.page.uri', fields: ['dc.identifier.uri'] },
@@ -136,7 +138,7 @@ function citationTags(ctx, item, files) {
   add('citation_journal_title', metaAll(item, 'dc.relation.ispartof'));
   add('citation_volume', metaAll(item, 'oaire.citation.volume'));
   add('citation_issue', metaAll(item, 'oaire.citation.issue'));
-  add('citation_keywords', [metaAll(item, 'dc.subject').map(hierarchyLeaf).join('; ')]);
+  add('citation_keywords', [[...metaAll(item, 'dc.subject'), ...metaAll(item, 'dc.subject.dbn')].map(hierarchyLeaf).join('; ')]);
   add('citation_language', metaAll(item, 'dc.language.iso'));
   // Only a PDF anyone can download: Scholar treats a citation_pdf_url that
   // answers 403 (a hidden file, a file under embargo) as a broken full text.
