@@ -40,6 +40,7 @@ import { html } from '../../src/core/html.mjs';
 import { dsoUrl, isUuid } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
 import { readBody, sendJson } from '../common/rest.mjs';
+import { registerDownloads } from './downloads.mjs';
 import { countryCode, countryName, monthLabel, number } from './labels.mjs';
 import { POLAND_SVG, WORLD_SVG, statsMap } from './map.mjs';
 import { geo as solrGeo } from './solr.mjs';
@@ -216,11 +217,16 @@ async function statisticsPage(ctx, kind, id) {
     sections.push(countriesSection(ctx, countryRows(geo.countries, ctx.lang), geo.points));
   }
   const back = object ? dsoUrl(object.body) : '/';
+  // site administrators: the file downloads over a period (downloads.mjs), of
+  // this community or collection
+  const scoped = kind === 'community' || kind === 'collection' ? `?scope=${id}` : '';
+  const downloads = ctx.session && await ctx.can('administratorOf')
+    ? html`<p class="stat-downloads"><a class="button secondary" href="/statistics/downloads${scoped}">${t('dl.link')}</a></p>` : '';
   return {
     title: `${t('stats.title')}: ${name}`,
     head: html`<meta name="robots" content="noindex">`,
     body: html`${ctx.c.breadcrumbs([{ href: back, label: name }, { label: t('stats.title') }])}
-<h1>${t('stats.title')}: ${name}</h1><div class="reports">${sections}</div>
+<h1>${t('stats.title')}: ${name}</h1>${downloads}<div class="reports">${sections}</div>
 ${found.length ? '' : html`<p class="empty">${t('ng:statistics.page.no-data')}</p>`}`,
   };
 }
@@ -264,6 +270,7 @@ export default {
     });
 
     app.route('/statistics', (ctx) => statisticsPage(ctx, 'site'));
+    registerDownloads(app); // before /statistics/:kind/:id
     app.route('/statistics/:kind/:id', (ctx) => {
       const kind = KINDS[ctx.params.kind];
       if (!kind) {
