@@ -186,9 +186,20 @@ body:has(> main > .portal-hero .portal-search) .site-header .quick-search { disp
 :root .site-header .portal-search-toggle:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
 :root .site-header .portal-search-toggle:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 :root .site-header .portal-search-toggle[aria-expanded="true"] { box-shadow: inset 0 0 0 2px var(--ap-accent, currentColor); }
-:root .site-header.site-header[data-portal-search-open] .quick-search.quick-search { display: block; order: 5; flex: 1 1 100%; max-width: none; margin: 0 0 .4rem; }
-:root .site-header[data-portal-search-open] .quick-search input[type=search] { width: 100%; }
-:root .site-header[data-portal-search-open] .bar { flex-wrap: wrap; height: auto; }
+/* open: a panel that slides out under the header, over the page (the header and
+   the page do not move), as wide as the header's column, the field lined up with
+   its contents (the column's padding); the field in the colours of the other form
+   fields (through the theme's header-field variables: a site's own rules for
+   search fields still apply) */
+.site-header:has(.portal-search-toggle) .bar { position: relative; }
+:root .site-header.site-header[data-portal-search-open] .quick-search.quick-search { display: block; position: absolute; z-index: 25; top: 100%; left: 0; right: 0;
+  max-width: none; margin: 0; padding: .75rem 0 1rem; padding-left: inherit; padding-right: inherit; background: var(--header-bg);
+  border-bottom: 1px solid var(--border); box-shadow: 0 .75rem 1.5rem rgba(15, 23, 42, .14); animation: portal-search-in .18s ease-out;
+  --header-input-bg: var(--ap-input-bg, var(--bg)); --ap-header-input-text: var(--text); --header-text: var(--text); }
+@keyframes portal-search-in { from { opacity: 0; transform: translateY(-.5rem); } }
+@media (prefers-reduced-motion: reduce) { :root .site-header.site-header[data-portal-search-open] .quick-search.quick-search { animation: none; } }
+.site-header[data-portal-search-open] .quick-search input[type=search] { width: 100%; height: 2.75rem; padding: 0 1rem; font: inherit; font-size: 1rem;
+  border: 1px solid var(--border); border-radius: var(--ap-radius, var(--radius, 6px)); }
 /* a portal menu is longer than the stock one: the header's search box takes the
    row under it, so that the login button stays next to the menu */
 .site-header:has(.main-nav[data-portal-nav]) .quick-search { order: 5; flex: 1 1 100%; max-width: none; margin: 0 0 .4rem; }

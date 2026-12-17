@@ -464,7 +464,7 @@ test('nav.search false: no search box in the header on any page (the home page h
   // a magnifier opens the hidden box (a link to /search without JavaScript), before the login menu
   const page = await (await fetch(`${base}/community-list`)).text();
   const tools = page.slice(page.indexOf('<div class="tools">'));
-  assert.match(tools, /<a class="portal-search-toggle" href="\/search" data-quick-search-open title="Szukaj \(\/\)" aria-label="Szukaj">/);
+  assert.match(tools, /<a class="portal-search-toggle" href="\/search" data-quick-search-open data-placeholder="Wpisz, aby wyszukać tytuły, autorów, kolekcje…" data-placeholder-keys="[^"]*„\/”[^"]*" title="Szukaj \(\/\)" aria-label="Szukaj">/);
   if (tools.includes('login-menu')) {
     assert.ok(tools.indexOf('<a class="portal-search-toggle"') < tools.indexOf('<details class="menu login-menu'), 'the magnifier comes before the login menu');
   }
