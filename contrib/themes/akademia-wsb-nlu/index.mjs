@@ -93,7 +93,7 @@ const T = (ctx) => TEXTS[ctx.lang] ?? TEXTS.pl;
  * in:". href = the repository's page in that service; logos are local files.
  */
 export const INDEXED_IN = [
-  { name: 'Google Scholar', href: 'https://scholar.google.com/scholar?q=site%3Arepozytorium.wsb-nlu.edu.pl', logo: 'google-scholar.png' },
+  { name: 'Google Scholar', href: 'https://scholar.google.com/scholar?q=site%3Adspace.wsb-nlu.edu.pl&hl=pl&scisbd=1', logo: 'google-scholar.png' },
   { name: 'BASE', href: 'https://www.base-search.net/Search/Results?lookfor=repozytorium.wsb-nlu.edu.pl', logo: 'base.svg' },
   { name: 'OpenAIRE', href: 'https://explore.openaire.eu/search/dataprovider?datasourceId=opendoar____::7f7c351ee977c765aa8cd5c7020bc38f', logo: 'openaire.png' },
   // the Jisc logo does not carry the service's name: a label next to it
