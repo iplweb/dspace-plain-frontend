@@ -15,7 +15,7 @@
 import dspaceTheme from '../../../themes/dspace/index.mjs';
 import { html, raw } from '../../../src/core/html.mjs';
 import { markdownViewer } from '../../../plugins/common/markdown.mjs';
-import { dspaceLink } from '../../../plugins/common/footer-credit.mjs';
+import { dspaceLink, PLAIN_VERSION } from '../../../plugins/common/footer-credit.mjs';
 
 const PREFIX = '/_plugin/theme-akademia-wsb-nlu';
 
@@ -251,7 +251,7 @@ export default {
     ${ctx.t('ng:footer.copyright', { year })}
     <a href="https://www.lyrasis.org/" rel="noopener">${ctx.t('ng:footer.link.lyrasis')}</a>
     | <a href="https://dspace.iplweb.pl" rel="noopener">${t.update}</a>
-    | <a href="https://github.com/iplweb/dspace-plain-frontend" rel="noopener">${t.plain}</a></p>
+    | <a href="https://github.com/iplweb/dspace-plain-frontend" rel="noopener">${ctx.config?.credits?.versions ? `${t.plain} ${PLAIN_VERSION}` : t.plain}</a></p>
 </div>
 </footer>`;
     });
