@@ -47,13 +47,19 @@ export async function loadChrome(ctx) {
   };
 }
 
-function schemeScript(config) {
-  if (config.colorScheme !== 'auto') {
-    return '';
-  }
-  // runs before the first paint, so cached HTML can be shared by all schemes
-  return raw('<script>try{var s=localStorage.getItem("plain-scheme");'
-    + 'if(s)document.documentElement.dataset.scheme=s}catch(e){}</script>');
+/** Start of the head bundle's <script> tag (app.headScript). */
+const HEAD_BUNDLE = '<script src="/_plain/head.';
+
+/**
+ * Inserts markup into <head> of a rendered document before the head bundle
+ * (so its snippets see it), else before </head>. For wrappers of the
+ * document component that add to <head> (e.g. the iplweb theme's stylesheet).
+ */
+export function beforeHeadBundle(document, markup) {
+  const end = document.indexOf('</head>');
+  const at = document.indexOf(HEAD_BUNDLE);
+  const i = at >= 0 && (end < 0 || at < end) ? at : end;
+  return i < 0 ? document : `${document.slice(0, i)}${markup}\n${document.slice(i)}`;
 }
 
 /** Page scripts or styles of a page: route option, page result and ctx.useScript/useStyle. */
@@ -98,6 +104,9 @@ export default {
     // site, browse indexes and site features: needed by every page's layout
     app.prefetch((ctx) => Promise.all([loadChrome(ctx), ctx.features()]));
     app.script(new URL('./client.js', import.meta.url));
+    if (app.config.colorScheme === 'auto') {
+      app.headScript(new URL('./scheme-head.js', import.meta.url));
+    }
 
     // Language switch: /_plain/lang?l=pl&next=/items/…
     app.endpoint('GET', '/_plain/lang', (req, res, ctx) => {
@@ -154,12 +163,12 @@ export default {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
-${schemeScript(config)}
 ${a.assets.inlineCss ? html`<style>${raw(a.assets.inlineCss)}</style>` : html`<link rel="stylesheet" href="${a.assets.css}">`}
 ${ui && a.assets.userCss ? html`<link rel="stylesheet" href="${a.assets.userCss}">` : ''}
 ${pageFiles(ctx, page, 'styles').map((id) => html`<link rel="stylesheet" href="${a.pageFileUrl('css', id)}">`)}
 ${page.head}
 ${ctx.slot('head', page)}
+${a.assets.headJs ? html`<script src="${a.assets.headJs}"></script>` : ''}
 </head>
 <body class="${page.bodyClass ?? ''}">
 <a class="skip" href="#main">${ctx.t('skip')}</a>

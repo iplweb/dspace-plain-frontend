@@ -64,10 +64,11 @@ or custom CSS.
 
 - Every setting is an attribute on `<html>`: `data-scheme`, `data-contrast="high"`,
   `data-text-size`, `data-a11y-spacing`, `-font`, `-left`, `-links`, `-focus`,
-  `-motion`. An inline script in `<head>` sets them from `localStorage`
+  `-motion`. A head script (`plugins/accessibility/head.js`, in the head
+  bundle that loads at the end of `<head>`) sets them from `localStorage`
   (`plain-a11y`: JSON) before the first paint, so cached pages stay the same
-  for everybody and nothing reaches the server. Its hash is in the
-  Content-Security-Policy like the other inline scripts.
+  for everybody and nothing reaches the server. No inline script: the
+  Content-Security-Policy allows none.
 - Until the visitor decides, high contrast and "no animations" follow the
   device (`prefers-contrast: more`, `prefers-reduced-motion: reduce`); turning
   one off stores "normal".

@@ -76,6 +76,8 @@ every language, as edit pages need.
 - `app.messages({ en, pl })`, `app.style(file)`, `app.script(file)` — texts,
   CSS and browser JS of the one bundle every page loads (`{ scope: 'user' }`:
   only pages of logged-in visitors).
+- `app.headScript(file)` — a few lines of browser JS that must run before
+  the first paint (see *No inline scripts; head scripts*).
 
 `ctx` (handlers, slots, components): `api` (REST as the visitor),
 `publicApi`, `shared` (shared-cache option), `params`, `query`, `url`, `lang`,
@@ -231,6 +233,33 @@ The document adds `<link rel="stylesheet">` in the head and
 anything rendered before the document (page bodies, slots, components called
 by the handler). Scripts are plain browser JS (no modules, no build step);
 the page must work without them.
+
+### No inline scripts; head scripts
+
+Pages have no inline `<script>`: the Content-Security-Policy is
+`script-src 'self'` without hashes, so an inline script does not run (an
+injected one neither). Browser code goes into a file: `app.script` (the
+bundle, deferred), `app.pageScript` (above) or, for what must happen before
+the first paint (attributes on `<html>` from `localStorage`: colour scheme,
+accessibility settings), `app.headScript`:
+
+```js
+app.headScript(new URL('./head.js', import.meta.url));
+```
+
+The snippets of all plugins are joined, in registration order, into one
+file, `/_plain/head.<hash>.js` (immutable, precompressed), loaded as the
+last element of `<head>` without `defer`, so it runs before the body is
+painted and after everything the head has (`page.head`, the `head` slot,
+stylesheets). A wrapper of the `document` component that adds to `<head>`
+something a snippet needs puts it before that script with
+`beforeHeadBundle(document, markup)` (`src/layout/index.mjs`; the iplweb
+theme does so for its stylesheet). The file is the same on every page:
+a snippet that depends on the page reads attributes the server put on
+`<html>`, named `data-head-*` (e.g. `data-head-text-size`), and does nothing
+without them; instant navigation loads a page in full when its
+`data-head-*` attributes differ from the current page's. Keep snippets
+small, catch only the errors you expect (blocked storage: `DOMException`).
 
 ### Scripts and instant navigation
 

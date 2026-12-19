@@ -19,11 +19,12 @@
 //  - the theme is validated and rendered to CSS ONCE per version (keyed by
 //    the JSON text), kept in memory with its brotli/gzip forms and served from
 //    an immutable, hashed URL /_plugin/iplweb/theme/<hash>.css — pages only
-//    get a <link>, a few attributes on <html> and ~300 bytes of inline script;
+//    get a <link> and a few attributes on <html> (read by head.js, before the
+//    first paint);
 //  - nothing changes for a stock DSpace: no field, no theme, plain's default look;
 //  - ?appearance=safe turns the theme off for the browser tab (sessionStorage,
 //    like dspace-iplweb), ?appearance=on back on;
-//  - light/dark: plain's switch and inline script (localStorage "plain-scheme",
+//  - light/dark: plain's switch and head script (localStorage "plain-scheme",
 //    one cached HTML for everyone); the theme decides the default mode
 //    (scheme.default) and whether the switch is shown (scheme.toggle).
 //
@@ -39,13 +40,13 @@ import zlib from 'node:zlib';
 import { siteDir as siteDirectory } from '../../../src/core/catalog.mjs';
 import { html, raw } from '../../../src/core/html.mjs';
 import { envFlag } from '../../../src/core/settings.mjs';
+import { beforeHeadBundle } from '../../../src/layout/index.mjs';
 import { setupDesigner } from '../../plugins/iplweb-appearance-designer/index.mjs';
 import { FONTS, fontById } from './engine/fonts.mjs';
 import { parseThemeJson, validateTheme } from './engine/validate.mjs';
 import { renderTheme } from './render.mjs';
 
 export const THEME_FIELD = 'dspace.cms.theme';
-const SAFE_KEY = 'dspace-appearance-safe';
 const CSS_PREFIX = '/_plugin/iplweb/theme/';
 const CACHE_SIZE = 40;
 const brotli = promisify(zlib.brotliCompress);
@@ -124,18 +125,15 @@ export function withHtmlAttributes(page, attrs) {
   });
 }
 
-/** Inline script of themed pages: safe mode for the tab, the switch's rules, the designer's preview mode. */
-function headScript({ safe = false, toggle = true, mode = null } = {}) {
+/**
+ * The <html> attributes head.js reads on a page: safe (?appearance=safe), or
+ * a themed page with the switch's rules and the designer's preview mode.
+ */
+export function headFlags({ safe = false, toggle = true, mode = null } = {}) {
   if (safe) {
-    return `<script>try{sessionStorage.setItem("${SAFE_KEY}","1")}catch(e){if(!(e instanceof DOMException))throw e}</script>`;
+    return { 'data-head-ap-safe': '' };
   }
-  return '<script>(function(){var d=document.documentElement;try{var s=sessionStorage;'
-    + `if(/[?&]appearance=on(&|$)/.test(location.search))s.removeItem("${SAFE_KEY}");`
-    + `if(s.getItem("${SAFE_KEY}")){var l=document.getElementById("ap-theme");if(l)l.disabled=true;`
-    + 'for(var a=d.attributes,i=a.length-1;i>=0;i--)if(a[i].name.indexOf("data-ap")===0)d.removeAttribute(a[i].name);return}'
-    + '}catch(e){if(!(e instanceof DOMException))throw e}' // storage blocked: the theme stays on
-    + (mode ? `d.setAttribute("data-scheme","${mode}")` : toggle ? '' : 'd.removeAttribute("data-scheme")')
-    + '})()</script>';
+  return { 'data-head-ap': '', 'data-head-ap-mode': mode || null, 'data-head-ap-fixed': mode || toggle ? null : '' };
 }
 
 export default {
@@ -150,6 +148,7 @@ export default {
     app.style(new URL('../../../themes/plain/theme.css', import.meta.url));
     app.style(new URL('./iplweb.css', import.meta.url));
     app.script(new URL('./scheme.js', import.meta.url));
+    app.headScript(new URL('./head.js', import.meta.url));
 
     // fonts (OFL, Latin + Latin Extended), banner and logo
     app.asset('/_plugin/iplweb/fonts', new URL('./fonts/', import.meta.url));
@@ -264,9 +263,12 @@ export default {
       }
       const { entry, preview, safe } = resolve(ctx, ctx.chrome?.site);
       if (!entry) {
-        return raw(safe ? out.replace('</head>', `${headScript({ safe: true })}\n</head>`) : out);
+        return raw(safe ? withHtmlAttributes(out, headFlags({ safe: true })) : out);
       }
-      const attrs = { ...entry.attrs, 'data-ap-page': pageKind(ctx.url.pathname) };
+      const attrs = {
+        ...entry.attrs, 'data-ap-page': pageKind(ctx.url.pathname),
+        ...headFlags({ toggle: entry.theme.scheme.toggle, mode: preview?.mode ?? null }),
+      };
       if (preview) {
         attrs['data-ap-frame'] = '';
         if (preview.admin) attrs['data-ap-frame-admin'] = '';
@@ -275,9 +277,9 @@ export default {
       const head = [
         ...entry.preloads.map((href) => `<link rel="preload" href="${href}" as="font" type="font/woff2" crossorigin>`),
         `<link rel="stylesheet" id="ap-theme" href="${entry.url}">`,
-        headScript({ toggle: entry.theme.scheme.toggle, mode: preview?.mode ?? null }),
       ].join('\n');
-      return raw(withHtmlAttributes(out, attrs).replace('</head>', `${head}\n</head>`));
+      // before the head bundle: head.js disables the link in safe mode
+      return raw(beforeHeadBundle(withHtmlAttributes(out, attrs), head));
     });
 
     // the logo in the header, and the current page marked in the menu

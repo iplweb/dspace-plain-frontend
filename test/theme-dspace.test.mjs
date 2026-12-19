@@ -66,7 +66,8 @@ test('header: DSpace logo in the brand link, a globe language menu, slots kept, 
   assert.match(page, /id="tools-slot"/);
   assert.match(page, /<nav class="main-nav" id="main-nav"/);
   assert.match(page, /<button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="main-nav"/);
-  assert.match(page, /classList\.add\("ds-js"\)/);
+  const head = /<script src="(\/_plain\/head\.[^"]+\.js)"><\/script>/.exec(page)[1];
+  assert.match(await (await fetch(`${site.base}${head}`)).text(), /classList\.add\('ds-js'\)/, 'ds-js before the first paint');
   assert.match(page, /font-family: Nunito|--font: Nunito/);
 });
 

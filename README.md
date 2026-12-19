@@ -547,7 +547,7 @@ every iplweb layout, `test/e2e/header_states.py` hovers, focuses and presses
 every control of the header and the utility bar in a browser, light and dark.
 
 Dark mode follows the system; the switch in the header stores the choice in
-`localStorage` and a tiny inline script applies it before the first paint, so
+`localStorage` and a tiny head script (`app.headScript`) applies it before the first paint, so
 the same cached HTML serves every visitor. More: [docs/writing-plugins.md](docs/writing-plugins.md#themes).
 
 ## Performance notes
@@ -563,8 +563,9 @@ the same cached HTML serves every visitor. More: [docs/writing-plugins.md](docs/
 - Rendered pages are cached per language and URL (LRU, stale-while-revalidate,
   concurrent misses render once); compressed bodies (brotli, gzip) are kept
   with them; ETags give 304 answers.
-- CSS (~10 KB) is inlined; JavaScript is one small file with an immutable
-  hashed URL. No web fonts.
+- CSS (~10 KB) is inlined; JavaScript is one small deferred file and a few
+  lines in the head (`app.headScript`), both with immutable hashed URLs; no
+  inline scripts. No web fonts.
 - For several CPU cores use `WORKERS` (cluster mode of `plugins/ops/serve.mjs`,
   [docs/deployment.md](docs/deployment.md#cluster-mode)): logged-in sessions
   and cache invalidation work across the workers.

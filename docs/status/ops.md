@@ -16,9 +16,9 @@ Branch `ops`. Details: [docs/deployment.md](../deployment.md).
   server — deliberately different from iplweb, which publishes the frontend DSN.
 - **Health**: `/healthz`, `/readyz` (REST reachability, cached 5 s; 503 while
   draining).
-- **Security headers + CSP** with SHA-256 hashes of inline scripts/styles,
-  computed per render and cached with the page; error pages through the
-  request layer; `report-only` mode, `CSP_EXTRA`, `FRAME_ANCESTORS`, HSTS
+- **Security headers + CSP**: `script-src 'self'` without hashes (pages have
+  no inline scripts), SHA-256 hashes of inline styles, computed per render
+  and cached with the page; error pages through the request layer; `report-only` mode, `CSP_EXTRA`, `FRAME_ANCESTORS`, HSTS
   option. Checked in Chromium on 20 anonymous and logged-in pages (incl. the
   edit-item page, accessibility settings, scheme switch): no violations.
 - **Production entry point** `plugins/ops/serve.mjs`: cluster mode

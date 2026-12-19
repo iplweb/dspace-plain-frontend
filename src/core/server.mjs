@@ -236,11 +236,13 @@ export function createServer(app) {
   const jsHash = hash(bundle.js);
   const userCssHash = hash(bundle.userCss);
   const userJsHash = hash(bundle.userJs);
+  const headJsHash = hash(bundle.headJs);
   const assets = {
     [`/_plain/app.${cssHash}.css`]: { type: 'text/css; charset=utf-8', body: bundle.css },
     [`/_plain/app.${jsHash}.js`]: { type: 'text/javascript; charset=utf-8', body: bundle.js },
     [`/_plain/user.${userCssHash}.css`]: { type: 'text/css; charset=utf-8', body: bundle.userCss },
     [`/_plain/user.${userJsHash}.js`]: { type: 'text/javascript; charset=utf-8', body: bundle.userJs },
+    [`/_plain/head.${headJsHash}.js`]: { type: 'text/javascript; charset=utf-8', body: bundle.headJs },
   };
   for (const asset of Object.values(assets)) {
     asset.br = zlib.brotliCompressSync(asset.body, BROTLI_OPTIONS);
@@ -253,6 +255,8 @@ export function createServer(app) {
     // loaded only by pages of logged-in visitors (app.style(file, { scope: 'user' }))
     userCss: bundle.userCss.trim() ? `/_plain/user.${userCssHash}.css` : null,
     userJs: bundle.userJs.trim() ? `/_plain/user.${userJsHash}.js` : null,
+    // app.headScript snippets: blocking, the last element of <head>
+    headJs: bundle.headJs.trim() ? `/_plain/head.${headJsHash}.js` : null,
   };
   const limits = { ...DEFAULT_LIMITS, formBytes: FORM_LIMIT, ...config.limits };
 

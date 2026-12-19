@@ -68,7 +68,7 @@ README.
 | `ACCESS_LOG_HEALTH` | `0` | also log `/healthz` and `/readyz` |
 | `SECURITY_HEADERS` | `1` | `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` |
 | `CSP` | `on` | Content-Security-Policy: `on`, `report-only`, `off` |
-| `CSP_EXTRA` | — | more sources, e.g. `img-src https://img.example.org; frame-src https://www.youtube.com` |
+| `CSP_EXTRA` | — | more sources, e.g. `img-src https://img.example.org; frame-src https://www.youtube.com`; a directive the policy does not set (here `frame-src`) keeps what it falls back to (`'self'` of `default-src`), an empty one is ignored |
 | `FRAME_ANCESTORS` | `'self'` | who may put the site in a frame (`'none'`, origins) |
 | `REFERRER_POLICY` | `strict-origin-when-cross-origin` | |
 | `HSTS_MAX_AGE` | `0` | `Strict-Transport-Security` max-age (seconds) on HTTPS requests; 0 = not sent (usually the proxy's job) |
@@ -140,24 +140,31 @@ With `plugins/ops/serve.mjs` (not with `node src/main.mjs`), every response:
 for other values). Every HTML page:
 
 ```
-default-src 'self'; script-src 'self' 'sha256-…'; style-src 'self' 'unsafe-inline';
+default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
 style-src-elem 'self' 'sha256-…'; style-src-attr 'unsafe-inline'; img-src 'self' data: https:;
 font-src 'self' data:; connect-src 'self' <PUBLIC_REST origin>; media-src 'self' https:; object-src 'none';
 base-uri 'self'; form-action 'self' <ANGULAR_URL and LOGIN_URL origins>; frame-ancestors 'self'
 ```
 
-Pages are cached and shared by all anonymous visitors, so there is no nonce:
-the `ops` plugin computes the SHA-256 hashes of the inline `<script>` and
-`<style>` elements of each page when it is rendered (the colour-scheme
-script in the head, the inlined stylesheet, the speculation rules of
-`INSTANT_NAV=prefetch` ([instant-navigation.md](instant-navigation.md)),
-small page scripts) and the
-policy is cached with the page. Error pages get theirs in the request layer.
-What this blocks: event handler attributes (`onerror=`…), `javascript:` URLs,
-scripts from other sites, injected `<base>`, plugins/objects, framing by other
-sites. An inline script injected into a page would be hashed too, so the
-policy is a second line behind the escaping of `html` templates and the
-sanitizer, not a replacement for them.
+Pages have no inline scripts: every browser script is a file of the server
+(the bundles, page scripts, and the head bundle `/_plain/head.<hash>.js` with
+the few lines that must run before the first paint: colour scheme,
+accessibility settings, safe mode of the iplweb theme). So `script-src` is
+`'self'` without hashes, and a `<script>` injected into a page is blocked.
+With `INSTANT_NAV=prefetch` it also has `'inline-speculation-rules'`
+([instant-navigation.md](instant-navigation.md)), which allows the
+speculation rules and no other inline script.
+
+Inline `<style>` elements (the inlined stylesheet, small page styles) are
+allowed by their SHA-256 hashes, which the `ops` plugin computes when the
+page is rendered: pages are cached and shared by all anonymous visitors, so
+there is no nonce. The policy is cached with the page; error pages get
+theirs in the request layer. An injected `<style>` would be hashed too.
+What this blocks: inline and injected scripts, event handler attributes
+(`onerror=`…), `javascript:` URLs, scripts from other sites, injected
+`<base>`, plugins/objects, framing by other sites. It is a second line behind
+the escaping of `html` templates and the sanitizer, not a replacement for
+them.
 
 `connect-src` includes `PUBLIC_REST`'s origin because the last step of a
 Shibboleth, ORCID, OIDC or SAML login fetches the token from the REST API in
@@ -185,8 +192,11 @@ consent):
 (it is by default); the `matomo.*` properties are exposed by DSpace's
 `matomo.cfg`.
 
-For plugin authors: inline scripts and styles work as they are (no nonce to
-add). Scripts must not use `onclick=`-style attributes or `eval`; use
+For plugin authors: no inline `<script>` (it is blocked): use `app.script`,
+`app.pageScript` or, for what must run before the first paint,
+`app.headScript` ([writing-plugins.md](writing-plugins.md)); pass values in
+`data-` attributes. Inline styles work as they are (no nonce to add).
+Scripts must not use `onclick=`-style attributes or `eval`; use
 `addEventListener` (in the bundle or a page script). `style=""` attributes
 are allowed. Images may come from any `https:` site; for other sources (an
 embedded video, a CDN) use `CSP_EXTRA`. Map tiles (plugins/geospatial,

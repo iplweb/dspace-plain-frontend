@@ -54,7 +54,7 @@ parses it with `DOMParser` and:
 2. `history.pushState` (back/forward: `popstate` swaps too; the scroll
    position of each entry is kept in `history.state` and restored);
 3. replaces `<title>`, `<html lang dir>`, the page's own head elements
-   (meta tags, `link`s, styles; inline head scripts are not run again), and
+   (meta tags, `link`s, styles; head scripts are not run again), and
    `<body>`; with the View Transitions API when available and
    `prefers-reduced-motion` is not set;
 4. dispatches `plain:load` (detail: `{ url, partial, roots }`), then loads the
@@ -96,9 +96,11 @@ filter links in the speculation rules. A partial swap of the search region
 - the new page has another asset version (`data-version` of
   `<meta name="plain-instant">`: a new release or another configuration), or
   other inline scripts in its head;
-- the new page has inline executable scripts in `<body>`: the
-  Content-Security-Policy of the current document lists only its own hashes
-  (`/info/accessibility`, the admin site settings page);
+- the new page's head scripts (`app.headScript`, run before the first paint)
+  are told otherwise: other `data-head-*` attributes on `<html>` (e.g.
+  `?appearance=safe` of the iplweb theme);
+- the new page has inline executable scripts in `<body>` (plain's pages have
+  none: the Content-Security-Policy allows none);
 - the current or the new page has an element with `data-instant="reload"`:
   submission forms, the HTML editor, the appearance designer, the news
   editor, the external login page (entered and left with a full load, so
@@ -212,9 +214,11 @@ forms.
 
 ## Content-Security-Policy
 
-Nothing to configure. The speculation rules are an inline script; the `ops`
-plugin hashes every inline script of a page into `script-src` (they are the
-same on every page, so one hash), which Chrome accepts for speculation rules.
+Nothing to configure. Pages have no inline scripts and `script-src` has no
+hashes ([deployment.md](deployment.md#security-headers-and-content-security-policy)).
+The speculation rules are an inline `<script type="speculationrules">`: in
+prefetch mode the `instant` plugin adds `'inline-speculation-rules'` to
+`script-src`, which allows speculation rules and no other inline script.
 The swap script fetches same-origin pages (`connect-src 'self'`) and loads
 page scripts from `'self'`; pages with inline body scripts are not swapped
 (above).

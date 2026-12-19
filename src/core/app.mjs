@@ -40,6 +40,7 @@ export function createApp(config) {
   const messages = {};
   const styles = [];
   const scripts = [];
+  const headScripts = [];
   const userStyles = [];
   const userScripts = [];
   const guards = [];
@@ -199,6 +200,18 @@ export function createApp(config) {
     /** Adds a browser script (URL or path); bundled into one deferred file ({ scope: 'user' }: see style). */
     script(file, { scope = 'all' } = {}) {
       (scope === 'user' ? userScripts : scripts).push(readFileSync(file instanceof URL ? fileURLToPath(file) : file, 'utf8'));
+    },
+
+    /**
+     * Adds a small browser script that must run before the first paint (it
+     * sets attributes on <html> from localStorage and the like). Snippets go,
+     * in registration order, into one file the layout loads as the last
+     * element of <head>, blocking (no defer). Pages have no inline scripts
+     * (the Content-Security-Policy allows none): a snippet that depends on
+     * the page reads data attributes of <html> and does nothing without them.
+     */
+    headScript(file) {
+      headScripts.push(readFileSync(file instanceof URL ? fileURLToPath(file) : file, 'utf8'));
     },
 
     /**
@@ -401,6 +414,7 @@ export function createApp(config) {
       return {
         css: styles.join('\n'),
         js: scripts.join('\n;\n'),
+        headJs: headScripts.join('\n;\n'),
         userCss: userStyles.join('\n'),
         userJs: userScripts.join('\n;\n'),
       };

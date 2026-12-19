@@ -5,7 +5,6 @@
 // beacon.js, swap.js) in node:vm with a small fake DOM.
 
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import vm from 'node:vm';
@@ -71,7 +70,6 @@ after(async () => {
 
 const get = (mode, path, headers = {}) => fetch(`${sites[mode].base}${path}`, { redirect: 'manual', headers });
 const bundleOf = async (mode, page) => (await get(mode, /<script src="(\/_plain\/app\.[^"]+)"/.exec(page)[1])).text();
-const sha256 = (text) => `'sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}'`;
 
 test('instant: the mode from INSTANT_NAV, off by default', () => {
   assert.equal(instantMode(undefined), 'off');
@@ -108,8 +106,7 @@ test('instant: prefetch mode has speculation rules allowed by the CSP, and the f
   assert.equal(rule.eagerness, 'moderate');
   assert.equal(rule.source, 'document');
   const csp = response.headers.get('content-security-policy');
-  assert.match(csp, /script-src [^;]*'self'/);
-  assert.ok(csp.includes(sha256(body)), 'the inline rules are allowed by their hash');
+  assert.match(csp, /script-src 'self' 'inline-speculation-rules'(;|$)/, 'the inline rules are allowed by the keyword, no hashes');
   const js = await bundleOf('prefetch', page);
   assert.match(js, /rel = 'prefetch'/);
   assert.doesNotMatch(js, /plain:before-visit/, 'no swap code in prefetch mode');
@@ -229,6 +226,7 @@ function element(tag, attrs = {}, extra = {}) {
     parent: null,
     getAttribute(name) { return name in this.attrs ? String(this.attrs[name]) : null; },
     hasAttribute(name) { return name in this.attrs; },
+    getAttributeNames() { return Object.keys(this.attrs); },
     setAttribute(name, value) { this.attrs[name] = String(value); },
     matches(selectors) {
       return selectors.split(/,\s*/).some((one) => {
@@ -417,7 +415,7 @@ function browser({ version = 'v1', answers = {}, docs = {}, reloadMarked = false
 }
 
 /** A parsed page for the fake DOMParser. */
-function page({ version = 'v1', title = 'New page', scripts = [], reload = false, inline = false, headScript = '' } = {}) {
+function page({ version = 'v1', title = 'New page', scripts = [], reload = false, inline = false, headScript = '', root = {} } = {}) {
   const meta = element('meta', { name: 'plain-instant', content: 'swap', 'data-version': version });
   const body = { tagName: 'BODY', querySelectorAll: (s) => (s === 'script:not([src])' && inline ? [element('script')] : []) };
   return {
@@ -426,7 +424,7 @@ function page({ version = 'v1', title = 'New page', scripts = [], reload = false
       children: [], querySelectorAll: (s) => (s === 'script:not([src])' && headScript ? [element('script', {}, { textContent: headScript })] : []),
     },
     body,
-    documentElement: element('html', { lang: 'pl' }),
+    documentElement: element('html', { lang: 'pl', ...root }),
     querySelector: (s) => (s === 'meta[name="plain-instant"]' ? meta : s === '[data-instant="reload"]' && reload ? {} : null),
     querySelectorAll: (s) => (s === 'body script[src]' ? scripts.map((src) => element('script', { src })) : []),
   };
@@ -499,6 +497,9 @@ test('swap.js: answers that are not swapped in', () => {
   assert.match(instant.decideDocument(page({ reload: true })).reload, /full load/);
   assert.match(instant.decideDocument(page({ inline: true })).reload, /inline scripts/);
   assert.match(instant.decideDocument(page({ headScript: 'x()' })).reload, /scripts in the head/);
+  // the head bundle is told otherwise (data-head-* on <html>): it runs only on a full load
+  assert.match(instant.decideDocument(page({ root: { 'data-head-ap-safe': '' } })).reload, /head scripts/);
+  assert.equal(instant.decideDocument(page({ root: { 'data-ap-page': 'item' } })).reload, null, 'other attributes do not matter');
 });
 
 test('swap.js: a click swaps the page in: history, title, plain:unload/plain:load, new scripts, focus, announcement', async () => {

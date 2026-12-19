@@ -15,6 +15,7 @@
 import { createHash } from 'node:crypto';
 
 import { html, raw } from '../../src/core/html.mjs';
+import { addCspSources } from '../ops/csp.mjs';
 import {
   EXCLUDED_PATHS, EXCLUDED_QUERIES, isPrefetch, patternsSource, speculationRules,
 } from './rules.mjs';
@@ -64,8 +65,14 @@ export default {
       return version;
     };
 
-    app.slot('head', () => html`<meta name="plain-instant" content="${mode}" data-version="${assetVersion()}" data-exclude-path="${excludePath}" data-exclude-query="${excludeQuery}">
-${mode === 'prefetch' ? html`<script type="speculationrules">${raw(rules)}</script>` : ''}`);
+    // the inline rules are allowed by 'inline-speculation-rules' (no other inline script is)
+    app.slot('head', (ctx) => {
+      if (mode === 'prefetch') {
+        addCspSources(ctx, { 'script-src': ["'inline-speculation-rules'"] });
+      }
+      return html`<meta name="plain-instant" content="${mode}" data-version="${assetVersion()}" data-exclude-path="${excludePath}" data-exclude-query="${excludeQuery}">
+${mode === 'prefetch' ? html`<script type="speculationrules">${raw(rules)}</script>` : ''}`;
+    });
 
     if (mode === 'prefetch') {
       app.script(new URL('./prefetch.js', import.meta.url));
