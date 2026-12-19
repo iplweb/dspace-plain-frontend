@@ -1,0 +1,12 @@
+{
+  "name": "plain-a11y-nvda-runner",
+  "private": true,
+  "description": "Installed in the Windows guest by provision.ps1; runs scenarios.spec.mjs with NVDA",
+  "type": "module",
+  "dependencies": {
+    "@guidepup/guidepup": "0.41.0",
+    "@guidepup/playwright": "0.21.0",
+    "@guidepup/setup": "0.30.0",
+    "@playwright/test": "1.66.1"
+  }
+}

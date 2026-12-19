@@ -4,7 +4,7 @@
 NODE ?= node
 IMAGE ?= dspace-plain-frontend
 
-.PHONY: help configure deps run serve test xss xss-browser a11y a11y-demo a11y-demo-down docker
+.PHONY: help configure deps run serve test xss xss-browser a11y a11y-demo a11y-demo-down a11y-nvda a11y-nvda-setup docker
 
 help: ## this list
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -38,6 +38,12 @@ a11y-demo: ## start a DSpace with the demo data for the audit (Docker; http://lo
 
 a11y-demo-down: ## stop the demo DSpace and delete its data
 	tools/a11y/demo.sh down
+
+a11y-nvda: ## what NVDA says on a few paths, in a Windows VM; transcripts in local/a11y/ (docs/accessibility-audit.md)
+	NODE=$(NODE) tools/a11y/nvda/run.sh
+
+a11y-nvda-setup: ## once: prepare the Windows VM for a11y-nvda (account, Node.js, Playwright, NVDA) and snapshot it
+	NODE=$(NODE) tools/a11y/nvda/run.sh setup
 
 docker: ## build the Docker image (IMAGE=dspace-plain-frontend)
 	docker build -t $(IMAGE) .
