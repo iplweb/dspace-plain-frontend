@@ -134,7 +134,7 @@ test('map: three views as radio tabs, the right one checked; countries, voivodes
   // Poland: voivodeships by their cities' views (Berlin is not in Poland), a dot per Polish city
   assert.match(out, /<g class="stat-map-5"><title>Lower Silesian: 147<\/title><use href="\/p\.svg\?v=2#PL-DS"\/><\/g>/);
   assert.match(out, /<g class="stat-map-3"><title>Masovian: 19<\/title><use href="\/p\.svg\?v=2#PL-MZ"\/><\/g>/);
-  assert.match(out, /<circle class="stat-city" cx="[\d.]+" cy="[\d.]+" r="22\.0"><title>Wiązów: 147<\/title><\/circle>/);
+  assert.match(out, /<circle class="stat-city" cx="[\d.]+" cy="[\d.]+" r="22\.0" data-r="22\.0"><title>Wiązów: 147<\/title><\/circle>/);
   assert.match(out, /<title>Ursus: 19<\/title>/);
   assert.doesNotMatch(out, /Berlin/);
   assert.match(out, /stats\.map\.approximate/);
@@ -346,15 +346,22 @@ test('/statistics: the map first, beside it the lists of the view shown, below i
   assert.deepEqual(dspace.state.discoveryQueries, [`search.resourceid:(${ITEM} OR ${HIDDEN} OR ${GONE})`]);
   assert.doesNotMatch(text, /<h2>Najczęściej wyświetlane pozycje<\/h2>/);
   // beside the map, the lists of each view
-  assert.match(text, /<div class="stat-geo-panel stat-panel-world"><h3>Kraje<\/h3><table class="meta stat-table"><thead class="visually-hidden"><tr><th scope="col">Kraj<\/th><th scope="col">Wyświetlenia<\/th><\/tr><\/thead>\n<tbody><tr><th scope="row">Polska<\/th><td class="num">146<\/td><\/tr><tr><th scope="row">Stany Zjednoczone<\/th><td class="num">3<\/td>/);
+  assert.match(text, /<div class="stat-geo-panel stat-panel-world"><div class="stat-list"><h3>Kraje<\/h3><table class="meta stat-table"><thead class="visually-hidden"><tr><th scope="col">Kraj<\/th><th scope="col">Wyświetlenia<\/th><\/tr><\/thead>\n<tbody><tr><th scope="row">Polska<\/th><td class="num">146<\/td><\/tr><tr><th scope="row">Stany Zjednoczone<\/th><td class="num">3<\/td>/);
   assert.match(text, /<h3>Miasta<\/h3><table class="meta stat-table"><thead class="visually-hidden"><tr><th scope="col">Miasto<\/th><th scope="col">Wyświetlenia<\/th><\/tr><\/thead>\n<tbody><tr><th scope="row">Wiązów<\/th><td class="num">127<\/td><\/tr><tr><th scope="row">Ursus<\/th>/);
-  assert.match(text, /<div class="stat-geo-panel stat-panel-pl"><h3>Województwa<\/h3><table class="meta stat-table"><thead class="visually-hidden"><tr><th scope="col">Województwo<\/th><th scope="col">Wyświetlenia<\/th><\/tr><\/thead>\n<tbody><tr><th scope="row">dolnośląskie<\/th><td class="num">127<\/td><\/tr><tr><th scope="row">mazowieckie<\/th><td class="num">19<\/td>/);
+  assert.match(text, /<div class="stat-geo-panel stat-panel-pl"><div class="stat-list"><h3>Województwa<\/h3><table class="meta stat-table"><thead class="visually-hidden"><tr><th scope="col">Województwo<\/th><th scope="col">Wyświetlenia<\/th><\/tr><\/thead>\n<tbody><tr><th scope="row">dolnośląskie<\/th><td class="num">127<\/td><\/tr><tr><th scope="row">mazowieckie<\/th><td class="num">19<\/td>/);
   assert.match(text, /<h3>Miasta w Polsce<\/h3>/);
-  assert.match(text, /<div class="stat-geo-panel stat-panel-eu"><h3>Kraje Europy<\/h3><table class="meta stat-table"><thead class="visually-hidden"><tr><th scope="col">Kraj<\/th><th scope="col">Wyświetlenia<\/th><\/tr><\/thead>\n<tbody><tr><th scope="row">Polska<\/th><td class="num">146<\/td><\/tr><\/tbody>/);
+  assert.match(text, /<div class="stat-geo-panel stat-panel-eu"><div class="stat-list"><h3>Kraje Europy<\/h3><table class="meta stat-table"><thead class="visually-hidden"><tr><th scope="col">Kraj<\/th><th scope="col">Wyświetlenia<\/th><\/tr><\/thead>\n<tbody><tr><th scope="row">Polska<\/th><td class="num">146<\/td><\/tr><\/tbody>/);
   assert.match(text, /<g class="stat-map-5"><title>Polska: 146<\/title>/);
   // the view's radios belong to the form (its submit keeps the view); the tooltips are on
   assert.match(text, /<input type="radio" class="stat-sr stat-map-radio-world" name="view" id="stat-map-world" value="world" form="stat-filter" checked>/);
-  assert.match(text, /<fieldset class="stat-maps stat-maps-panels" data-stat-tips>/);
+
+  // zoom: the buttons (shown by map-zoom.js), the OpenStreetMap layer of Poland, its credit
+  assert.match(text, /<fieldset class="stat-maps stat-maps-panels" data-stat-tips data-stat-zoom>/);
+  assert.match(text, /<div class="stat-zoom" hidden><button type="button" data-zoom="in" aria-label="Powiększ"/);
+  assert.match(text, /<use href="\/_plugin\/statistics\/poland-osm\.svg[^"]*#counties" class="stat-counties"\/>/);
+  assert.match(text, /<text class="stat-place-1" x="[\d.]+" y="[\d.]+">Warszawa<\/text>/);
+  assert.match(text, /Powiaty i nazwy miejscowości: <a href="https:\/\/www\.openstreetmap\.org\/copyright">© OpenStreetMap<\/a>/);
+  assert.equal((await get("/_plugin/statistics/poland-osm.svg")).status, 200);
   assert.match(text, /<title>Wiązów: 127<\/title>/);
   // the Solr answers are kept: a second page does not ask again
   await (await get('/statistics', 'en')).text();
