@@ -5,7 +5,7 @@
 // (accessibility statement) and have tests of their own.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 
 import config from '../plain.config.mjs';
@@ -117,4 +117,25 @@ test('A11Y-10: the home page has exactly one level-1 heading in every stock them
     assert.equal((body.match(/<h1[\s>]/g) ?? []).length, 1, theme);
   }
   assert.match(await page('plain', '/'), /<h1 class="visually-hidden">Repozytorium Testowe<\/h1>/);
+});
+
+test('Escape closes the header menus for every visitor, not only logged-in ones (2.1.1, 1.4.13)', async () => {
+  for (const theme of ['plain', 'dspace']) {
+    const body = await page(theme, '/');
+    const scripts = [...body.matchAll(/<script src="(\/_plain\/[^"]+\.js)"/g)].map((m) => m[1]);
+    const code = (await Promise.all(scripts.map((s) => fetch(sites[theme] + s).then((r) => r.text())))).join('\n');
+    assert.match(code, /querySelectorAll\('\.site-header details\[open\]'\)/, `${theme}: ${scripts.join(', ')}`);
+  }
+});
+
+test('no "disabled" link anywhere: a control with nothing to do is a disabled button (4.1.2, 1.4.3)', () => {
+  const dirs = ['plugins', 'contrib/plugins', 'themes', 'src'];
+  const files = dirs.flatMap((d) => readdirSync(new URL(`../${d}`, import.meta.url), { recursive: true })
+    .filter((f) => f.endsWith('.mjs')).map((f) => `${d}/${f}`));
+  const found = files.filter((f) => /<a class="[^"]*\$\{[^}]*' disabled'[^}]*\}"[^>]*href=/.test(css(f)));
+  assert.deepEqual(found, []);
+});
+
+test('dspace theme: links in texts from DSpace (.cms, also without a paragraph) are underlined (1.4.1)', () => {
+  assert.match(css('themes/dspace/theme.css'), /main :is\(p, \.cms, \.a11y-statement li\) a\[href\]/);
 });

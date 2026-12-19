@@ -3,8 +3,10 @@
 // the pages with the XSS crawler (a few of each kind, GET only, nothing is
 // changed), opens them in Chromium (tools/a11y/browser.py: axe-core, keyboard,
 // reflow, text spacing, headings, the accessibility tree, a virtual screen
-// reader) and writes the report to local/a11y/<date>/: report.json,
-// summary.md, aria/ (accessibility trees) and reader/ (what the reader says).
+// reader), then does a few tasks with the keyboard through the reader
+// (tools/a11y/journeys.py), and writes the report to local/a11y/<date>/:
+// report.json, summary.md, aria/ (accessibility trees), reader/ (what the
+// reader says on each page) and journeys/ (what it says along each task).
 //
 //   make a11y                          (the demo backend: make a11y-demo)
 //   REST=https://repo.example.org/server node tools/a11y/audit.mjs
@@ -52,6 +54,9 @@ export const READER = {
   integrity: 'sha512-CXMkIx19oFZ7BS7TcvDibXn6A2RsEs8nVX9IijHW7HQ0qTGHgc2WErkaMi12YPQi1Zypxr36NfRYWgBxUNvMtQ==',
   file: 'package/lib/esm/index.browser.js',
 };
+
+// journeys per account (tools/a11y/journeys.py JOURNEYS), for the progress line
+const JOURNEYS = { anonymous: 6, 'logged-in': 2 };
 
 /** The reader's bundle in the user's cache, fetched with npm the first time; its path. */
 export function readerBundle() {
@@ -191,28 +196,27 @@ async function pagesOf(base, seeds, cookie, auth) {
   return chosen.slice(0, PAGES);
 }
 
-/** Runs tools/a11y/browser.py on the pages; resolves to its result lines. */
-function browse(job) {
+/** Runs tools/a11y/browser.py on the pages (or journeys.py on a profile); resolves to its result lines. */
+function browse(job, script = 'browser.py', total = job.pages.length * job.variants.length) {
   return new Promise((resolve, reject) => {
-    const child = spawn('uv', ['run', '--quiet', '--no-project', ...PYTHON_DEPS, 'python', '-I', 'tools/a11y/browser.py'], {
+    const child = spawn('uv', ['run', '--quiet', '--no-project', ...PYTHON_DEPS, 'python', '-I', `tools/a11y/${script}`], {
       cwd: ROOT, stdio: ['pipe', 'pipe', 'inherit'],
     });
     let out = '';
     let done = 0;
-    const total = job.pages.length * job.variants.length;
     child.stdout.on('data', (chunk) => {
       out += chunk;
       const lines = out.split('\n').length - 1;
       if (lines > done) {
         done = lines;
-        process.stderr.write(`\r  ${job.profile} ${job.pages[0]?.auth}: ${done}/${total}`);
+        process.stderr.write(`\r  ${job.profile} ${job.auth ?? job.pages[0]?.auth}${script === 'browser.py' ? '' : ' journeys'}: ${done}/${total}`);
       }
     });
     child.on('error', reject);
     child.on('close', (code) => {
       process.stderr.write('\n');
       if (code !== 0) {
-        reject(new Error(`tools/a11y/browser.py exited with ${code}`));
+        reject(new Error(`tools/a11y/${script} exited with ${code}`));
         return;
       }
       resolve(out.split('\n').filter(Boolean).map((line) => JSON.parse(line)));
@@ -250,6 +254,12 @@ async function main() {
           const pages = await pagesOf(base, run.seeds, run.cookie, run.auth);
           console.error(`  ${run.auth}: ${pages.length} pages × ${VARIANTS.length} variants`);
           results.push(...await browse({ base, profile: name, cookie: run.cookie, pages, variants: VARIANTS, out: OUT, reader }));
+          if (reader) {
+            // tasks done with the keyboard, heard through the reader; the login journey with the account
+            const login = run.auth === 'anonymous' && creds ? { user: creds.user, password: creds.password } : null;
+            results.push(...await browse({ base, profile: name, auth: run.auth, cookie: run.cookie, out: OUT, reader, login },
+              'journeys.py', JOURNEYS[run.auth]));
+          }
         }
       } finally {
         server.close();
@@ -264,7 +274,7 @@ async function main() {
   };
   writeFileSync(path.join(OUT, 'report.json'), JSON.stringify({ meta, results }, null, 1));
   writeFileSync(path.join(OUT, 'summary.md'), summarize(meta, results));
-  console.error(`\nReport: ${path.relative(ROOT, OUT)}/summary.md (all data: report.json, accessibility trees: aria/, what the screen reader says: reader/)`);
+  console.error(`\nReport: ${path.relative(ROOT, OUT)}/summary.md (all data: report.json, accessibility trees: aria/, what the screen reader says: reader/, journeys/)`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

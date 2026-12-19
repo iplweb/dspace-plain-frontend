@@ -64,7 +64,7 @@ export function summarize(meta, results) {
     `- Run: ${meta.started} – ${meta.finished}`,
     `- Profiles: ${meta.profiles.join(', ')}; variants: ${meta.variants.join(', ')}; first language: ${meta.language}; logged in: ${meta.loggedIn ? 'yes' : 'no'}`,
     `- Tools: ${meta.tools.join(', ')} (axe-core inside axe-playwright-python), Chromium`,
-    `- ${new Set(results.map((r) => `${r.profile} ${r.auth} ${r.url}`)).size} pages, ${opened.length} page × variant checks, ${failed.length} could not be opened`,
+    `- ${new Set(results.filter((r) => r.kind !== 'journey').map((r) => `${r.profile} ${r.auth} ${r.url}`)).size} pages, ${opened.length} page × variant checks and journeys, ${failed.length} could not be opened`,
     '', 'Method and how to read this: docs/accessibility-audit.md. A rule here is a lead, not a verdict: confirm each in the page before it goes to findings.md.', ''];
 
   const axe = group(opened, (r) => r.axe, (v) => v.id)
@@ -133,9 +133,19 @@ export function summarize(meta, results) {
     lines.push('## Could not be opened', '', ...failed.slice(0, 30).map((r) => `- ${code(r.url)} (${where(r)}): ${r.error}`), '');
   }
 
+  const journeys = results.filter((r) => r.kind === 'journey');
+  if (journeys.length) {
+    lines.push('## Journeys', '', 'Tasks done with the keyboard, heard through the virtual screen reader; the transcript has every key pressed and what the reader said after it.', '');
+    for (const r of journeys) {
+      const notes = [...r.checks.map((c) => c.rule), ...(r.error ? [`stopped: ${r.error}`] : [])];
+      lines.push(`- ${r.profile}, ${r.auth}: ${code(r.url.replace('journey:', ''))} — \`${r.reader}\`${notes.length ? ` — ${notes.join(', ')}` : ''}`);
+    }
+    lines.push('');
+  }
+
   lines.push('## Pages audited', '');
   const byProfile = new Map();
-  for (const r of results.filter((x) => x.variant === meta.variants[0])) {
+  for (const r of results.filter((x) => x.variant === meta.variants[0] && x.kind !== 'journey')) {
     const key = `${r.profile}, ${r.auth}`;
     byProfile.set(key, [...(byProfile.get(key) ?? []), r]);
   }
