@@ -8,10 +8,11 @@
 .facet .more { font-size: .88rem; display: inline-block; margin-right: .8rem; }
 .search-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; }
 .sort { display: flex; gap: .8rem; font-size: .92rem; }
-.sort select { padding: .25rem; background: var(--surface); color: var(--text); border: 1px solid var(--input-border, var(--border)); border-radius: var(--radius); }
+.sort select { max-width: 100%; padding: .25rem; background: var(--surface); color: var(--text); border: 1px solid var(--input-border, var(--border)); border-radius: var(--radius); }
 .applied { display: flex; flex-wrap: wrap; gap: .4rem; margin: .3rem 0 .8rem; }
 .chip { padding: .2rem .7rem; border-radius: 1rem; background: var(--accent-bg); color: var(--accent-text); text-decoration: none; font-size: .9rem; }
-@media (max-width: 800px) { .search-layout { grid-template-columns: 1fr; } .facets { order: 2; } }
+/* minmax(0, …) and selects no wider than the column: nothing wider than a phone (WCAG 1.4.10) */
+@media (max-width: 800px) { .search-layout { grid-template-columns: minmax(0, 1fr); } .facets { order: 2; } }
 .facets-title { font-size: 1.05rem; margin: 0 0 .6rem; }
 .facet li.selected a { font-weight: 600; }
 .facet-search, .facet-range { display: flex; flex-wrap: wrap; gap: .3rem; margin: .4rem 0 .2rem; font-size: .88rem; }

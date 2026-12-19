@@ -166,8 +166,14 @@ export default {
         const subs = byName(ctx, list(c._embedded?.subcommunities, 'subcommunities'));
         const cols = byName(ctx, list(c._embedded?.collections, 'collections'));
         const abstract = metaIn(c, 'dc.description.abstract', ctx.lang);
-        return html`<li><details><summary><a href="/communities/${c.uuid}">${c.name}</a>${abstract ? html`<br><span class="muted">${abstract}</span>` : ''}</summary>
-<ul>${subs.map((s) => html`<li class="sub"><a href="/communities/${s.uuid}">${s.name}</a></li>`)}${cols.map((s) => html`<li class="col"><a href="/collections/${s.uuid}">${s.name}</a></li>`)}</ul></details></li>`;
+        // the link to the community and the switch that shows what is in it are
+        // two controls side by side, not a link inside <summary> (WCAG 4.1.2):
+        // the switch is the arrow before the name, named for screen readers
+        const contents = subs.length || cols.length
+          ? html`<details><summary><span class="visually-hidden">${t('ng:communityList.expand', { name: c.name })}</span></summary>
+<ul>${subs.map((s) => html`<li class="sub"><a href="/communities/${s.uuid}">${s.name}</a></li>`)}${cols.map((s) => html`<li class="col"><a href="/collections/${s.uuid}">${s.name}</a></li>`)}</ul></details>`
+          : '';
+        return html`<li><a class="community-name" href="/communities/${c.uuid}">${c.name}</a>${abstract ? html`<p class="muted">${abstract}</p>` : ''}${contents}</li>`;
       });
       const title = t('ng:communityList.title');
       return {

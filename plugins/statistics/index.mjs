@@ -34,7 +34,7 @@
 //    with clickedObject when a result is opened; forwarded to DSpace
 //    /api/statistics/searchevents.
 
-import { list } from '../../src/core/api.mjs';
+import { dsoName, list } from '../../src/core/api.mjs';
 import { isAuthorized, siteUuid } from '../../src/core/authz.mjs';
 import { html, raw } from '../../src/core/html.mjs';
 import { dsoUrl, isUuid } from '../../src/layout/util.mjs';
@@ -354,7 +354,8 @@ async function statisticsPage(ctx, kind, id) {
   if (object && !object.ok) {
     ctx.fail(404);
   }
-  const name = object ? object.body.name : ctx.config.siteName;
+  // a person or an organisation has no name of its own in DSpace (person.*, organization.*)
+  const name = object ? dsoName(object.body) : ctx.config.siteName;
   const found = reports.ok ? list(reports.body, 'usagereports') : [];
   const siteGeo = kind === 'site' && geo ? await siteGeoSection(ctx, geo) : null;
   const sections = await Promise.all(found.map(async (r) => {
