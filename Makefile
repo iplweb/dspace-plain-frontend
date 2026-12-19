@@ -4,10 +4,10 @@
 NODE ?= node
 IMAGE ?= dspace-plain-frontend
 
-.PHONY: help configure deps run serve test xss xss-browser docker
+.PHONY: help configure deps run serve test xss xss-browser a11y a11y-demo a11y-demo-down docker
 
 help: ## this list
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
+	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
 
 configure: ## ask about the settings and write local/plain.env (and systemd/nginx files)
 	@$(NODE) tools/configure.mjs
@@ -29,6 +29,15 @@ xss: ## XSS with poisoned data from a live DSpace (REST=…; XSS_USER/XSS_PASSWO
 
 xss-browser: ## the same in Chromium and Firefox (Playwright via uv, slow; test/xss-browser.test.mjs)
 	XSS_BROWSER=1 $(NODE) --test test/xss-browser.test.mjs
+
+a11y: ## accessibility audit (WCAG 2.1 AA) of the demo backend or REST=…; report in local/a11y/ (docs/accessibility-audit.md)
+	$(NODE) tools/a11y/audit.mjs
+
+a11y-demo: ## start a DSpace with the demo data for the audit (Docker; http://localhost:18080/server)
+	tools/a11y/demo.sh up
+
+a11y-demo-down: ## stop the demo DSpace and delete its data
+	tools/a11y/demo.sh down
 
 docker: ## build the Docker image (IMAGE=dspace-plain-frontend)
 	docker build -t $(IMAGE) .
