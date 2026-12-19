@@ -87,7 +87,8 @@ function buckets(facet) {
 
 /**
  * Solr's answer as { countries: [{ code, views }], cities: [{ label, views }],
- * points: [{ country, label, lat, lon, views }] }; null when it is not one.
+ * countryCities: [{ country, label, views }], points: [{ country, label, lat,
+ * lon, views }] }; null when it is not one.
  */
 export function geoFromSolr(body) {
   const facets = body?.facets;
@@ -96,8 +97,10 @@ export function geoFromSolr(body) {
   }
   const countries = buckets(facets.countries).filter((c) => /^[A-Z]{2}$/.test(c.value));
   const points = [];
+  const countryCities = []; // every city of each country, also those without coordinates (for a filter by country)
   for (const country of countries) {
     for (const city of buckets(country.bucket.cities)) {
+      countryCities.push({ country: country.value, label: city.value, views: city.views });
       const lat = coordinate(city.bucket.lat, 90);
       const lon = coordinate(city.bucket.lon, 180);
       if (lat !== null && lon !== null) {
@@ -108,6 +111,7 @@ export function geoFromSolr(body) {
   return {
     countries: countries.map((c) => ({ code: c.value, views: c.views })),
     cities: buckets(facets.cities).map((c) => ({ label: c.value, views: c.views })),
+    countryCities,
     points,
   };
 }
