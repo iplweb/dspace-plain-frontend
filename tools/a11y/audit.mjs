@@ -2,8 +2,9 @@
 // profile (theme + plugins) against a DSpace backend, collects a sample of
 // the pages with the XSS crawler (a few of each kind, GET only, nothing is
 // changed), opens them in Chromium (tools/a11y/browser.py: axe-core, keyboard,
-// reflow, text spacing, headings, the accessibility tree) and writes the
-// report to local/a11y/<date>/: report.json, summary.md and aria/.
+// reflow, text spacing, headings, the accessibility tree, a virtual screen
+// reader) and writes the report to local/a11y/<date>/: report.json,
+// summary.md, aria/ (accessibility trees) and reader/ (what the reader says).
 //
 //   make a11y                          (the demo backend: make a11y-demo)
 //   REST=https://repo.example.org/server node tools/a11y/audit.mjs
@@ -18,15 +19,19 @@
 //                        when not set (make a11y-demo writes it); A11Y_USER=- : anonymous only
 //   A11Y_LANGUAGE        the site's first language (default pl)
 //   A11Y_OUT             report directory (default local/a11y/<date-time>)
+//   A11Y_READER          0: without the virtual screen reader (default on)
 //
 // Needs uv: Playwright and axe-core come with `uv run --with` (versions
 // pinned below), the browser with
 // `uv run --no-project --with playwright==1.66.1 playwright install chromium`.
+// The virtual screen reader comes from npm (`npm pack`, version and checksum
+// pinned below) into the user's cache, once.
 
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -39,6 +44,38 @@ import { summarize } from './summary.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 export const PYTHON_DEPS = ['--with', 'playwright==1.66.1', '--with', 'axe-playwright-python==0.1.10'];
+
+// @guidepup/virtual-screen-reader (MIT): its browser bundle, one file without
+// dependencies; the checksum is npm's ("dist.integrity") for this version
+export const READER = {
+  name: '@guidepup/virtual-screen-reader', version: '0.33.0',
+  integrity: 'sha512-CXMkIx19oFZ7BS7TcvDibXn6A2RsEs8nVX9IijHW7HQ0qTGHgc2WErkaMi12YPQi1Zypxr36NfRYWgBxUNvMtQ==',
+  file: 'package/lib/esm/index.browser.js',
+};
+
+/** The reader's bundle in the user's cache, fetched with npm the first time; its path. */
+export function readerBundle() {
+  const cache = path.join(process.env.XDG_CACHE_HOME || path.join(homedir(), '.cache'), 'dspace-plain-frontend', 'a11y');
+  const bundle = path.join(cache, `virtual-screen-reader-${READER.version}.js`);
+  if (existsSync(bundle)) {
+    return bundle;
+  }
+  mkdirSync(cache, { recursive: true });
+  const work = mkdtempSync(path.join(tmpdir(), 'plain-a11y-reader-'));
+  try {
+    const tarball = execFileSync('npm', ['pack', '--silent', '--pack-destination', work, `${READER.name}@${READER.version}`],
+      { encoding: 'utf8' }).trim().split('\n').pop();
+    const file = path.join(work, tarball);
+    const sum = `sha512-${createHash('sha512').update(readFileSync(file)).digest('base64')}`;
+    if (sum !== READER.integrity) {
+      throw new Error(`${READER.name}@${READER.version}: checksum ${sum}, expected ${READER.integrity}`);
+    }
+    writeFileSync(bundle, execFileSync('tar', ['-xzOf', file, READER.file], { maxBuffer: 16 * 1024 * 1024 }));
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+  return bundle;
+}
 
 const env = process.env;
 const REST = env.REST || 'http://localhost:18080/server';
@@ -197,6 +234,7 @@ async function main() {
   mkdirSync(OUT, { recursive: true });
   const siteRoot = mkdtempSync(path.join(tmpdir(), 'plain-a11y-'));
   const creds = account();
+  const reader = process.env.A11Y_READER === '0' ? null : readerBundle();
   const results = [];
   const started = new Date().toISOString();
   try {
@@ -211,7 +249,7 @@ async function main() {
         for (const run of runs) {
           const pages = await pagesOf(base, run.seeds, run.cookie, run.auth);
           console.error(`  ${run.auth}: ${pages.length} pages × ${VARIANTS.length} variants`);
-          results.push(...await browse({ base, profile: name, cookie: run.cookie, pages, variants: VARIANTS, out: OUT }));
+          results.push(...await browse({ base, profile: name, cookie: run.cookie, pages, variants: VARIANTS, out: OUT, reader }));
         }
       } finally {
         server.close();
@@ -222,11 +260,11 @@ async function main() {
   }
   const meta = {
     started, finished: new Date().toISOString(), rest: REST, profiles: PROFILES, variants: VARIANTS, language: LANGUAGE,
-    loggedIn: Boolean(creds), pages: PAGES, perKind: PER_KIND, tools: PYTHON_DEPS.filter((d) => d !== '--with'),
+    loggedIn: Boolean(creds), pages: PAGES, perKind: PER_KIND, tools: [...PYTHON_DEPS.filter((d) => d !== '--with'), ...(reader ? [`${READER.name}==${READER.version}`] : [])],
   };
   writeFileSync(path.join(OUT, 'report.json'), JSON.stringify({ meta, results }, null, 1));
   writeFileSync(path.join(OUT, 'summary.md'), summarize(meta, results));
-  console.error(`\nReport: ${path.relative(ROOT, OUT)}/summary.md (all data: report.json, accessibility trees: aria/)`);
+  console.error(`\nReport: ${path.relative(ROOT, OUT)}/summary.md (all data: report.json, accessibility trees: aria/, what the screen reader says: reader/)`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

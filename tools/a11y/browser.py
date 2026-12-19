@@ -12,13 +12,19 @@ and writes one JSON line per page and variant to stdout:
 
     {"url": "/", "kind": "/", "auth": "anonymous", "profile": "iplweb",
      "variant": "light", "error": null, "axe": [...], "incomplete": [...],
-     "checks": [...], "headings": [...], "aria": "aria/iplweb/anonymous/home.yaml"}
+     "checks": [...], "headings": [...], "aria": "aria/iplweb/anonymous/home.yaml",
+     "reader": "reader/iplweb/anonymous/home.txt"}
 
 Variants: light and dark (desktop 1280 px, the site's colour scheme), contrast
 (the accessibility panel's high contrast), mobile (320 px wide, i.e. 1280 px
 at 400 %: WCAG 1.4.10 reflow). axe-core runs in every variant; the keyboard
-walk, text spacing, headings and the accessibility tree are taken once, in
-light; reflow in mobile.
+walk, text spacing, headings, the accessibility tree and the virtual screen
+reader are taken once, in light; reflow in mobile.
+
+The virtual screen reader (@guidepup/virtual-screen-reader, the job's
+"reader": the path of its browser bundle, which audit.mjs fetches) reads the
+page from top to bottom, as a screen reader's "read all" or arrow down in
+browse mode, and writes what it says, one phrase a line.
 
     uv run --no-project --with playwright --with axe-playwright-python \
         python -I tools/a11y/browser.py < job.json
@@ -146,6 +152,32 @@ DOCUMENT = """
 () => ({ lang: document.documentElement.lang, title: document.title,
   skip: [...document.querySelectorAll('a[href^="#"]')].slice(0, 3).map((a) => a.getAttribute('href')) })
 """
+
+
+# The virtual screen reader: loaded into the page from its bundle (a module,
+# through a blob URL: the site's CSP is bypassed for the audit), read from the
+# start to the end of the document; next() goes back to the start after the
+# last item, so the reading stops when the first phrase comes again.
+READER = """
+async ([src, limit]) => {
+  const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+  const { virtual } = await import(url);
+  URL.revokeObjectURL(url);
+  await virtual.start({ container: document.body, displayCursor: false });
+  const first = await virtual.lastSpokenPhrase();
+  for (let i = 0; i < limit; i++) {
+    await virtual.next();
+    if (await virtual.lastSpokenPhrase() === first) break;
+  }
+  const log = (await virtual.spokenPhraseLog()).slice(0, -1);
+  await virtual.stop();
+  return log;
+}
+"""
+READER_LIMIT = 5000
+# roles a screen reader announces before the name: alone, the control has none
+NAMED_ROLES = {"link", "button", "textbox", "searchbox", "combobox", "checkbox", "radio",
+               "switch", "slider", "spinbutton", "tab", "menuitem", "option", "listbox", "img"}
 
 
 def check(sc, rule, message, **detail):
@@ -281,6 +313,21 @@ def slug(url):
     return s or "home"
 
 
+def read_aloud(page, bundle):
+    """What the virtual screen reader says, top to bottom, and the controls it
+    announces without a name (WCAG 4.1.2, 2.4.4, 1.1.1)."""
+    phrases = page.evaluate(READER, [bundle, READER_LIMIT])
+    found = []
+    for i, phrase in enumerate(phrases):
+        role = phrase.strip().rstrip(",").strip()
+        if role in NAMED_ROLES:
+            found.append(check("4.1.2", "reader-unnamed",
+                               f"the screen reader says only \"{role}\": no name",
+                               # what comes around it, to find it on the page
+                               element={"path": " | ".join(phrases[max(0, i - 2):i + 3])}))
+    return phrases, found
+
+
 def visit(page, base, url):
     page.goto(base + url, wait_until="load", timeout=60000)
     try:
@@ -292,6 +339,7 @@ def visit(page, base, url):
 def main():
     job = json.load(sys.stdin)
     base, out = job["base"], pathlib.Path(job["out"])
+    bundle = pathlib.Path(job["reader"]).read_text() if job.get("reader") else None
     with sync_playwright() as p:
         browser = p.chromium.launch()
         for variant in job["variants"]:
@@ -331,10 +379,18 @@ def main():
                         aria.parent.mkdir(parents=True, exist_ok=True)
                         aria.write_text(page.locator("body").aria_snapshot())
                         result["aria"] = str(aria.relative_to(out))
+                        heard = []
+                        if bundle:
+                            phrases, heard = read_aloud(page, bundle)
+                            speech = out / "reader" / job["profile"] / item["auth"] / f"{slug(item['url'])}.txt"
+                            speech.parent.mkdir(parents=True, exist_ok=True)
+                            speech.write_text("\n".join(phrases) + "\n")
+                            result["reader"] = str(speech.relative_to(out))
+                            visit(page, base, item["url"])  # the keyboard from a page the reader has not touched
                         keys, tab_order = keyboard_walk(page)
                         result["tabOrder"] = tab_order
                         visit(page, base, item["url"])  # a clean page for the spacing CSS
-                        result["checks"] = found + keys + text_spacing(page)
+                        result["checks"] = found + heard + keys + text_spacing(page)
                     elif variant == "mobile":
                         result["checks"] = reflow(page)
                 except PlaywrightError as error:

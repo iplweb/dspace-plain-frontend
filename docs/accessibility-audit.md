@@ -73,12 +73,23 @@ Needs Docker (the demo backend), Node 20+ and `uv`; the browser once:
 | Text spacing | WCAG 1.4.12 spacing forced with CSS: text that gets cut off | `browser.py` `text_spacing` |
 | Structure | headings (a level-1 heading, skipped levels), `lang`, the title | `browser.py` `document_checks` |
 | What a screen reader gets | the page's accessibility tree (roles, names, states, in order), Playwright `aria_snapshot()`, one YAML file per page | `aria/<profile>/<account>/<page>.yaml` |
+| What a screen reader says | `@guidepup/virtual-screen-reader` 0.33 (MIT; its browser bundle, fetched with `npm pack` into `~/.cache/dspace-plain-frontend/a11y/` once, checksum pinned) reads each page from top to bottom, as "read all" or arrow down in a screen reader's browse mode; one phrase a line (`link, Statystyki`, `heading, Zbiory w repozytorium, level 2`, `end of navigation`). A control announced with no name is a finding (`reader-unnamed`). `A11Y_READER=0` leaves it out | `reader/<profile>/<account>/<page>.txt`, `browser.py` `read_aloud` |
 | Report | `report.json` (everything), `summary.md` (by rule) | `tools/a11y/summary.mjs` |
 
 The accessibility tree is the text a screen reader works from, so reading it
 is a cheap stand-in for listening to NVDA: missing names (`button` with no
 text), unlabelled form fields, the order of the page, landmarks
 (`banner`, `navigation`, `main`, `contentinfo`), headings.
+
+The virtual reader's text is that tree as speech, in reading order: read it
+for what a person hears one after another (a heading followed by the right
+content, a label before its field, nothing said twice, no stray text). It is
+a simulation, not NVDA: it says the English role names, and it does not
+announce some things a real reader does. A password field is read as its
+label alone (NVDA: "Hasło, edycja, chroniony"), and a menu's `<summary>` as
+a group with its text (NVDA: "Przeglądaj, przycisk, zwinięty"). It also does
+not show how NVDA shortens or orders a phrase. Check a doubt with NVDA
+(below).
 
 ## Step 2: findings
 
@@ -148,7 +159,7 @@ with the keyboard only, then with the accessibility tree (or NVDA, below):
 
 ### A screen reader (optional)
 
-When the accessibility tree leaves a doubt, listen: NVDA (free, Windows; a
+When the accessibility tree or the virtual reader leaves a doubt, listen: NVDA (free, Windows; a
 virtual machine is enough) with Firefox or Chrome, **Tools → Speech viewer**
 on, which shows as text what NVDA says. Three paths: search → results → an
 item and its file; browse by author; log in. Copy the speech viewer's text

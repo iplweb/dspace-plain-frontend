@@ -141,7 +141,7 @@ export function summarize(meta, results) {
   }
   for (const [key, list] of byProfile) {
     lines.push(`<details><summary>${key}: ${list.length} pages</summary>`, '',
-      ...list.map((r) => `- ${code(r.url)}${r.aria ? ` — tree: \`${r.aria}\`` : ''}`), '', '</details>', '');
+      ...list.map((r) => `- ${code(r.url)}${r.aria ? ` — tree: \`${r.aria}\`` : ''}${r.reader ? `, reader: \`${r.reader}\`` : ''}`), '', '</details>', '');
   }
   return lines.join('\n');
 }

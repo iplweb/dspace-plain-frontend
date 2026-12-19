@@ -11,12 +11,12 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 
-import { PYTHON_DEPS } from '../tools/a11y/audit.mjs';
+import { PYTHON_DEPS, readerBundle } from '../tools/a11y/audit.mjs';
 
 const skip = process.env.A11Y_BROWSER === '1' ? false : 'A11Y_BROWSER=1 not set';
 
@@ -46,6 +46,7 @@ const FAULTY = `<!doctype html><html lang="pl"><head><title>Zła strona</title>
 <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
 <input id="trap" aria-label="Pułapka">
 <a href="/y">Za pułapką</a>
+<a href="/z"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt=""></a>
 </main>
 <script>document.getElementById('trap').addEventListener('keydown', (e) => { if (e.key === 'Tab') e.preventDefault(); });</script>
 </body></html>`;
@@ -88,7 +89,7 @@ function browse(pages, variants) {
     child.on('close', (code) => (code === 0
       ? resolve(text.split('\n').filter(Boolean).map((l) => JSON.parse(l)))
       : reject(new Error(`browser.py exited with ${code}`))));
-    child.stdin.end(JSON.stringify({ base, profile: 'test', pages, variants, out }));
+    child.stdin.end(JSON.stringify({ base, profile: 'test', pages, variants, out, reader: readerBundle() }));
   });
 }
 
@@ -101,11 +102,15 @@ test('every check finds its fault on a faulty page', { skip, timeout: 120000 }, 
   assert.equal(light.error, null);
   assert.equal(mobile.error, null);
   for (const rule of ['no-h1', 'heading-level-skipped', 'focus-not-visible', 'focus-trap', 'no-skip-link-first',
-    'text-spacing-clipped', 'image-alt']) {
+    'text-spacing-clipped', 'image-alt', 'reader-unnamed']) {
     assert.ok(rules(light).includes(rule), `${rule} in ${rules(light).join(', ')}`);
   }
   assert.ok(rules(mobile).includes('reflow-horizontal-scroll'), rules(mobile).join(', '));
   assert.ok(light.aria && light.tabOrder.length >= 2);
+  // what the virtual screen reader said, top to bottom
+  const speech = readFileSync(path.join(out, light.reader), 'utf8').split('\n');
+  assert.ok(speech.includes('heading, Bez nagłówka pierwszego poziomu, level 2'), speech.join(' | '));
+  assert.ok(speech.indexOf('link, Link bez widocznego fokusu') > speech.indexOf('heading, Przeskok poziomu, level 4'));
 });
 
 test('a good page gives no findings', { skip, timeout: 120000 }, async () => {
