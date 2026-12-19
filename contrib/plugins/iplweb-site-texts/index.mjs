@@ -163,7 +163,7 @@ ${SITE_TEXT_FIELDS.map((field) => html`<li class="site-text">
     })} <code>${field.key}</code></div>
 </div>
 <div class="site-text-buttons">
-${field.link ? html`<a class="button secondary small" href="${field.link}" target="_blank">${t('ng:iplweb.cms.view-on-site')} ↗</a>` : ''}
+${field.link ? html`<a class="button secondary small" href="${field.link}" target="_blank">${t('ng:iplweb.cms.view-on-site')}<span aria-hidden="true"> ↗</span><span class="visually-hidden"> ${t('new-tab')}</span></a>` : ''}
 ${missing.has(field.key) ? '' : html`<a class="button small" id="edit-${field.key}" href="${editHref(field.key, languages[0])}">${t('ng:admin.edit-cms-metadata.edit-button')}</a>`}
 </div>
 </li>`)}
@@ -192,7 +192,7 @@ function editorPage(ctx, { field, lang, text, error = '', status, feedback = fal
     cacheable: false,
     body: html`${ctx.c.breadcrumbs([{ href: '/admin/edit-cms-metadata', label: t('ng:admin.edit-cms-metadata.breadcrumbs') }, { label }])}
 <h1>${title}</h1>
-<p class="muted">${fieldHint(ctx, field.key)}${field.link ? html` <a href="${field.link}" target="_blank">${t('ng:iplweb.cms.view-on-site')} ↗</a>` : ''}</p>
+<p class="muted">${fieldHint(ctx, field.key)}${field.link ? html` <a href="${field.link}" target="_blank">${t('ng:iplweb.cms.view-on-site')}<span aria-hidden="true"> ↗</span><span class="visually-hidden"> ${t('new-tab')}</span></a>` : ''}</p>
 ${isRobots ? html`<p class="muted small">${t('siteTexts.robots.format')}</p>
 <details class="site-text-standard"><summary>${t('siteTexts.robots.standard')}</summary><pre>${standardRobotsTxt('{sitemap}')}</pre></details>` : html`<p class="muted small">${t(field.format === 'text' ? 'ng:iplweb.cms.format.text' : 'ng:iplweb.cms.format.html')} ${t('ng:iplweb.cms.languages-hint')}</p>
 ${ctx.c.uiTabs(languages.map((code) => ({

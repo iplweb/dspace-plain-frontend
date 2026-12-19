@@ -76,13 +76,13 @@ describe('edited volume without authors', () => {
 
   test('item page: "Editors" with links to the author index, no empty authors field', async () => {
     const html = await page(site, `/items/${ITEM}`);
-    assert.ok(html.includes(`<div class="field"><h3>Editors</h3>${editorLinks}</div>`), 'the editors field');
-    assert.doesNotMatch(html, /<h3>Authors<\/h3>/);
+    assert.ok(html.includes(`<div class="field"><h2>Editors</h2>${editorLinks}</div>`), 'the editors field');
+    assert.doesNotMatch(html, /<h2>Authors<\/h2>/);
   });
 
   test('item page in Polish: "Redakcja"', async () => {
     const html = await page(site, `/items/${ITEM}`, 'pl');
-    assert.match(html, /<div class="field"><h3>Redakcja<\/h3><div class="value"><a href="\/browse\/author\?startsWith=Wi%C5%9Bniewski%2C%20Bernard">/);
+    assert.match(html, /<div class="field"><h2>Redakcja<\/h2><div class="value"><a href="\/browse\/author\?startsWith=Wi%C5%9Bniewski%2C%20Bernard">/);
   });
 
   test('result card: the editors with "(eds.)" / "(red.)"', async () => {
@@ -100,8 +100,8 @@ describe('edited volume with authors', () => {
 
   test('item page: the authors, then the editors', async () => {
     const html = await page(site, `/items/${ITEM}`);
-    const authors = html.indexOf('<h3>Authors</h3>');
-    const editors = html.indexOf('<div class="field"><h3>Editors</h3><div class="value"><a href="/browse/author?startsWith=Gromek%2C%20Pawe%C5%82">Gromek, Paweł</a></div></div>');
+    const authors = html.indexOf('<h2>Authors</h2>');
+    const editors = html.indexOf('<div class="field"><h2>Editors</h2><div class="value"><a href="/browse/author?startsWith=Gromek%2C%20Pawe%C5%82">Gromek, Paweł</a></div></div>');
     assert.ok(authors > 0 && editors > authors, 'Editors after Authors');
   });
 

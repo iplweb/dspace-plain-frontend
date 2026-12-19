@@ -312,7 +312,7 @@ function fileList(ctx, files) {
     return '';
   }
   const { t } = ctx;
-  return html`<div class="field files"><h3>${t('ng:item.page.files')}</h3>${files.map((f) => html`<div class="file">
+  return html`<div class="field files"><h2>${t('ng:item.page.files')}</h2>${files.map((f) => html`<div class="file">
 <a href="/bitstreams/${f.uuid}/download">${f.name}</a> <span class="muted">(${formatSize(f.size, ctx.lang)})</span>
 ${f.access && !['open.access', 'metadata.only'].includes(f.access) ? html`<span class="badge">${t(`access.${f.access}`)}${f.embargo ? ` ${f.embargo}` : ''}</span>` : ''}
 </div>`)}</div>`;
@@ -321,7 +321,7 @@ ${f.access && !['open.access', 'metadata.only'].includes(f.access) ? html`<span 
 /** Angular's extended file section: name, format, size and a download link per file, paginated. */
 function extendedFileSection(ctx, efs) {
   const { t } = ctx;
-  return html`<section class="field extended-files"><h3>${t('ng:item.page.extended-file-section')}</h3>
+  return html`<section class="field extended-files"><h2>${t('ng:item.page.extended-file-section')}</h2>
 <table class="meta extended-files-table"><thead><tr><th scope="col">${t('ng:file.section.name')}</th><th scope="col">${t('ng:file.section.type')}</th>
 <th scope="col">${t('ng:file.section.size')}</th><td></td></tr></thead>
 <tbody>${efs.files.map((f) => html`<tr><td>${f.name}</td><td>${f.format}</td><td>${formatSize(f.size, ctx.lang)}</td>
@@ -367,7 +367,7 @@ function alternativeTitles(ctx, item) {
     }
     return t('item.title.in', { language: name });
   };
-  return [...groups].map(([lang, values]) => html`<div class="field alternative-title"><h3>${label(lang)}</h3>${values
+  return [...groups].map(([lang, values]) => html`<div class="field alternative-title"><h2>${label(lang)}</h2>${values
     .map((v) => html`<div class="value"${lang ? html` lang="${lang}"` : ''}>${v}</div>`)}</div>`);
 }
 
@@ -421,7 +421,7 @@ function relatedList(ctx, data, s) {
   }
   const more = entry.total > entry.items.length
     ? html`<p class="muted">${ctx.t('item.and-more', { n: entry.total - entry.items.length })}</p>` : '';
-  return html`<div class="field related"><h3>${ctx.t(s.label)}</h3>
+  return html`<div class="field related"><h2>${ctx.t(s.label)}</h2>
 <ul class="related-list">${entry.items.map((o) => html`<li>${ctx.c.typeBadge ? ctx.c.typeBadge(o) : ''} <a href="${dsoUrl(o)}">${itemTitle(o)}</a>${relatedSubtitle(ctx, o) ? html`<br><span class="muted">${relatedSubtitle(ctx, o)}</span>` : ''}</li>`)}</ul>${more}</div>`;
 }
 
@@ -453,13 +453,13 @@ function license(ctx, item) {
   const link = (href, label) => (isSafeUrl(href, 'link') ? html`<a href="${href}" target="_blank" rel="noopener">${label}</a>` : label);
   const cc = uris.find(isCreativeCommons);
   if (cc && licenses.length) {
-    return html`<div class="field license cc"><h3>${t('ng:item.page.cc.license.title')}</h3>
+    return html`<div class="field license cc"><h2>${t('ng:item.page.cc.license.title')}</h2>
 <p>${t('ng:item.page.cc.license.disclaimer')} <a href="${cc}" rel="license noopener" target="_blank">${licenses[0]}</a></p></div>`;
   }
   const links = licenses.length === uris.length
     ? licenses.map((l, i) => link(uris[i], l))
     : [...licenses, ...uris.map((u) => link(u, u))];
-  return html`<div class="field license"><h3>${t('ng:item.page.license.title')}</h3><p>${links.map((l, i) => html`${i ? ', ' : ''}${l}`)}</p></div>`;
+  return html`<div class="field license"><h2>${t('ng:item.page.license.title')}</h2><p>${links.map((l, i) => html`${i ? ', ' : ''}${l}`)}</p></div>`;
 }
 
 function section(ctx, data, s) {
@@ -516,9 +516,9 @@ function section(ctx, data, s) {
           .filter((v) => v.value).map((v) => ({ text: v.value, lang: otherLanguage(itemValueLanguage(item, f, v), ctx.lang) })));
         const langAttr = (v) => (v.lang ? html` lang="${v.lang}"` : '');
         if (s.markdown && markdownEnabled(ctx.config)) {
-          return html`<div class="field long"><h3>${t(s.label)}</h3>${shown.map((v) => html`<div class="markdown cms"${langAttr(v)}>${raw(renderMarkdown(v.text))}</div>`)}</div>`;
+          return html`<div class="field long"><h2>${t(s.label)}</h2>${shown.map((v) => html`<div class="markdown cms"${langAttr(v)}>${raw(renderMarkdown(v.text))}</div>`)}</div>`;
         }
-        return html`<div class="field long"><h3>${t(s.label)}</h3>${shown.map((v) => html`<p${langAttr(v)}>${v.text}</p>`)}</div>`;
+        return html`<div class="field long"><h2>${t(s.label)}</h2>${shown.map((v) => html`<p${langAttr(v)}>${v.text}</p>`)}</div>`;
       }
       const link = typeof s.link === 'function' ? s.link : LINKS[s.link];
       return ctx.c.field(t(s.label), link ? values.map((v) => ({ href: link(v), label: v })) : values, { field: s.fields[0] });

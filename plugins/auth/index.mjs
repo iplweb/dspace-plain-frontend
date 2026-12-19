@@ -88,13 +88,16 @@ const PAGE_ERRORS = ['expired', 'external', 'unavailable'];
 
 function loginForm(ctx, { next, email = '', error = '', idPrefix = 'login' }) {
   const { t } = ctx;
+  // After a failed attempt both fields are marked invalid and point at the
+  // message, so a screen reader says it again on each of them.
+  const invalid = error ? html` aria-invalid="true" aria-describedby="${idPrefix}-error"` : '';
   return html`<form class="login-form" method="post" action="/login">
 <input type="hidden" name="next" value="${next}">
-${error ? html`<p class="form-error" role="alert">${error}</p>` : ''}
+${error ? html`<p class="form-error" id="${idPrefix}-error" role="alert">${error}</p>` : ''}
 <label for="${idPrefix}-email">${t('auth.email')}</label>
-<input id="${idPrefix}-email" type="email" name="email" value="${email}" autocomplete="username" required>
+<input id="${idPrefix}-email" type="email" name="email" value="${email}" autocomplete="username" required${invalid}>
 <label for="${idPrefix}-password">${t('auth.password')}</label>
-<input id="${idPrefix}-password" type="password" name="password" autocomplete="current-password" required>
+<input id="${idPrefix}-password" type="password" name="password" autocomplete="current-password" required${invalid}>
 <button type="submit" class="button">${t('auth.login')}</button>
 </form>`;
 }
@@ -157,7 +160,7 @@ export default {
         return html`<details class="menu user-menu"><summary>${ctx.user.name}</summary>
 <ul aria-label="${t('ng:nav.user-profile-menu-and-logout')}">
   <li class="who"><span>${ctx.user.name}</span><span class="muted">${ctx.user.email}</span></li>
-  ${ctx.menu('user').map((e) => html`<li><a href="${e.href}"${e.current ? raw(' aria-current="page"') : ''}>${t(e.label)}${e.external ? ' ↗' : ''}</a></li>`)}
+  ${ctx.menu('user').map((e) => html`<li><a href="${e.href}"${e.current ? raw(' aria-current="page"') : ''}>${t(e.label)}${e.external ? html`<span aria-hidden="true"> ↗</span>` : ''}</a></li>`)}
   ${ctx.slot('user.menu')}
   <li><form method="post" action="/logout"><input type="hidden" name="_token" value="${ctx.session.formToken}"><button type="submit" class="linklike">${t('auth.logout')}</button></form></li>
 </ul></details>`;

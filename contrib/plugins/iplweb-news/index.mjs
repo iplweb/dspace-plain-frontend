@@ -258,7 +258,7 @@ ${htmlEditor(ctx, { name: 'html', value: item.html, label: t('iplweb.news.admin.
 </div>
 ${translationFields(ctx, item, fieldErrors.translations)}`,
     actions: html`<div class="ui-actions news-editor-actions">
-${isNew ? '' : html`<a class="news-view" href="/news/${item.slug}" target="_blank">${t('iplweb.news.admin.view')} ↗</a>`}
+${isNew ? '' : html`<a class="news-view" href="/news/${item.slug}" target="_blank">${t('iplweb.news.admin.view')}<span aria-hidden="true"> ↗</span><span class="visually-hidden"> ${t('new-tab')}</span></a>`}
 <a class="button secondary" href="/admin/news">‹ ${t('iplweb.news.admin.cancel')}</a>
 <button type="submit" class="button" name="action" value="save" data-test="iplweb-news-save">${t('iplweb.news.admin.save')}</button>
 </div>`,
@@ -312,7 +312,7 @@ async function listPage(ctx) {
     body: html`${ctx.c.breadcrumbs([{ label: t('iplweb.news.admin.title') }])}
 <div class="news-admin-head"><h1>${t('iplweb.news.admin.title')}</h1>
 ${full ? html`<span class="button disabled" aria-disabled="true">${t('iplweb.news.admin.add')}</span>` : html`<a class="button" href="/admin/news/new" data-test="iplweb-news-add">+ ${t('iplweb.news.admin.add')}</a>`}</div>
-<p>${t('iplweb.news.admin.intro')} ${t('iplweb.news.admin.intro-unlisted')} <a href="/news" target="_blank">${t('iplweb.news.admin.view-archive')} ↗</a></p>
+<p>${t('iplweb.news.admin.intro')} ${t('iplweb.news.admin.intro-unlisted')} <a href="/news" target="_blank">${t('iplweb.news.admin.view-archive')}<span aria-hidden="true"> ↗</span><span class="visually-hidden"> ${t('new-tab')}</span></a></p>
 ${items.length ? html`${ctx.c.uiTable({
     columns: [
       {

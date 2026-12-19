@@ -117,7 +117,7 @@ ${periods.length ? ctx.c.uiSelect({
   }) : ''}
 ${grant ? html`<p>${t('ng:grant-deny-request-copy.email.permissions.info')}</p>
 ${ctx.c.uiCheckbox({ name: 'suggestOpenAccess', label: t('ng:grant-deny-request-copy.email.permissions.label'), checked: values.suggestOpenAccess })}` : ''}`,
-    actions: html`<div class="ui-actions"><a class="button secondary" href="${base}">← ${t('ng:grant-deny-request-copy.email.back')}</a>
+    actions: html`<div class="ui-actions"><a class="button secondary" href="${base}"><span aria-hidden="true">←</span> ${t('ng:grant-deny-request-copy.email.back')}</a>
 <button type="submit" class="button" title="${t('ng:grant-deny-request-copy.email.send')}">✉ ${t('ng:grant-deny-request-copy.email.send')}</button></div>`,
   })}`, error ? 422 : undefined);
 }

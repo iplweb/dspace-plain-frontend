@@ -259,7 +259,7 @@ main.container:has(> .breadcrumbs) { padding-top: 0; }
   margin: 0 0 1rem; padding: .5rem 0; }
 .breadcrumbs ol { margin: 0; padding: 0; gap: 0; font-size: 1rem; color: var(--breadcrumb-active); }
 .breadcrumbs li + li { padding-left: .5rem; }
-.breadcrumbs li + li::before { content: "•"; margin-right: .5rem; color: var(--muted); }
+.breadcrumbs li + li::before { content: "•"; content: "•" / ""; margin-right: .5rem; color: var(--muted); }
 .breadcrumbs a { color: var(--breadcrumb-link); }
 .breadcrumbs [aria-current] { color: var(--breadcrumb-active); }
 
@@ -390,7 +390,7 @@ mark { background: var(--mark); color: var(--text); padding: 0; } /* 4.5:1 also 
 .item-page .side-main > div { grid-column: 5 / span 6; }
 .item-page aside .thumb { display: block; width: auto; max-width: 100%; max-height: none; margin-bottom: 15px; border: 1px solid var(--border); background: none; }
 .field, .field.long, .files { margin-bottom: 15px; }
-.field h3, .files h3 { font-size: 1.25rem; font-weight: 500; line-height: 1.2; color: var(--heading); margin: 0 0 .5rem; }
+.field h2, .files h2 { font-size: 1.25rem; font-weight: 500; line-height: 1.2; color: var(--heading); margin: 0 0 .5rem; }
 .field p, .field .value { margin: 0; }
 .field.long p { margin: 0; }
 .files .file { margin-bottom: .25rem; }
@@ -471,8 +471,8 @@ table.full-meta td:last-child { white-space: nowrap; width: 1%; }
 .facet { padding: .5rem 1rem; margin-bottom: 1rem; background: var(--light-bg); border: 1px solid var(--light-bg); border-radius: var(--radius); }
 .facet summary { display: flex; justify-content: space-between; align-items: center; font-weight: 400; list-style: none; color: var(--text); line-height: 1.5; }
 .facet summary::-webkit-details-marker { display: none; }
-.facet summary::after { content: "+"; font-size: 1.5rem; line-height: 1; font-weight: 700; }
-.facet[open] summary::after { content: "−"; }
+.facet summary::after { content: "+"; content: "+" / ""; font-size: 1.5rem; line-height: 1; font-weight: 700; }
+.facet[open] summary::after { content: "−"; content: "−" / ""; }
 .facet ul { margin: 0; font-size: 1rem; }
 .facet summary + ul { margin-top: .5rem; }
 .facet li { padding: 0; align-items: flex-start; }

@@ -148,7 +148,7 @@ export function comcolEditPage(ctx, kind, dso, can, o) {
 ${conf.tabs.map((tab) => html`<li><a href="${base}/edit/${tab}" data-tab="${tab}"${tab === o.tab ? raw(' aria-current="page"') : ''}>${t(`ng:${kind}.edit.tabs.${tab}.head`)}</a></li>`)}
 </ul></nav>
 <div class="edit-tab-pane" data-tab-pane="${o.tab}">${o.body}</div>
-<p class="edit-return"><a class="button secondary" href="${dsoUrl(dso)}">← ${t(`ng:${kind}.edit.return`)}</a></p>`,
+<p class="edit-return"><a class="button secondary" href="${dsoUrl(dso)}"><span aria-hidden="true">←</span> ${t(`ng:${kind}.edit.return`)}</a></p>`,
   };
 }
 

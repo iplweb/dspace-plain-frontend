@@ -206,7 +206,7 @@ export async function browseView(ctx, id, fixedScope = null) {
     if (!items.ok) {
       ctx.fail(items.status === 404 ? 404 : 400);
     }
-    content = html`${value ? html`<h2${hierarchyPath(value) ? html` title="${hierarchyPath(value)}"` : ''}>${t('browse.items-for', { value: hierarchyLeaf(value) })}</h2><p><a href="${withQuery(ctx.url, { value: null, page: null })}">← ${t('browse.back')}</a></p>` : ''}
+    content = html`${value ? html`<h2${hierarchyPath(value) ? html` title="${hierarchyPath(value)}"` : ''}>${t('browse.items-for', { value: hierarchyLeaf(value) })}</h2><p><a href="${withQuery(ctx.url, { value: null, page: null })}"><span aria-hidden="true">←</span> ${t('browse.back')}</a></p>` : ''}
 ${value ? '' : html`<div class="browse-tools">${startsWithNav(ctx, def)}${sortToggle(ctx, direction)}</div>`}
 ${ctx.c.resultList(await attachThumbnails(ctx.api, list(items.body, 'items'), ctx.shared))}
 ${ctx.c.pagination({ page: items.body.page.number, totalPages: items.body.page.totalPages })}`;

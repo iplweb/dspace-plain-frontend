@@ -1,6 +1,7 @@
 export default {
   en: {
     skip: 'Skip to main content',
+    'new-tab': '(opens in a new tab)',
     home: 'Home',
     nav: 'Main navigation',
     'nav.communities': 'Communities & Collections',
@@ -57,6 +58,7 @@ export default {
     'error.503.text': 'The repository is not answering right now. Please try again in a moment.',
   },
   pl: {
+    'new-tab': '(otwiera się w nowej karcie)',
     skip: 'Przejdź do treści',
     home: 'Strona główna',
     nav: 'Nawigacja główna',

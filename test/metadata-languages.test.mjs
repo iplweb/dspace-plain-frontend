@@ -189,7 +189,7 @@ describe('pages', () => {
     const en = await page(`/items/${ITEM}`, 'en');
     assert.match(en, new RegExp(`<h1>${TITLE}</h1>`));
     assert.match(en, new RegExp(`<meta name="citation_title" content="${TITLE}">`));
-    assert.match(en, new RegExp(`<h3>English title</h3><div class="value" lang="en">${ENGLISH_TITLE}</div>`));
+    assert.match(en, new RegExp(`<h2>English title</h2><div class="value" lang="en">${ENGLISH_TITLE}</div>`));
     assert.match(en, new RegExp(ABSTRACT.en));
     assert.doesNotMatch(en, new RegExp(`<p>${ABSTRACT.pl}`));
     assert.match(en, new RegExp(`<meta name="description" content="${ABSTRACT.en}">`));
@@ -208,7 +208,7 @@ describe('pages', () => {
   test('an item in Polish: Polish abstract and keywords, the English title labelled', async () => {
     const pl = await page(`/items/${ITEM}`, 'pl');
     assert.match(pl, new RegExp(`<h1>${TITLE}</h1>`));
-    assert.match(pl, new RegExp(`<h3>Tytuł w języku angielskim</h3><div class="value" lang="en">${ENGLISH_TITLE}</div>`));
+    assert.match(pl, new RegExp(`<h2>Tytuł w języku angielskim</h2><div class="value" lang="en">${ENGLISH_TITLE}</div>`));
     assert.match(pl, new RegExp(ABSTRACT.pl));
     assert.doesNotMatch(pl, new RegExp(ABSTRACT.en));
     for (const k of KEYWORDS.pl) {

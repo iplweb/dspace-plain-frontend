@@ -60,6 +60,8 @@ after(async () => {
 test('header: DSpace logo in the brand link, a globe language menu, slots kept, a menu button for phones', async () => {
   const page = await (await fetch(`${site.base}/t`)).text();
   assert.match(page, /<a class="brand" href="\/"[^>]*><img class="header-logo" src="\/_plugin\/theme-dspace\/images\/dspace-logo\.svg\?v=/);
+  // the image names where the link leads, not "Repository logo"
+  assert.match(page, /<img class="header-logo" [^>]*alt="T: Home"/);
   assert.match(page, /<details class="menu lang-menu">/);
   assert.match(page, />English<\/a>/);
   assert.match(page, />Polski<\/a>/);

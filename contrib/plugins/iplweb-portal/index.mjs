@@ -64,7 +64,8 @@ import { envFlag } from '../../../src/core/settings.mjs';
 const PREFIX = '/_plugin/iplweb-portal';
 const LOGO_TYPES = ['svg', 'png', 'jpg', 'jpeg', 'webp', 'gif'];
 const COVERS = 4;
-const ARROW = ' →';
+// decorative: hidden from screen readers (NVDA read "arrow right")
+const ARROW = raw('<span aria-hidden="true"> →</span>');
 
 /** "7 582": thousands always grouped (Polish groups only from 10 000 by default). */
 /**

@@ -143,15 +143,15 @@ test('item page: DOI in the wide column under the abstract, the record in BPP af
   assert.ok(!aside.includes('doi.org'), 'no DOI in the narrow column');
   const main = page.slice(page.indexOf('</aside>'));
   const at = (s) => { const i = main.indexOf(s); assert.ok(i >= 0, s); return i; };
-  assert.ok(at('<h3>Abstrakt</h3>') < at('<h3>DOI</h3>'));
-  assert.ok(at('<h3>DOI</h3>') < at('Słowa kluczowe'));
-  assert.ok(at('Słowa kluczowe') < at('<h3>URI</h3>'));
-  assert.ok(at('<h3>URI</h3>') < at('<h3>Rekord w BPP</h3>'));
+  assert.ok(at('<h2>Abstrakt</h2>') < at('<h2>DOI</h2>'));
+  assert.ok(at('<h2>DOI</h2>') < at('Słowa kluczowe'));
+  assert.ok(at('Słowa kluczowe') < at('<h2>URI</h2>'));
+  assert.ok(at('<h2>URI</h2>') < at('<h2>Rekord w BPP</h2>'));
   // long links break only after "/" and "."
   assert.ok(main.includes('<a href="https://doi.org/10.70402/apoz.2026.mw.9788398070416-problematyka-ochrony-przeciwpozarowej" rel="noopener">https://<wbr>doi.<wbr>org/<wbr>10.<wbr>70402/<wbr>apoz.<wbr>2026.<wbr>mw.<wbr>9788398070416-problematyka-ochrony-przeciwpozarowej</a>'));
-  assert.match(main, /<h3>Rekord w BPP<\/h3><div class="value"><a href="https:\/\/bpp\.example\.org\/bpp\/rekord\/problematyka-[^"]*\/" rel="noopener">https:\/\/<wbr>bpp\.<wbr>/);
+  assert.match(main, /<h2>Rekord w BPP<\/h2><div class="value"><a href="https:\/\/bpp\.example\.org\/bpp\/rekord\/problematyka-[^"]*\/" rel="noopener">https:\/\/<wbr>bpp\.<wbr>/);
   const en = await get(`/items/${ITEM}`, 'en');
-  assert.ok(en.includes('<h3>Record in BPP</h3>'));
+  assert.ok(en.includes('<h2>Record in BPP</h2>'));
 });
 
 test('item page: a BPP value that is not an http(s) address is text, escaped', async () => {
@@ -159,7 +159,7 @@ test('item page: a BPP value that is not an http(s) address is text, escaped', a
   dspace.on(route, () => ({ json: { ...ITEMS[0], metadata: { ...ITEMS[0].metadata, 'dc.identifier.bpp': [{ value: 'javascript:alert(1)<x>', place: 0 }] } } }));
   try {
     const page = await get(`/items/${ITEM}`);
-    assert.ok(page.includes('<h3>Rekord w BPP</h3><div class="value">javascript:alert(1)&lt;x&gt;</div>'));
+    assert.ok(page.includes('<h2>Rekord w BPP</h2><div class="value">javascript:alert(1)&lt;x&gt;</div>'));
     assert.ok(!page.includes('href="javascript:'));
   } finally {
     dspace.off(route);

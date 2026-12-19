@@ -108,7 +108,7 @@ function cardsField(ctx, data) {
   <ol class="pe-cards">${cards.map((c, i) => html`<li class="pe-item">
     <input type="hidden" name="co" value="${c.key}">
     <div class="pe-item-body">
-      <p class="pe-card-name"><b>${c.name}</b> <a class="pe-small" href="/${c.kind}/${c.uuid}/edit">${L(ctx, ['nazwa i opis w DSpace', 'name and description in DSpace'])} ↗</a></p>
+      <p class="pe-card-name"><b>${c.name}</b> <a class="pe-small" href="/${c.kind}/${c.uuid}/edit">${L(ctx, ['nazwa i opis w DSpace', 'name and description in DSpace'])}<span aria-hidden="true"> ↗</span></a></p>
       <div class="pe-icons" role="radiogroup" aria-label="${L(ctx, ['Ikona', 'Icon'])}: ${c.name}">
         <label class="pe-icon" title="${L(ctx, ['domyślna', 'default'])}"><input type="radio" name="icon:${c.key}" value=""${c.icon ? '' : raw(' checked')}><span>${L(ctx, ['domyślna', 'default'])}</span></label>
         ${ICON_NAMES.map((name) => html`<label class="pe-icon" title="${name}"><input type="radio" name="icon:${c.key}" value="${name}"${c.icon === name ? raw(' checked') : ''}><span aria-hidden="true">${raw(iconSvg(name))}</span><span class="pe-sr">${name}</span></label>`)}
@@ -247,7 +247,7 @@ ${errors.length ? html`<div class="pe-errors" role="alert"><p>${L(ctx, ['Do popr
   </div>
   <div class="pe-preview">
     <p class="pe-row pe-devices">${Object.keys(DEVICES).map((d) => html`<a class="button secondary${d === device ? ' active' : ''}" href="${q({ device: d })}"${d === device ? raw(' aria-current="true"') : ''}>${L(ctx, { desktop: ['Komputer', 'Desktop'], tablet: ['Tablet', 'Tablet'], phone: ['Telefon', 'Phone'] }[d])}</a>`)}
-      <a class="pe-small" href="/?_pe_frame=1" target="_blank" rel="noopener">${L(ctx, ['Podgląd w nowej karcie', 'Preview in a new tab'])} ↗</a></p>
+      <a class="pe-small" href="/?_pe_frame=1" target="_blank" rel="noopener">${L(ctx, ['Podgląd w nowej karcie', 'Preview in a new tab'])}<span aria-hidden="true"> ↗</span></a></p>
     <iframe class="pe-frame pe-frame-${device}" src="/?_pe_frame=1" title="${L(ctx, ['Podgląd strony głównej ze szkicem', 'Preview of the home page with the draft'])}"></iframe>
   </div>
 </div>

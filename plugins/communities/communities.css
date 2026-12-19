@@ -5,11 +5,11 @@
 /* the switch: the arrow left of the name, 24 px square (WCAG 2.5.8) */
 .community-tree summary { position: absolute; left: .4rem; top: .45rem; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; cursor: pointer; list-style: none; }
 .community-tree summary::-webkit-details-marker { display: none; }
-.community-tree summary::before { content: "▸"; color: var(--muted); font-size: 1.1rem; line-height: 1; }
-.community-tree details[open] > summary::before { content: "▾"; }
+.community-tree summary::before { content: "▸"; content: "▸" / ""; color: var(--muted); font-size: 1.1rem; line-height: 1; }
+.community-tree details[open] > summary::before { content: "▾"; content: "▾" / ""; }
 .community-tree ul { margin: .4rem 0 .2rem 1.4rem; font-weight: normal; }
-.community-tree li.sub::before { content: "▣ "; color: var(--muted); }
-.community-tree li.col::before { content: "▤ "; color: var(--muted); }
+.community-tree li.sub::before { content: "▣ "; content: "▣ " / ""; color: var(--muted); }
+.community-tree li.col::before { content: "▤ "; content: "▤ " / ""; color: var(--muted); }
 .dso-head { display: flex; gap: 1.2rem; align-items: flex-start; }
 .dso-head .logo { max-width: 160px; max-height: 120px; }
 .lead { font-size: 1.05rem; }

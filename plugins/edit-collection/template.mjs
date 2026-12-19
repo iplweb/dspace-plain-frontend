@@ -28,7 +28,7 @@ export function templateControls(ctx, collection, template) {
   return html`<div class="template-controls"><span class="ui-label">${t('ng:collection.edit.template.label')}</span>
 <div class="ui-actions">${template
     ? html`${post(`${base}/delete`, html`🗑 ${t('ng:collection.edit.template.delete-button')}`, 'danger')}
-<a class="button" href="${base}">✎ ${t('ng:collection.edit.template.edit-button')}</a>`
+<a class="button" href="${base}"><span aria-hidden="true">✎</span> ${t('ng:collection.edit.template.edit-button')}</a>`
     : post(`${base}/create`, html`+ ${t('ng:collection.edit.template.add-button')}`, '')}</div></div>`;
 }
 

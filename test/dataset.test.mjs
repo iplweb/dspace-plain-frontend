@@ -123,14 +123,14 @@ test('Dataset page: Angular\'s fields, order and labels', async () => {
   assert.match(page, /<h1><span class="title-prefix">Dataset<\/span> Rainfall<\/h1>/);
   assert.match(page, /class="item-page entity-dataset"/);
   const [side, main] = page.split('<aside>')[1].split('</aside>');
-  inOrder(side, ['<h3>Date</h3>', '2024-05-01', '<h3>Authors</h3>', 'Plain, Author', `/entities/person/${PERSON}`]);
+  inOrder(side, ['<h2>Date</h2>', '2024-05-01', '<h2>Authors</h2>', 'Plain, Author', `/entities/person/${PERSON}`]);
   // no file list, journal fields in the left column (untyped and Publication pages have them)
-  assert.doesNotMatch(side, /<h3>Files<\/h3>|Not on a Dataset page/);
-  inOrder(main, ['<h3>Research Projects</h3>', `/entities/project/${PROJECT}`, '<h3>Abstract</h3>',
+  assert.doesNotMatch(side, /<h2>Files<\/h2>|Not on a Dataset page/);
+  inOrder(main, ['<h2>Research Projects</h2>', `/entities/project/${PROJECT}`, '<h2>Abstract</h2>',
     // Angular has no translation for its label and shows the key
-    '<h3>dataset.page.description</h3>', 'Measured by hand.',
-    '<h3>Keywords</h3>', 'weather', '<h3>Citation</h3>', '<h3>URI</h3>', '<h3>Supplemented By</h3>',
-    '<h3>Related places</h3>', 'Full item page']);
+    '<h2>dataset.page.description</h2>', 'Measured by hand.',
+    '<h2>Keywords</h2>', 'weather', '<h2>Citation</h2>', '<h2>URI</h2>', '<h2>Supplemented By</h2>',
+    '<h2>Related places</h2>', 'Full item page']);
   // no review and licence fields on Angular's Dataset page
   assert.doesNotMatch(page, /review\.example|CC-BY/);
   // the authors' relation of a Dataset
@@ -140,7 +140,7 @@ test('Dataset page: Angular\'s fields, order and labels', async () => {
 
 test('Dataset page: "Related places" for a value that is neither a point nor a box', async () => {
   const page = await (await get(`/entities/dataset/${DATASET}`)).text();
-  assert.match(page, /<h3>Related places<\/h3>/);
+  assert.match(page, /<h2>Related places<\/h2>/);
   const m = /data-geo-map="([^"]*)"/.exec(page);
   const data = JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'));
   assert.deepEqual([data.points, data.boxes, data.fit], [[], [], []]);
@@ -153,7 +153,7 @@ test('Dataset page: the extended file section, Angular\'s REST call and paginati
   assert.deepEqual(asked.map((q) => `${q.path}?${q.query}`), [`/api/core/bundles/${BUNDLE}/bitstreams?page=0&size=5&embed=format&embed=accessStatus`]);
   const section = page.slice(page.indexOf('<section class="field extended-files">'));
   assert.ok(page.indexOf('<section class="field extended-files">') > page.indexOf('</aside>'));
-  inOrder(section, ['<h3>Bitstreams</h3>', '>Document</th>', '>Type</th>', '>Size</th>', 'data-1.csv', 'CSV', 'data-5.csv']);
+  inOrder(section, ['<h2>Bitstreams</h2>', '>Document</th>', '>Type</th>', '>Size</th>', 'data-1.csv', 'CSV', 'data-5.csv']);
   assert.match(section, /<a href="\/bitstreams\/99999999-9999-9999-9999-999999999991\/download" title="Download data-1\.csv"/);
   assert.doesNotMatch(section, /data-6\.csv/);
   assert.match(section, /href="\/entities\/dataset\/55555555-5555-5555-5555-555555555555\?efs\.page=2"/);

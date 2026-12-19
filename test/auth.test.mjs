@@ -195,6 +195,19 @@ test('pages: anonymous cached, logged-in private and never cached, logout ends t
     });
     assert.equal(r.status, 403);
 
+    // a wrong password: the message, and both fields marked invalid and
+    // pointing at it (a screen reader repeats it on each field)
+    r = await fetch(`${base}/login`, {
+      method: 'POST', redirect: 'manual', headers: { Origin: base },
+      body: new URLSearchParams({ email: 'ann@example.org', password: 'wrong' }),
+    });
+    const failed = await r.text();
+    assert.match(failed, /<p class="form-error" id="login-error" role="alert">/);
+    assert.match(failed, /<input id="login-email" type="email" name="email" value="ann@example.org" autocomplete="username" required aria-invalid="true" aria-describedby="login-error">/);
+    assert.match(failed, /<input id="login-password" type="password" name="password" autocomplete="current-password" required aria-invalid="true" aria-describedby="login-error">/);
+    // the header's login form on the same page stays as it was
+    assert.match(failed, /<input id="hdr-login-email" type="email" name="email" value="" autocomplete="username" required>/);
+
     r = await fetch(`${base}/login`, {
       method: 'POST', redirect: 'manual', headers: { Origin: base },
       body: new URLSearchParams({ email: 'ann@example.org', password: PASSWORD, next: '/whoami' }),

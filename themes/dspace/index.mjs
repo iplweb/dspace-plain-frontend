@@ -17,31 +17,21 @@
 // line), pagination (Angular's). The rest is CSS (theme.css).
 
 import { meta } from '../../src/core/api.mjs';
-import { escape, html, raw } from '../../src/core/html.mjs';
+import { escape, html, raw, solrHighlight } from '../../src/core/html.mjs';
 import { cardLanguages, metaIn } from '../../src/core/languages.mjs';
 import { languageUrl } from '../../src/layout/index.mjs';
 import { cardPeople, dsoUrl, itemTitle, withQuery } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../../plugins/common/i18n.mjs';
 import { markdownViewer } from '../../plugins/common/markdown.mjs';
 import { safeHtml } from '../../plugins/common/sanitize.mjs';
+import { languageName } from '../../src/core/languages.mjs';
 
 const PREFIX = '/_plugin/theme-dspace';
 
-/** The name of a language in that language ("Polski", "English"). */
-export function languageName(lang) {
-  try {
-    const name = new Intl.DisplayNames([lang], { type: 'language' }).of(lang);
-    return name ? name.charAt(0).toLocaleUpperCase(lang) + name.slice(1) : lang;
-  } catch (error) {
-    if (error instanceof RangeError) {
-      return lang; // not a valid language tag
-    }
-    throw error;
-  }
-}
+export { languageName }; // moved to src/core/languages.mjs; kept for importers
 
-/** Solr highlight: escape everything, then turn <em> back into <mark> (as the core itemCard). */
-const highlight = (text) => raw(escape(text).replace(/&lt;em&gt;/g, '<mark>').replace(/&lt;\/em&gt;/g, '</mark>'));
+/** Solr highlight: the hits in <mark>, the text escaped once (src/core/html.mjs). */
+const highlight = solrHighlight;
 
 const ICON = {
   globe: '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0Zm5.9 7.5h-2.4a12.6 12.6 0 0 0-1-4.6 6.5 6.5 0 0 1 3.4 4.6ZM8 1.6c.7.9 1.4 2.7 1.5 5.9h-3C6.6 4.3 7.3 2.5 8 1.6ZM5.5 2.9a12.6 12.6 0 0 0-1 4.6H2.1a6.5 6.5 0 0 1 3.4-4.6ZM2.1 8.5h2.4c.1 1.8.4 3.4 1 4.6a6.5 6.5 0 0 1-3.4-4.6ZM8 14.4c-.7-.9-1.4-2.7-1.5-5.9h3c-.1 3.2-.8 5-1.5 5.9Zm2.5-1.3c.6-1.2.9-2.8 1-4.6h2.4a6.5 6.5 0 0 1-3.4 4.6Z"/></svg>',
@@ -64,8 +54,9 @@ export default {
     app.slot('head', () => html`<link rel="preload" href="${PREFIX}/fonts/files/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>`);
 
     // Angular: <img id="header-logo" src="assets/images/dspace-logo.svg"> in a link to the home page;
-    // the link stays exactly <a class="brand" href="/"> (iplweb-site puts its logo there)
-    app.component('brand', (ctx) => html`<a class="brand" href="/"><img class="header-logo" src="${logo}" alt="${ctx.t('ng:menu.header.image.logo')}" width="55" height="40"></a>`);
+    // the link stays exactly <a class="brand" href="/"> (iplweb-site puts its logo there);
+    // its image names where it leads ("DSpace: Strona główna"), not "Repository logo" as in Angular
+    app.component('brand', (ctx) => html`<a class="brand" href="/"><img class="header-logo" src="${logo}" alt="${ctx.config.siteName}: ${ctx.t('ng:home.title')}" width="55" height="40"></a>`);
 
     // ds-home-news of Angular's dspace theme (src/themes/dspace/app/home-page/home-news): the photo the
     // width of the window, the text on a dark band with soft edges, the photo credit; the site's news
@@ -144,8 +135,9 @@ export default {
       const { t } = ctx;
       const hl = item.hitHighlights ?? {};
       const title = hl['dc.title']?.[0] ? highlight(hl['dc.title'][0]) : itemTitle(item);
-      // the authors, or the editors of an edited volume with "(ed.)"
-      const people = cardPeople(ctx, item);
+      // the authors, or the editors of an edited volume with "(ed.)"; at most
+      // six: the line is clamped in CSS, but a screen reader would read all
+      const people = cardPeople(ctx, item, { max: 6 });
       const date = meta(item, 'dc.date.issued');
       const publisher = meta(item, 'dc.publisher');
       const abstract = hl['dc.description.abstract']?.[0]

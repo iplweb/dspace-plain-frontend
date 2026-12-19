@@ -37,7 +37,7 @@ export function itemActions(item) {
 
 function actionLink(ctx, path, key, cls = 'button secondary small') {
   const { href, external } = editHref(ctx, path);
-  return html`<a class="${cls}" href="${href}"${external ? html` rel="external"` : ''}>${ctx.t(key)}${external ? ' ↗' : ''}</a>`;
+  return html`<a class="${cls}" href="${href}"${external ? html` rel="external"` : ''}>${ctx.t(key)}${external ? html`<span aria-hidden="true"> ↗</span>` : ''}</a>`;
 }
 
 function actions(ctx, dso) {
