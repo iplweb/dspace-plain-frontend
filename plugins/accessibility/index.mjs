@@ -25,11 +25,19 @@
 // (accessibility.css); the iplweb theme renders its high-contrast palette
 // for the theme in use (contrib/themes/iplweb/render.mjs).
 //
-// ACCESSIBILITY_STATEMENT_URL: a link to the site's accessibility statement
-// (deklaracja dostępności) at the bottom of the panel.
+// The accessibility statement (deklaracja dostępności, statement.mjs): with
+// <SITE_DIR>/accessibility-statement.json, the page /info/accessibility-statement
+// in the template of the Polish Ministry of Digital Affairs (and its English
+// counterpart); else ACCESSIBILITY_STATEMENT_URL, a statement elsewhere. Either
+// is linked from the footer and from the bottom of the panel.
 
+import { siteDir } from '../../src/core/catalog.mjs';
 import { html, raw } from '../../src/core/html.mjs';
 import messages from './messages.mjs';
+import { readStatement, statementBody } from './statement.mjs';
+
+/** The page of the built-in statement. */
+export const STATEMENT_PATH = '/info/accessibility-statement';
 
 /** Keys in localStorage. */
 export const STORAGE_KEY = 'plain-a11y';
@@ -63,6 +71,11 @@ export function statementUrl(value) {
   return /^(https?:\/\/|\/(?!\/))/i.test(text) ? text : null;
 }
 
+/** Where the statement is: the built-in page, else ACCESSIBILITY_STATEMENT_URL, else null. */
+export function statementHref(ctx) {
+  return ctx.app.accessibilityStatement ? STATEMENT_PATH : statementUrl(ctx.config.accessibility?.statementUrl);
+}
+
 /**
  * The button and its panel. `variant`: "header" (plain's header),
  * "topbar" (iplweb-portal's utility bar, styled as its round chips) or
@@ -73,7 +86,7 @@ export function statementUrl(value) {
 export function panelHtml(ctx, variant) {
   const { t } = ctx;
   const scheme = ctx.config.colorScheme === 'auto';
-  const statement = statementUrl(ctx.config.accessibility?.statementUrl);
+  const statement = statementHref(ctx);
   const chip = variant === 'topbar' ? 'portal-chip portal-round ' : '';
   const page = variant === 'page'; // the settings page (/info/accessibility): open, no button
   const check = (name) => html`<label><input type="checkbox" name="${name}"> <span>${t(`a11y.${name}`)}</span></label>`;
@@ -110,5 +123,22 @@ export default {
     app.component('accessibility', (ctx, variant) => panelHtml(ctx, variant));
     // iplweb-portal puts the panel in its utility bar instead of its A+ and light/dark buttons
     app.accessibilityPanel = true;
+
+    const facts = app.config.accessibility?.statement !== undefined
+      ? app.config.accessibility.statement
+      : readStatement(siteDir(app.config));
+    app.accessibilityStatement = facts;
+    if (facts) {
+      app.route(STATEMENT_PATH, (ctx) => ({
+        title: ctx.t('a11y.statement'),
+        body: html`${ctx.c.breadcrumbs([{ label: ctx.t('a11y.statement') }])}<div class="a11y-statement">
+${statementBody(facts, { lang: ctx.lang, url: `${String(ctx.config.publicUrl ?? '').replace(/\/$/, '')}/` })}
+</div>`,
+      }));
+    }
+    app.slot('footer.links', (ctx) => {
+      const href = statementHref(ctx);
+      return href ? html`<a href="${href}">${ctx.t('a11y.statement')}</a>` : '';
+    });
   },
 };

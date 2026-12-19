@@ -251,6 +251,7 @@ ${pageFiles(ctx, page, 'scripts').map((id) => html`<script src="${a.pageFileUrl(
   ${custom ? html`<div class="custom">${safeHtml(custom)}</div>` : ''}
   ${ctx.slot('footer')}
   <nav class="footer-links">
+    ${ctx.slot('footer.links')}
     <a href="/info/end-user-agreement">${ctx.t('info.eua')}</a>
     <a href="/info/privacy">${ctx.t('info.privacy')}</a>
     <span>${ctx.t('footer.powered')}</span>

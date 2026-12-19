@@ -18,10 +18,47 @@ open, in the page.
 | Keyboard and motion | Clear keyboard focus | a two-tone focus ring (yellow inside, black outside) that shows on any background |
 | | No animations | animations and transitions off, no smooth scrolling |
 
-"Restore defaults" forgets everything. An optional link to the site's
-accessibility statement (*deklaracja dostępności*, required of public bodies
-in Poland) closes the panel: `ACCESSIBILITY_STATEMENT_URL` (a web address or
-a path on the site, e.g. `/news/deklaracja-dostepnosci`).
+"Restore defaults" forgets everything. A link to the site's accessibility
+statement closes the panel and is also in the footer (next section).
+
+## Accessibility statement
+
+Public bodies in Poland must publish an accessibility statement (*deklaracja
+dostępności*, Act of 4 April 2019, art. 10) for each language version of a
+site, linked so that it is easy to find, and review it by 31 March every year
+(art. 11). plain builds one:
+
+- Copy `local/accessibility-statement.example.json` to
+  `<SITE_DIR>/accessibility-statement.json` (with `SITE_DIR=local/site`:
+  `local/site/accessibility-statement.json`) and fill in the institution's
+  facts: name, dates (`YYYY-MM-DD`), status (`full`, `partial` or `none`),
+  contact, who takes complaints, the building, sign language, your own
+  findings (`issues`), exemptions (`exemptions`, art. 3 of the Act), the basis
+  of the assessment and plans. A text is plain text (a blank line starts a
+  paragraph), one string or one per language (`{ "pl": …, "en": … }`).
+- The page `/info/accessibility-statement` then shows the statement in the
+  reader's language, and the footer and the panel link to it. Polish follows
+  the Ministry of Digital Affairs' *Warunki techniczne publikacji i struktura
+  dokumentu elektronicznego deklaracji dostępności*, version 2.0 (16 July 2024):
+  its section order, headings and fixed sentences, the `a11y-*` ids (each
+  once) and `<time datetime>` dates written as "5 lutego 2020 r.". English
+  has the same structure with the wording of the EU model statement
+  (Commission Implementing Decision (EU) 2018/1523); other languages get English.
+- What the frontend itself still gets wrong is listed in the code
+  (`SOFTWARE_ISSUES` in `plugins/accessibility/statement.mjs`), so each
+  installation's statement follows the version it runs; files uploaded by
+  authors are listed as a possible problem unless `"depositedFiles": false`.
+- A file without `entity` or `contact.email`, with an unknown status or a bad
+  date stops the start; facts the template requires but the file leaves out
+  (dates, phone, complaints, building, communication) are named in a warning
+  at start.
+- Without the file, `ACCESSIBILITY_STATEMENT_URL` (a web address or a path on
+  the site, e.g. `/news/deklaracja-dostepnosci`) links a statement published
+  elsewhere; with neither, there is no link.
+
+The status and the list of problems must match an actual assessment of the
+site: the built-in list covers the software, not the site's content, colours
+or custom CSS.
 
 ## How it works
 
