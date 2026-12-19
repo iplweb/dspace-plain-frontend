@@ -88,14 +88,51 @@ export function pagePolicy(settings, { styles = [] } = {}, { formAction = [], co
   return policyText(directives, settings.cspExtra, extra);
 }
 
+// A fetch directive the policy does not set falls back to another one (CSP
+// Level 3), in the end to default-src: frame-src -> child-src -> default-src.
+const FALLBACK = {
+  'script-src-elem': 'script-src',
+  'script-src-attr': 'script-src',
+  'script-src': 'default-src',
+  'style-src-elem': 'style-src',
+  'style-src-attr': 'style-src',
+  'style-src': 'default-src',
+  'frame-src': 'child-src',
+  'worker-src': 'child-src',
+  'child-src': 'default-src',
+  'connect-src': 'default-src',
+  'font-src': 'default-src',
+  'img-src': 'default-src',
+  'manifest-src': 'default-src',
+  'media-src': 'default-src',
+  'object-src': 'default-src',
+};
+
+/** The sources a directive the policy does not set falls back to ([] for a non-fetch directive). */
+function inherited(all, name) {
+  for (let next = FALLBACK[name]; next; next = FALLBACK[next]) {
+    if (all[next]) {
+      return all[next];
+    }
+  }
+  return [];
+}
+
 /**
  * { directive: [sources] } plus more sources by directive (addCspSources) and
- * the extra sources (CSP_EXTRA text), as a policy header value.
+ * the extra sources (CSP_EXTRA text), as a policy header value. Sources added
+ * to a directive the policy does not set start from what it fell back to, so
+ * "frame-src https://video.example" keeps 'self' of default-src (frames of
+ * the site itself, e.g. the IIIF viewer) instead of replacing it. A fetch
+ * directive given without sources is left out (it would block everything);
+ * one like upgrade-insecure-requests, which takes none, is kept.
  */
 export function policyText(directives, extraText, more = {}) {
   const all = { ...directives };
   for (const [name, values] of [...Object.entries(more), ...Object.entries(parseDirectives(extraText))]) {
-    all[name] = [...new Set([...(all[name] ?? []), ...values])];
+    if (values.length || !(name in FALLBACK || name === 'default-src')) {
+      all[name] = [...new Set([...(all[name] ?? inherited(all, name)), ...values])];
+    }
   }
   return Object.entries(all).map(([name, values]) => `${name} ${values.join(' ')}`.trim()).join('; ');
 }

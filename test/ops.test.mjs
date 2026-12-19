@@ -161,7 +161,7 @@ test('CSP: report-only, extra sources, off; other frame-ancestors; HSTS behind H
     assert.equal(r.headers.get('content-security-policy'), null);
     const csp = parseDirectives(r.headers.get('content-security-policy-report-only'));
     assert.ok(csp['img-src'].includes('https://img.example.org'));
-    assert.deepEqual(csp['frame-src'], ['https://www.youtube.com']);
+    assert.deepEqual(csp['frame-src'], ["'self'", 'https://www.youtube.com']); // 'self' of default-src kept
     assert.deepEqual(csp['frame-ancestors'], ['https://portal.example.org']);
     assert.equal(r.headers.get('x-frame-options'), null, 'cannot express a list of origins');
     assert.equal(r.headers.get('strict-transport-security'), 'max-age=31536000');
@@ -209,6 +209,19 @@ test('inlineStyleHashes: styles only, never scripts; pagePolicy merges extra dir
   const policy = parseDirectives(pagePolicy(opsSettings({}, { cspExtra: 'script-src https://cdn.example.org' }), hashes));
   assert.deepEqual(policy['script-src'], ["'self'", 'https://cdn.example.org']);
   assert.deepEqual(policy['style-src-elem'], ["'self'", sha('a{}')]);
+});
+
+test('CSP_EXTRA: a directive the policy does not set keeps what it fell back to', () => {
+  const policy = parseDirectives(pagePolicy(opsSettings({}, {
+    cspExtra: 'frame-src https://www.youtube-nocookie.com; worker-src blob:; script-src-elem https://cdn.example.org; img-src; upgrade-insecure-requests',
+  }), { styles: [] }));
+  // frames of the site itself (the IIIF viewer) stay allowed
+  assert.deepEqual(policy['frame-src'], ["'self'", 'https://www.youtube-nocookie.com']);
+  assert.deepEqual(policy['worker-src'], ["'self'", 'blob:']);
+  assert.deepEqual(policy['script-src-elem'], ["'self'", 'https://cdn.example.org']);
+  // an empty fetch directive changes nothing; a directive without sources by design is kept
+  assert.deepEqual(policy['img-src'], ["'self'", 'data:', 'https:']);
+  assert.deepEqual(policy['upgrade-insecure-requests'], []);
 });
 
 // ---- proxy trust ------------------------------------------------------------------

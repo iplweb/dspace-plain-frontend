@@ -68,7 +68,7 @@ README.
 | `ACCESS_LOG_HEALTH` | `0` | also log `/healthz` and `/readyz` |
 | `SECURITY_HEADERS` | `1` | `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` |
 | `CSP` | `on` | Content-Security-Policy: `on`, `report-only`, `off` |
-| `CSP_EXTRA` | — | more sources, e.g. `img-src https://img.example.org; frame-src https://www.youtube.com` |
+| `CSP_EXTRA` | — | more sources, e.g. `img-src https://img.example.org; frame-src https://www.youtube.com`; a directive the policy does not set (here `frame-src`) keeps what it falls back to (`'self'` of `default-src`), an empty one is ignored |
 | `FRAME_ANCESTORS` | `'self'` | who may put the site in a frame (`'none'`, origins) |
 | `REFERRER_POLICY` | `strict-origin-when-cross-origin` | |
 | `HSTS_MAX_AGE` | `0` | `Strict-Transport-Security` max-age (seconds) on HTTPS requests; 0 = not sent (usually the proxy's job) |
