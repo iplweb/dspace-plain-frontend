@@ -30,6 +30,7 @@
 // not answer: null, and the pages show what DSpace gives.
 
 import { isUuid } from '../../src/layout/util.mjs';
+import { EUROPE } from './projection.mjs';
 
 const WAIT_MS = 3000; // a page's wait for a first answer
 const TIMEOUT_MS = 60000; // the query's, finishing in the background
@@ -127,7 +128,69 @@ export function geo(settings, scope) {
     return Promise.resolve(null);
   }
   const core = `${settings.solr}/${settings.solrCore}`;
-  const url = geoUrl(core, query);
+  return cached(geoUrl(core, query), core, settings, geoFromSolr);
+}
+
+const ITEMS = 60; // most viewed items asked for per view (some may be hidden from anonymous visitors)
+
+/** The domain filter of a map view's items: views of items from that view's countries, with the choices of /statistics. */
+export function viewFilter(view, { only = null, without = [] } = {}) {
+  const parts = ['type:2'];
+  if (only) {
+    parts.push(`countryCode:${only}`);
+  } else if (view === 'pl') {
+    parts.push('countryCode:PL');
+  } else if (view === 'eu') {
+    parts.push(`countryCode:(${[...EUROPE].sort().join(' OR ')})`);
+  }
+  const left = without.filter((c) => /^[A-Z]{2}$/.test(c));
+  if (!only && left.length) {
+    parts.push(`-countryCode:(${left.join(' OR ')})`);
+  }
+  return parts.join(' AND ');
+}
+
+/** The query of the repository's most viewed items in each map view (pl, eu, world), with the choices of /statistics. */
+export function itemsUrl(core, choices) {
+  const params = new URLSearchParams({ q: scopeQuery('site'), rows: '0', wt: 'json' });
+  for (const fq of FILTERS) {
+    params.append('fq', fq);
+  }
+  const facet = {};
+  for (const view of ['pl', 'eu', 'world']) {
+    facet[view] = { type: 'terms', field: 'id', limit: ITEMS, domain: { filter: viewFilter(view, choices) } };
+  }
+  params.set('json.facet', JSON.stringify(facet));
+  return `${core}/select?${params}`;
+}
+
+/** Solr's answer as { pl, eu, world: [{ id, views }] } (item UUIDs only); null when it is not one. */
+export function itemsFromSolr(body) {
+  const facets = body?.facets;
+  if (!facets || typeof facets !== 'object' || !Number.isInteger(facets.count)) {
+    return null;
+  }
+  const out = {};
+  for (const view of ['pl', 'eu', 'world']) {
+    out[view] = buckets(facets[view]).filter((b) => isUuid(b.value)).map((b) => ({ id: b.value, views: b.views }));
+  }
+  return out;
+}
+
+/**
+ * The repository's most viewed items in each map view ({ pl, eu, world }),
+ * views from the countries kept by the choices ({ only, without }); null as geo().
+ */
+export function viewItems(settings, choices) {
+  if (!settings?.solr) {
+    return Promise.resolve(null);
+  }
+  const core = `${settings.solr}/${settings.solrCore}`;
+  return cached(itemsUrl(core, choices), core, settings, itemsFromSolr);
+}
+
+/** One answer per query URL, kept for settings.ttlMs, the old one shown while a new one comes. */
+function cached(url, core, settings, parse) {
   let entry = cache.get(url);
   if (entry && entry.until > Date.now()) {
     return entry.pending && entry.value === undefined ? waitFor(entry.pending, settings) : Promise.resolve(entry.value);
@@ -140,7 +203,7 @@ export function geo(settings, scope) {
     }
   }
   if (!entry.pending) {
-    entry.pending = fetchGeo(url, core, settings).then((value) => {
+    entry.pending = fetchGeo(url, core, settings, parse).then((value) => {
       entry.value = value ?? entry.value ?? null; // a failed refresh keeps the last answer
       entry.until = Date.now() + (value === null ? Math.min(RETRY_MS, settings.ttlMs) : settings.ttlMs);
       entry.pending = null;
@@ -165,7 +228,7 @@ function waitFor(pending, settings) {
 }
 
 /** One query; null (logged) when Solr is unreachable, slow or does not answer as expected. */
-function fetchGeo(url, core, settings) {
+function fetchGeo(url, core, settings, parse) {
   const failed = (message) => {
     console.error(`statistics: Solr ${core}: ${message}; countries and cities from the statistics core not shown`);
     return null;
@@ -175,7 +238,7 @@ function fetchGeo(url, core, settings) {
       if (!r.ok) {
         return failed(`HTTP ${r.status}`);
       }
-      return geoFromSolr(await r.json()) ?? failed('no facets in the answer');
+      return parse(await r.json()) ?? failed('no facets in the answer');
     })
     .catch((error) => {
       // unreachable or slow Solr, or not JSON: the page goes without these

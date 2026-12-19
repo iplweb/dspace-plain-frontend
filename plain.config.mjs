@@ -298,6 +298,10 @@ export default {
     // one: no switch) and the one shown first (STATISTICS_MAP_DEFAULT: auto =
     // the smallest that holds every country with views)
     mapViews: mapViews(env.STATISTICS_MAP_VIEWS),
+    // a label with the place's name and views under the pointer on the maps,
+    // and the place outlined (map-tips.js); STATISTICS_MAP_TOOLTIPS=false: off
+    // (the browser's own tooltip of the shape's <title> stays)
+    mapTooltips: !/^(0|false|no|off)$/i.test(env.STATISTICS_MAP_TOOLTIPS ?? ''),
     mapDefault: ['pl', 'eu', 'world'].includes(env.STATISTICS_MAP_DEFAULT) ? env.STATISTICS_MAP_DEFAULT : 'auto',
   },
 };

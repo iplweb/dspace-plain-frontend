@@ -34,6 +34,13 @@ const SOLR_ANSWER = { facets: {
   ] },
   cities: { buckets: [{ val: 'Wiązów', count: 127 }, { val: 'Ursus', count: 19 }] },
 } };
+// the most viewed items per map view: views from Poland, Europe, everywhere
+const ITEMS_ANSWER = { facets: {
+  count: 19,
+  pl: { buckets: [{ val: ITEM, count: 5 }] },
+  eu: { buckets: [{ val: ITEM, count: 6 }] },
+  world: { buckets: [{ val: HIDDEN, count: 9 }, { val: ITEM, count: 7 }, { val: GONE, count: 3 }] },
+} };
 const t = (key, vars) => `${key}${vars ? JSON.stringify(vars) : ''}`;
 
 // ---- labels ---------------------------------------------------------------------
@@ -212,6 +219,7 @@ test('Solr: one facet query per scope (DSpace\'s filters), its answer as countri
 let dspace;
 let solr;
 let solrAnswer;
+let itemsAnswer;
 let solrDelayMs = 0;
 let site;
 before(async () => {
@@ -222,7 +230,9 @@ before(async () => {
       res.writeHead(500).end();
       return;
     }
-    const answer = JSON.stringify(solrAnswer);
+    // the most viewed items of each map view (its json.facet has pl, eu, world), else countries and cities
+    const facet = new URL(req.url, 'http://x').searchParams.get('json.facet') ?? '';
+    const answer = JSON.stringify(facet.includes('"world"') ? itemsAnswer : solrAnswer);
     setTimeout(() => res.writeHead(200, { 'Content-Type': 'application/json' }).end(answer), solrDelayMs);
   });
   solr.requests = [];
@@ -288,6 +298,7 @@ beforeEach(() => {
   dspace.state.discoveryQueries = [];
   solr.requests = [];
   solrAnswer = SOLR_ANSWER;
+  itemsAnswer = ITEMS_ANSWER;
   solrDelayMs = 0;
   clearGeo();
 });
@@ -325,23 +336,31 @@ test('item statistics in Polish: months and countries in Polish, numbers as Poli
   assert.match(en, /<td class="num">12,345<\/td>/);
 });
 
-test('/statistics: the most viewed items an anonymous visitor may find, linked; the repository\'s countries and cities from Solr', async () => {
+test('/statistics: the map first, beside it the lists of the view shown, below it the most viewed items of that view', async () => {
   const text = await (await get('/statistics')).text();
-  assert.match(text, /<h2>Najczęściej wyświetlane pozycje<\/h2><table class="meta"><tbody><tr><td><a href="\/items\/22222222-2222-2222-2222-222222222222">Paper<\/a><\/td><td class="num">7<\/td><\/tr><\/tbody><\/table>/);
+  // the most viewed items an anonymous visitor may find, linked, by the views of each map view (Solr)
+  assert.match(text, /<div class="stat-geo-below stat-below-world"><h3>Najczęściej wyświetlane pozycje<\/h3><table class="meta"><tbody><tr><td><a href="\/items\/22222222-2222-2222-2222-222222222222">Paper<\/a><\/td><td class="num">7<\/td><\/tr><\/tbody><\/table>/);
+  assert.match(text, /<div class="stat-geo-below stat-below-pl"><h3>Najczęściej wyświetlane pozycje: wyświetlenia z Polski<\/h3><table class="meta"><tbody><tr><td><a href="\/items\/22222222-2222-2222-2222-222222222222">Paper<\/a><\/td><td class="num">5<\/td>/);
   assert.doesNotMatch(text, /not discoverable|Deleted|Old title|handle\/1\/2/);
-  // one Discovery search for the ids that are UUIDs
-  assert.deepEqual(dspace.state.discoveryQueries, [`search.resourceid:(${HIDDEN} OR ${ITEM} OR ${GONE})`]);
-  // the map first, then the most viewed items
-  assert.ok(text.indexOf('<h2>Wyświetlenia według krajów i miast</h2>') < text.indexOf('<h2>Najczęściej wyświetlane pozycje</h2>'));
+  // one Discovery search for the ids of every view (DSpace's own report of the Site is not shown then)
+  assert.deepEqual(dspace.state.discoveryQueries, [`search.resourceid:(${ITEM} OR ${HIDDEN} OR ${GONE})`]);
+  assert.doesNotMatch(text, /<h2>Najczęściej wyświetlane pozycje<\/h2>/);
+  // beside the map, the lists of each view
+  assert.match(text, /<div class="stat-geo-panel stat-panel-world"><h3>Kraje<\/h3><table class="meta"><tbody><tr><td>Polska<\/td><td class="num">146<\/td><\/tr><tr><td>Stany Zjednoczone<\/td><td class="num">3<\/td>/);
   assert.match(text, /<h3>Miasta<\/h3><table class="meta"><tbody><tr><td>Wiązów<\/td><td class="num">127<\/td><\/tr><tr><td>Ursus<\/td>/);
-  assert.match(text, /<h3>Kraje<\/h3>/);
-  assert.match(text, /<td>Polska<\/td><td class="num">146<\/td><\/tr><tr><td>Stany Zjednoczone<\/td><td class="num">3<\/td>/);
+  assert.match(text, /<div class="stat-geo-panel stat-panel-pl"><h3>Województwa<\/h3><table class="meta"><tbody><tr><td>dolnośląskie<\/td><td class="num">127<\/td><\/tr><tr><td>mazowieckie<\/td><td class="num">19<\/td>/);
+  assert.match(text, /<h3>Miasta w Polsce<\/h3>/);
+  assert.match(text, /<div class="stat-geo-panel stat-panel-eu"><h3>Kraje Europy<\/h3><table class="meta"><tbody><tr><td>Polska<\/td><td class="num">146<\/td><\/tr><\/tbody>/);
   assert.match(text, /<g class="stat-map-5"><title>Polska: 146<\/title>/);
-  assert.match(text, /id="stat-map-world" value="world" checked/); // Poland and the US
+  // the view's radios belong to the form (its submit keeps the view); the tooltips are on
+  assert.match(text, /<input type="radio" class="stat-sr stat-map-radio-world" name="view" id="stat-map-world" value="world" form="stat-filter" checked>/);
+  assert.match(text, /<fieldset class="stat-maps stat-maps-panels" data-stat-tips>/);
   assert.match(text, /<title>Wiązów: 127<\/title>/);
-  // the Solr answer is kept: a second page does not ask again
+  // the Solr answers are kept: a second page does not ask again
   await (await get('/statistics', 'en')).text();
-  assert.equal(solr.requests.length, 1);
+  assert.equal(solr.requests.length, 2);
+  // ?view=pl: Poland shown first
+  assert.match(await (await get('/statistics?view=pl')).text(), /id="stat-map-pl" value="pl" form="stat-filter" checked/);
 });
 
 test('/statistics without an answer from Solr: the most viewed items only', async () => {
@@ -380,7 +399,7 @@ test('/statistics with a slow Solr: the page does not wait for it; the answer co
   const second = await (await get('/statistics')).text();
   assert.match(second, /<td>Polska<\/td><td class="num">146<\/td>/);
   assert.match(second, /<title>Wiązów: 127<\/title>/);
-  assert.equal(solr.requests.length, 1); // one query, not one per page
+  assert.equal(solr.requests.length, 2); // one query each (countries, items), not one per page
 });
 
 
@@ -396,7 +415,8 @@ test('/statistics: lists of 10 by default with a link to all, Poland only, count
     cities: { buckets: [{ val: 'Changqiao', count: 900 }, ...many.map((c) => ({ val: c.val, count: c.count }))] },
   } };
   const text = await (await get('/statistics')).text();
-  assert.match(text, /Pokazano 10 z 13\. <a href="\/statistics\?rows=all">Pokaż wszystkie<\/a>/);
+  assert.match(text, /Pokazano 10 z 14\. <a href="\/statistics\?rows=all&amp;view=world">Pokaż wszystkie<\/a>/);
+  assert.match(text, /Pokazano 10 z 12\. <a href="\/statistics\?rows=all&amp;view=pl">/); // the Polish cities
   assert.doesNotMatch(text, /<td>Miasto 12<\/td>/);
   // the most viewed countries but Poland offered to leave out
   assert.match(text, /<input type="checkbox" name="without" value="CN"> Chiny<\/label>/);
@@ -412,10 +432,14 @@ test('/statistics: lists of 10 by default with a link to all, Poland only, count
   assert.match(noChina, /<td>Boston<\/td>/);
   assert.match(noChina, /name="without" value="CN" checked/);
   assert.match(noChina, /Pominięte: Chiny/);
+  // the most viewed items without the views from China
+  const facets = solr.requests.map((u) => new URL(u, 'http://x').searchParams.get('json.facet') ?? '');
+  assert.ok(facets.some((f) => f.includes('type:2 AND -countryCode:(CN)')));
 
   const poland = await (await get('/statistics?only=PL&without=CN')).text();
   assert.doesNotMatch(poland, /<td>Stany Zjednoczone<\/td>|<td>Boston<\/td>|<td>Changqiao<\/td>/);
-  assert.match(poland, /id="stat-map-pl" value="pl" checked/);
+  assert.match(poland, /id="stat-map-pl" value="pl" form="stat-filter" checked/);
   assert.match(poland, /Tylko wyświetlenia z Polski/);
-  assert.equal(solr.requests.length, 1); // one Solr answer for every choice
+  // one answer of countries and cities for every choice; the items by the countries chosen
+  assert.equal(solr.requests.filter((u) => !(new URL(u, 'http://x').searchParams.get('json.facet') ?? '').includes('"world"')).length, 1);
 });
