@@ -10,7 +10,8 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 
 import {
-  allLanguagesUrl, localizeNames, metaAllIn, metaIn, nameIn, valueLanguage, valuesIn,
+  allLanguagesUrl, cardLanguages, highlightLanguage, itemValueLanguage, localizeNames, metaAllIn, metaIn, nameIn, otherLanguage, resourceLanguage,
+  valueIn, valueLanguage, valuesIn,
 } from '../src/core/languages.mjs';
 import { hierarchyLeaf, hierarchyPath } from '../src/core/hierarchy.mjs';
 import { actsSite } from './helpers/acts-site.mjs';
@@ -36,6 +37,53 @@ describe('helpers', () => {
     assert.equal(metaIn(dso, 'f', 'de'), 'any');
     assert.equal(metaIn({ metadata: { f: [{ value: 'pl', language: 'pl' }] } }, 'f', 'en'), 'pl');
     assert.equal(metaIn({}, 'f', 'en'), '');
+  });
+
+  test('otherLanguage: a value\'s tag when it is not the page\'s (WCAG 3.1.2), else ""', () => {
+    assert.equal(otherLanguage({ language: 'en_US' }, 'pl'), 'en');
+    assert.equal(otherLanguage({ language: 'pl' }, 'pl'), '');
+    assert.equal(otherLanguage({ language: 'PL' }, 'pl-PL'), '');
+    assert.equal(otherLanguage({}, 'pl'), '');
+    assert.equal(otherLanguage({ language: '*' }, 'pl'), '');
+    assert.equal(otherLanguage({ language: 'x"onload' }, 'pl'), '', 'not a language code');
+    assert.equal(otherLanguage('de', 'en'), 'de');
+    assert.equal(otherLanguage(null, 'en'), '');
+  });
+
+  test('valueIn and cardLanguages: the shown value\'s language; a highlight matched to its value', () => {
+    const item = {
+      metadata: {
+        'dc.title': [{ value: 'Lokalni liderzy', language: 'pl' }],
+        'dc.description.abstract': [{ value: 'Monografia o liderach.', language: 'pl' }, { value: 'A monograph on leaders.', language: 'en' }],
+      },
+    };
+    assert.equal(valueIn(item, 'dc.description.abstract', 'en').value, 'A monograph on leaders.');
+    assert.equal(valueIn(item, 'nope', 'en'), null);
+    assert.deepEqual(cardLanguages(item, 'en'), { titleLang: 'pl', abstractLang: '' });
+    assert.deepEqual(cardLanguages(item, 'pl'), { titleLang: '', abstractLang: '' });
+    const hit = { ...item, hitHighlights: { 'dc.description.abstract': ['A <em>monograph</em> on'], 'dc.title': ['<em>Lokalni</em> liderzy'] } };
+    assert.deepEqual(cardLanguages(hit, 'pl'), { titleLang: '', abstractLang: 'en' });
+    assert.equal(highlightLanguage(item, 'dc.description.abstract', 'nowhere'), '');
+    assert.deepEqual(cardLanguages({ metadata: { 'dc.title': [{ value: 'Untagged' }] } }, 'en'), { titleLang: '', abstractLang: '' });
+  });
+
+  test('untagged values: the title and a single value take the resource\'s language (dc.language.iso)', () => {
+    const item = {
+      metadata: {
+        'dc.language.iso': [{ value: 'en_US' }],
+        'dc.title': [{ value: 'Artificial intelligence' }],
+        'dc.description.abstract': [{ value: 'The use of AI.' }],
+        'dc.subject': [{ value: 'a' }, { value: 'b' }],
+      },
+    };
+    assert.equal(resourceLanguage(item), 'en');
+    assert.equal(resourceLanguage({ metadata: { 'dc.language.iso': [{ value: 'en' }, { value: 'pl' }] } }), '', 'two: unknown');
+    assert.equal(resourceLanguage({}), '');
+    assert.equal(itemValueLanguage(item, 'dc.title', item.metadata['dc.title'][0]), 'en');
+    assert.equal(itemValueLanguage(item, 'dc.subject', item.metadata['dc.subject'][0]), '', 'one of several: not known');
+    assert.equal(itemValueLanguage(item, 'dc.title', { value: 'x', language: 'pl' }), 'pl', 'a tag wins');
+    assert.deepEqual(cardLanguages(item, 'pl'), { titleLang: 'en', abstractLang: 'en' });
+    assert.deepEqual(cardLanguages(item, 'en'), { titleLang: '', abstractLang: '' });
   });
 
   test('valuesIn: the language\'s values with the untagged ones and vocabulary terms; all when none is in it', () => {

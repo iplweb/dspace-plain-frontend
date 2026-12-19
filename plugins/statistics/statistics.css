@@ -1,4 +1,7 @@
-.reports { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1rem 2rem; }
+.reports { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem 2rem; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* the row's name is its header (for screen readers), shown as an ordinary cell */
+.stat-table tbody th { font-weight: normal; }
 .report h2 { font-size: 1.1rem; }
 .stat-bars { display: flex; flex-direction: column; gap: .25rem; font-size: .9rem; }
 .stat-bar { display: grid; grid-template-columns: 9.5rem 1fr 3.5rem; gap: .5rem; align-items: center; }
@@ -7,13 +10,65 @@
 .stat-bar .fill { display: block; height: 100%; background: var(--primary); }
 .stat-bar .value, td.num { white-space: nowrap; overflow-wrap: normal; text-align: right; font-variant-numeric: tabular-nums; }
 
-/* countries: the map (map.mjs) beside its table, the whole width of the grid */
+/* countries: the map (map.mjs) over the whole width of the grid, its table below */
 .report-countries { grid-column: 1 / -1; }
-.stat-geo { display: grid; grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr); gap: 1rem 2rem; align-items: start; }
+.stat-geo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.stat-geo-table { max-width: 32rem; }
+/* /statistics: the map over the whole width; below it, side by side, the lists of the view shown
+   (one column each) and its most viewed items, switched with the view by the same radio buttons */
+.stat-maps-panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem 2rem; align-items: start; }
+.stat-maps-panels > .stat-map-tabs, .stat-maps-panels > .stat-map-stack, .stat-maps-panels > .stat-map { grid-column: 1 / -1; }
+.stat-geo-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0 1.5rem; align-items: start; }
+fieldset.stat-maps-panels .stat-geo-panel, fieldset.stat-maps-panels .stat-geo-below { display: none; }
+.stat-map-radio-pl:checked ~ .stat-geo-panels .stat-panel-pl, .stat-map-radio-eu:checked ~ .stat-geo-panels .stat-panel-eu,
+.stat-map-radio-world:checked ~ .stat-geo-panels .stat-panel-world { display: grid; }
+.stat-map-radio-pl:checked ~ .stat-geo-belows .stat-below-pl, .stat-map-radio-eu:checked ~ .stat-geo-belows .stat-below-eu,
+.stat-map-radio-world:checked ~ .stat-geo-belows .stat-below-world { display: block; }
+.stat-geo-panel h3, .stat-geo-below h3 { font-size: 1rem; margin: 0 0 .25rem; }
+.stat-geo-panel h3 + *, .stat-geo-below h3 + * { margin-bottom: .25rem; }
+.stat-more { margin: 0 0 1rem; font-size: .9rem; }
+@media (max-width: 60rem) { .stat-maps-panels { grid-template-columns: minmax(0, 1fr); } }
+/* map-tips.js: the place under the pointer, outlined, and its label */
+[data-stat-tips] svg g, [data-stat-tips] .stat-city { cursor: default; }
+[data-stat-tips] svg g.stat-hover use, [data-stat-tips] svg g.stat-hover circle { stroke: var(--text); stroke-width: calc(2.5px * var(--stat-unit, .55)); }
+[data-stat-tips] .stat-city.stat-hover { stroke-width: 3.5px; fill-opacity: 1; }
+.stat-tip { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; padding: .3rem .55rem; border-radius: var(--radius, 4px);
+  background: var(--text); color: var(--bg); font-size: .9rem; font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: 0 2px 6px rgb(0 0 0 / .25); }
+@media (forced-colors: active) { .stat-tip { border: 1px solid CanvasText; } }
+.stat-filter fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: center; }
+.stat-filter legend { font-weight: 600; font-size: .93rem; padding: 0; margin-bottom: .25rem; width: 100%; }
+.stat-filter-note { font-size: .9rem; }
 @media (max-width: 48rem) { .stat-geo { grid-template-columns: minmax(0, 1fr); } }
 .stat-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .stat-map { margin: 0; }
-.stat-map > svg { display: block; width: 100%; height: auto; }
+.stat-map { position: relative; }
+/* the same height in every view (switching moves nothing), the drawing centred in it; one map alone: its own height */
+.stat-map-stack .stat-map > svg { display: block; width: 100%; height: clamp(18rem, 68vh, 42rem); }
+.stat-map > svg { display: block; width: 100%; height: auto; max-height: 68vh; }
+/* map-zoom.js: the buttons in the map's corner, the hint; touch: one finger scrolls the page until zoomed */
+.stat-zoom { position: absolute; top: .25rem; right: .25rem; z-index: 1; display: flex; flex-direction: column; gap: .25rem; }
+.stat-zoom[hidden], .stat-zoom-hint[hidden] { display: none; }
+.stat-zoom button { width: 2.25rem; height: 2.25rem; padding: 0; border: 1px solid var(--border); border-radius: var(--radius, 4px);
+  background: var(--bg); color: var(--text); font-size: 1.2rem; line-height: 1; cursor: pointer; }
+.stat-zoom button:hover { border-color: var(--primary); }
+.stat-zoom button:focus-visible { outline: 2px solid var(--focus, var(--primary)); outline-offset: 2px; }
+.stat-zoom-hint { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); z-index: 1; margin: 0; padding: .4rem .75rem;
+  border-radius: var(--radius, 4px); background: var(--text); color: var(--bg); font-size: .9rem; pointer-events: none; }
+[data-stat-zoom] .stat-map > svg { touch-action: pan-x pan-y; }
+[data-stat-zoom] .stat-map > svg.stat-zoomable { touch-action: none; cursor: grab; }
+[data-stat-zoom] .stat-map > svg.stat-zoomable:active { cursor: grabbing; }
+/* the OpenStreetMap layer of Poland: county borders and names of places, from zoom 2 (towns of 30 000 from zoom 4) */
+/* counties: thin and dashed, under the voivodeships' borders (page-coloured, thicker when zoomed) */
+.stat-map use.stat-counties { fill: none; stroke: var(--bg); stroke-opacity: .55; stroke-width: calc(.8px * var(--stat-unit, 1));
+  stroke-dasharray: calc(3px * var(--stat-unit, 1)) calc(2px * var(--stat-unit, 1)); visibility: hidden; }
+svg[data-zoomed="2"] > g > use, svg[data-zoomed="4"] > g > use { stroke-width: calc(2px * var(--stat-unit, 1)); }
+.stat-places { display: none; pointer-events: none; }
+.stat-places text { font-size: calc(13px * var(--stat-unit, 1)); font-weight: 600; fill: var(--text); paint-order: stroke; stroke: var(--bg);
+  stroke-width: calc(3px * var(--stat-unit, 1)); stroke-linejoin: round; text-anchor: middle; dominant-baseline: central; }
+svg[data-zoomed="2"] .stat-counties, svg[data-zoomed="4"] .stat-counties { visibility: visible; }
+svg[data-zoomed="2"] .stat-places, svg[data-zoomed="4"] .stat-places { display: inline; }
+svg[data-zoomed="2"] .stat-place-2 { display: none; }
+.stat-map-credit a { color: inherit; }
 /* the views (Poland / Europe / World): radio buttons, their labels as tabs, only the checked view shown */
 .stat-maps { min-width: 0; margin: 0; padding: 0; border: 0; }
 .stat-map-tabs { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0 0 .5rem; }
@@ -45,6 +100,7 @@
 .stat-map-small { stroke: var(--text); }
 /* cities (Poland): page-coloured dots ringed in the text colour, readable on every class */
 .stat-city { fill: var(--bg); fill-opacity: .9; stroke: var(--text); stroke-width: 2.5; }
+[data-stat-zoom] .stat-city { stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .stat-legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: .5rem 0 0; padding: 0; list-style: none; font-size: .9rem; }
 .stat-legend li { display: flex; align-items: center; gap: .35rem; font-variant-numeric: tabular-nums; }
 .stat-legend .stat-dot { width: 1.4rem; height: 1.4rem; }

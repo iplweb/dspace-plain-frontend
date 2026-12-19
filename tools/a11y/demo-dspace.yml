@@ -1,0 +1,85 @@
+# A DSpace backend with the official demo data, for the accessibility audit
+# (docs/accessibility-audit.md). Based on dspace-angular's docker/ files
+# (docker-compose-rest.yml, db.entities.yml, cli.yml, cli.assetstore.yml):
+# the "demo-entities-data" set of DSpace-Labs/AIP-Files (communities,
+# collections, items with files, people, projects, organisations, journals).
+#
+# Not meant to be run by hand: `make a11y-demo` starts it, loads the files,
+# builds the search index and creates the audit's administrator account;
+# `make a11y-demo-down` removes it with its data. The REST API listens on
+# http://localhost:${A11Y_DSPACE_PORT:-18080}/server, nothing else is
+# published on the host.
+name: plain-a11y-demo
+
+services:
+  dspace:
+    image: "docker.io/dspace/dspace:${DSPACE_VER:-dspace-10_x}"
+    environment:
+      dspace__P__name: DSpace demo (accessibility audit)
+      dspace__P__server__P__url: http://localhost:${A11Y_DSPACE_PORT:-18080}/server
+      dspace__P__server__P__ssr__P__url: http://localhost:${A11Y_DSPACE_PORT:-18080}/server
+      dspace__P__ui__P__url: ${A11Y_UI_URL:-http://localhost:4400}
+      db__P__url: jdbc:postgresql://dspacedb:5432/dspace
+      solr__P__server: http://dspacesolr:8983/solr
+      LOGGING_CONFIG: /dspace/config/log4j2-container.xml
+    depends_on:
+      - dspacedb
+      - dspacesolr
+    ports:
+      - "127.0.0.1:${A11Y_DSPACE_PORT:-18080}:8080"
+    volumes:
+      - assetstore:/dspace/assetstore
+    entrypoint:
+      - /bin/bash
+      - -c
+      - |
+        while (!</dev/tcp/dspacedb/5432) > /dev/null 2>&1; do sleep 1; done
+        /dspace/bin/dspace database migrate ignored
+        java -jar /dspace/webapps/server-boot.jar
+
+  dspacedb:
+    # PostgreSQL that loads LOADSQL into an empty database on its first start
+    image: "docker.io/dspace/dspace-postgres-loadsql:${DSPACE_VER:-dspace-10_x}"
+    environment:
+      PGDATA: /pgdata
+      POSTGRES_DB: dspace
+      POSTGRES_USER: dspace
+      POSTGRES_PASSWORD: dspace
+      LOADSQL: https://github.com/DSpace-Labs/AIP-Files/releases/download/demo-entities-data/dspace7-entities-data.sql
+    volumes:
+      - pgdata:/pgdata
+
+  dspacesolr:
+    image: "docker.io/dspace/dspace-solr:${DSPACE_VER:-dspace-10_x}"
+    working_dir: /var/solr/data
+    user: root
+    volumes:
+      - solr_data:/var/solr/data
+    entrypoint:
+      - /bin/bash
+      - -c
+      - |
+        init-var-solr
+        for core in authority oai search statistics qaevent suggestion audit; do
+          precreate-core $$core /opt/solr/server/solr/configsets/$$core
+          cp -r /opt/solr/server/solr/configsets/$$core/* $$core
+        done
+        chown -R solr:solr /var/solr
+        runuser -u solr -- solr-foreground
+
+  # Run once by `make a11y-demo` (docker compose run): the demo files, the
+  # search index and the account the audit logs in as.
+  dspace-cli:
+    image: "docker.io/dspace/dspace-cli:${DSPACE_VER:-dspace-10_x}"
+    profiles: [cli]
+    environment:
+      db__P__url: jdbc:postgresql://dspacedb:5432/dspace
+      solr__P__server: http://dspacesolr:8983/solr
+      dspace__P__server__P__url: http://localhost:${A11Y_DSPACE_PORT:-18080}/server
+    volumes:
+      - assetstore:/dspace/assetstore
+
+volumes:
+  assetstore:
+  pgdata:
+  solr_data:

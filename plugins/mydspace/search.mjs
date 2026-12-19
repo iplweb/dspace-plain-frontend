@@ -348,7 +348,10 @@ ${hiddenInputs(data.params, ['query', 'page'].concat([...data.params.keys()].fil
     ${switcher(ctx, data, o.configurations)}
     <h2 class="facets-title">${t('ng:search.filters.head')}</h2>
     ${facets.map((f) => facetBlock(ctx, data, f))}
-    <p><a class="button secondary small${hasFilters ? '' : ' disabled'}" href="${urlWith(data.basePath, reset)}">${t('ng:search.filters.reset')}</a></p>
+    <p>${hasFilters
+    ? html`<a class="button secondary small" href="${urlWith(data.basePath, reset)}">${t('ng:search.filters.reset')}</a>`
+    // nothing to reset: a disabled button, as in plugins/search (a link would be announced and reached by Tab, WCAG 4.1.2)
+    : html`<button type="button" class="button secondary small disabled" disabled>${t('ng:search.filters.reset')}</button>`}</p>
     <h2 class="facets-title">${t('ng:search.sidebar.settings.title')}</h2>
     ${settings(ctx, data)}
   </aside>

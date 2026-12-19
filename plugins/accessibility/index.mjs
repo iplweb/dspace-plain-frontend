@@ -11,7 +11,7 @@
 //   keyboard       a clear two-tone focus ring, no animations
 //
 // Every setting is an attribute on <html> (data-contrast, data-text-size,
-// data-a11y-*), set before the first paint by an inline head script from
+// data-a11y-*), set before the first paint by a head script (head.js) from
 // localStorage, so cached pages stay the same for everybody; nothing goes to
 // the server. Until the visitor decides, high contrast and "no animations"
 // follow the device (prefers-contrast: more, prefers-reduced-motion). The
@@ -25,11 +25,19 @@
 // (accessibility.css); the iplweb theme renders its high-contrast palette
 // for the theme in use (contrib/themes/iplweb/render.mjs).
 //
-// ACCESSIBILITY_STATEMENT_URL: a link to the site's accessibility statement
-// (deklaracja dostępności) at the bottom of the panel.
+// The accessibility statement (deklaracja dostępności, statement.mjs): with
+// <SITE_DIR>/accessibility-statement.json, the page /info/accessibility-statement
+// in the template of the Polish Ministry of Digital Affairs (and its English
+// counterpart); else ACCESSIBILITY_STATEMENT_URL, a statement elsewhere. Either
+// is linked from the footer and from the bottom of the panel.
 
+import { siteDir } from '../../src/core/catalog.mjs';
 import { html, raw } from '../../src/core/html.mjs';
 import messages from './messages.mjs';
+import { readStatement, statementBody } from './statement.mjs';
+
+/** The page of the built-in statement. */
+export const STATEMENT_PATH = '/info/accessibility-statement';
 
 /** Keys in localStorage. */
 export const STORAGE_KEY = 'plain-a11y';
@@ -39,20 +47,8 @@ export const SIZES = [['', 100], ['1', 112.5], ['2', 125], ['3', 150]];
 /** On/off settings: data-a11y-<name>. */
 export const FLAGS = ['spacing', 'font', 'left', 'links', 'focus'];
 
-/**
- * Applies the stored settings before the first paint. Storage may be blocked
- * (privacy settings: DOMException) or hold something that is not JSON
- * (SyntaxError): then the page shows the defaults.
- */
-export function headScript() {
-  return '<script>(function(){var d=document.documentElement,m=function(q){return window.matchMedia&&matchMedia(q).matches};'
-    + `try{var a=JSON.parse(localStorage.getItem("${STORAGE_KEY}")||"{}")||{},z=localStorage.getItem("${SIZE_KEY}");`
-    + 'if(z)d.setAttribute("data-text-size",z);'
-    + 'if(a.contrast?a.contrast==="high":m("(prefers-contrast: more)"))d.setAttribute("data-contrast","high");'
-    + 'if(a.motion?a.motion==="reduce":m("(prefers-reduced-motion: reduce)"))d.setAttribute("data-a11y-motion","");'
-    + `${JSON.stringify(FLAGS)}.forEach(function(k){if(a[k])d.setAttribute("data-a11y-"+k,"")})`
-    + '}catch(e){if(!(e instanceof DOMException||e instanceof SyntaxError))throw e}})()</script>';
-}
+/** Applies the stored settings before the first paint (app.headScript; keys and FLAGS as above). */
+export const HEAD_SCRIPT = new URL('./head.js', import.meta.url);
 
 const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/>'
   + '<circle cx="12" cy="6.6" r="1.7" fill="currentColor"/><path d="M6.5 9.6 12 10.6l5.5-1M12 10.6v3.6m0 0-2.6 4.9m2.6-4.9 2.6 4.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -61,6 +57,11 @@ const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12
 export function statementUrl(value) {
   const text = String(value ?? '').trim();
   return /^(https?:\/\/|\/(?!\/))/i.test(text) ? text : null;
+}
+
+/** Where the statement is: the built-in page, else ACCESSIBILITY_STATEMENT_URL, else null. */
+export function statementHref(ctx) {
+  return ctx.app.accessibilityStatement ? STATEMENT_PATH : statementUrl(ctx.config.accessibility?.statementUrl);
 }
 
 /**
@@ -73,7 +74,7 @@ export function statementUrl(value) {
 export function panelHtml(ctx, variant) {
   const { t } = ctx;
   const scheme = ctx.config.colorScheme === 'auto';
-  const statement = statementUrl(ctx.config.accessibility?.statementUrl);
+  const statement = statementHref(ctx);
   const chip = variant === 'topbar' ? 'portal-chip portal-round ' : '';
   const page = variant === 'page'; // the settings page (/info/accessibility): open, no button
   const check = (name) => html`<label><input type="checkbox" name="${name}"> <span>${t(`a11y.${name}`)}</span></label>`;
@@ -106,9 +107,26 @@ export default {
     app.messages(messages);
     app.style(new URL('./accessibility.css', import.meta.url));
     app.script(new URL('./accessibility.js', import.meta.url));
-    app.slot('head', () => raw(headScript()));
+    app.headScript(HEAD_SCRIPT);
     app.component('accessibility', (ctx, variant) => panelHtml(ctx, variant));
     // iplweb-portal puts the panel in its utility bar instead of its A+ and light/dark buttons
     app.accessibilityPanel = true;
+
+    const facts = app.config.accessibility?.statement !== undefined
+      ? app.config.accessibility.statement
+      : readStatement(siteDir(app.config));
+    app.accessibilityStatement = facts;
+    if (facts) {
+      app.route(STATEMENT_PATH, (ctx) => ({
+        title: ctx.t('a11y.statement'),
+        body: html`${ctx.c.breadcrumbs([{ label: ctx.t('a11y.statement') }])}<div class="a11y-statement">
+${statementBody(facts, { lang: ctx.lang, url: `${String(ctx.config.publicUrl ?? '').replace(/\/$/, '')}/` })}
+</div>`,
+      }));
+    }
+    app.slot('footer.links', (ctx) => {
+      const href = statementHref(ctx);
+      return href ? html`<a href="${href}">${ctx.t('a11y.statement')}</a>` : '';
+    });
   },
 };

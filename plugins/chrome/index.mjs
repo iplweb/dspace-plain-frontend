@@ -83,7 +83,8 @@ ${a.countdownTo ? countdown(ctx, a.countdownTo) : ''}<span class="system-alert-m
     <a href="/info/end-user-agreement">${t('ng:footer.link.end-user-agreement')}</a>
     ${ctx.plainChrome?.feedback ? html`<a href="/info/feedback">${t('ng:footer.link.feedback')}</a>` : ''}
   </nav>
-  ${ctx.plainChrome?.coarNotify ? html`<p class="coar-notify"><a href="/info/coar-notify-support"><img src="${ctx.app.assetUrl('/_plugin/chrome/n-coar.svg')}" alt="${t('ng:menu.header.image.logo')}" height="20">
+  ${/* the logo next to its own words: decorative (alt=""), WCAG 1.1.1 */ ''}
+  ${ctx.plainChrome?.coarNotify ? html`<p class="coar-notify"><a href="/info/coar-notify-support"><img src="${ctx.app.assetUrl('/_plugin/chrome/n-coar.svg')}" alt="" height="20">
 ${t('ng:footer.link.coar-notify-support')}</a></p>` : ''}
 </div>
 </footer>`;

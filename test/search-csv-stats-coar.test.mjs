@@ -256,7 +256,7 @@ test('COAR Notify on (coarNotifyEnabled): footer link, support page with the inb
   grantSite('coarNotifyEnabled', 'all');
   const home = await get('/');
   const text = await home.text();
-  assert.match(text, /<a href="\/info\/coar-notify-support"><img src="\/_plugin\/chrome\/n-coar.svg\?v=[^"]+" alt="Repository logo" height="20">\s*COAR Notify<\/a>/);
+  assert.match(text, /<a href="\/info\/coar-notify-support"><img src="\/_plugin\/chrome\/n-coar.svg\?v=[^"]+" alt="" height="20">\s*COAR Notify<\/a>/);
   assert.match(text, new RegExp(`<link href="${INBOX}" rel="http://www.w3.org/ns/ldp#inbox">`));
   assert.equal(home.headers.get('link'), `<${INBOX}> ; rel="http://www.w3.org/ns/ldp#inbox"`);
   assert.equal((await get('/_plugin/chrome/n-coar.svg')).status, 200);

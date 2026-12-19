@@ -7,7 +7,7 @@ import { Html, escape, html, raw } from '../core/html.mjs';
 import { safeNext } from '../core/server.mjs';
 import { usedNodes } from '../../plugins/browse/used.mjs';
 import { safeHtml } from '../../plugins/common/sanitize.mjs';
-import { metaIn } from '../core/languages.mjs';
+import { cardLanguages, metaIn } from '../core/languages.mjs';
 import { resultsForList } from '../core/result-abstracts.mjs';
 import messages from './messages.mjs';
 import { cardPeople, dsoUrl, hierarchyLabel, hierarchySegments, itemTitle, metaLang, withQuery } from './util.mjs';
@@ -47,13 +47,19 @@ export async function loadChrome(ctx) {
   };
 }
 
-function schemeScript(config) {
-  if (config.colorScheme !== 'auto') {
-    return '';
-  }
-  // runs before the first paint, so cached HTML can be shared by all schemes
-  return raw('<script>try{var s=localStorage.getItem("plain-scheme");'
-    + 'if(s)document.documentElement.dataset.scheme=s}catch(e){}</script>');
+/** Start of the head bundle's <script> tag (app.headScript). */
+const HEAD_BUNDLE = '<script src="/_plain/head.';
+
+/**
+ * Inserts markup into <head> of a rendered document before the head bundle
+ * (so its snippets see it), else before </head>. For wrappers of the
+ * document component that add to <head> (e.g. the iplweb theme's stylesheet).
+ */
+export function beforeHeadBundle(document, markup) {
+  const end = document.indexOf('</head>');
+  const at = document.indexOf(HEAD_BUNDLE);
+  const i = at >= 0 && (end < 0 || at < end) ? at : end;
+  return i < 0 ? document : `${document.slice(0, i)}${markup}\n${document.slice(i)}`;
 }
 
 /** Page scripts or styles of a page: route option, page result and ctx.useScript/useStyle. */
@@ -98,6 +104,9 @@ export default {
     // site, browse indexes and site features: needed by every page's layout
     app.prefetch((ctx) => Promise.all([loadChrome(ctx), ctx.features()]));
     app.script(new URL('./client.js', import.meta.url));
+    if (app.config.colorScheme === 'auto') {
+      app.headScript(new URL('./scheme-head.js', import.meta.url));
+    }
 
     // Language switch: /_plain/lang?l=pl&next=/items/…
     app.endpoint('GET', '/_plain/lang', (req, res, ctx) => {
@@ -154,12 +163,12 @@ export default {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
-${schemeScript(config)}
 ${a.assets.inlineCss ? html`<style>${raw(a.assets.inlineCss)}</style>` : html`<link rel="stylesheet" href="${a.assets.css}">`}
 ${ui && a.assets.userCss ? html`<link rel="stylesheet" href="${a.assets.userCss}">` : ''}
 ${pageFiles(ctx, page, 'styles').map((id) => html`<link rel="stylesheet" href="${a.pageFileUrl('css', id)}">`)}
 ${page.head}
 ${ctx.slot('head', page)}
+${a.assets.headJs ? html`<script src="${a.assets.headJs}"></script>` : ''}
 </head>
 <body class="${page.bodyClass ?? ''}">
 <a class="skip" href="#main">${ctx.t('skip')}</a>
@@ -251,6 +260,7 @@ ${pageFiles(ctx, page, 'scripts').map((id) => html`<script src="${a.pageFileUrl(
   ${custom ? html`<div class="custom">${safeHtml(custom)}</div>` : ''}
   ${ctx.slot('footer')}
   <nav class="footer-links">
+    ${ctx.slot('footer.links')}
     <a href="/info/end-user-agreement">${ctx.t('info.eua')}</a>
     <a href="/info/privacy">${ctx.t('info.privacy')}</a>
     <span>${ctx.t('footer.powered')}</span>
@@ -320,6 +330,8 @@ ${page > 0 ? link(page - 1, ctx.t('prev'), 'prev') : ''}${numbers}${page < total
       const abstract = hl['dc.description.abstract']?.[0]
         ? highlight(`…${hl['dc.description.abstract'][0]}…`)
         : metaIn(item, 'dc.description.abstract', ctx.lang).slice(0, 240);
+      // the title's and the abstract's own language when it is not the page's (WCAG 3.1.2)
+      const { titleLang, abstractLang } = cardLanguages(item, ctx.lang);
       const extra = item.entityType === 'Person'
         ? [meta(item, 'person.jobTitle'), meta(item, 'person.affiliation.name')].filter(Boolean).join(' · ')
         : meta(item, 'dc.publisher');
@@ -330,10 +342,10 @@ ${page > 0 ? link(page - 1, ctx.t('prev'), 'prev') : ''}${numbers}${page < total
       return html`<article class="card">
 ${String(thumb) ? html`<a class="thumb-link" href="${dsoUrl(item)}" tabindex="-1" aria-hidden="true">${thumb}</a>` : ''}
 <div class="card-body">
-  ${type}<h3><a href="${dsoUrl(item)}">${title}</a></h3>
+  ${type}<h3><a href="${dsoUrl(item)}"${titleLang ? html` lang="${titleLang}"` : ''}>${title}</a></h3>
   ${people ? html`<p class="authors">${people}</p>` : ''}
   ${date || extra ? html`<p class="sub">${[date, extra].filter(Boolean).join(' · ')}</p>` : ''}
-  ${abstract ? html`<p class="abstract">${abstract}${abstract.length >= 240 ? '…' : ''}</p>` : ''}
+  ${abstract ? html`<p class="abstract"${abstractLang ? html` lang="${abstractLang}"` : ''}>${abstract}${abstract.length >= 240 ? '…' : ''}</p>` : ''}
 </div>
 </article>`;
     });

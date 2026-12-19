@@ -8,21 +8,22 @@
 .facet .more { font-size: .88rem; display: inline-block; margin-right: .8rem; }
 .search-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; }
 .sort { display: flex; gap: .8rem; font-size: .92rem; }
-.sort select { padding: .25rem; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); }
+.sort select { max-width: 100%; padding: .25rem; background: var(--surface); color: var(--text); border: 1px solid var(--input-border, var(--border)); border-radius: var(--radius); }
 .applied { display: flex; flex-wrap: wrap; gap: .4rem; margin: .3rem 0 .8rem; }
 .chip { padding: .2rem .7rem; border-radius: 1rem; background: var(--accent-bg); color: var(--accent-text); text-decoration: none; font-size: .9rem; }
-@media (max-width: 800px) { .search-layout { grid-template-columns: 1fr; } .facets { order: 2; } }
+/* minmax(0, …) and selects no wider than the column: nothing wider than a phone (WCAG 1.4.10) */
+@media (max-width: 800px) { .search-layout { grid-template-columns: minmax(0, 1fr); } .facets { order: 2; } }
 .facets-title { font-size: 1.05rem; margin: 0 0 .6rem; }
 .facet li.selected a { font-weight: 600; }
 .facet-search, .facet-range { display: flex; flex-wrap: wrap; gap: .3rem; margin: .4rem 0 .2rem; font-size: .88rem; }
-.facet-search input, .facet-range input { flex: 1 1 6rem; min-width: 0; padding: .25rem .4rem; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); }
+.facet-search input, .facet-range input { flex: 1 1 6rem; min-width: 0; padding: .25rem .4rem; background: var(--bg); color: var(--text); border: 1px solid var(--input-border, var(--border)); border-radius: var(--radius); }
 .facet-range label { display: flex; flex-direction: column; flex: 1 1 5rem; }
-.facet-range select { min-width: 0; padding: .25rem .4rem; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); font: inherit; }
+.facet-range select { min-width: 0; padding: .25rem .4rem; background: var(--bg); color: var(--text); border: 1px solid var(--input-border, var(--border)); border-radius: var(--radius); font: inherit; }
 button.small, .button.small { padding: .2rem .6rem; font-size: .85rem; }
 .facets .sort { flex-direction: column; gap: .5rem; }
 .facets .sort label { display: flex; flex-direction: column; gap: .2rem; }
-.search-form.with-scope select { max-width: 14rem; padding: .4rem; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); }
-.rss { font-size: .85rem; padding: .15rem .5rem; border-radius: var(--radius); background: #f26522; color: #fff; text-decoration: none; }
+.search-form.with-scope select { max-width: 14rem; padding: .4rem; background: var(--surface); color: var(--text); border: 1px solid var(--input-border, var(--border)); border-radius: var(--radius); }
+.rss { font-size: .85rem; padding: .15rem .5rem; border-radius: var(--radius); background: #c2410c; color: #fff; /* RSS orange, dark enough for white text (5.2:1, WCAG 1.4.3) */ text-decoration: none; }
 .tabs { display: flex; flex-wrap: wrap; gap: .2rem; border-bottom: 1px solid var(--border); margin: 1.5rem 0 1rem; }
 .tabs a { padding: .45rem .9rem; text-decoration: none; border: 1px solid transparent; border-radius: var(--radius) var(--radius) 0 0; margin-bottom: -1px; }
 .tabs a.active { border-color: var(--border); border-bottom-color: var(--bg); background: var(--bg); font-weight: 600; }
@@ -41,7 +42,7 @@ button.small, .button.small { padding: .2rem .6rem; font-size: .85rem; }
 .view-mode-switch a.active { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
 .view-mode-switch svg, .search-controls svg, .close-sidebar svg { width: 1em; height: 1em; }
 .sidebar-view-modes { margin: 0 0 1rem; }
-.search-controls { display: none; align-items: center; justify-content: space-between; gap: .5rem; margin: 0 0 1rem; }
+.search-controls { display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; }
 .search-controls .open-sidebar { display: inline-flex; align-items: center; gap: .3rem; }
 .sidebar-options { display: none; }
 @media (max-width: 800px) { .search-controls { display: flex; } .sidebar-view-modes { display: none; } }

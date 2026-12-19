@@ -66,7 +66,8 @@ test('header: DSpace logo in the brand link, a globe language menu, slots kept, 
   assert.match(page, /id="tools-slot"/);
   assert.match(page, /<nav class="main-nav" id="main-nav"/);
   assert.match(page, /<button type="button" class="nav-toggle" data-nav-toggle aria-expanded="false" aria-controls="main-nav"/);
-  assert.match(page, /classList\.add\("ds-js"\)/);
+  const head = /<script src="(\/_plain\/head\.[^"]+\.js)"><\/script>/.exec(page)[1];
+  assert.match(await (await fetch(`${site.base}${head}`)).text(), /classList\.add\('ds-js'\)/, 'ds-js before the first paint');
   assert.match(page, /font-family: Nunito|--font: Nunito/);
 });
 
@@ -117,7 +118,9 @@ test('home banner as Angular\'s ds-home-news: photo, band, credit; the default t
   assert.match(page, /<small class="credits">Photo by <a href="https:\/\/www\.pexels\.com\/@inspiredimages">&#64;inspiredimages<\/a><\/small>/);
   const css = /<style>([\s\S]*?)<\/style>/.exec(page)[1];
   assert.match(css, /\.home-news > \.container \{[^}]*background: rgba\(0, 0, 0, \.58\); text-shadow: 1px 1px 4px rgba\(0, 0, 0, \.6\)/);
-  assert.match(css, /\.home-news > \.container::before \{ left: -300px; background: linear-gradient\(to left, rgba\(0, 0, 0, \.58\), transparent\); \}/);
+  // the shade beside the band: 300 px at most, never past the window (a phone scrolled sideways, WCAG 1.4.10)
+  assert.match(css, /\.home-news > \.container::before \{ right: 100%; background: linear-gradient\(to left, rgba\(0, 0, 0, \.58\), transparent\); \}/);
+  assert.match(css, /width: clamp\(0px, calc\(50vw - 50%\), 300px\)/);
   assert.match(css, /\.home-news > \.background-image > img \{[^}]*object-fit: cover; object-position: top;/);
   assert.match(css, /@media \(min-width: 576px\) \{ \.home-news-content \{ padding: 3rem 0; \} \}/);
   assert.match(css, /\.home-news \.display-2 \{[^}]*font-size: calc\(1\.575rem \+ 3\.9vw\); font-weight: 300;/);

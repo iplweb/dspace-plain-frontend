@@ -78,18 +78,23 @@ export default {
       await ctx.app.runHooks('home.loaded', ctx, data);
       // ds-search-form: the placeholder is also the field's aria-label, the button "Search" (search.form.search)
       const placeholder = t('ng:home.search-form.placeholder');
+      const header = data.header ? html`<div class="home-header cms">${markdownViewer(ctx, data.header)}</div>` : '';
+      const news = ctx.c.homeNews(data.news);
+      // every page has a level-1 heading (WCAG 1.3.1, 2.4.6): the home page's
+      // comes from its parts (the dspace theme's news, iplweb-portal's banner);
+      // without one, the site's name, for screen readers only
+      const parts = [
+        header, news,
+        html`<div class="home-search">${ctx.c.searchForm({ placeholder, inputLabel: placeholder, label: t('ng:search.form.search') })}</div>`,
+        ctx.slot('home.top', data), ctx.c.homeCommunities(data), data.recent ? ctx.c.homeRecent(data) : '', ctx.slot('home.bottom', data),
+      ];
+      const heading = parts.some((p) => /<h1[\s>]/.test(String(p))) ? '' : html`<h1 class="visually-hidden">${ctx.config.siteName}</h1>`;
       return {
         title: t('ng:home.title'),
         head: inbox.head,
         headers: inbox.header ? { Link: inbox.header } : {},
         body: html`
-${data.header ? html`<div class="home-header cms">${markdownViewer(ctx, data.header)}</div>` : ''}
-${ctx.c.homeNews(data.news)}
-<div class="home-search">${ctx.c.searchForm({ placeholder, inputLabel: placeholder, label: t('ng:search.form.search') })}</div>
-${ctx.slot('home.top', data)}
-${ctx.c.homeCommunities(data)}
-${data.recent ? ctx.c.homeRecent(data) : ''}
-${ctx.slot('home.bottom', data)}`,
+${heading}${parts.map((p, i) => html`${i ? '\n' : ''}${p}`)}`,
       };
     });
     app.route('/home', async (ctx) => ({ redirect: `/${ctx.url.search}`, status: 301 }));

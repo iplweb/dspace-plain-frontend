@@ -33,6 +33,7 @@ img { max-width: 100%; height: auto; }
 .menu summary { cursor: pointer; list-style: none; }
 .menu summary::after { content: " ▾"; font-size: .8em; }
 .menu summary::-webkit-details-marker { display: none; }
+.menu:not([open]) > ul { display: none; } /* a closed menu takes no room: laid out off the page it made a phone scroll sideways (WCAG 1.4.10) */
 .menu ul { position: absolute; z-index: 5; margin: .5rem 0 0; padding: .4rem 0; list-style: none; min-width: 14rem;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
 .menu ul a { display: block; padding: .35rem 1rem; color: var(--text); }
@@ -78,11 +79,12 @@ main, main.container { padding-bottom: 2.5rem; }
 .card h3 { margin: .15rem 0 .25rem; font-size: 1.05rem; }
 .card h3 a { text-decoration: none; }
 .card p { margin: .15rem 0; }
-.card-body { min-width: 0; }
+.card-body { min-width: 0; overflow-wrap: anywhere; } /* a long word or address in a title or abstract wraps on a phone (WCAG 1.4.10) */
 .authors { font-size: .92rem; }
 .sub, .muted { color: var(--muted); font-size: .9rem; }
 .abstract { color: var(--muted); font-size: .9rem; }
-mark, em.hl { background: var(--mark); color: inherit; }
+/* the page's text colour, not a muted one inherited from a snippet: 4.5:1 on the highlight (WCAG 1.4.3) */
+mark, em.hl { background: var(--mark); color: var(--text); }
 .thumb { flex: none; border: 1px solid var(--border); background: var(--muted-bg); object-fit: contain; align-self: flex-start; }
 .thumb.placeholder { display: inline-block; aspect-ratio: 3 / 4; }
 .thumb-link { flex: none; align-self: flex-start; line-height: 0; }
@@ -185,7 +187,15 @@ mark, em.hl { background: var(--mark); color: inherit; }
 .field h3 { font-size: .95rem; margin: 0 0 .2rem; color: var(--muted); }
 .field p, .field .value { margin: 0; overflow-wrap: anywhere; }
 .search-form { display: flex; gap: .5rem; margin: .5rem 0 1rem; }
-.search-form input[type=search] { flex: 1; padding: .55rem .8rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; }
+.search-form input[type=search] { flex: 1; min-width: 0; padding: .55rem .8rem; border: 1px solid var(--input-border, var(--border)); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; }
+.search-form button { flex: 0 0 auto; }
+/* phones: the scope on a line of its own above the field and the button, so
+   nothing runs off a 320 px window, also with larger text (WCAG 1.4.10) */
+@media (max-width: 575.98px) {
+  .search-form.with-scope { flex-wrap: wrap; row-gap: .5rem; }
+  .search-form.with-scope select { flex: 1 0 100%; max-width: none; }
+  .search-form input[type=search] { flex-basis: 6rem; }
+}
 button, .button { padding: .5rem 1rem; border: 0; border-radius: var(--radius); background: var(--primary); color: var(--primary-text); font: inherit; cursor: pointer; text-decoration: none; display: inline-block; }
 .button.secondary { background: var(--muted-bg); color: var(--text); }
 .empty { color: var(--muted); }

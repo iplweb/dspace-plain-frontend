@@ -12,7 +12,7 @@ import vm from 'node:vm';
 
 import { createApp } from '../src/core/app.mjs';
 import { createServer } from '../src/core/server.mjs';
-import { headScript, statementUrl } from '../plugins/accessibility/index.mjs';
+import { FLAGS, HEAD_SCRIPT, statementUrl } from '../plugins/accessibility/index.mjs';
 import { contrast } from '../contrib/themes/iplweb/engine/color.mjs';
 import { presetById, PRESETS } from '../contrib/themes/iplweb/engine/presets.mjs';
 import { LAYOUTS, withLayout } from '../contrib/themes/iplweb/engine/schemes.mjs';
@@ -35,7 +35,7 @@ function runHead({ stored = {}, media = [], blocked = false } = {}) {
     matchMedia: (q) => ({ matches: media.includes(q) }),
   };
   context.window = context;
-  vm.runInNewContext(headScript().replace(/^<script>|<\/script>$/g, ''), context);
+  vm.runInNewContext(readFileSync(HEAD_SCRIPT, 'utf8'), context);
   return attrs;
 }
 
@@ -52,6 +52,9 @@ test('head script: stored settings, the device\'s defaults, blocked or broken st
   assert.deepEqual(runHead({ blocked: true }), {});
   assert.deepEqual(runHead({ stored: { 'plain-a11y': '{not json' } }), {});
   assert.deepEqual(runHead({ stored: { 'plain-a11y': 'null' } }), {});
+  // every on/off setting of the panel
+  const all = Object.fromEntries(FLAGS.map((k) => [k, true]));
+  assert.deepEqual(Object.keys(runHead({ stored: { 'plain-a11y': JSON.stringify(all) } })).sort(), FLAGS.map((k) => `data-a11y-${k}`).sort());
 });
 
 test('the statement link takes web and site addresses only', () => {
@@ -76,7 +79,7 @@ after(async () => {
   rmSync(root, { recursive: true, force: true });
 });
 
-async function startSite({ portal = null, theme = null, colorScheme = 'auto', statement = '', panel = true } = {}) {
+async function startSite({ portal = null, theme = null, colorScheme = 'auto', statement = '', facts = undefined, panel = true } = {}) {
   const dir = mkdtempSync(path.join(root, 'site-'));
   if (portal) {
     writeFileSync(path.join(dir, 'portal.json'), JSON.stringify(portal));
@@ -88,7 +91,8 @@ async function startSite({ portal = null, theme = null, colorScheme = 'auto', st
   const app = createApp({
     port: 0, host: '127.0.0.1', rest: dspace.rest, publicRest: dspace.rest, siteName: 'Repozytorium', languages: ['pl', 'en'],
     colorScheme, cache: { max: 0, ttlMs: 1, staleMs: 1 }, sharedTtlMs: 1, inlineCss: true, pageSize: 10,
-    endUserAgreement: false, siteDir: dir, accessibility: { statementUrl: statement },
+    endUserAgreement: false, siteDir: dir, publicUrl: 'https://repo.example.edu.pl',
+    accessibility: { statementUrl: statement, ...(facts === undefined ? {} : { statement: facts }) },
   });
   const plugins = ['../src/layout/index.mjs', '../src/ui/index.mjs', '../plugins/home/index.mjs', '../plugins/info/index.mjs',
     ...(panel ? ['../plugins/accessibility/index.mjs'] : []),
@@ -106,7 +110,8 @@ const page = async (base, url = '/') => (await fetch(`${base}${url}`)).text();
 const panels = (text) => text.match(/<div class="a11y a11y-[a-z]+" data-a11y hidden>/g) ?? [];
 
 test('the panel in plain\'s header: hidden until its script runs, controls without ids', async () => {
-  const text = await page(await startSite({ statement: '/news/deklaracja' }));
+  const base = await startSite({ statement: '/news/deklaracja' });
+  const text = await page(base);
   assert.deepEqual(panels(text), ['<div class="a11y a11y-header" data-a11y hidden>']);
   assert.ok(!text.includes('data-scheme-toggle'), 'the plain switch is replaced');
   assert.match(text, /<button type="button" class="scheme a11y-toggle" aria-expanded="false" title="Ułatwienia dostępu" aria-label="Ułatwienia dostępu">/);
@@ -118,7 +123,9 @@ test('the panel in plain\'s header: hidden until its script runs, controls witho
     assert.match(text, new RegExp(`<input type="checkbox" name="${name}">`));
   }
   assert.match(text, /<a href="\/news\/deklaracja">Deklaracja dostępności<\/a>/);
-  assert.match(text, /localStorage.getItem\("plain-a11y"\)/, 'the head script');
+  const head = /<script src="(\/_plain\/head\.[^"]+\.js)"><\/script>\n<\/head>/.exec(text);
+  assert.ok(head, 'the head bundle, last in <head>');
+  assert.match(await page(base, head[1]), /localStorage\.getItem\('plain-a11y'\)/, 'the head script');
   const panel = /<div class="a11y a11y-header"[\s\S]*?<\/form>/.exec(text)[0];
   assert.ok(!/\bid="/.test(panel), 'no ids: the portal copies the tools into its phone menu');
 });
@@ -144,7 +151,7 @@ test('iplweb-portal: the panel in the utility bar instead of A+ and the light/da
   assert.match(text, /<div class="portal-topbar[^"]* with-scheme">/);
   assert.ok(!text.includes('data-text-size-toggle'));
   assert.ok(!text.includes('data-scheme-toggle'));
-  assert.ok(!text.includes('localStorage.getItem("plain-text-size");if(z)document'), 'the portal\'s own A+ script is gone');
+  assert.ok(!text.includes('data-head-text-size'), 'the portal\'s own A+ script does nothing');
   // header, utility bar, phone menu
   assert.deepEqual(panels(text).sort(), ['<div class="a11y a11y-header" data-a11y hidden>', '<div class="a11y a11y-topbar" data-a11y hidden>', '<div class="a11y a11y-topbar" data-a11y hidden>']);
   assert.match(text, /class="portal-chip portal-round scheme a11y-toggle"/);
@@ -222,4 +229,21 @@ test('/info/accessibility: the settings open in the page (the footer\'s link)', 
   assert.match(text, /<div class="a11y a11y-page" data-a11y hidden>\s*<form class="a11y-panel" aria-label="Ułatwienia dostępu">/);
   assert.ok(!/a11y-page[\s\S]*?a11y-toggle[\s\S]*?<\/form>/.test(/<div class="a11y a11y-page"[\s\S]*?<\/form>/.exec(text)[0]), 'no button in the page');
   assert.match(text, /<noscript><p>Te ustawienia wymagają JavaScriptu\./);
+});
+
+test('the built-in statement: its page, linked from the footer and the panel; without it, the URL or nothing', async () => {
+  const facts = { entity: 'Akademia', contact: { email: 'dostepnosc@example.edu.pl' }, status: 'partial' };
+  const base = await startSite({ facts, statement: '/news/deklaracja' });
+  const text = await page(base, '/info/accessibility-statement');
+  assert.match(text, /<h1>Deklaracja dostępności<\/h1>/);
+  assert.match(text, /<span id="a11y-podmiot">Akademia<\/span>/);
+  assert.match(text, /<a href="https:\/\/repo\.example\.edu\.pl\/" id="a11y-url">repo\.example\.edu\.pl<\/a>/);
+  const home = await page(base, '/');
+  assert.match(home, /<nav class="footer-links">\s*<a href="\/info\/accessibility-statement">Deklaracja dostępności<\/a>/, 'the footer');
+  assert.match(home, /data-a11y-reset>Przywróć domyślne<\/button><a href="\/info\/accessibility-statement">Deklaracja dostępności<\/a>/, 'the panel: the built-in page wins over the URL');
+  const elsewhere = await page(await startSite({ facts: null, statement: '/news/deklaracja' }), '/');
+  assert.match(elsewhere, /<nav class="footer-links">\s*<a href="\/news\/deklaracja">Deklaracja dostępności<\/a>/);
+  const none = await startSite({ facts: null });
+  assert.ok(!(await page(none, '/')).includes('Deklaracja dostępności'));
+  assert.equal((await fetch(`${none}/info/accessibility-statement`)).status, 404);
 });

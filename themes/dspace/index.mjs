@@ -18,7 +18,7 @@
 
 import { meta } from '../../src/core/api.mjs';
 import { escape, html, raw } from '../../src/core/html.mjs';
-import { metaIn } from '../../src/core/languages.mjs';
+import { cardLanguages, metaIn } from '../../src/core/languages.mjs';
 import { languageUrl } from '../../src/layout/index.mjs';
 import { cardPeople, dsoUrl, itemTitle, withQuery } from '../../src/layout/util.mjs';
 import { useAngularMessages } from '../../plugins/common/i18n.mjs';
@@ -60,9 +60,8 @@ export default {
     app.script(new URL('./theme.js', import.meta.url));
 
     const logo = app.assetUrl(`${PREFIX}/images/dspace-logo.svg`);
-    // ds-js before the first paint: the phone menu is folded only when theme.js can open it
-    app.slot('head', () => html`<link rel="preload" href="${PREFIX}/fonts/files/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<script>document.documentElement.classList.add("ds-js")</script>`);
+    app.headScript(new URL('./head.js', import.meta.url));
+    app.slot('head', () => html`<link rel="preload" href="${PREFIX}/fonts/files/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>`);
 
     // Angular: <img id="header-logo" src="assets/images/dspace-logo.svg"> in a link to the home page;
     // the link stays exactly <a class="brand" href="/"> (iplweb-site puts its logo there)
@@ -74,7 +73,7 @@ export default {
     const banner = (name) => app.assetUrl(`${PREFIX}/images/${name}`);
     app.component('homeNews', (ctx, news) => html`<div class="home-news">
   <div class="container">
-    <div class="home-news-content">
+    <div class="home-news-content"${news || ctx.lang === 'en' ? '' : raw(' lang="en"')}>
       ${news ? html`<div class="container cms">${markdownViewer(ctx, news)}</div>` : raw(`<div class="d-flex">
         <div>
           <h1 class="display-2">DSpace 10</h1>
@@ -152,6 +151,8 @@ export default {
       const abstract = hl['dc.description.abstract']?.[0]
         ? highlight(`…${hl['dc.description.abstract'][0]}…`)
         : metaIn(item, 'dc.description.abstract', ctx.lang);
+      // the title's and the abstract's own language when it is not the page's (WCAG 3.1.2)
+      const { titleLang, abstractLang } = cardLanguages(item, ctx.lang);
       const person = item.entityType === 'Person';
       const sub = person
         ? [meta(item, 'person.jobTitle'), meta(item, 'person.affiliation.name')].filter(Boolean).join(', ')
@@ -161,9 +162,9 @@ export default {
       return html`<article class="card ds-result">
 <a class="ds-thumb" href="${dsoUrl(item)}" tabindex="-1" aria-hidden="true"${String(thumb) ? html` data-placeholder="${t('ng:thumbnail.default.placeholder')}"` : ''}>${String(thumb) ? thumb : html`<span class="thumbnail-placeholder">${t('ng:thumbnail.default.placeholder')}</span>`}</a>
 <div class="card-body">
-  ${badge}<h3><a href="${dsoUrl(item)}">${title}</a></h3>
+  ${badge}<h3><a href="${dsoUrl(item)}"${titleLang ? html` lang="${titleLang}"` : ''}>${title}</a></h3>
   ${String(sub) ? html`<p class="sub">${sub}</p>` : ''}
-  ${abstract ? html`<p class="abstract">${abstract}</p>` : ''}
+  ${abstract ? html`<p class="abstract"${abstractLang ? html` lang="${abstractLang}"` : ''}>${abstract}</p>` : ''}
 </div>
 </article>`;
     });

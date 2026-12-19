@@ -127,7 +127,7 @@ Both worktrees are clean.
   `<html>` (the `document` component can be wrapped to add them). Keep the
   unit-test idea: every layout × palette validates and passes contrast in both
   modes. Fonts need static file serving (see prerequisites). Light/dark: keep
-  plain's cache-friendly approach (inline script + `localStorage`, one cached
+  plain's cache-friendly approach (head script + `localStorage`, one cached
   HTML for all) rather than iplweb's `dsColorScheme` cookie; map
   `scheme.default`/`scheme.toggle` onto the `colorScheme` behaviour. The Site
   object is in the shared REST cache (`SHARED_TTL_MS`) and pages in the page

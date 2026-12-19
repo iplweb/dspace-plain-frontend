@@ -5,10 +5,11 @@
 // rendered once per published version, the seed theme, safe mode, the logo.
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
+import vm from 'node:vm';
 
 import { createApp } from '../src/core/app.mjs';
 import { createServer } from '../src/core/server.mjs';
@@ -17,7 +18,7 @@ import { PRESETS, presetById } from '../contrib/themes/iplweb/engine/presets.mjs
 import { LAYOUTS, PALETTES, composeTheme } from '../contrib/themes/iplweb/engine/schemes.mjs';
 import { checkCustomCss } from '../contrib/themes/iplweb/engine/sanitize.mjs';
 import { parseThemeJson, validateTheme } from '../contrib/themes/iplweb/engine/validate.mjs';
-import { pageKind, withHtmlAttributes } from '../contrib/themes/iplweb/index.mjs';
+import { headFlags, pageKind, withHtmlAttributes } from '../contrib/themes/iplweb/index.mjs';
 import { contrastPairs, initialMode, renderTheme, renderedModes } from '../contrib/themes/iplweb/render.mjs';
 import { fakeDSpace } from './helpers/fake-dspace.mjs';
 
@@ -120,6 +121,62 @@ test('page kinds and <html> attributes', () => {
     '<html lang="en" a="x&#34;y" b data-scheme="light">');
 });
 
+/**
+ * Runs head.js against a fake <html> with these attributes, sessionStorage and
+ * the #ap-theme link: { attrs, stored, disabled } after it.
+ */
+function runHead(attrs, { stored = {}, search = '', blocked = false } = {}) {
+  const map = new Map(Object.entries(attrs).filter(([, v]) => v !== null));
+  const link = { disabled: false };
+  const DOMException = class extends Error {};
+  const storage = {
+    getItem: (k) => { if (blocked) throw new DOMException('blocked'); return stored[k] ?? null; },
+    setItem: (k, v) => { if (blocked) throw new DOMException('blocked'); stored[k] = v; },
+    removeItem: (k) => { if (blocked) throw new DOMException('blocked'); delete stored[k]; },
+  };
+  const documentElement = {
+    hasAttribute: (k) => map.has(k),
+    getAttribute: (k) => map.get(k) ?? null,
+    setAttribute: (k, v) => map.set(k, String(v)),
+    removeAttribute: (k) => map.delete(k),
+    get attributes() { return [...map.keys()].map((name) => ({ name })); },
+  };
+  const context = {
+    DOMException, sessionStorage: storage, location: { search },
+    document: { documentElement, getElementById: (id) => (id === 'ap-theme' ? link : null) },
+  };
+  vm.runInNewContext(readFileSync(new URL('../contrib/themes/iplweb/head.js', import.meta.url), 'utf8'), context);
+  return { attrs: Object.fromEntries(map), stored, disabled: link.disabled };
+}
+
+test('head script: safe mode for the tab, the switch\'s rules, the preview mode', () => {
+  const KEY = 'dspace-appearance-safe';
+  const themed = { 'data-ap': 'x', 'data-ap-page': 'home', 'data-scheme': 'dark' };
+  // nothing to do on a page of another theme
+  assert.deepEqual(runHead({ 'data-scheme': 'dark' }).attrs, { 'data-scheme': 'dark' });
+  // ?appearance=safe: the tab remembers it
+  assert.deepEqual(runHead(headFlags({ safe: true })).stored, { [KEY]: '1' });
+  assert.deepEqual(runHead(headFlags({ safe: true }), { blocked: true }).stored, {});
+  // a themed page: the visitor's scheme kept
+  let r = runHead({ ...themed, ...headFlags({}) });
+  assert.equal(r.attrs['data-scheme'], 'dark');
+  assert.equal(r.disabled, false);
+  // no switch: the theme's default; the designer's preview mode wins
+  assert.equal(runHead({ ...themed, ...headFlags({ toggle: false }) }).attrs['data-scheme'], undefined);
+  assert.equal(runHead({ ...themed, ...headFlags({ toggle: false, mode: 'light' }) }).attrs['data-scheme'], 'light');
+  // the tab in safe mode: the theme off, its attributes gone
+  r = runHead({ ...themed, ...headFlags({ toggle: false }) }, { stored: { [KEY]: '1' } });
+  assert.equal(r.disabled, true);
+  assert.equal(Object.keys(r.attrs).some((k) => k.startsWith('data-ap')), false);
+  assert.equal(r.attrs['data-scheme'], 'dark', 'the rules of the theme do not apply');
+  // ?appearance=on: back on
+  r = runHead({ ...themed, ...headFlags({}) }, { stored: { [KEY]: '1' }, search: '?appearance=on' });
+  assert.equal(r.disabled, false);
+  assert.deepEqual(r.stored, {});
+  // storage blocked: the theme stays on
+  assert.equal(runHead({ ...themed, ...headFlags({ toggle: false }) }, { blocked: true }).attrs['data-scheme'], undefined);
+});
+
 // ---- the theme plugin ----------------------------------------------------------
 
 let dspace;
@@ -182,7 +239,7 @@ test('published theme: attributes, hashed precompressed stylesheet rendered once
   publish(presetById('avantgarde').theme);
   const site = await startSite({ IPLWEB_SITE_DIR: siteDir });
   const page = await (await fetch(`${site.base}/`)).text();
-  assert.match(page, /<html lang="en"[^>]* data-ap="avantgarde" data-ap-header="side"[^>]* data-ap-page="home">/);
+  assert.match(page, /<html lang="en"[^>]* data-ap="avantgarde" data-ap-header="side"[^>]* data-ap-page="home" data-head-ap>/);
   const url = /href="(\/_plugin\/iplweb\/theme\/[\w-]+\.css)"/.exec(page)[1];
   assert.match(page, /rel="preload" href="\/_plugin\/iplweb\/fonts\/files\/[\w-]+\.woff2\?v=[\w-]+" as="font"/);
   const second = await (await fetch(`${site.base}/search`)).text();
@@ -230,9 +287,11 @@ test('safe mode, the switch hidden when the theme has none, the logo from the si
   const site = await startSite({ IPLWEB_SITE_DIR: dir });
   const safe = await (await fetch(`${site.base}/?appearance=safe`)).text();
   assert.ok(!safe.includes('data-ap='));
-  assert.ok(safe.includes('dspace-appearance-safe'));
+  assert.match(safe, /<html[^>]* data-head-ap-safe[ >]/);
   const page = await (await fetch(`${site.base}/`)).text();
   assert.ok(!page.includes('data-ap-toggle'));
-  assert.ok(page.includes('d.removeAttribute("data-scheme")'));
+  assert.match(page, /<html[^>]* data-head-ap data-head-ap-fixed>/);
+  // the theme's stylesheet before the head bundle (head.js disables it in safe mode)
+  assert.match(page, /<link rel="stylesheet" id="ap-theme" href="[^"]+">\n<script src="\/_plain\/head\.[\w-]+\.js"><\/script>\n<\/head>/);
   assert.match(page, /<a class="brand" href="\/"><img class="ap-logo" src="\/_plugin\/iplweb\/branding\/logo\.svg\?v=[\w-]+" alt="T"><\/a>/);
 });

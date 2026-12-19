@@ -1,6 +1,6 @@
 // iplweb-portal: the "A+" button of the utility bar cycles the text size
 // (100 %, 112.5 %, 125 %), remembered in localStorage "plain-text-size" and set
-// on <html data-text-size> before the first paint by an inline head script.
+// on <html data-text-size> before the first paint by a head script (text-size-head.js).
 // Without JavaScript the button stays hidden (browsers zoom by themselves).
 (() => {
   const KEY = 'plain-text-size';
