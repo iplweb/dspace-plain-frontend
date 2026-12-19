@@ -20,8 +20,11 @@
 // files, POST forms, an answer that is not a 2xx HTML page or is a download,
 // a page of another release (data-version), a page marked
 // data-instant="reload" (entering or leaving it), a page with inline
-// scripts in <body> (the Content-Security-Policy of this page has no hashes
-// for them), a cancelled "plain:before-visit", a network error.
+// scripts in <body> or other inline scripts in <head> (plain's pages have
+// none: the Content-Security-Policy allows none), a page whose head scripts
+// (app.headScript) are told otherwise (other data-head-* attributes on
+// <html>: they run before the first paint, only on a full load), a
+// cancelled "plain:before-visit", a network error.
 (function () {
   'use strict';
 
@@ -229,6 +232,13 @@
       .map(function (s) { return s.textContent; }).join('\n');
   }
 
+  /** The data-head-* attributes of <html>: what the head scripts (app.headScript) of a page are told. */
+  function headFlags(doc) {
+    var root = doc.documentElement;
+    return root.getAttributeNames().filter(function (name) { return name.indexOf('data-head-') === 0; }).sort()
+      .map(function (name) { return name + '=' + root.getAttribute(name); }).join(' ');
+  }
+
   /** Can this parsed page be swapped in? { reload: reason } when not. */
   function decideDocument(doc) {
     var tag = doc.querySelector('meta[name="plain-instant"]');
@@ -243,6 +253,9 @@
     }
     if (headScripts(doc) !== headScripts(document)) {
       return { reload: 'other scripts in the head' };
+    }
+    if (headFlags(doc) !== headFlags(document)) {
+      return { reload: 'other settings for the head scripts' };
     }
     return { reload: null };
   }

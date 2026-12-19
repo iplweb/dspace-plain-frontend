@@ -16,7 +16,7 @@ import { createApp } from '../src/core/app.mjs';
 import { html, raw } from '../src/core/html.mjs';
 import { createServer } from '../src/core/server.mjs';
 import ops from '../plugins/ops/index.mjs';
-import { inlineHashes, pagePolicy, parseDirectives } from '../plugins/ops/csp.mjs';
+import { inlineStyleHashes, pagePolicy, parseDirectives } from '../plugins/ops/csp.mjs';
 import { applyForwarded, logPath, trustFilter, wrapListener } from '../plugins/ops/http.mjs';
 import { startWorker, workerSessionStore } from '../plugins/ops/serve.mjs';
 import { opsSettings, workerCount } from '../plugins/ops/settings.mjs';
@@ -110,7 +110,7 @@ test('/readyz caches the answer for READY_CACHE_MS', async () => {
 
 // ---- headers and CSP ----------------------------------------------------------------
 
-test('pages: security headers and a CSP with the hashes of their inline scripts and styles', async () => {
+test('pages: security headers and a CSP with no inline scripts allowed, the hashes of their inline styles', async () => {
   const site = await startSite();
   try {
     const r = await fetch(`${site.base}/page`);
@@ -119,9 +119,9 @@ test('pages: security headers and a CSP with the hashes of their inline scripts 
     assert.equal(r.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
     assert.equal(r.headers.get('x-frame-options'), 'SAMEORIGIN');
     const csp = parseDirectives(r.headers.get('content-security-policy'));
-    const scheme = /<script>(try\{[^<]*)<\/script>/.exec(body)[1];
-    assert.ok(csp['script-src'].includes(sha(scheme)), 'the colour-scheme script of the head');
-    assert.ok(csp['script-src'].includes(sha('console.log("inline")')));
+    // the colour-scheme script is in the head bundle; an inline script (as injected) is not allowed
+    assert.match(body, /<script src="\/_plain\/head\.[\w-]+\.js"><\/script>\n<\/head>/);
+    assert.deepEqual(csp['script-src'], ["'self'"]);
     assert.ok(csp['style-src-elem'].includes(sha('p{color:red}')));
     assert.ok(csp['style-src-elem'].includes(sha(site.app.assets.inlineCss)), 'the inlined stylesheet');
     assert.ok(!csp['script-src'].includes("'unsafe-inline'"));
@@ -137,9 +137,9 @@ test('pages: security headers and a CSP with the hashes of their inline scripts 
     assert.equal(missing.status, 404);
     const errorBody = await missing.text();
     const errorCsp = parseDirectives(missing.headers.get('content-security-policy'));
-    for (const [, script] of errorBody.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
-      assert.ok(errorCsp['script-src'].includes(sha(script)));
-    }
+    assert.doesNotMatch(errorBody, /<script>/);
+    assert.deepEqual(errorCsp['script-src'], ["'self'"]);
+    assert.ok(errorCsp['style-src-elem'].includes(sha(site.app.assets.inlineCss)));
     // non-HTML responses: no CSP, but nosniff
     const health = await fetch(`${site.base}/healthz`);
     assert.equal(health.headers.get('content-security-policy'), null);
@@ -187,7 +187,7 @@ test('the policy sees the final document, whatever wraps it after the ops plugin
           // registered after ops would normally wrap it; ops wraps at renderComponent
           queueMicrotask(() => a.component('document', async (ctx, page, next) => {
             const out = String(await next(ctx, page));
-            return raw(out.replace('</body>', '<script>late()</script></body>'));
+            return raw(out.replace('</body>', '<script>late()</script><style>.late{}</style></body>'));
           }));
         },
       });
@@ -196,17 +196,19 @@ test('the policy sees the final document, whatever wraps it after the ops plugin
   try {
     const r = await fetch(`${site.base}/page`);
     assert.match(await r.text(), /late\(\)/);
-    assert.ok(parseDirectives(r.headers.get('content-security-policy'))['script-src'].includes(sha('late()')));
+    assert.ok(parseDirectives(r.headers.get('content-security-policy'))['style-src-elem'].includes(sha('.late{}')));
+    assert.deepEqual(parseDirectives(r.headers.get('content-security-policy'))['script-src'], ["'self'"], 'not hashed: blocked');
   } finally {
     await site.close();
   }
 });
 
-test('inlineHashes skips external scripts; pagePolicy merges extra directives', () => {
-  const hashes = inlineHashes('<script src="/a.js"></script><script type="application/ld+json">{}</script><style media="x">a{}</style>');
-  assert.deepEqual(hashes, { scripts: [sha('{}')], styles: [sha('a{}')] });
+test('inlineStyleHashes: styles only, never scripts; pagePolicy merges extra directives', () => {
+  const hashes = inlineStyleHashes('<script src="/a.js"></script><script>x()</script><script type="application/ld+json">{}</script><style media="x">a{}</style>');
+  assert.deepEqual(hashes, { styles: [sha('a{}')] });
   const policy = parseDirectives(pagePolicy(opsSettings({}, { cspExtra: 'script-src https://cdn.example.org' }), hashes));
-  assert.deepEqual(policy['script-src'], ["'self'", sha('{}'), 'https://cdn.example.org']);
+  assert.deepEqual(policy['script-src'], ["'self'", 'https://cdn.example.org']);
+  assert.deepEqual(policy['style-src-elem'], ["'self'", sha('a{}')]);
 });
 
 // ---- proxy trust ------------------------------------------------------------------

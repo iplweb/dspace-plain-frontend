@@ -60,9 +60,8 @@ export default {
     app.script(new URL('./theme.js', import.meta.url));
 
     const logo = app.assetUrl(`${PREFIX}/images/dspace-logo.svg`);
-    // ds-js before the first paint: the phone menu is folded only when theme.js can open it
-    app.slot('head', () => html`<link rel="preload" href="${PREFIX}/fonts/files/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<script>document.documentElement.classList.add("ds-js")</script>`);
+    app.headScript(new URL('./head.js', import.meta.url));
+    app.slot('head', () => html`<link rel="preload" href="${PREFIX}/fonts/files/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>`);
 
     // Angular: <img id="header-logo" src="assets/images/dspace-logo.svg"> in a link to the home page;
     // the link stays exactly <a class="brand" href="/"> (iplweb-site puts its logo there)

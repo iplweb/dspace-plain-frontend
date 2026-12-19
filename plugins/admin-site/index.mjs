@@ -188,12 +188,6 @@ function countdownText(ctx, to) {
   ].filter(Boolean).join(' ');
 }
 
-// Sets the browser's time zone offset and shows the stored countdown in local time.
-const TZ_SCRIPT = `(function(){var f=document.getElementById('f-tz');if(!f)return;var d=document.getElementById('f-date'),t=document.getElementById('f-time');
-var iso=d&&d.getAttribute('data-iso');var at=iso?new Date(iso):new Date();f.value=String(at.getTimezoneOffset());
-if(iso&&!d.hasAttribute('data-posted')){var p=function(n){return String(n).padStart(2,'0')};d.value=at.getFullYear()+'-'+p(at.getMonth()+1)+'-'+p(at.getDate());t.value=p(at.getHours())+':'+p(at.getMinutes());}
-var m=new Date();d&&d.setAttribute('min',m.getFullYear()+'-'+p2(m.getMonth()+1)+'-'+p2(m.getDate()));function p2(n){return String(n).padStart(2,'0')}})();`;
-
 function serverOffset(at = new Date()) {
   return at.getTimezoneOffset();
 }
@@ -249,8 +243,8 @@ ${ctx.c.uiText({
 </fieldset>`,
   })}
 ${v.message ? html`<section class="alert-preview"><h2>${t('ng:system-wide-alert.form.label.preview')}</h2>
-<div class="system-alert" role="status">${previewTo && countdownText(ctx, previewTo) ? html`<strong>${countdownText(ctx, previewTo)}</strong> ` : ''}<span class="system-alert-message">${safeHtml(v.message)}</span></div></section>` : ''}
-<script>${ctx.raw(TZ_SCRIPT)}</script>`,
+<div class="system-alert" role="status">${previewTo && countdownText(ctx, previewTo) ? html`<strong>${countdownText(ctx, previewTo)}</strong> ` : ''}<span class="system-alert-message">${safeHtml(v.message)}</span></div></section>` : ''}`,
+    scripts: ['admin-alert-time'],
   };
 }
 
@@ -367,6 +361,7 @@ ${languageTabs(ctx, (lang) => {
 export default {
   name: 'admin-site',
   setup(app) {
+    app.pageScript('admin-alert-time', new URL('./alert-time.js', import.meta.url));
     useAdminCommon(app);
     useHtmlEditor(app);
     useMarkdownEditor(app);

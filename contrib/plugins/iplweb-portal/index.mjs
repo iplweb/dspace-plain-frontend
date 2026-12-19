@@ -266,8 +266,11 @@ export default {
     // step) and the measure of reading text (a custom property: style-src-attr)
     // (the configuration of the page is resolved here, before the header and footer are made)
     app.component('document', async (ctx, page, next) => {
-      const { layout } = await resolvePortal(ctx);
-      const attrs = layout ? layoutAttributes(layout) : '';
+      const { layout, topbar } = await resolvePortal(ctx);
+      // the A+ button's text size before the first paint (text-size-head.js;
+      // plugins/accessibility, when loaded, brings its own: its panel takes the button's place)
+      const attrs = (layout ? layoutAttributes(layout) : '')
+        + (topbar?.textSize && !app.accessibilityPanel ? ' data-head-text-size' : '');
       const out = await next(ctx, page);
       return attrs ? raw(String(out).replace(/<html\b/, `<html${attrs}`)) : out;
     });
@@ -277,13 +280,7 @@ export default {
     app.script(new URL('./portal.js', import.meta.url));
     app.script(new URL('./phone-menu.js', import.meta.url));
     app.script(new URL('./search-toggle.js', import.meta.url));
-    // before the first paint, like the colour scheme: cached pages are the same for everybody
-    // (plugins/accessibility, when loaded, brings its own: its panel takes the A+ button's place)
-    app.slot('head', (ctx) => (P(ctx).topbar?.textSize && !app.accessibilityPanel
-      ? raw('<script>try{var z=localStorage.getItem("plain-text-size");'
-        + 'if(z)document.documentElement.setAttribute("data-text-size",z)}'
-        + 'catch(e){if(!(e instanceof DOMException))throw e}</script>')
-      : ''));
+    app.headScript(new URL('./text-size-head.js', import.meta.url));
     {
       app.component('header', (ctx, chrome, next) => {
         const { topbar, nav } = P(ctx);

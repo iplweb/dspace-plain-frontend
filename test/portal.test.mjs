@@ -90,7 +90,9 @@ test('every part, as configured', async () => {
   assert.match(page, /<summary class="portal-chip" aria-label="Język: Polski">/);
   assert.match(page, /href="\/_plain\/lang\?l=en&amp;next=%2F" hreflang="en" lang="en" rel="nofollow">English</);
   assert.match(page, /data-text-size-toggle hidden/);
-  assert.match(page, /localStorage.getItem\("plain-text-size"\)/);
+  assert.match(page, /<html data-head-text-size /, 'the text size before the first paint (text-size-head.js)');
+  const head = /<script src="(\/_plain\/head\.[\w-]+\.js)"><\/script>/.exec(page)[1];
+  assert.match(await (await fetch(`${base}${head}`)).text(), /localStorage\.getItem\('plain-text-size'\)/);
   assert.match(page, /<a href="https:\/\/example.org\/" rel="noopener">Strona uczelni<span aria-hidden="true"> ↗<\/span>/);
   assert.match(page, /<a href="\/info\/feedback">Kontakt<\/a>/);
   // brand and menu

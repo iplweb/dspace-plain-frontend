@@ -267,7 +267,7 @@ against a fake DSpace (`test/external-login.test.mjs`).
 - if somebody changed the item in the meantime, nothing is saved and the form
   shows the item as it is now;
 - works without JavaScript (order numbers, "Remove" checkboxes, three empty
-  rows for new values); a small inline script adds ↑/↓ buttons and more rows.
+  rows for new values); a small script adds ↑/↓ buttons and more rows.
 
 The "Edit" menu above item pages appears for logged-in users when DSpace grants
 `canEditMetadata` (all the features dspace-angular checks for the item are

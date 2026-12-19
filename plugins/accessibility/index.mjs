@@ -11,7 +11,7 @@
 //   keyboard       a clear two-tone focus ring, no animations
 //
 // Every setting is an attribute on <html> (data-contrast, data-text-size,
-// data-a11y-*), set before the first paint by an inline head script from
+// data-a11y-*), set before the first paint by a head script (head.js) from
 // localStorage, so cached pages stay the same for everybody; nothing goes to
 // the server. Until the visitor decides, high contrast and "no animations"
 // follow the device (prefers-contrast: more, prefers-reduced-motion). The
@@ -47,20 +47,8 @@ export const SIZES = [['', 100], ['1', 112.5], ['2', 125], ['3', 150]];
 /** On/off settings: data-a11y-<name>. */
 export const FLAGS = ['spacing', 'font', 'left', 'links', 'focus'];
 
-/**
- * Applies the stored settings before the first paint. Storage may be blocked
- * (privacy settings: DOMException) or hold something that is not JSON
- * (SyntaxError): then the page shows the defaults.
- */
-export function headScript() {
-  return '<script>(function(){var d=document.documentElement,m=function(q){return window.matchMedia&&matchMedia(q).matches};'
-    + `try{var a=JSON.parse(localStorage.getItem("${STORAGE_KEY}")||"{}")||{},z=localStorage.getItem("${SIZE_KEY}");`
-    + 'if(z)d.setAttribute("data-text-size",z);'
-    + 'if(a.contrast?a.contrast==="high":m("(prefers-contrast: more)"))d.setAttribute("data-contrast","high");'
-    + 'if(a.motion?a.motion==="reduce":m("(prefers-reduced-motion: reduce)"))d.setAttribute("data-a11y-motion","");'
-    + `${JSON.stringify(FLAGS)}.forEach(function(k){if(a[k])d.setAttribute("data-a11y-"+k,"")})`
-    + '}catch(e){if(!(e instanceof DOMException||e instanceof SyntaxError))throw e}})()</script>';
-}
+/** Applies the stored settings before the first paint (app.headScript; keys and FLAGS as above). */
+export const HEAD_SCRIPT = new URL('./head.js', import.meta.url);
 
 const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/>'
   + '<circle cx="12" cy="6.6" r="1.7" fill="currentColor"/><path d="M6.5 9.6 12 10.6l5.5-1M12 10.6v3.6m0 0-2.6 4.9m2.6-4.9 2.6 4.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -119,7 +107,7 @@ export default {
     app.messages(messages);
     app.style(new URL('./accessibility.css', import.meta.url));
     app.script(new URL('./accessibility.js', import.meta.url));
-    app.slot('head', () => raw(headScript()));
+    app.headScript(HEAD_SCRIPT);
     app.component('accessibility', (ctx, variant) => panelHtml(ctx, variant));
     // iplweb-portal puts the panel in its utility bar instead of its A+ and light/dark buttons
     app.accessibilityPanel = true;

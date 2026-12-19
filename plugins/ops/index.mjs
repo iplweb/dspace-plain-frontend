@@ -8,7 +8,7 @@
 //                 process is shutting down (readiness)
 
 import { raw } from '../../src/core/html.mjs';
-import { cspHeaderName, inlineHashes, pagePolicy } from './csp.mjs';
+import { cspHeaderName, inlineStyleHashes, pagePolicy } from './csp.mjs';
 import { opsSettings } from './settings.mjs';
 
 function originOf(url) {
@@ -47,7 +47,7 @@ export default {
       settings,
       /** true while shutting down: /readyz answers 503, responses close their connection. */
       draining: false,
-      /** The CSP of the page rendered for this request (error pages), else the policy without inline hashes. */
+      /** The CSP of the page rendered for this request (error pages), else the policy without style hashes. */
       cspFor: (req) => policies.get(req) ?? basePolicy,
       ready: null,
     };
@@ -126,7 +126,7 @@ export default {
         let out = document;
         if (settings.csp !== 'off') {
           out = String(document);
-          const policy = pagePolicy(settings, inlineHashes(out), { formAction, connectSrc, extra: ctx.cspSources });
+          const policy = pagePolicy(settings, inlineStyleHashes(out), { formAction, connectSrc, extra: ctx.cspSources });
           headers[headerName] = policy;
           if (ctx.req) {
             policies.set(ctx.req, policy);

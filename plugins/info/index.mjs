@@ -51,6 +51,7 @@ ${errors.map((e) => html`<p class="notice">${e}</p>`)}
 export default {
   name: 'info',
   setup(app) {
+    app.pageScript('info-scheme', new URL('./scheme.js', import.meta.url));
     useAngularMessages(app);
     app.messages({
       en: {
@@ -103,14 +104,12 @@ ${ctx.c.accessibility('page')}
       const schemes = ctx.config.colorScheme === 'auto' ? ['auto', 'light', 'dark'] : [];
       return {
         title,
+        scripts: schemes.length ? ['info-scheme'] : [],
         body: html`${ctx.c.breadcrumbs([{ label: t('ng:info.accessibility-settings.breadcrumbs') }])}<h1>${title}</h1>
 <p>${t('info.a11y.none')}</p>
 ${schemes.length ? html`<fieldset class="a11y-scheme"><legend>${t('info.a11y.scheme')}</legend>
 ${schemes.map((s) => html`<label class="inline"><input type="radio" name="scheme" value="${s}"> ${t(`info.a11y.${s}`)}</label> `)}
-</fieldset>
-<script>(function(){var k="plain-scheme",c;try{c=localStorage.getItem(k)||"auto"}catch(e){c="auto"}
-document.querySelectorAll('.a11y-scheme input').forEach(function(i){i.checked=i.value===c;i.addEventListener('change',function(){
-try{if(i.value==="auto"){localStorage.removeItem(k);delete document.documentElement.dataset.scheme}else{localStorage.setItem(k,i.value);document.documentElement.dataset.scheme=i.value}}catch(e){}})})})();</script>` : ''}`,
+</fieldset>` : ''}`,
       };
     });
 
