@@ -74,7 +74,8 @@ Needs Docker (the demo backend), Node 20+ and `uv`; the browser once:
 | Structure | headings (a level-1 heading, skipped levels), `lang`, the title | `browser.py` `document_checks` |
 | What a screen reader gets | the page's accessibility tree (roles, names, states, in order), Playwright `aria_snapshot()`, one YAML file per page | `aria/<profile>/<account>/<page>.yaml` |
 | What a screen reader says | `@guidepup/virtual-screen-reader` 0.33 (MIT; its browser bundle, fetched with `npm pack` into `~/.cache/dspace-plain-frontend/a11y/` once, checksum pinned) reads each page from top to bottom, as "read all" or arrow down in a screen reader's browse mode; one phrase a line (`link, Statystyki`, `heading, Zbiory w repozytorium, level 2`, `end of navigation`). A control announced with no name is a finding (`reader-unnamed`). `A11Y_READER=0` leaves it out | `reader/<profile>/<account>/<page>.txt`, `browser.py` `read_aloud` |
-| Report | `report.json` (everything), `summary.md` (by rule) | `tools/a11y/summary.mjs` |
+| Tasks with the keyboard | journeys done only with keys (Tab, Enter, Escape, arrows, typing) and heard through the virtual reader, in every profile. Anonymous: search → results → an item → its file; sorting; a filter; the header's Browse menu; the accessibility panel; logging in. Logged in: search, the Browse menu. A target is found by pressing Tab, as a person would, and the presses are counted. Findings: `journey-unreachable` (2.1.1, Tab never gets to a target that is there), `journey-silent` (4.1.3, a change in place the reader does not say: no live region, no focus moved), `journey-focus-lost` (2.4.3, Escape closes a menu or a panel and the focus is not back on its button). The transcript has every key and what the reader said after it | `journeys/<profile>/<account>/<task>.txt`, `tools/a11y/journeys.py` |
+| Report | `report.json` (everything), `summary.md` (by rule, the journeys) | `tools/a11y/summary.mjs` |
 
 The accessibility tree is the text a screen reader works from, so reading it
 is a cheap stand-in for listening to NVDA: missing names (`button` with no
@@ -132,10 +133,13 @@ with the keyboard only, then with the accessibility tree (or NVDA, below):
 - **Order** (1.3.2, 2.4.3): does the accessibility tree read in the order
   the page means? Does Tab go where the eye goes (the tab order is in
   `report.json`, `tabOrder`)?
-- **Keyboard operation** (2.1.1): every menu, the accessibility panel, the
-  live search suggestions, facets, sorting, pagination, the share and
+- **Keyboard operation** (2.1.1): the journeys cover search, sorting, one
+  filter, the Browse menu, the accessibility panel and logging in. By hand:
+  the other menus, the live search suggestions, pagination, the share and
   citation boxes, the maps: open, use and close each with the keyboard.
-  Escape closes what opened and the focus comes back.
+  Escape closes what opened and the focus comes back. Read the journeys'
+  transcripts too: is what the reader says after each key what a person
+  needs to go on?
 - **Content on hover or focus** (1.4.13): tooltips and suggestions can be
   dismissed (Escape), hovered over, and stay until dismissed.
 - **Non-text contrast** (1.4.11): borders of fields and buttons, the focus
@@ -146,8 +150,9 @@ with the keyboard only, then with the accessibility tree (or NVDA, below):
 - **Errors** (3.3.1, 3.3.3): the login form with a wrong password, an empty
   required field in the feedback form: is the error said in text, next to
   the field, and announced?
-- **Status messages** (4.1.3): the number of live search results, messages
-  after an action: in an `aria-live` region or with `role=status`?
+- **Status messages** (4.1.3): the journeys check sorting and filtering
+  (`polite: …` in the transcript is a live region). By hand: messages after
+  other actions (saved, sent, an error).
 - **Language of parts** (3.1.2): metadata in another language marked with
   `lang` (titles and abstracts with a language in DSpace).
 - **Timing** (2.2.1): the session ending while a user is logged in: warned,

@@ -51,6 +51,28 @@ const FAULTY = `<!doctype html><html lang="pl"><head><title>Zła strona</title>
 <script>document.getElementById('trap').addEventListener('keydown', (e) => { if (e.key === 'Tab') e.preventDefault(); });</script>
 </body></html>`;
 
+// The journeys (tools/a11y/journeys.py) open / and /search?query=test: a
+// header menu, a sort field and a filter. Faulty: Escape leaves the focus in
+// the closed menu, sorting and filtering change nothing a reader would say.
+// Good: Escape closes the menu onto its button, a live region tells the result.
+const journeyPage = (good) => `<!doctype html><html lang="pl"><head><title>Szukaj</title></head><body>
+<header class="site-header"><details class="menu"><summary>Przeglądaj</summary><ul><li><a href="/a">Autorzy</a></li></ul></details></header>
+<main><h1>Szukaj</h1><form action="/search"><input type="search" name="query" aria-label="Szukaj"></form>
+<form class="sort"><label>Sortuj <select><option>Trafność</option><option>Tytuł</option></select></label></form>
+<aside class="facets"><a href="#f.author=x" class="facet">Autor X</a></aside>
+<div id="status" ${good ? 'role="status"' : ''}></div>
+<section class="results"><a href="/items/1">Pozycja</a></section></main>
+<script>
+${good ? `document.addEventListener('keydown', (e) => {
+  const open = document.querySelector('details[open]');
+  if (e.key === 'Escape' && open) { open.open = false; open.querySelector('summary').focus(); }
+});` : ''}
+const tell = () => { document.getElementById('status').textContent = 'Teraz wyświetlane 1 - 10 z 77'; };
+document.querySelector('select').addEventListener('change', tell);
+document.querySelector('.facet').addEventListener('click', (e) => { e.preventDefault(); tell(); });
+</script></body></html>`;
+let journeyGood = false;
+
 let server;
 let base;
 let out;
@@ -61,7 +83,8 @@ before(() => {
   }
   out = mkdtempSync(path.join(tmpdir(), 'a11y-test-'));
   server = http.createServer((req, res) => {
-    const body = req.url === '/faulty' ? FAULTY : req.url === '/good' ? GOOD : null;
+    const journey = req.url === '/' || req.url.startsWith('/search') ? journeyPage(journeyGood) : null;
+    const body = req.url === '/faulty' ? FAULTY : req.url === '/good' ? GOOD : journey;
     res.writeHead(body ? 200 : 404, { 'Content-Type': 'text/html; charset=utf-8' }).end(body ?? 'not found');
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => {
@@ -119,4 +142,38 @@ test('a good page gives no findings', { skip, timeout: 120000 }, async () => {
     assert.equal(r.error, null);
     assert.deepEqual(rules(r), [], `${r.variant}: ${rules(r).join(', ')}`);
   }
+});
+
+function journeys() {
+  return new Promise((resolve, reject) => {
+    const child = spawn('uv', ['run', '--quiet', '--no-project', ...PYTHON_DEPS, 'python', '-I', 'tools/a11y/journeys.py'], {
+      cwd: new URL('..', import.meta.url), stdio: ['pipe', 'pipe', 'inherit'],
+    });
+    let text = '';
+    child.stdout.on('data', (chunk) => {
+      text += chunk;
+    });
+    child.on('error', reject);
+    child.on('close', (code) => (code === 0
+      ? resolve(Object.fromEntries(text.split('\n').filter(Boolean).map((l) => JSON.parse(l)).map((r) => [r.url, r])))
+      : reject(new Error(`journeys.py exited with ${code}`))));
+    child.stdin.end(JSON.stringify({ base, profile: 'test', auth: 'anonymous', cookie: '', out, reader: readerBundle() }));
+  });
+}
+
+test('the journeys find a lost focus and a silent change, and stay quiet when both are right', { skip, timeout: 180000 }, async () => {
+  journeyGood = false;
+  const faulty = await journeys();
+  assert.deepEqual(faulty['journey:header-menu'].checks.map((c) => c.rule), ['journey-focus-lost']);
+  assert.deepEqual(faulty['journey:sort-results'].checks.map((c) => c.rule), ['journey-silent']);
+  assert.deepEqual(faulty['journey:filter-results'].checks.map((c) => c.rule), ['journey-silent']);
+  journeyGood = true;
+  const good = await journeys();
+  for (const name of ['header-menu', 'sort-results', 'filter-results', 'search']) {
+    const r = good[`journey:${name}`];
+    assert.equal(r.error, null, name);
+    assert.deepEqual(r.checks, [], name);
+  }
+  const transcript = readFileSync(path.join(out, good['journey:sort-results'].reader), 'utf8');
+  assert.match(transcript, /> ArrowDown\n(.*\n)*\s+polite: Teraz wyświetlane 1 - 10 z 77/);
 });

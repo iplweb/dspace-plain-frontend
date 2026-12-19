@@ -67,6 +67,15 @@ case "${1:-}" in
       /dspace/bin/dspace user --add -m "$A11Y_USER" -g Audit -s Accessibility -l pl -p "$A11Y_PASSWORD"
       touch /dspace/assetstore/.a11y-user
     '
+    # the account has accepted the end-user agreement, as a real reader has:
+    # without it DSpace sends every page of a logged-in visitor to the agreement
+    "${COMPOSE[@]}" exec -T dspacedb psql -q -U dspace -d dspace -v ON_ERROR_STOP=1 -v email="$A11Y_USER" <<'SQL'
+INSERT INTO metadatavalue (metadata_field_id, text_value, place, dspace_object_id)
+SELECT f.metadata_field_id, 'true', 0, e.uuid
+FROM eperson e, metadatafieldregistry f JOIN metadataschemaregistry s USING (metadata_schema_id)
+WHERE e.email = :'email' AND s.short_id = 'dspace' AND f.element = 'agreements' AND f.qualifier = 'end-user'
+  AND NOT EXISTS (SELECT 1 FROM metadatavalue m WHERE m.dspace_object_id = e.uuid AND m.metadata_field_id = f.metadata_field_id);
+SQL
     echo
     echo "Demo DSpace ready: REST=${REST}"
     echo "Account: ${A11Y_USER} (password in ${ENV_FILE})"
