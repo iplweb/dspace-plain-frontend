@@ -134,20 +134,32 @@ ${dots.map((c) => html`<g class="stat-map-${shade(c.views)}"><title>${name(c)}: 
 <figcaption>${legendList(t, legend)}</figcaption>`;
 }
 
-/** Poland: voivodeships coloured by their cities' views, a dot per city; without city points Poland in one colour. */
-function polandView(shown, points, { t, lang, polandHref }) {
-  const name = (code) => VOIVODESHIPS[code][lang === 'pl' ? 'pl' : 'en'];
+/** A voivodeship's name in the page's language. */
+export const voivodeshipName = (code, lang) => VOIVODESHIPS[code]?.[lang === 'pl' ? 'pl' : 'en'] ?? code;
+
+/**
+ * Poland's city points placed on poland.svg, most viewed first, each with its
+ * voivodeship (region), and the views of each voivodeship: { cities, regions: Map }.
+ */
+export function polandRegions(points) {
   const cities = (points ?? []).filter((p) => p.country === 'PL').map((p) => {
     const [x, y] = poland(p.lon, p.lat);
     return { ...p, x, y, region: voivodeshipAt(x, y) };
   }).sort((a, b) => b.views - a.views);
-  const plViews = shown.find((c) => c.code === 'PL')?.views ?? 0;
   const regions = new Map();
   for (const c of cities) {
     if (c.region) {
       regions.set(c.region, (regions.get(c.region) ?? 0) + c.views);
     }
   }
+  return { cities, regions };
+}
+
+/** Poland: voivodeships coloured by their cities' views, a dot per city; without city points Poland in one colour. */
+function polandView(shown, points, { t, lang, polandHref }) {
+  const name = (code) => voivodeshipName(code, lang);
+  const { cities, regions } = polandRegions(points);
+  const plViews = shown.find((c) => c.code === 'PL')?.views ?? 0;
   const byRegion = cities.length > 0;
   const max = byRegion ? Math.max(0, ...regions.values()) : plViews;
   const { shade, legend } = scale(max, lang);
@@ -176,7 +188,11 @@ ${dots}
  * 3166-1 alpha-2) and city points [{ country, label, lat, lon, views }]
  * (or null), or '' when no country has views.
  * opts: { t, lang, worldHref, polandHref, views (offered, in order),
- * defaultView (auto|pl|eu|world), id (of the radio group, unique in the page) }
+ * defaultView (auto|pl|eu|world), id (of the radio group, unique in the page),
+ * radioName and form (the radios as a field of that form: its submit keeps the
+ * view), tips (data-stat-tips: map-tips.js shows the name and views of the
+ * place under the pointer), panels and below ({ pl, eu, world }: markup shown
+ * with that view, beside the map and below it) }
  */
 export function statsMap(countries, points, opts) {
   const { t } = opts;
@@ -186,14 +202,23 @@ export function statsMap(countries, points, opts) {
     return '';
   }
   const draw = (view) => (view === 'pl' ? polandView(shown, points, opts) : countriesView(view, shown, opts));
+  const tips = opts.tips ? html` data-stat-tips` : '';
+  const withPanels = Boolean(opts.panels || opts.below);
+  const extra = (v) => html`${opts.panels?.[v] ? html`<div class="stat-geo-panel stat-panel-${v}">${opts.panels[v]}</div>` : ''}${opts.below?.[v] ? html`<div class="stat-geo-below stat-below-${v}">${opts.below[v]}</div>` : ''}`;
   if (views.length === 1) {
-    return html`<figure class="stat-map">${draw(views[0])}</figure>`;
+    return withPanels
+      ? html`<div class="stat-maps stat-maps-one stat-maps-panels"${tips}><figure class="stat-map">${draw(views[0])}</figure>${extra(views[0])}</div>`
+      : html`<figure class="stat-map"${tips}>${draw(views[0])}</figure>`;
   }
   const first = defaultView(shown, opts.defaultView, views);
   const group = opts.id ?? 'stat-map';
-  return html`<fieldset class="stat-maps"><legend class="stat-sr">${t('stats.map.views')}</legend>
-${views.map((v) => html`<input type="radio" class="stat-sr stat-map-radio-${v}" name="${group}" id="${group}-${v}" value="${v}"${v === first ? html` checked` : ''}>`)}
+  const name = opts.radioName ?? group;
+  const form = opts.form ? html` form="${opts.form}"` : '';
+  return html`<fieldset class="stat-maps${withPanels ? ' stat-maps-panels' : ''}"${tips}><legend class="stat-sr">${t('stats.map.views')}</legend>
+${views.map((v) => html`<input type="radio" class="stat-sr stat-map-radio-${v}" name="${name}" id="${group}-${v}" value="${v}"${form}${v === first ? html` checked` : ''}>`)}
 <div class="stat-map-tabs">${views.map((v) => html`<label for="${group}-${v}" class="stat-map-tab-${v}">${t(`stats.map.view.${v}`)}</label>`)}</div>
 <div class="stat-map-stack">${views.map((v) => html`<figure class="stat-map stat-map-view-${v}">${draw(v)}</figure>`)}</div>
+${withPanels ? html`<div class="stat-geo-panels">${views.map((v) => (opts.panels?.[v] ? html`<div class="stat-geo-panel stat-panel-${v}">${opts.panels[v]}</div>` : ''))}</div>
+<div class="stat-geo-belows">${views.map((v) => (opts.below?.[v] ? html`<div class="stat-geo-below stat-below-${v}">${opts.below[v]}</div>` : ''))}</div>` : ''}
 </fieldset>`;
 }
