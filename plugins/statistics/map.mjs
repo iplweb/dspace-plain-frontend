@@ -21,11 +21,13 @@
 
 import { html } from '../../src/core/html.mjs';
 import { SMALL_COUNTRIES, VOIVODESHIPS } from './geo-data.mjs';
+import { PLACES } from './osm-places.mjs';
 import { countryName, number } from './labels.mjs';
 import { EUROPE, EUROPE_VIEW, POLAND_VIEW, WORLD_VIEW, poland } from './projection.mjs';
 
 export const WORLD_SVG = '/_plugin/statistics/world.svg';
 export const POLAND_SVG = '/_plugin/statistics/poland.svg';
+export const POLAND_OSM_SVG = '/_plugin/statistics/poland-osm.svg';
 export const VIEWS = ['pl', 'eu', 'world'];
 const CLASSES = 5;
 
@@ -156,7 +158,7 @@ export function polandRegions(points) {
 }
 
 /** Poland: voivodeships coloured by their cities' views, a dot per city; without city points Poland in one colour. */
-function polandView(shown, points, { t, lang, polandHref }) {
+function polandView(shown, points, { t, lang, polandHref, osmHref }) {
   const name = (code) => voivodeshipName(code, lang);
   const { cities, regions } = polandRegions(points);
   const plViews = shown.find((c) => c.code === 'PL')?.views ?? 0;
@@ -168,7 +170,8 @@ function polandView(shown, points, { t, lang, polandHref }) {
     : plViews > 0 ? html`<g class="stat-map-${shade(plViews)}"><title>${countryName('PL', lang)}: ${number(plViews, lang)}</title><use href="${polandHref}#poland"/></g>` : '';
   const most = cities.length ? cities[0].views : 0;
   const radius = (v) => (5 + 17 * Math.sqrt(v / most)).toFixed(1);
-  const dots = cities.map((c) => html`<circle class="stat-city" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${radius(c.views)}"><title>${c.label}: ${number(c.views, lang)}</title></circle>`);
+  // data-r: the radius at full view; map-zoom.js makes the dots smaller (on the map) as it zooms in
+  const dots = cities.map((c) => html`<circle class="stat-city" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${radius(c.views)}" data-r="${radius(c.views)}"><title>${c.label}: ${number(c.views, lang)}</title></circle>`);
   const summary = byRegion
     ? t('stats.map.summary.pl-cities', { count: number(cities.length, lang), top: cities[0].label, views: number(cities[0].views, lang) })
     : t('stats.map.summary.pl', { views: number(plViews, lang) });
@@ -178,9 +181,11 @@ function polandView(shown, points, { t, lang, polandHref }) {
   return html`<svg viewBox="${POLAND_VIEW}" stroke-width="1" role="img" aria-label="${summary}" focusable="false">
 <use href="${polandHref}#poland" class="stat-map-0"/>
 ${fills}
+${osmHref ? html`<use href="${osmHref}#counties" class="stat-counties"/>` : ''}
 ${dots}
+${osmHref ? html`<g class="stat-places" aria-hidden="true">${PLACES.map(([label, x, y, rank]) => html`<text class="stat-place-${rank}" x="${x}" y="${y}">${label}</text>`)}</g>` : ''}
 </svg>
-<figcaption>${legendList(t, legend, dotLegend)}${byRegion ? html`<p class="stat-map-note">${t('stats.map.approximate')}</p>` : ''}</figcaption>`;
+<figcaption>${legendList(t, legend, dotLegend)}${byRegion ? html`<p class="stat-map-note">${t('stats.map.approximate')}</p>` : ''}${osmHref ? html`<p class="stat-map-note stat-map-credit">${t('stats.map.osm')} <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a></p>` : ''}</figcaption>`;
 }
 
 /**
@@ -201,8 +206,10 @@ export function statsMap(countries, points, opts) {
   if (!shown.length || !views.length) {
     return '';
   }
-  const draw = (view) => (view === 'pl' ? polandView(shown, points, opts) : countriesView(view, shown, opts));
-  const tips = opts.tips ? html` data-stat-tips` : '';
+  // zoom: buttons shown by map-zoom.js (hidden without it), which also zooms with ctrl + wheel, a double click and two fingers
+  const zoom = opts.zoom ? html`<div class="stat-zoom" hidden><button type="button" data-zoom="in" aria-label="${t('stats.map.zoom.in')}" title="${t('stats.map.zoom.in')}">+</button><button type="button" data-zoom="out" aria-label="${t('stats.map.zoom.out')}" title="${t('stats.map.zoom.out')}">−</button><button type="button" data-zoom="reset" aria-label="${t('stats.map.zoom.reset')}" title="${t('stats.map.zoom.reset')}">⤢</button></div><p class="stat-zoom-hint" hidden>${t('stats.map.zoom.hint')}</p>` : '';
+  const draw = (view) => html`${zoom}${view === 'pl' ? polandView(shown, points, opts) : countriesView(view, shown, opts)}`;
+  const tips = html`${opts.tips ? html` data-stat-tips` : ''}${opts.zoom ? html` data-stat-zoom` : ''}`;
   const withPanels = Boolean(opts.panels || opts.below);
   const extra = (v) => html`${opts.panels?.[v] ? html`<div class="stat-geo-panel stat-panel-${v}">${opts.panels[v]}</div>` : ''}${opts.below?.[v] ? html`<div class="stat-geo-below stat-below-${v}">${opts.below[v]}</div>` : ''}`;
   if (views.length === 1) {

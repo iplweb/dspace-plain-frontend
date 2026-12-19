@@ -1,0 +1,152 @@
+// Builds the OpenStreetMap layer of the statistics map's Poland view
+// (plugins/statistics): county (powiat) borders and the names of cities and
+// larger towns, shown when the map is zoomed in (map-zoom.js). Data ©
+// OpenStreetMap contributors, ODbL (https://www.openstreetmap.org/copyright),
+// credited under the map. From the Overpass API, once, by hand:
+//
+//   curl -s --data-urlencode 'data=[out:json][timeout:300];area["ISO3166-1"="PL"][admin_level=2]->.pl;relation["boundary"="administrative"]["admin_level"="6"](area.pl)->.r;way(r.r);out geom;' https://overpass-api.de/api/interpreter -o powiaty.json
+//   curl -s --data-urlencode 'data=[out:json][timeout:120];area["ISO3166-1"="PL"][admin_level=2]->.pl;node["place"~"^(city|town)$"](area.pl);out;' https://overpass-api.de/api/interpreter -o places.json
+//   node tools/poland-osm.mjs powiaty.json places.json plugins/statistics
+//
+// Writes:
+//  - poland-osm.svg: <path id="counties"> (every border way once, simplified);
+//  - osm-places.mjs: PLACES [[name, x, y, rank]] on poland.svg; rank 1 = city
+//    of 100 000 people or more (shown from zoom 2), 2 = city or town of
+//    30 000 or more (from zoom 4).
+
+import { readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { POLAND_SIZE, poland } from '../plugins/statistics/projection.mjs';
+
+const TOLERANCE = 0.5; // poland.svg units (about 0.5 km)
+const MIN_POPULATION = 30000;
+
+function simplify(points, tol) {
+  if (points.length < 3) {
+    return points;
+  }
+  const keep = new Uint8Array(points.length);
+  keep[0] = keep[points.length - 1] = 1;
+  const stack = [[0, points.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    const [ax, ay] = points[a];
+    const [bx, by] = points[b];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len = Math.hypot(dx, dy);
+    let far = -1;
+    let dist = tol;
+    for (let i = a + 1; i < b; i++) {
+      const d = len ? Math.abs((points[i][0] - ax) * dy - (points[i][1] - ay) * dx) / len
+        : Math.hypot(points[i][0] - ax, points[i][1] - ay);
+      if (d > dist) {
+        dist = d;
+        far = i;
+      }
+    }
+    if (far >= 0) {
+      keep[far] = 1;
+      stack.push([a, far], [far, b]);
+    }
+  }
+  return points.filter((_, i) => keep[i]);
+}
+
+const r1 = (v) => Math.round(v * 10) / 10;
+const inside = ([x, y]) => x >= -5 && y >= -5 && x <= POLAND_SIZE[0] + 5 && y <= POLAND_SIZE[1] + 5;
+
+function line(points) {
+  let d = '';
+  let px = 0;
+  let py = 0;
+  points.forEach(([x, y], i) => {
+    const [rx, ry] = [r1(x), r1(y)];
+    d += i === 0 ? `M${rx} ${ry}` : `l${r1(rx - px)} ${r1(ry - py)}`;
+    [px, py] = [rx, ry];
+  });
+  return d.replace(/ -/g, '-').replace(/(^|[^\d])0\./g, '$1.');
+}
+
+const [waysFile, placesFile, outDir] = process.argv.slice(2);
+if (!outDir) {
+  console.error('usage: node tools/poland-osm.mjs powiaty.json places.json <out dir>');
+  process.exit(2);
+}
+
+// the border ways joined end to end into longer lines (fewer moves), then simplified
+const chains = [];
+const ends = new Map(); // "lon,lat" of a chain's end -> chain
+const key = (g) => `${g.lon},${g.lat}`;
+for (const w of JSON.parse(readFileSync(waysFile, 'utf8')).elements) {
+  if (w.type !== 'way' || !w.geometry || w.geometry.length < 2) {
+    continue;
+  }
+  let pts = w.geometry;
+  // join to chains ending where this way starts or ends, as long as there are such
+  for (let joined = true; joined;) {
+    joined = false;
+    for (const [mine, other] of [[0, 'end'], [pts.length - 1, 'start']]) {
+      const c = ends.get(key(pts[mine]));
+      if (!c || c.used) {
+        continue;
+      }
+      ends.delete(key(c.pts[0]));
+      ends.delete(key(c.pts[c.pts.length - 1]));
+      c.used = true;
+      let a = c.pts;
+      if (mine === 0) {
+        // c … -> pts …: c must end at pts[0]
+        if (key(a[a.length - 1]) !== key(pts[0])) {
+          a = [...a].reverse();
+        }
+        pts = [...a, ...pts.slice(1)];
+      } else {
+        if (key(a[0]) !== key(pts[pts.length - 1])) {
+          a = [...a].reverse();
+        }
+        pts = [...pts, ...a.slice(1)];
+      }
+      joined = true;
+      break;
+    }
+  }
+  const chain = { pts, used: false };
+  chains.push(chain);
+  if (key(pts[0]) !== key(pts[pts.length - 1])) {
+    ends.set(key(pts[0]), chain);
+    ends.set(key(pts[pts.length - 1]), chain);
+  }
+}
+const parts = [];
+for (const c of chains.filter((x) => !x.used)) {
+  const pts = simplify(c.pts.map((g) => poland(g.lon, g.lat)), TOLERANCE);
+  if (pts.length >= 2 && pts.some(inside)) {
+    parts.push(line(pts));
+  }
+}
+writeFileSync(path.join(outDir, 'poland-osm.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${POLAND_SIZE.join(' ')}">
+<!-- © OpenStreetMap contributors, ODbL (https://www.openstreetmap.org/copyright): the borders of Poland's counties (powiaty, admin_level 6), same projection as poland.svg, simplified; generated by tools/poland-osm.mjs, do not edit. -->
+<path id="counties" d="${parts.join('')}"/>
+</svg>
+`);
+
+const places = [];
+for (const n of JSON.parse(readFileSync(placesFile, 'utf8')).elements) {
+  const name = n.tags?.name;
+  const population = Number(String(n.tags?.population ?? '').replace(/\s/g, ''));
+  if (!name || !(population >= MIN_POPULATION)) {
+    continue;
+  }
+  const [x, y] = poland(n.lon, n.lat);
+  places.push([name, r1(x), r1(y), population >= 100000 ? 1 : 2, population]);
+}
+places.sort((a, b) => b[4] - a[4]);
+writeFileSync(path.join(outDir, 'osm-places.mjs'), `// © OpenStreetMap contributors, ODbL (https://www.openstreetmap.org/copyright).
+// Generated by tools/poland-osm.mjs, do not edit.
+// Cities and towns of Poland of ${MIN_POPULATION} people or more, largest first: [name, x, y, rank] on poland.svg
+// (rank 1: 100 000 or more).
+export const PLACES = ${JSON.stringify(places.map((p) => p.slice(0, 4)))};
+`);
+console.log(`counties: ${parts.length} lines; places: ${places.length}`);

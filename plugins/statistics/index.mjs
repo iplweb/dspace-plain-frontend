@@ -43,7 +43,7 @@ import { readBody, sendJson } from '../common/rest.mjs';
 import { registerItemDownloads } from './downloads-item.mjs';
 import { registerDownloads } from './downloads.mjs';
 import { countryCode, countryName, monthLabel, number } from './labels.mjs';
-import { POLAND_SVG, VIEWS, WORLD_SVG, polandRegions, statsMap, voivodeshipName } from './map.mjs';
+import { POLAND_OSM_SVG, POLAND_SVG, VIEWS, WORLD_SVG, polandRegions, statsMap, voivodeshipName } from './map.mjs';
 import { EUROPE } from './projection.mjs';
 import { geo as solrGeo, viewItems } from './solr.mjs';
 
@@ -281,7 +281,7 @@ async function siteGeoSection(ctx, geo) {
     .sort((a, b) => b.views - a.views).map((c) => ({ label: c.label, views: c.views }));
   const regions = [...polandRegions(g.points).regions].sort((a, b) => b[1] - a[1])
     .map(([code, n]) => ({ label: voivodeshipName(code, lang), views: n }));
-  const list = (view, title, data, heading) => html`<h3>${t(title)}</h3>${limited(data, p, ctx, siteQuery(p, 'all', view), { heading: t(heading) })}`;
+  const list = (view, title, data, heading) => html`<div class="stat-list"><h3>${t(title)}</h3>${limited(data, p, ctx, siteQuery(p, 'all', view), { heading: t(heading) })}</div>`;
   const panels = {
     pl: html`${list('pl', 'stats.regions', regions, 'stats.region')}${list('pl', 'stats.cities.pl', cities('pl'), 'stats.city')}`,
     eu: html`${list('eu', 'stats.countries.eu', rows.filter((r) => EUROPE.has(r.code)), 'stats.country')}${list('eu', 'stats.cities.eu', cities('eu'), 'stats.city')}`,
@@ -300,7 +300,7 @@ async function siteGeoSection(ctx, geo) {
     }
   }
   const map = statsMap(rows, g.points, {
-    t, lang, worldHref: ctx.app.assetUrl(WORLD_SVG), polandHref: ctx.app.assetUrl(POLAND_SVG),
+    t, lang, worldHref: ctx.app.assetUrl(WORLD_SVG), polandHref: ctx.app.assetUrl(POLAND_SVG), ...zoomOptions(ctx),
     views, defaultView: p.view ?? (p.only === 'PL' ? 'pl' : settings.mapDefault),
     radioName: 'view', form: 'stat-filter', tips: settings.mapTooltips !== false, panels, below,
   });
@@ -314,15 +314,21 @@ ${map || html`<p class="empty">${t('stats.none')}</p>`}</section>`,
 }
 
 /** The countries' table with the map (Poland / Europe / World); points: city coordinates from Solr, or null. */
+/** The maps' zoom (STATISTICS_MAP_ZOOM) and, with it, the OpenStreetMap layer of Poland. */
+function zoomOptions(ctx) {
+  const on = ctx.config.statistics?.mapZoom !== false;
+  return { zoom: on, osmHref: on ? ctx.app.assetUrl(POLAND_OSM_SVG) : null };
+}
+
 function countriesSection(ctx, rows, points) {
   const { t, lang } = ctx;
   const settings = ctx.config.statistics ?? {};
   const map = statsMap(rows, points, {
-    t, lang, worldHref: ctx.app.assetUrl(WORLD_SVG), polandHref: ctx.app.assetUrl(POLAND_SVG),
+    t, lang, worldHref: ctx.app.assetUrl(WORLD_SVG), polandHref: ctx.app.assetUrl(POLAND_SVG), ...zoomOptions(ctx),
     views: settings.mapViews, defaultView: settings.mapDefault, tips: settings.mapTooltips !== false,
   });
   return html`<section class="report report-countries"><h2>${t('stats.TopCountries')}</h2>
-<div class="stat-geo">${map}${table(rows, ctx, { heading: t('stats.country') })}</div></section>`;
+<div class="stat-geo">${map}<div class="stat-geo-table">${table(rows, ctx, { heading: t('stats.country') })}</div></div></section>`;
 }
 
 async function statisticsPage(ctx, kind, id) {
@@ -396,9 +402,11 @@ export default {
     app.style(new URL('./statistics.css', import.meta.url));
     app.asset(WORLD_SVG, new URL('./world.svg', import.meta.url));
     app.asset(POLAND_SVG, new URL('./poland.svg', import.meta.url));
+    app.asset(POLAND_OSM_SVG, new URL('./poland-osm.svg', import.meta.url));
     app.siteFeatures('canViewUsageStatistics'); // in the layout's one site-features request
     app.script(new URL('./beacon.js', import.meta.url));
     app.script(new URL('./map-tips.js', import.meta.url));
+    app.script(new URL('./map-zoom.js', import.meta.url));
     app.messages({
       en: {
         'stats.title': 'Statistics', 'stats.link': 'View usage statistics', 'stats.none': 'No data yet.',
@@ -423,6 +431,9 @@ export default {
         'stats.map.summary.pl': 'Map of Poland (views from Poland: {views}; no city locations). The tables have all the figures.',
         'stats.map.summary.pl-cities': 'Map of Poland: voivodeships by views and {count} cities (most: {top}, {views}). The tables have all the figures.',
         'stats.map.legend': 'Views', 'stats.map.none': 'none', 'stats.map.cities': 'cities',
+        'stats.map.zoom.in': 'Zoom in', 'stats.map.zoom.out': 'Zoom out', 'stats.map.zoom.reset': 'Whole map',
+        'stats.map.zoom.hint': 'Ctrl (⌘) + mouse wheel zooms the map; on a touch screen two fingers.',
+        'stats.map.osm': 'Counties and place names:',
         'stats.map.views': 'Map view', 'stats.map.view.pl': 'Poland', 'stats.map.view.eu': 'Europe', 'stats.map.view.world': 'World',
         'stats.map.approximate': 'Cities are located by the visitors\' IP addresses, which is approximate (often the provider\'s location).',
       },
@@ -449,6 +460,9 @@ export default {
         'stats.map.summary.pl': 'Mapa Polski (wyświetlenia z Polski: {views}; bez położenia miast). Pełne dane są w tabelach.',
         'stats.map.summary.pl-cities': 'Mapa Polski: województwa według wyświetleń i miasta (liczba miast: {count}; najwięcej: {top}, {views}). Pełne dane są w tabelach.',
         'stats.map.legend': 'Wyświetlenia', 'stats.map.none': 'brak', 'stats.map.cities': 'miasta',
+        'stats.map.zoom.in': 'Powiększ', 'stats.map.zoom.out': 'Pomniejsz', 'stats.map.zoom.reset': 'Cała mapa',
+        'stats.map.zoom.hint': 'Ctrl (⌘) + kółko myszy powiększa mapę; na ekranie dotykowym dwa palce.',
+        'stats.map.osm': 'Powiaty i nazwy miejscowości:',
         'stats.map.views': 'Widok mapy', 'stats.map.view.pl': 'Polska', 'stats.map.view.eu': 'Europa', 'stats.map.view.world': 'Świat',
         'stats.map.approximate': 'Miasta ustalane są z adresów IP odwiedzających, więc tylko w przybliżeniu (często to siedziba dostawcy internetu).',
       },
