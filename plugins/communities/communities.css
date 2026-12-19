@@ -1,6 +1,12 @@
 .community-tree, .community-tree ul { list-style: none; padding-left: 0; }
-.community-tree > li { padding: .5rem .8rem; margin-bottom: .5rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
-.community-tree summary { cursor: pointer; font-weight: 600; }
+.community-tree > li { position: relative; padding: .5rem .8rem .5rem 2.2rem; margin-bottom: .5rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.community-tree .community-name { font-weight: 600; }
+.community-tree > li > .muted { margin: .2rem 0 0; font-size: .9rem; }
+/* the switch: the arrow left of the name, 24 px square (WCAG 2.5.8) */
+.community-tree summary { position: absolute; left: .4rem; top: .45rem; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; cursor: pointer; list-style: none; }
+.community-tree summary::-webkit-details-marker { display: none; }
+.community-tree summary::before { content: "▸"; color: var(--muted); font-size: 1.1rem; line-height: 1; }
+.community-tree details[open] > summary::before { content: "▾"; }
 .community-tree ul { margin: .4rem 0 .2rem 1.4rem; font-weight: normal; }
 .community-tree li.sub::before { content: "▣ "; color: var(--muted); }
 .community-tree li.col::before { content: "▤ "; color: var(--muted); }
@@ -15,4 +21,3 @@
 .comcol-browse { margin-top: 1.2rem; }
 .comcol-browse-label { font-size: 1.2rem; margin-bottom: .3rem; }
 .comcol-list li { margin-bottom: .6rem; }
-.community-tree summary .muted { font-weight: normal; font-size: .9rem; }

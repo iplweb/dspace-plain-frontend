@@ -313,13 +313,17 @@ main.container:has(> .breadcrumbs) { padding-top: 0; }
 .home-news > .background-image > img { position: absolute; z-index: -1; top: 0; left: calc(50% - 50vw); width: 100vw; max-width: none; height: 100%;
   object-fit: cover; object-position: top; background-color: #1e6f90; }
 .home-news > .container { position: relative; max-width: none; padding: 0 12px; background: rgba(0, 0, 0, .58); text-shadow: 1px 1px 4px rgba(0, 0, 0, .6); }
-.home-news > .container::before, .home-news > .container::after { content: ""; position: absolute; top: 0; width: 300px; height: 100%; }
-.home-news > .container::before { left: -300px; background: linear-gradient(to left, rgba(0, 0, 0, .58), transparent); }
-.home-news > .container::after { right: -300px; background: linear-gradient(to right, rgba(0, 0, 0, .58), transparent); }
+/* the shade fades out towards the window's edges, never past them: 300 px
+   wide at most, as wide as the gap between the box and the edge (none on a
+   phone, where 300 px past the edge made the page scroll sideways, WCAG 1.4.10) */
+.home-news > .container::before, .home-news > .container::after { content: ""; position: absolute; top: 0; width: clamp(0px, calc(50vw - 50%), 300px); height: 100%; }
+.home-news > .container::before { right: 100%; background: linear-gradient(to left, rgba(0, 0, 0, .58), transparent); }
+.home-news > .container::after { left: 100%; background: linear-gradient(to right, rgba(0, 0, 0, .58), transparent); }
 .home-news-content { padding: 1.5rem .5rem; }
 @media (min-width: 576px) { .home-news-content { padding: 3rem 0; } }
 .home-news-content > .container { max-width: none; }
 .home-news .d-flex { display: flex; flex-wrap: wrap; }
+.home-news .d-flex > * { min-width: 0; overflow-wrap: break-word; } /* long words wrap on a phone, WCAG 1.4.10 */
 .home-news h1, .home-news h2 { color: #fff; }
 .home-news .display-2 { margin: 0 0 .5rem; font-size: calc(1.575rem + 3.9vw); font-weight: 300; line-height: 1.2; }
 @media (min-width: 1200px) { .home-news .display-2 { font-size: 4.5rem; } }
@@ -366,7 +370,7 @@ ul.plain.comcol-list li { margin: 1.5rem 0; }
 .ds-result .sub { color: var(--muted); font-size: 1rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
 .ds-result .abstract { color: var(--text); font-size: 1rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-line; }
 .ds-result.dso .abstract { color: var(--muted); white-space: normal; }
-mark { background: var(--mark); color: inherit; padding: 0; }
+mark { background: var(--mark); color: var(--text); padding: 0; } /* 4.5:1 also inside links in dark mode (as layout.css) */
 @media (max-width: 767.98px) {
   .ds-result > .ds-thumb { grid-column: 1 / span 3; }
   .ds-result > .card-body { grid-column: 4 / span 9; }
@@ -429,14 +433,14 @@ table.full-meta td:last-child { white-space: nowrap; width: 1%; }
 /* community list: ds-community-list (a tree with chevrons) */
 .community-tree { padding-left: 42px; }
 .community-tree > li { position: relative; padding: 0; margin: 0 0 .5rem; background: none; border: 0; border-radius: 0; }
-.community-tree summary { display: block; list-style: none; font-weight: 400; font-size: 1.25rem; line-height: 1.5; cursor: default; }
+.community-tree .community-name { font-size: 1.25rem; line-height: 1.5; font-weight: 400; }
+.community-tree summary { position: absolute; left: -32px; top: .15rem; width: 24px; height: 24px; padding: 0; display: block; list-style: none; cursor: pointer; }
 .community-tree summary::-webkit-details-marker { display: none; }
-.community-tree summary::before { content: ""; position: absolute; left: -26px; top: .45rem; width: 12px; height: 16px; cursor: pointer;
+.community-tree summary::before { content: ""; position: absolute; left: 6px; top: 4px; width: 12px; height: 16px;
   background: var(--text);
   mask: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 512'%3e%3cpath d='M310.6 233.4a32 32 0 0 1 0 45.3l-192 192a32 32 0 0 1-45.3-45.3L242.7 256 73.4 86.6a32 32 0 0 1 45.3-45.3l192 192z'/%3e%3c/svg%3e") center / contain no-repeat; }
 .community-tree details[open] > summary::before { transform: rotate(90deg); }
-.community-tree summary > br { display: none; }
-.community-tree summary .muted { display: block; margin: .45rem 0 .5rem; font-size: 1rem; color: var(--muted); }
+.community-tree > li > .muted { margin: .45rem 0 .5rem; font-size: 1rem; color: var(--muted); }
 .community-tree ul { margin: .25rem 0 .5rem 0; padding-left: 1.5rem; }
 .community-tree li.sub, .community-tree li.col { padding: .25rem 0; font-size: 1rem; }
 
