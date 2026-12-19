@@ -38,7 +38,9 @@ import { html, raw } from '../../src/core/html.mjs';
 import {
   handleOf, handlesInternal, signpostingWithoutHandles, visibleMetadata,
 } from '../../src/core/handles.mjs';
-import { metaAllIn, metaIn, otherLanguage, valueLanguage } from '../../src/core/languages.mjs';
+import {
+  itemValueLanguage, metaAllIn, metaIn, otherLanguage, valueLanguage, valuesIn,
+} from '../../src/core/languages.mjs';
 import { cardPeople, dsoUrl, formatSize, hierarchyLeaf, isUuid, itemTitle, searchObjects, siteOrigin } from '../../src/layout/util.mjs';
 import { inboxLinks, joinLinks } from '../common/coar.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
@@ -508,11 +510,15 @@ function section(ctx, data, s) {
       if (!values.length) {
         return '';
       }
-      if (s.long && s.markdown && markdownEnabled(ctx.config)) {
-        return html`<div class="field long"><h3>${t(s.label)}</h3>${values.map((v) => html`<div class="markdown cms">${raw(renderMarkdown(v))}</div>`)}</div>`;
-      }
       if (s.long) {
-        return html`<div class="field long"><h3>${t(s.label)}</h3>${values.map((v) => html`<p>${v}</p>`)}</div>`;
+        // long texts (abstracts) in their own language when it is not the page's (WCAG 3.1.2)
+        const shown = s.fields.flatMap((f) => valuesIn(item.metadata?.[f], ctx.lang)
+          .filter((v) => v.value).map((v) => ({ text: v.value, lang: otherLanguage(itemValueLanguage(item, f, v), ctx.lang) })));
+        const langAttr = (v) => (v.lang ? html` lang="${v.lang}"` : '');
+        if (s.markdown && markdownEnabled(ctx.config)) {
+          return html`<div class="field long"><h3>${t(s.label)}</h3>${shown.map((v) => html`<div class="markdown cms"${langAttr(v)}>${raw(renderMarkdown(v.text))}</div>`)}</div>`;
+        }
+        return html`<div class="field long"><h3>${t(s.label)}</h3>${shown.map((v) => html`<p${langAttr(v)}>${v.text}</p>`)}</div>`;
       }
       const link = typeof s.link === 'function' ? s.link : LINKS[s.link];
       return ctx.c.field(t(s.label), link ? values.map((v) => ({ href: link(v), label: v })) : values, { field: s.fields[0] });
@@ -529,7 +535,7 @@ function heading(ctx, data) {
   const prefix = titlePrefix(ctx, data);
   // a space after the prefix, as Angular's inline block ("Dataset" has no trailing space)
   // the original title in its own language when that is not the page's (WCAG 3.1.2)
-  const lang = otherLanguage(data.item.metadata?.['dc.title']?.[0], ctx.lang);
+  const lang = otherLanguage(itemValueLanguage(data.item, 'dc.title', data.item.metadata?.['dc.title']?.[0]), ctx.lang);
   const title = data.type.title(data.item);
   return html`<h1>${prefix ? html`<span class="title-prefix">${prefix}</span> ` : ''}${lang ? html`<span lang="${lang}">${title}</span>` : title}</h1>`;
 }

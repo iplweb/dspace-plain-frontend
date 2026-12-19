@@ -74,7 +74,7 @@ export default {
     const banner = (name) => app.assetUrl(`${PREFIX}/images/${name}`);
     app.component('homeNews', (ctx, news) => html`<div class="home-news">
   <div class="container">
-    <div class="home-news-content">
+    <div class="home-news-content"${news || ctx.lang === 'en' ? '' : raw(' lang="en"')}>
       ${news ? html`<div class="container cms">${markdownViewer(ctx, news)}</div>` : raw(`<div class="d-flex">
         <div>
           <h1 class="display-2">DSpace 10</h1>

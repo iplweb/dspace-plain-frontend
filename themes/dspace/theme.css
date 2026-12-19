@@ -27,6 +27,10 @@
   --muted-bg: #e9ecef;          /* $gray-200 */
   --light-bg: #f8f9fa;          /* $light: facets, settings */
   --border: #dee2e6;            /* $gray-300 */
+  /* dark scheme: --primary #4b5d6f / hover #53667a carry white and the light
+     text colour at 4.5:1 or more (Angular's #5f7387 gave 3.8:1, WCAG 1.4.3) */
+  /* form fields: Bootstrap's #dee2e6 is 1.3:1 on white; $gray-600 is 3.3:1 (WCAG 1.4.11) */
+  --input-border: #868e96;
   --link: #1e6f90;              /* $link-color */
   --link-hover: #113e51;        /* darken($link-color, 15%) */
   --primary: #43515f;           /* $primary */
@@ -57,8 +61,8 @@
   :root:not([data-scheme="light"]) {
     color-scheme: dark;
     --bg: #15191d; --surface: #1d2328; --text: #dee2e6; --heading: #e9ecef; --muted: #a8b0b8;
-    --muted-bg: #262d33; --light-bg: #1f252b; --border: #3a434c;
-    --link: #6cc3e6; --link-hover: #a3dbf1; --primary: #5f7387; --primary-hover: #6f8499; --primary-text: #fff;
+    --muted-bg: #262d33; --light-bg: #1f252b; --border: #3a434c; --input-border: #6c757d;
+    --link: #6cc3e6; --link-hover: #a3dbf1; --primary: #4b5d6f; --primary-hover: #53667a; --primary-text: #fff; --outline: #8fa3b8;
     --secondary: #6c757d; --accent-bg: #1e6f90; --accent-text: #fff; --mark: #5c4d00;
     --header-bg: #1d2328; --header-text: #6cc3e6; --header-line: #92c642;
     --breadcrumb-bg: #262d33; --breadcrumb-link: #8fd0ea; --breadcrumb-active: #fff;
@@ -70,8 +74,8 @@
 :root[data-scheme="dark"] {
   color-scheme: dark;
   --bg: #15191d; --surface: #1d2328; --text: #dee2e6; --heading: #e9ecef; --muted: #a8b0b8;
-  --muted-bg: #262d33; --light-bg: #1f252b; --border: #3a434c;
-  --link: #6cc3e6; --link-hover: #a3dbf1; --primary: #5f7387; --primary-hover: #6f8499; --primary-text: #fff;
+  --muted-bg: #262d33; --light-bg: #1f252b; --border: #3a434c; --input-border: #6c757d;
+  --link: #6cc3e6; --link-hover: #a3dbf1; --primary: #4b5d6f; --primary-hover: #53667a; --primary-text: #fff; --outline: #8fa3b8;
   --secondary: #6c757d; --accent-bg: #1e6f90; --accent-text: #fff; --mark: #5c4d00;
   --header-bg: #1d2328; --header-text: #6cc3e6; --header-line: #92c642;
   --breadcrumb-bg: #262d33; --breadcrumb-link: #8fd0ea; --breadcrumb-active: #fff;
@@ -97,6 +101,9 @@ body { font: 400 1rem/1.5 var(--font); color: var(--text); background: var(--bg)
   display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
 main { flex: 1 0 auto; }
 a { color: var(--link); text-decoration: none; }
+/* links inside running text are underlined: colour alone (2:1 against the text) does not
+   tell them apart (WCAG 1.4.1); menus, lists, cards and buttons keep Angular's look */
+main :is(p, .cms li, .cms dd, .a11y-statement li) a[href]:not(.button, [class*="button"], .badge) { text-decoration: underline; }
 a:hover { color: var(--link-hover); text-decoration: underline; }
 :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 h1, h2, h3, h4, h5, h6 { font-family: inherit; font-weight: 500; line-height: 1.2; color: var(--heading); margin: 0 0 .5rem; }
@@ -131,7 +138,8 @@ button, .button { display: inline-block; padding: .375rem .75rem; font: inherit;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .15), 0 1px 1px rgba(0, 0, 0, .075); }
 button:hover, .button:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: var(--primary-text); text-decoration: none; }
 button:focus-visible, .button:focus-visible { outline: 0; box-shadow: 0 0 0 .25rem var(--focus); }
-.button.secondary { background: transparent; color: var(--primary); border-color: var(--primary); }
+/* outline buttons: the primary colour, in the dark scheme a lighter one (--outline), 4.5:1 on the page */
+.button.secondary { background: transparent; color: var(--outline, var(--primary)); border-color: var(--outline, var(--primary)); }
 .button.secondary:hover { background: var(--primary); color: var(--primary-text); }
 :root[data-scheme="dark"] .button.secondary { color: var(--text); border-color: var(--border); }
 button.small, .button.small { padding: .25rem .5rem; font-size: .875rem; border-radius: .2rem; }
@@ -139,7 +147,7 @@ button.small, .button.small { padding: .25rem .5rem; font-size: .875rem; border-
 /* inputs: .form-control */
 :where(input:not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=hidden]), select, textarea) {
   font: inherit; font-size: 1rem; line-height: 1.5; color: var(--text); background-color: var(--input-bg);
-  border: 1px solid var(--border); border-radius: var(--radius); padding: .375rem .75rem;
+  border: 1px solid var(--input-border, var(--border)); border-radius: var(--radius); padding: .375rem .75rem;
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, .075); }
 :where(input, select, textarea):focus { outline: 0; border-color: #a1a8af;
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, .075), 0 0 0 .25rem var(--focus); }
@@ -285,6 +293,12 @@ main.container:has(> .breadcrumbs) { padding-top: 0; }
 .search-form.with-scope select { max-width: 150px; border-radius: var(--radius) 0 0 var(--radius); margin-right: -1px; color: var(--secondary);
   border-color: var(--secondary); background-color: transparent; box-shadow: none; }
 .search-form.with-scope select + input[type=search], .search-form.with-scope select ~ input[type=search] { border-radius: 0; }
+/* phones: the scope above the field (layout.css), so it is a field of its own */
+@media (max-width: 575.98px) {
+  .search-form.with-scope { row-gap: .5rem; }
+  .search-form.with-scope select { flex: 1 0 100%; max-width: none; margin-right: 0; border-radius: var(--radius); }
+  .search-form.with-scope select + input[type=search], .search-form.with-scope select ~ input[type=search] { border-radius: var(--radius) 0 0 var(--radius); }
+}
 
 /* ---- home page ---- */
 .home-header { padding: 0; font-size: 1rem; }
@@ -531,7 +545,7 @@ table.full-meta td:last-child { white-space: nowrap; width: 1%; }
 /* phones: .search-controls above the results: the switch and "Search Tools" (.btn-outline-primary) */
 .search-controls { display: none; margin: 0 0 1rem; }
 .search-controls .open-sidebar { display: inline-flex; align-items: center; gap: .25rem; margin-left: auto; padding: 6px 12px;
-  background: transparent; color: var(--primary); border-color: var(--primary); box-shadow: none; }
+  background: transparent; color: var(--outline, var(--primary)); border-color: var(--outline, var(--primary)); box-shadow: none; }
 .search-controls .open-sidebar:hover { background: var(--primary); color: var(--primary-text); }
 :root[data-scheme="dark"] .search-controls .open-sidebar { color: var(--text); border-color: var(--border); }
 .search-controls svg, .close-sidebar svg { width: 1em; height: 1em; }
@@ -628,7 +642,8 @@ table.full-meta td:last-child { white-space: nowrap; width: 1%; }
 .cookie-consent .cookie-accept, .cookie-consent .cookie-accept:hover,
 .cookie-dialog .cookie-save, .cookie-dialog .cookie-save:hover,
 .cookie-dialog .cookie-enable-all, .cookie-dialog .cookie-enable-all:hover { background: var(--oj-green); color: #fff; border-color: transparent; }
-.cookie-consent .cookie-decline, .cookie-consent .cookie-decline:hover { background: #666; color: #fff; border-color: transparent; }
+/* #5c5c5c rather than orejime's #666: 4.5:1 also for the dark scheme's text colour (WCAG 1.4.3) */
+.cookie-consent .cookie-decline, .cookie-consent .cookie-decline:hover { background: #5c5c5c; color: #fff; border-color: transparent; }
 .cookie-consent .cookie-learn-more, .cookie-consent .cookie-learn-more:hover,
 .cookie-dialog .cookie-disable-all, .cookie-dialog .cookie-disable-all:hover { background: var(--oj-blue); color: #fff; border-color: transparent; }
 .cookie-consent .cookie-actions :is(.button, a):focus-visible, .cookie-dialog .cookie-actions .button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

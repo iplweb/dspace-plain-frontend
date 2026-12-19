@@ -24,7 +24,7 @@
 .mds-reject[open] { display: block; flex-basis: 100%; }
 .mds-reject-form { margin: .5rem 0; padding: .8rem; border: 1px solid var(--border); border-radius: var(--radius, 6px); background: var(--bg); display: grid; gap: .5rem; max-width: 40rem; }
 .mds-reject-form h4 { margin: 0; }
-.mds-reject-form textarea { width: 100%; padding: .45rem .6rem; border: 1px solid var(--border); border-radius: var(--radius, 6px); font: inherit; background: var(--surface); color: var(--text); }
+.mds-reject-form textarea { width: 100%; padding: .45rem .6rem; border: 1px solid var(--input-border, var(--border)); border-radius: var(--radius, 6px); font: inherit; background: var(--surface); color: var(--text); }
 .mds-info { margin: 0; padding: .5rem .7rem; border-radius: var(--radius, 6px); background: var(--accent-bg); color: var(--accent-text); font-size: .92rem; }
 .mds-warning { margin: 0; padding: .5rem .7rem; border-radius: var(--radius, 6px); background: var(--warn-bg); color: var(--warn-text); }
 .switch-configuration { margin-bottom: 1rem; }

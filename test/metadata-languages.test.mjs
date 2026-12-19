@@ -10,8 +10,8 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 
 import {
-  allLanguagesUrl, cardLanguages, highlightLanguage, localizeNames, metaAllIn, metaIn, nameIn, otherLanguage, valueIn,
-  valueLanguage, valuesIn,
+  allLanguagesUrl, cardLanguages, highlightLanguage, itemValueLanguage, localizeNames, metaAllIn, metaIn, nameIn, otherLanguage, resourceLanguage,
+  valueIn, valueLanguage, valuesIn,
 } from '../src/core/languages.mjs';
 import { hierarchyLeaf, hierarchyPath } from '../src/core/hierarchy.mjs';
 import { actsSite } from './helpers/acts-site.mjs';
@@ -65,6 +65,25 @@ describe('helpers', () => {
     assert.deepEqual(cardLanguages(hit, 'pl'), { titleLang: '', abstractLang: 'en' });
     assert.equal(highlightLanguage(item, 'dc.description.abstract', 'nowhere'), '');
     assert.deepEqual(cardLanguages({ metadata: { 'dc.title': [{ value: 'Untagged' }] } }, 'en'), { titleLang: '', abstractLang: '' });
+  });
+
+  test('untagged values: the title and a single value take the resource\'s language (dc.language.iso)', () => {
+    const item = {
+      metadata: {
+        'dc.language.iso': [{ value: 'en_US' }],
+        'dc.title': [{ value: 'Artificial intelligence' }],
+        'dc.description.abstract': [{ value: 'The use of AI.' }],
+        'dc.subject': [{ value: 'a' }, { value: 'b' }],
+      },
+    };
+    assert.equal(resourceLanguage(item), 'en');
+    assert.equal(resourceLanguage({ metadata: { 'dc.language.iso': [{ value: 'en' }, { value: 'pl' }] } }), '', 'two: unknown');
+    assert.equal(resourceLanguage({}), '');
+    assert.equal(itemValueLanguage(item, 'dc.title', item.metadata['dc.title'][0]), 'en');
+    assert.equal(itemValueLanguage(item, 'dc.subject', item.metadata['dc.subject'][0]), '', 'one of several: not known');
+    assert.equal(itemValueLanguage(item, 'dc.title', { value: 'x', language: 'pl' }), 'pl', 'a tag wins');
+    assert.deepEqual(cardLanguages(item, 'pl'), { titleLang: 'en', abstractLang: 'en' });
+    assert.deepEqual(cardLanguages(item, 'en'), { titleLang: '', abstractLang: '' });
   });
 
   test('valuesIn: the language\'s values with the untagged ones and vocabulary terms; all when none is in it', () => {

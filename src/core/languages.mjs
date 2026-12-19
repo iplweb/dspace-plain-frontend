@@ -167,6 +167,29 @@ export function allLanguagesUrl(url, rest) {
   return `${url}${url.includes('?') ? '&' : '?'}projection=allLanguages`;
 }
 
+/**
+ * The language of the resource (dc.language.iso, "en_US" -> "en") when the
+ * item names exactly one, else "". Used for values without a tag that are in
+ * the resource's language: the original title, a single abstract.
+ */
+export function resourceLanguage(dso) {
+  const tags = new Set((dso?.metadata?.['dc.language.iso'] ?? []).map((v) => valueLanguage({ language: v.value })).filter(Boolean));
+  return tags.size === 1 ? [...tags][0] : '';
+}
+
+/**
+ * The language of a value of `field` of an item: its tag, else, for the
+ * title or the field's only value, the resource's language (resourceLanguage).
+ */
+export function itemValueLanguage(item, field, value) {
+  const tag = valueLanguage(value);
+  if (tag) {
+    return tag;
+  }
+  const values = item?.metadata?.[field] ?? [];
+  return field === 'dc.title' || values.length === 1 ? resourceLanguage(item) : '';
+}
+
 /** The fields an item's list title comes from, in itemTitle's order (src/layout/util.mjs). */
 const TITLE_FIELDS = ['dc.title', 'organization.legalName', 'person.familyName'];
 
@@ -178,11 +201,11 @@ const TITLE_FIELDS = ['dc.title', 'organization.legalName', 'person.familyName']
 export function cardLanguages(item, pageLang) {
   const hl = item?.hitHighlights ?? {};
   const titleField = TITLE_FIELDS.find((f) => item?.metadata?.[f]?.some((v) => v.value));
-  const titleTag = hl['dc.title']?.[0]
-    ? highlightLanguage(item, 'dc.title', hl['dc.title'][0])
-    : valueLanguage(item?.metadata?.[titleField]?.[0]);
-  const abstractTag = hl['dc.description.abstract']?.[0]
-    ? highlightLanguage(item, 'dc.description.abstract', hl['dc.description.abstract'][0])
-    : valueLanguage(valueIn(item, 'dc.description.abstract', pageLang));
+  const titleTag = (hl['dc.title']?.[0] && highlightLanguage(item, 'dc.title', hl['dc.title'][0]))
+    || (titleField === 'dc.title' ? itemValueLanguage(item, 'dc.title', item.metadata['dc.title'][0])
+      : valueLanguage(item?.metadata?.[titleField]?.[0]));
+  const abstractTag = (hl['dc.description.abstract']?.[0]
+    && highlightLanguage(item, 'dc.description.abstract', hl['dc.description.abstract'][0]))
+    || itemValueLanguage(item, 'dc.description.abstract', valueIn(item, 'dc.description.abstract', pageLang));
   return { titleLang: otherLanguage(titleTag, pageLang), abstractLang: otherLanguage(abstractTag, pageLang) };
 }

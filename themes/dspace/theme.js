@@ -87,7 +87,22 @@
     for (const button of layout.querySelectorAll('[data-search-tools]')) {
       button.setAttribute('aria-expanded', String(open));
     }
+    // the results are hidden while the filters are in: the focus goes with the
+    // panel, to its "Back to results" button, and back to "Search Tools" after (WCAG 2.4.3)
+    const target = open ? layout.querySelector('[data-search-tools-close]') : layout.querySelector('[data-search-tools]');
+    target?.focus();
   };
+  // Escape on a phone: the filters slide out again
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) {
+      return;
+    }
+    const layout = document.querySelector('.search-layout.sidebar-open');
+    if (layout && layout.contains(document.activeElement)) {
+      event.preventDefault();
+      setSidebar(layout, false);
+    }
+  });
 
   const setNav = (toggle, open) => {
     toggle.setAttribute('aria-expanded', String(open));
