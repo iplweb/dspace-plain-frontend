@@ -171,6 +171,55 @@ item and its file; browse by author; log in. Copy the speech viewer's text
 into `findings.md` as the evidence. On Linux, Orca is the nearest, but our
 users mostly use NVDA or JAWS.
 
+The same with a script: `make a11y-nvda` drives a real NVDA in a Windows
+virtual machine ([Guidepup](https://www.guidepup.dev/) with Playwright and
+Chromium) along eight paths, for the `dspace`, `plain` and `iplweb` profiles
+(iplweb as in `make a11y`, with the header's quick search): the
+home page, search and results, an item page, the header's search
+suggestions while typing, a filter on the results, browsing by author, a
+page that does not exist, logging in (wrong password, then the right one), and writes what NVDA said as text, not sound:
+`local/a11y/<date-time>/nvda/<profile>-<path>.txt`. Each step lists the keys
+pressed (`› H ×10 (headings)`) and below it every phrase NVDA spoke, usage
+hints included. Nothing is asserted: read the transcripts as you would the
+speech viewer, and quote them in `findings.md`. Start with `summary.md`
+next to them (`tools/a11y/nvda/summary.mjs`): for each path the headings
+NVDA reached with H (a skipped level marked), the landmarks, phrases worth
+a look (a sign read aloud, a control without a name), how much text was in
+a language the guest has no voice for, and what NVDA says differently since
+the previous run, as a diff. To compare two runs by hand:
+`node tools/a11y/nvda/summary.mjs <after>/nvda <before>/nvda`.
+
+Next to each transcript is a screenshot of the page at the end of the path
+(`<profile>-<path>.png`). `NVDA_GREP="iplweb: home"` runs only the paths
+whose name matches (a few minutes). A full run takes about 25 minutes (three profiles); run it when the accessibility tree leaves a
+doubt or after changes to names, landmarks, forms or live regions, not on
+every audit.
+
+What it needs (`tools/a11y/nvda/run.sh` has the settings):
+
+- a libvirt VM with Windows 11 (`NVDA_VM`, default `win11-nvda`, on
+  `qemu:///system`) with OpenSSH, an administrator who logs in by key from
+  the SSH agent and PowerShell as the SSH shell; it needs the internet only
+  for the setup;
+- once, `make a11y-nvda-setup`: `tools/a11y/nvda/provision.ps1` creates an
+  account `nvda` that logs on by itself (NVDA and the browser need a desktop
+  session; its random password stays in the guest), installs Node.js,
+  Playwright with Chromium and Guidepup's portable NVDA into `C:\nvda`, and
+  the script saves the guest as the snapshot `nvda-ready`;
+- every run starts the guest from that snapshot, the frontend on this
+  machine (127.0.0.1, ports from 4481) and an `ssh -R` tunnel to it, so the
+  host needs no firewall rule; the scenarios run as a scheduled task in the
+  desktop session of `nvda` (an SSH session has no desktop); at the end the
+  guest is shut down (`NVDA_KEEP=1` leaves it on, to look at it over VNC);
+- the backend as for `make a11y` (`REST`, the account from
+  `local/a11y/demo.env` or `A11Y_USER`/`A11Y_PASSWORD`).
+
+The paths are in `tools/a11y/nvda/scenarios.spec.mjs`. NVDA's messages
+are in the guest's language (Polish in ours) and the frontend runs in
+Polish; NVDA uses its own eSpeak NG voice, which speaks both Polish and
+English, so text marked `lang="en"` is switched to English as for a user
+who has both voices (Windows' own voices would need a language pack).
+
 ### Coverage of WCAG 2.1 AA
 
 **Auto**: the tool decides; **part**: the tool finds some failures, a person
