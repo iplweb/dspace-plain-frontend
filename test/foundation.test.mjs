@@ -332,7 +332,7 @@ test('menus: one feature request, Angular fallbacks, merging, groups, config and
     const menuAt = page.indexOf('<details class="menu user-menu"');
     const userMenu = page.slice(menuAt, page.indexOf('</details>', menuAt));
     assert.match(userMenu, /href="\/profile"/);
-    assert.match(userMenu, /href="http:\/\/ng\.example\/mydspace">MyDSpace ↗/);
+    assert.match(userMenu, /href="http:\/\/ng\.example\/mydspace">MyDSpace<span aria-hidden="true"> ↗<\/span>/);
   } finally {
     site.close();
   }

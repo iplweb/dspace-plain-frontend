@@ -14,7 +14,7 @@ body:has(> .admin-sidebar:not([open])) { padding-left: 2.75rem; }
   color: var(--header-text); text-decoration: none; }
 .admin-sidebar a:hover, .admin-sidebar .group summary:hover, .admin-sidebar a[aria-current] { background: rgb(255 255 255 / .12); }
 .admin-sidebar a[aria-current] { font-weight: 600; }
-.admin-sidebar .group summary::after { content: "›"; margin-left: auto; transition: transform .15s; }
+.admin-sidebar .group summary::after { content: "›"; content: "›" / ""; margin-left: auto; transition: transform .15s; }
 .admin-sidebar .group details[open] > summary::after { transform: rotate(90deg); }
 .admin-sidebar .group ul a { padding-left: 2.5rem; }
 .admin-sidebar .icon { display: inline-block; width: 1.2rem; text-align: center; flex: none; font-weight: 700; }

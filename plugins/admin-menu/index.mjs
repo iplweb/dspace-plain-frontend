@@ -133,7 +133,7 @@ function registerSelectors(app) {
 }
 
 function entryLink(ctx, e) {
-  return html`<a href="${e.href}"${e.current ? raw(' aria-current="page"') : ''}${e.external ? raw(' class="external"') : ''}><span class="icon" aria-hidden="true">${e.icon}</span><span class="label">${ctx.t(e.label)}${e.external ? ' ↗' : ''}</span></a>`;
+  return html`<a href="${e.href}"${e.current ? raw(' aria-current="page"') : ''}${e.external ? raw(' class="external"') : ''}><span class="icon" aria-hidden="true">${e.icon}</span><span class="label">${ctx.t(e.label)}${e.external ? html`<span aria-hidden="true"> ↗</span>` : ''}</span></a>`;
 }
 
 export default {

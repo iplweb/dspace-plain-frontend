@@ -130,7 +130,7 @@ ${itemTabs(ctx, item, can, o.tab)}
 <div class="edit-tab-pane" data-tab-pane="${o.tab}">
 ${o.body}
 </div>
-<p class="edit-return"><a class="button secondary" href="${dsoUrl(item)}">← ${t('ng:item.edit.return')}</a></p>`,
+<p class="edit-return"><a class="button secondary" href="${dsoUrl(item)}"><span aria-hidden="true">←</span> ${t('ng:item.edit.return')}</a></p>`,
   };
 }
 

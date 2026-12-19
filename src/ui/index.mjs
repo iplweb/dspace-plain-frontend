@@ -238,7 +238,7 @@ ${page ? html`${page.totalElements > rows.length ? html`<p class="muted ui-count
 
     /** Tabs (links): [{ href, label, current, external }]; o.label names the nav for screen readers. */
     app.component('uiTabs', (ctx, tabs, o = {}) => html`<nav class="ui-tabs" aria-label="${o.label ?? ''}"><ul>
-${tabs.map((tab) => html`<li><a href="${tab.href}"${tab.current || (tab.current === undefined && tab.href === ctx.url.pathname) ? raw(' aria-current="page"') : ''}>${tab.label}${tab.external ? ' ↗' : ''}</a></li>`)}
+${tabs.map((tab) => html`<li><a href="${tab.href}"${tab.current || (tab.current === undefined && tab.href === ctx.url.pathname) ? raw(' aria-current="page"') : ''}>${tab.label}${tab.external ? html`<span aria-hidden="true"> ↗</span>` : ''}</a></li>`)}
 </ul></nav>`);
 
     /**

@@ -135,7 +135,7 @@ ${mapBlock(ctx, settings, { layout: 'browse', points, label: heading, fallback, 
         }
         const label = ctx.t('ng:item.page.places');
         const fallback = html`<ul class="geo-places">${points.map((p) => html`<li>${formatPoint(p)}</li>`)}${boxes.map(([a, b]) => html`<li>${formatPoint({ lat: a[0], lng: a[1] })} – ${formatPoint({ lat: b[0], lng: b[1] })}</li>`)}</ul>`;
-        return html`<div class="field geo-places-field"><h3>${label}</h3>
+        return html`<div class="field geo-places-field"><h2>${label}</h2>
 ${mapBlock(ctx, settings, { layout: 'item', points, boxes, fit, label, fallback })}</div>`;
       });
     }

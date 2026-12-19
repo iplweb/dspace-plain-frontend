@@ -95,6 +95,9 @@ test('every part, as configured', async () => {
   assert.match(await (await fetch(`${base}${head}`)).text(), /localStorage\.getItem\('plain-text-size'\)/);
   assert.match(page, /<a href="https:\/\/example.org\/" rel="noopener">Strona uczelni<span aria-hidden="true"> ↗<\/span>/);
   assert.match(page, /<a href="\/info\/feedback">Kontakt<\/a>/);
+  // the arrows after "all collections" and "more" are not read aloud
+  assert.match(page, /<a href="\/community-list">[^<]+<span aria-hidden="true"> →<\/span><\/a>/);
+  assert.doesNotMatch(page, /[^>] →</);
   // brand and menu
   assert.match(page, /<div class="portal-brand"><a class="brand" href="\/">Akademia Pożarnicza<\/a><span class="portal-brand-sep"[^>]*><\/span><a class="portal-brand-name"[^>]*>Repozytorium<small>Otwarte zasoby nauki<\/small><\/a><\/div>/);
   assert.match(page, /<nav class="main-nav" data-portal-nav[^>]*><a class="portal-home" aria-current="page" href="\/">Strona główna<\/a>/);

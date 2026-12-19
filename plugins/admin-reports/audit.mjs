@@ -150,7 +150,7 @@ async function objectPage(ctx, kind) {
 <h1>${t('ng:audit.object.overview.title')}</h1>
 <p class="audit-object">${t('ng:audit.object.logs.label')} <a href="${objectRoute}">${dso.name}</a></p>
 ${r.ok ? auditTable(ctx, r.body, { overview: false, others }) : html`<div>${t('ng:audit.data.not-found')}</div>`}
-<p><a class="button secondary" href="${objectRoute}">← ${t('ng:audit.object.back')}</a></p>
+<p><a class="button secondary" href="${objectRoute}"><span aria-hidden="true">←</span> ${t('ng:audit.object.back')}</a></p>
 ${r.status === 404 ? html`<h2>${t('ng:audit.object.overview.disabled.message')}</h2>` : ''}`,
   };
 }

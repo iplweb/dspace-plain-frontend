@@ -280,7 +280,7 @@ async function listPage(ctx, kind) {
     body: html`${crumbs(ctx, kind, dso)}
 <h1>${kind === 'bitstreams' ? t('ng:bitstream.edit.authorizations.title') : title}</h1>
 ${resources.map((r, i) => html`<section class="${r.bundle ? 'policies-bundle' : ''}${r.nested ? 'policies-nested' : ''}">${tables[i]}</section>`)}
-<p><a class="button secondary" href="${KINDS[kind].back(dso.uuid)}">← ${t('policies.back')}</a></p>`,
+<p><a class="button secondary" href="${KINDS[kind].back(dso.uuid)}"><span aria-hidden="true">←</span> ${t('policies.back')}</a></p>`,
   };
 }
 

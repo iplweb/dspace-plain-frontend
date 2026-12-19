@@ -76,7 +76,7 @@ ${rows.map((bs, i) => {
 <td>${bs._embedded?.format?.shortDescription ?? ''}</td>
 <td class="actions-cell">
 <a class="button small secondary" href="/bitstreams/${bs.uuid}/download" title="${t('ng:item.edit.bitstreams.edit.buttons.download')}" aria-label="${t('ng:item.edit.bitstreams.edit.buttons.download')}: ${bs.name}">⇩</a>
-<a class="button small secondary" href="/bitstreams/${bs.uuid}/edit" title="${t('ng:item.edit.bitstreams.edit.buttons.edit')}">✎ ${t('ng:item.edit.bitstreams.edit.buttons.edit')}</a>
+<a class="button small secondary" href="/bitstreams/${bs.uuid}/edit" title="${t('ng:item.edit.bitstreams.edit.buttons.edit')}"><span aria-hidden="true">✎</span> ${t('ng:item.edit.bitstreams.edit.buttons.edit')}</a>
 ${replaceable.has(bs.uuid) ? html`<a class="button small secondary" href="/bitstreams/${bs.uuid}/replace" title="${t('ng:item.edit.bitstreams.edit.buttons.replace')}" aria-label="${t('ng:item.edit.bitstreams.edit.buttons.replace')}: ${bs.name}">⇄</a>` : ''}
 <button type="submit" class="small secondary move-up" name="move" value="${bundle.uuid}:${index}:${index - 1}"${index === 0 ? raw(' disabled') : ''} title="${t('edit.up')}" aria-label="${t('edit.up')}: ${bs.name}">↑</button>
 <button type="submit" class="small secondary move-down" name="move" value="${bundle.uuid}:${index}:${index + 1}"${index >= total - 1 ? raw(' disabled') : ''} title="${t('edit.down')}" aria-label="${t('edit.down')}: ${bs.name}">↓</button>

@@ -202,7 +202,7 @@ ${login ? html`<a class="iplweb-follow-item" href="${login}" data-test="iplweb-f
         case 'subscribe':
           return html`<a class="iplweb-follow-item" href="${follow}" data-test="iplweb-follow-subscribe">${ICON_MAIL}<span>${t('iplweb.follow.email.subscribe')}</span></a>`;
         case 'manage':
-          return html`<p class="iplweb-follow-note iplweb-follow-active">✓ ${t('iplweb.follow.email.active')}</p>
+          return html`<p class="iplweb-follow-note iplweb-follow-active"><span aria-hidden="true">✓</span> ${t('iplweb.follow.email.active')}</p>
 <a class="iplweb-follow-item" href="${follow}" data-test="iplweb-follow-subscribe">${ICON_MAIL}<span>${t('iplweb.follow.email.manage')}</span></a>`;
         case 'unavailable':
           return html`<p class="iplweb-follow-note">${t('iplweb.follow.email.unavailable')}</p>`;

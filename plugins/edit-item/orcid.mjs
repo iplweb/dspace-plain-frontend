@@ -263,7 +263,7 @@ export function registerOrcid(app) {
 ${authSection(ctx, item, config)}
 ${linked ? settingsSection(ctx, item) : ''}
 ${linked ? queueSection(ctx, item, queue?.ok ? queue.body : null) : ''}
-<p class="edit-return"><a class="button secondary" href="${dsoUrl(item)}">← ${t('ng:item.orcid.return')}</a></p>`,
+<p class="edit-return"><a class="button secondary" href="${dsoUrl(item)}"><span aria-hidden="true">←</span> ${t('ng:item.orcid.return')}</a></p>`,
     });
   }, { methods: ['POST'], cache: false });
 }

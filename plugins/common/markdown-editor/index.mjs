@@ -152,7 +152,7 @@ ${hint ? html`<p class="hint" id="${id}-hint">${hint}</p>` : ''}
 <textarea id="${id}" name="${name}" rows="${rows}" class="markdown-editor-source" spellcheck="true"${!label && ariaLabel ? html` aria-label="${ariaLabel}"` : ''}${hint ? html` aria-describedby="${id}-hint"` : ''}${required ? html` required` : ''}>${value}</textarea>
 <div class="markdown-editor-foot">
 ${previewButton ? html`<button type="submit" class="button secondary small markdown-editor-preview-button" name="${PREVIEW_BUTTON}" value="${name}" formnovalidate>${ctx.t('markdownEditor.preview-button')}</button>` : ''}
-<a class="markdown-editor-help" href="https://www.markdownguide.org/basic-syntax/" target="_blank" rel="noopener noreferrer">${ctx.t('markdownEditor.help')} ↗</a>
+<a class="markdown-editor-help" href="https://www.markdownguide.org/basic-syntax/" target="_blank" rel="noopener noreferrer">${ctx.t('markdownEditor.help')}<span aria-hidden="true"> ↗</span><span class="visually-hidden"> ${ctx.t('new-tab')}</span></a>
 </div>
 ${preview ? html`<section class="markdown-editor-rendered" aria-label="${ctx.t('markdownEditor.preview-of')}"><h3 class="markdown-editor-rendered-title">${ctx.t('markdownEditor.preview-of')}</h3>
 <div class="cms">${rendered ? raw(rendered) : html`<p class="muted">${ctx.t('markdownEditor.empty')}</p>`}</div></section>` : ''}

@@ -327,8 +327,8 @@ ${orders.map((o) => html`<form method="post" action="/admin/workflow/supervision
 <input type="hidden" name="name" value="${o._embedded?.group?.name ?? ''}"><input type="hidden" name="next" value="${ctx.url.pathname + ctx.url.search}">
 ${ctx.c.uiDangerButton({ label: html`${o._embedded?.group?.name ?? o.id} ×`, confirm: `${t('ng:workflow-item.search.result.delete-supervision.modal.info')}` })}</form>`)}</div>` : ''}
 <div class="mds-actions"><a class="button small secondary" href="/workspaceitems/${object.id}/delete?next=${next}">🗑 ${t('ng:admin.workflow.item.delete')}</a>
-<a class="button small secondary" href="${policies.href}">✎ ${t('ng:admin.workflow.item.policies')}${policies.external ? ' ↗' : ''}</a>
-${item ? html`<a class="button small secondary" href="/admin/workflow/supervision/${item.uuid}?next=${next}">⚙ ${t('ng:admin.workflow.item.supervision')}</a>` : ''}</div>
+<a class="button small secondary" href="${policies.href}"><span aria-hidden="true">✎</span> ${t('ng:admin.workflow.item.policies')}${policies.external ? html`<span aria-hidden="true"> ↗</span>` : ''}</a>
+${item ? html`<a class="button small secondary" href="/admin/workflow/supervision/${item.uuid}?next=${next}"><span aria-hidden="true">⚙</span> ${t('ng:admin.workflow.item.supervision')}</a>` : ''}</div>
 </div>`;
       }
       return card;

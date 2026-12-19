@@ -181,7 +181,7 @@ ${ctx.c.uiForm({
 ${ctx.c.pagination({ page: r.body?.page?.number ?? 0, totalPages: r.body?.page?.totalPages ?? 0 })}
 ${ctx.c.uiCheckbox({ name: 'inheritPolicies', label: t('ng:item.edit.move.inheritpolicies.checkbox'), hint: t('ng:item.edit.move.inheritpolicies.tooltip') })}
 <p>${t('ng:item.edit.move.inheritpolicies.description')}</p>`,
-    actions: html`<div class="ui-actions"><a class="button secondary" href="${back}">← ${t('ng:item.edit.move.cancel')}</a>
+    actions: html`<div class="ui-actions"><a class="button secondary" href="${back}"><span aria-hidden="true">←</span> ${t('ng:item.edit.move.cancel')}</a>
 <button type="submit" class="button">${t('ng:item.edit.move.save-button')}</button>
 <a class="button secondary" href="${ctx.url.pathname}">${t('ng:item.edit.move.discard-button')}</a></div>`,
   })}

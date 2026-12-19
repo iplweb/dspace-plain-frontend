@@ -139,3 +139,42 @@ test('no "disabled" link anywhere: a control with nothing to do is a disabled bu
 test('dspace theme: links in texts from DSpace (.cms, also without a paragraph) are underlined (1.4.1)', () => {
   assert.match(css('themes/dspace/theme.css'), /main :is\(p, \.cms, \.a11y-statement li\) a\[href\]/);
 });
+
+// Heard with NVDA (tools/a11y/nvda, 19 December 2026): signs read aloud,
+// the language switch read as two letters in the page's voice.
+
+test('NVDA: decorative signs from CSS have empty alternative text, so NVDA does not name them', () => {
+  // each after a plain declaration: a browser without the "/ alt" syntax drops
+  // that one and keeps the sign
+  const hidden = (file, selector, sign) => assert.ok(
+    css(file).includes(`${selector} { content: "${sign}"; content: "${sign}" / "";`), `${file} ${selector}`);
+  hidden('src/layout/layout.css', '.menu summary::after', ' ▾');
+  hidden('src/layout/layout.css', '.breadcrumbs li + li::before', '›');
+  hidden('contrib/plugins/iplweb-portal/portal.css', '.portal-langs > summary::after', ' ▾');
+  hidden('plugins/communities/communities.css', '.community-tree summary::before', '▸');
+  hidden('plugins/communities/communities.css', '.community-tree details[open] > summary::before', '▾');
+  hidden('plugins/communities/communities.css', '.community-tree li.sub::before', '▣ ');
+  hidden('plugins/communities/communities.css', '.community-tree li.col::before', '▤ ');
+  hidden('plugins/admin-menu/sidebar.css', '.admin-sidebar .group summary::after', '›');
+  hidden('themes/dspace/theme.css', '.breadcrumbs li + li::before', '•');
+  hidden('themes/dspace/theme.css', '.facet summary::after', '+');
+  hidden('themes/dspace/theme.css', '.facet[open] summary::after', '−');
+});
+
+test('NVDA: plain\'s language switch: the code, the language\'s name for a screen reader, its language, the current one', async () => {
+  const body = await page('plain', '/');
+  assert.match(body, /<strong lang="pl" aria-current="true">PL<span class="visually-hidden"> \(Polski\)<\/span><\/strong>/);
+  assert.match(body, /<a href="\/_plain\/lang\?l=en&amp;next=%2F" hreflang="en" lang="en" rel="nofollow">EN<span class="visually-hidden"> \(English\)<\/span><\/a>/);
+});
+
+test('NVDA: dspace theme: the logo link is named by where it leads', async () => {
+  assert.match(await page('dspace', '/'), /<a class="brand" href="\/"><img class="header-logo" [^>]*alt="Repozytorium Testowe: Strona główna"/);
+});
+
+test('NVDA: Solr hit highlights are escaped once ("patient&#x27;s" was shown and read as "hash x 27")', async () => {
+  const { solrHighlight } = await import('../src/core/html.mjs');
+  assert.equal(String(solrHighlight('the patient&#x27;s <em>health</em> &amp; care')), 'the patient&#39;s <mark>health</mark> &amp; care');
+  // still safe: markup in the data stays text, also when Solr sent it escaped
+  assert.equal(String(solrHighlight('<script>x</script> &lt;em&gt;no&lt;/em&gt;')), '&lt;script&gt;x&lt;/script&gt; &lt;em&gt;no&lt;/em&gt;');
+  assert.equal(String(solrHighlight('&#1;a\u0001b')), '&amp;#1;ab', 'no control characters, so no forged marks');
+});

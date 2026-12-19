@@ -317,7 +317,7 @@ ${ctx.c.uiForm({
     body: html`${ctx.c.uiFile({ name: 'file', label: t('ng:item.bitstreams.upload.drop-message'), required: true, maxBytes: ctx.limits.fileBytes })}
 ${ctx.c.uiCheckbox({ name: 'replaceName', label: t('ng:bitstream.replace.page.replace-name'), checked: true, hint: t('ng:bitstream.replace.page.replace-name-hint') })}
 <p class="muted">${t('ng:bitstream.replace.page.disclaimer')}</p>`,
-    actions: html`<div class="ui-actions"><a class="button secondary" href="/bitstreams/${bitstream.uuid}/edit">← ${t('ng:bitstream.replace.page.button.return')}</a>
+    actions: html`<div class="ui-actions"><a class="button secondary" href="/bitstreams/${bitstream.uuid}/edit"><span aria-hidden="true">←</span> ${t('ng:bitstream.replace.page.button.return')}</a>
 <button type="submit" class="button danger">${t('ng:bitstream.replace.page.button.save')}</button></div>`,
   })}`,
       };

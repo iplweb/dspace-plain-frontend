@@ -28,7 +28,7 @@
 // links go to dspace-angular (ANGULAR_URL).
 
 import { list, meta, metaAll } from '../../src/core/api.mjs';
-import { escape, html, raw } from '../../src/core/html.mjs';
+import { html, solrHighlight } from '../../src/core/html.mjs';
 import { angularHref } from '../../src/core/menu.mjs';
 import { safeNext } from '../../src/core/server.mjs';
 import { confirmed } from '../../src/ui/forms.mjs';
@@ -79,10 +79,8 @@ export function personName(person) {
   return name || person.name || person.email || '';
 }
 
-/** Solr highlight: escape everything, then turn <em> back into <mark>. */
-function highlight(text) {
-  return raw(escape(text).replace(/&lt;em&gt;/g, '<mark>').replace(/&lt;\/em&gt;/g, '</mark>'));
-}
+/** Solr highlight: the hits in <mark> (src/core/html.mjs). */
+const highlight = solrHighlight;
 
 /** The configurations of this user, in Angular's order. */
 export async function configurationsFor(ctx) {
@@ -180,7 +178,7 @@ ${Object.entries(fields).map(([k, v]) => html`<input type="hidden" name="${k}" v
 <button type="submit" class="button small ${cls}" title="${title ?? ''}">${label}</button></form>`;
       const link = (target, label, cls, title) => {
         const l = typeof target === 'string' ? { href: target, external: false } : target;
-        return html`<a class="button small ${cls}" href="${l.href}" title="${title ?? ''}">${label}${l.external ? ' ↗' : ''}</a>`;
+        return html`<a class="button small ${cls}" href="${l.href}" title="${title ?? ''}">${label}${l.external ? html`<span aria-hidden="true"> ↗</span>` : ''}</a>`;
       };
       const { kind } = entry;
       if (kind === 'workspaceitem') {
@@ -266,7 +264,7 @@ ${ctx.c.mydspaceActions(entry, data)}
       const imp = pageLink(ctx, '/import-external');
       return html`<div class="mds-new">
 <a class="button" href="/mydspace/new-submission">＋ ${t('ng:mydspace.new-submission')}</a>
-${o.importTypes > 0 ? html`<a class="button secondary" href="${o.importTypes > 1 ? '/mydspace/new-submission?import=1' : imp.href}">⇩ ${t('ng:mydspace.new-submission-external')}${o.importTypes > 1 || !imp.external ? '' : ' ↗'}</a>` : ''}
+${o.importTypes > 0 ? html`<a class="button secondary" href="${o.importTypes > 1 ? '/mydspace/new-submission?import=1' : imp.href}"><span aria-hidden="true">⇩</span> ${t('ng:mydspace.new-submission-external')}${o.importTypes > 1 || !imp.external ? '' : html`<span aria-hidden="true"> ↗</span>`}</a>` : ''}
 <a class="button secondary" href="/mydspace/upload">⇧ ${t('wf.upload.submit')}</a>
 ${ctx.slot('mydspace.new-submission', o)}
 </div>`;
@@ -397,7 +395,7 @@ ${renderDiscover(ctx, data, {
           body: html`${ctx.c.breadcrumbs(crumbs)}<h1>${title}</h1><p>${t('wf.new.entity')}</p>
 <ul class="ui-select-list">${labels.map((l) => {
     const target = pageLink(ctx, `/import-external?entity=${encodeURIComponent(l)}`);
-    return html`<li><a href="${target.href}">${typeLabel(l)}${target.external ? ' ↗' : ''}</a></li>`;
+    return html`<li><a href="${target.href}">${typeLabel(l)}${target.external ? html`<span aria-hidden="true"> ↗</span>` : ''}</a></li>`;
   })}</ul>`,
         };
       }
@@ -434,7 +432,7 @@ ${collections.length ? html`<ul class="ui-select-list">${collections.map((c) => 
     }
     const target = pageLink(ctx, `/submit?${params}`);
     const parent = c._embedded?.parentCommunity;
-    return html`<li><a href="${target.href}">${c.name}${target.external ? ' ↗' : ''}</a>${parent?.name ? html` <span class="muted">${parent.name}</span>` : ''}</li>`;
+    return html`<li><a href="${target.href}">${c.name}${target.external ? html`<span aria-hidden="true"> ↗</span>` : ''}</a>${parent?.name ? html` <span class="muted">${parent.name}</span>` : ''}</li>`;
   })}</ul>` : html`<p class="empty">${t('ng:dso-selector.no-results', { type: typeName })}</p>`}
 ${ctx.c.pagination({ page: pageInfo.number, totalPages: pageInfo.totalPages })}`,
       };

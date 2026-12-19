@@ -210,7 +210,7 @@ test('/browse/map without points: the empty notice', async () => {
 
 test('item page: "Related places" after the citation (untyped), points and boxes', async () => {
   const page = await (await get(on, `/items/${ITEM}`)).text();
-  const places = page.indexOf('<h3>Related places</h3>');
+  const places = page.indexOf('<h2>Related places</h2>');
   assert.ok(places > page.indexOf('Cite me') && places < page.indexOf('http://hdl.example/1'), 'between citation and URI');
   assert.match(page, /<li>41\.0151, 28\.9795<\/li>/);
   assert.match(page, /<li>50, 19\.8 – 50\.1, 20\.1<\/li>/);
@@ -225,7 +225,7 @@ test('item page: "Related places" after the citation (untyped), points and boxes
 
 test('item page: Publication shows the places after the licence', async () => {
   const page = await (await get(on, `/items/${PUB}`)).text();
-  const places = page.indexOf('<h3>Related places</h3>');
+  const places = page.indexOf('<h2>Related places</h2>');
   assert.ok(places > page.indexOf('CC0'), 'after the licence');
   assert.ok(places < page.indexOf('/full"'), 'before the full item link');
   // one point: fitted to it with Leaflet's defaults, as Angular (zoom 18, the tiles' maximum)

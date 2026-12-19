@@ -3,11 +3,11 @@
 // replaced or wrapped by a theme or plugin with app.component(name, …).
 
 import { isBackendDown, list, meta, metaAll } from '../core/api.mjs';
-import { Html, escape, html, raw } from '../core/html.mjs';
+import { Html, escape, html, raw, solrHighlight } from '../core/html.mjs';
 import { safeNext } from '../core/server.mjs';
 import { usedNodes } from '../../plugins/browse/used.mjs';
 import { safeHtml } from '../../plugins/common/sanitize.mjs';
-import { cardLanguages, metaIn } from '../core/languages.mjs';
+import { cardLanguages, languageName, metaIn } from '../core/languages.mjs';
 import { resultsForList } from '../core/result-abstracts.mjs';
 import messages from './messages.mjs';
 import { cardPeople, dsoUrl, hierarchyLabel, hierarchySegments, itemTitle, metaLang, withQuery } from './util.mjs';
@@ -196,9 +196,12 @@ ${pageFiles(ctx, page, 'scripts').map((id) => html`<script src="${a.pageFileUrl(
         return '';
       }
       const here = ctx.url.pathname + ctx.url.search;
+      // The code is shown ("EN"); a screen reader also hears the name, in its
+      // own language ("EN (English)"), and which one is current.
+      const name = (l) => html`${l.toUpperCase()}<span class="visually-hidden"> (${languageName(l)})</span>`;
       return html`<nav class="langs" data-instant-region="langs" aria-label="${ctx.t('language')}">${ctx.config.languages.map((l) => (l === ctx.lang
-        ? html`<strong>${l.toUpperCase()}</strong>`
-        : html`<a href="${languageUrl(l, here)}" hreflang="${l}" rel="nofollow">${l.toUpperCase()}</a>`))}</nav>`;
+        ? html`<strong lang="${l}" aria-current="true">${name(l)}</strong>`
+        : html`<a href="${languageUrl(l, here)}" hreflang="${l}" lang="${l}" rel="nofollow">${name(l)}</a>`))}</nav>`;
     });
 
     /**
@@ -316,8 +319,8 @@ ${page > 0 ? link(page - 1, ctx.t('prev'), 'prev') : ''}${numbers}${page < total
         ? html`<span class="thumb placeholder" style="width:${width}px" aria-hidden="true"></span>` : '';
     });
 
-    /** Solr highlight: escape everything, then turn <em> back into <mark>. */
-    const highlight = (text) => raw(escape(text).replace(/&lt;em&gt;/g, '<mark>').replace(/&lt;\/em&gt;/g, '</mark>'));
+    /** Solr highlight: the hits in <mark>, the text escaped once (src/core/html.mjs). */
+    const highlight = solrHighlight;
 
     app.component('itemCard', (ctx, item) => {
       const hl = item.hitHighlights ?? {};
@@ -572,7 +575,7 @@ ${coverSheet(ctx, dso, { image, title, names, year }, 'row-card-cover ')}
         ? html`<a href="${v.href}">${v.label instanceof Html ? v.label
           : /^https?:\/\/\S+$/.test(v.label) ? breakable(v.label) : hierarchyLabel(v.label)}</a>${v.after ?? ''}`
         : ctx.c.metadataValue(field, v));
-      return html`<div class="field"><h3>${label}</h3>${inline
+      return html`<div class="field"><h2>${label}</h2>${inline
         ? html`<p>${shown.map((v, i) => html`${i ? '; ' : ''}${one(v)}`)}</p>`
         : shown.map((v) => html`<div class="value">${one(v)}</div>`)}</div>`;
     });

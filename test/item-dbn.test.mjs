@@ -26,7 +26,7 @@ async function page(site, path, lang = 'en') {
 
 /** The <div class="field"> whose heading is `label`, or null. */
 function field(html, label) {
-  const start = html.indexOf(`<div class="field"><h3>${label}</h3>`);
+  const start = html.indexOf(`<div class="field"><h2>${label}</h2>`);
   if (start < 0) {
     return null;
   }
@@ -47,7 +47,7 @@ describe('item with keywords and DBN descriptors', () => {
     const html = await page(site, `/items/${ITEM}`);
     const descriptors = field(html, 'National Library of Poland descriptors');
     assert.ok(descriptors, 'the descriptors field');
-    assert.ok(html.indexOf('<h3>Keywords</h3>') < html.indexOf('<h3>National Library of Poland descriptors</h3>'));
+    assert.ok(html.indexOf('<h2>Keywords</h2>') < html.indexOf('<h2>National Library of Poland descriptors</h2>'));
     assert.match(descriptors, /<a href="[^"]+">Ochrona przeciwpożarowa<\/a>/);
     assert.match(descriptors, /<a href="[^"]+">Straż pożarna<\/a>/);
     // the same kind of link as a keyword's

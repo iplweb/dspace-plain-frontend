@@ -209,3 +209,16 @@ export function cardLanguages(item, pageLang) {
     || itemValueLanguage(item, 'dc.description.abstract', valueIn(item, 'dc.description.abstract', pageLang));
   return { titleLang: otherLanguage(titleTag, pageLang), abstractLang: otherLanguage(abstractTag, pageLang) };
 }
+
+/** The name of a language in that language ("Polski", "English"). */
+export function languageName(lang) {
+  try {
+    const name = new Intl.DisplayNames([lang], { type: 'language' }).of(lang);
+    return name ? name.charAt(0).toLocaleUpperCase(lang) + name.slice(1) : lang;
+  } catch (error) {
+    if (error instanceof RangeError) {
+      return lang; // not a valid language tag
+    }
+    throw error;
+  }
+}
