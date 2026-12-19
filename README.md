@@ -115,7 +115,7 @@ export default {
 | `LANGUAGES` | `en,pl` | offered languages (`en`, `pl`); the first is the default |
 | `THEME` | `dspace` | theme: a name from `local/themes`, `contrib/themes` or `themes`, a path, or an npm package |
 | `COLOR_SCHEME` | `auto` | `auto` (system + switch), `light` or `dark` |
-| `ACCESSIBILITY_STATEMENT_URL` | empty | the site's accessibility statement (*deklaracja dostępności*): a link at the bottom of the accessibility panel ([docs/accessibility.md](docs/accessibility.md)); a web address or a path on the site |
+| `ACCESSIBILITY_STATEMENT_URL` | empty | a statement published elsewhere (*deklaracja dostępności*): linked from the footer and the accessibility panel, a web address or a path on the site. The built-in statement (`<SITE_DIR>/accessibility-statement.json`, page `/info/accessibility-statement`) wins: [docs/accessibility.md](docs/accessibility.md#accessibility-statement) |
 | `INSTANT_NAV` | `off` | instant navigation ([docs/instant-navigation.md](docs/instant-navigation.md)): `prefetch` loads the next page while the pointer rests on a link (Speculation Rules), `swap` also swaps pages in without a full reload (search results and filters update in place), `off` adds nothing |
 | `PLUGINS` | empty | more plugins, comma-separated: names, paths or npm packages |
 | `ANGULAR_URL` | empty | dspace-angular, for menu entries and pages not done here (marked ↗) |

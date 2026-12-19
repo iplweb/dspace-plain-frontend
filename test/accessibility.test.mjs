@@ -76,7 +76,7 @@ after(async () => {
   rmSync(root, { recursive: true, force: true });
 });
 
-async function startSite({ portal = null, theme = null, colorScheme = 'auto', statement = '', panel = true } = {}) {
+async function startSite({ portal = null, theme = null, colorScheme = 'auto', statement = '', facts = undefined, panel = true } = {}) {
   const dir = mkdtempSync(path.join(root, 'site-'));
   if (portal) {
     writeFileSync(path.join(dir, 'portal.json'), JSON.stringify(portal));
@@ -88,7 +88,8 @@ async function startSite({ portal = null, theme = null, colorScheme = 'auto', st
   const app = createApp({
     port: 0, host: '127.0.0.1', rest: dspace.rest, publicRest: dspace.rest, siteName: 'Repozytorium', languages: ['pl', 'en'],
     colorScheme, cache: { max: 0, ttlMs: 1, staleMs: 1 }, sharedTtlMs: 1, inlineCss: true, pageSize: 10,
-    endUserAgreement: false, siteDir: dir, accessibility: { statementUrl: statement },
+    endUserAgreement: false, siteDir: dir, publicUrl: 'https://repo.example.edu.pl',
+    accessibility: { statementUrl: statement, ...(facts === undefined ? {} : { statement: facts }) },
   });
   const plugins = ['../src/layout/index.mjs', '../src/ui/index.mjs', '../plugins/home/index.mjs', '../plugins/info/index.mjs',
     ...(panel ? ['../plugins/accessibility/index.mjs'] : []),
@@ -222,4 +223,21 @@ test('/info/accessibility: the settings open in the page (the footer\'s link)', 
   assert.match(text, /<div class="a11y a11y-page" data-a11y hidden>\s*<form class="a11y-panel" aria-label="Ułatwienia dostępu">/);
   assert.ok(!/a11y-page[\s\S]*?a11y-toggle[\s\S]*?<\/form>/.test(/<div class="a11y a11y-page"[\s\S]*?<\/form>/.exec(text)[0]), 'no button in the page');
   assert.match(text, /<noscript><p>Te ustawienia wymagają JavaScriptu\./);
+});
+
+test('the built-in statement: its page, linked from the footer and the panel; without it, the URL or nothing', async () => {
+  const facts = { entity: 'Akademia', contact: { email: 'dostepnosc@example.edu.pl' }, status: 'partial' };
+  const base = await startSite({ facts, statement: '/news/deklaracja' });
+  const text = await page(base, '/info/accessibility-statement');
+  assert.match(text, /<h1>Deklaracja dostępności<\/h1>/);
+  assert.match(text, /<span id="a11y-podmiot">Akademia<\/span>/);
+  assert.match(text, /<a href="https:\/\/repo\.example\.edu\.pl\/" id="a11y-url">repo\.example\.edu\.pl<\/a>/);
+  const home = await page(base, '/');
+  assert.match(home, /<nav class="footer-links">\s*<a href="\/info\/accessibility-statement">Deklaracja dostępności<\/a>/, 'the footer');
+  assert.match(home, /data-a11y-reset>Przywróć domyślne<\/button><a href="\/info\/accessibility-statement">Deklaracja dostępności<\/a>/, 'the panel: the built-in page wins over the URL');
+  const elsewhere = await page(await startSite({ facts: null, statement: '/news/deklaracja' }), '/');
+  assert.match(elsewhere, /<nav class="footer-links">\s*<a href="\/news\/deklaracja">Deklaracja dostępności<\/a>/);
+  const none = await startSite({ facts: null });
+  assert.ok(!(await page(none, '/')).includes('Deklaracja dostępności'));
+  assert.equal((await fetch(`${none}/info/accessibility-statement`)).status, 404);
 });

@@ -29,13 +29,42 @@ function primary(lang) {
   return String(lang ?? '').trim().toLowerCase().split(/[-_]/)[0];
 }
 
-/** One value of a field for a visitor in lang: tagged lang, else untagged, else the first. */
-export function metaIn(dso, field, lang) {
+/** The value object metaIn shows (with its language), or null. */
+export function valueIn(dso, field, lang) {
   const values = dso?.metadata?.[field] ?? [];
   const want = primary(lang);
-  return (values.find((v) => want && valueLanguage(v) === want)
+  return values.find((v) => want && valueLanguage(v) === want)
     ?? values.find((v) => !valueLanguage(v))
-    ?? values[0])?.value ?? '';
+    ?? values[0] ?? null;
+}
+
+/** One value of a field for a visitor in lang: tagged lang, else untagged, else the first. */
+export function metaIn(dso, field, lang) {
+  return valueIn(dso, field, lang)?.value ?? '';
+}
+
+/**
+ * The language a value is in when it is not the page's: its tag ("en"), for a
+ * lang attribute, so screen readers pronounce it as written (WCAG 3.1.2);
+ * "" for untagged values, values in the page's language and tags that are not
+ * language codes. `value`: a metadata value object, or its tag.
+ */
+export function otherLanguage(value, pageLang) {
+  const tag = typeof value === 'string' ? valueLanguage({ language: value }) : valueLanguage(value);
+  return /^[a-z]{2,3}$/.test(tag) && tag !== primary(pageLang) ? tag : '';
+}
+
+/**
+ * The tag of the value of `field` a Solr highlight comes from (its text
+ * without the <em> marks occurs in the value), or "".
+ */
+export function highlightLanguage(dso, field, fragment) {
+  const text = String(fragment ?? '').replace(/<\/?em>/g, '').trim();
+  if (!text) {
+    return '';
+  }
+  const value = (dso?.metadata?.[field] ?? []).find((v) => String(v.value ?? '').includes(text));
+  return value ? valueLanguage(value) : '';
 }
 
 /** A vocabulary term ("Dziedzina nauk społecznych::nauki o bezpieczeństwie"): never hidden. */
@@ -136,4 +165,47 @@ export function allLanguagesUrl(url, rest) {
     return url;
   }
   return `${url}${url.includes('?') ? '&' : '?'}projection=allLanguages`;
+}
+
+/**
+ * The language of the resource (dc.language.iso, "en_US" -> "en") when the
+ * item names exactly one, else "". Used for values without a tag that are in
+ * the resource's language: the original title, a single abstract.
+ */
+export function resourceLanguage(dso) {
+  const tags = new Set((dso?.metadata?.['dc.language.iso'] ?? []).map((v) => valueLanguage({ language: v.value })).filter(Boolean));
+  return tags.size === 1 ? [...tags][0] : '';
+}
+
+/**
+ * The language of a value of `field` of an item: its tag, else, for the
+ * title or the field's only value, the resource's language (resourceLanguage).
+ */
+export function itemValueLanguage(item, field, value) {
+  const tag = valueLanguage(value);
+  if (tag) {
+    return tag;
+  }
+  const values = item?.metadata?.[field] ?? [];
+  return field === 'dc.title' || values.length === 1 ? resourceLanguage(item) : '';
+}
+
+/** The fields an item's list title comes from, in itemTitle's order (src/layout/util.mjs). */
+const TITLE_FIELDS = ['dc.title', 'organization.legalName', 'person.familyName'];
+
+/**
+ * The languages of a result card's title and abstract when they differ from
+ * the page's (otherLanguage): { titleLang, abstractLang }, "" when the same or
+ * unknown. A Solr highlight is matched to the value it comes from.
+ */
+export function cardLanguages(item, pageLang) {
+  const hl = item?.hitHighlights ?? {};
+  const titleField = TITLE_FIELDS.find((f) => item?.metadata?.[f]?.some((v) => v.value));
+  const titleTag = (hl['dc.title']?.[0] && highlightLanguage(item, 'dc.title', hl['dc.title'][0]))
+    || (titleField === 'dc.title' ? itemValueLanguage(item, 'dc.title', item.metadata['dc.title'][0])
+      : valueLanguage(item?.metadata?.[titleField]?.[0]));
+  const abstractTag = (hl['dc.description.abstract']?.[0]
+    && highlightLanguage(item, 'dc.description.abstract', hl['dc.description.abstract'][0]))
+    || itemValueLanguage(item, 'dc.description.abstract', valueIn(item, 'dc.description.abstract', pageLang));
+  return { titleLang: otherLanguage(titleTag, pageLang), abstractLang: otherLanguage(abstractTag, pageLang) };
 }

@@ -130,6 +130,16 @@ html[data-a11y-motion] *, html[data-a11y-motion] *::before, html[data-a11y-motio
   --alert-bg: #3d2c00; --alert-text: #ffffff; --alert-border: #ffd60a; --input-bg: #000000;
   --focus: #ffd60a;
 }
+/* high contrast, stock themes: the dspace theme paints filter counts and the
+   view-mode buttons white on --secondary (light grey here) and keeps buttons'
+   text at the scheme's text colour: each pair follows the palette instead
+   (WCAG 1.4.3, 1.4.11) */
+:root[data-contrast="high"]:not([data-ap]) .facet .count,
+:root[data-contrast="high"]:not([data-ap]) .view-mode-switch a:not(.active) {
+  background: var(--surface) !important; color: var(--text) !important; border-color: var(--border) !important; }
+:root[data-contrast="high"]:not([data-ap]) .view-mode-switch a.active,
+:root[data-contrast="high"]:not([data-ap]) .facets > p .button {
+  background: var(--primary) !important; color: var(--primary-text) !important; border-color: var(--primary) !important; }
 /* in high contrast, links keep a shape of their own and fields a visible edge */
 :root[data-contrast="high"] main a[href]:not(.button, [class*="button"]) { text-decoration-line: underline; }
 :root[data-contrast="high"]:not([data-ap]) .site-header .quick-search input { border-color: var(--border); }

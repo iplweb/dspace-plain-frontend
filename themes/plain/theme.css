@@ -8,6 +8,8 @@
   --muted: #5b6573;
   --muted-bg: #eef1f4;
   --border: #dde2e8;
+  /* form fields: 3:1 against the page and the field (WCAG 1.4.11) */
+  --input-border: #7d8794;
   --link: #1a5bb5;
   --link-hover: #0f3f84;
   --primary: #1f4e8c;
@@ -32,6 +34,8 @@
     --muted: #9aa5b4;
     --muted-bg: #252d37;
     --border: #2f3946;
+  --input-border: #6b7685;
+    --input-border: #6b7685;
     --link: #8ab8ff;
     --link-hover: #b3d0ff;
     --primary: #4f86d9;

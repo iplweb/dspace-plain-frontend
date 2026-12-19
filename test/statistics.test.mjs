@@ -313,12 +313,12 @@ test('item statistics in Polish: months and countries in Polish, numbers as Poli
   assert.match(text, /<time datetime="2026-12">grudzień 2026<\/time>/);
   assert.doesNotMatch(text, /June|December/);
   assert.match(text, /<td class="num">12\s345<\/td>/); // Polish groups from five digits
-  assert.match(text, /<td>Niemcy<\/td><td class="num">1<\/td>/);
-  assert.match(text, /<td>Polska<\/td><td class="num">5<\/td>/);
+  assert.match(text, /<th scope="row">Niemcy<\/th><td class="num">1<\/td>/);
+  assert.match(text, /<th scope="row">Polska<\/th><td class="num">5<\/td>/);
   assert.match(text, /<use href="\/_plugin\/statistics\/world\.svg\?v=[\w-]+#PL"\/>/);
   assert.match(text, /<title>Niemcy: 1<\/title>/);
   assert.match(text, /aria-label="Mapa świata: wyświetlenia według krajów \(liczba krajów: 2; najwięcej: Polska, 5\)/);
-  assert.match(text, /<h2>Miasta<\/h2><table class="meta"><tbody><tr><td>Wiązów<\/td>/);
+  assert.match(text, /<h2>Miasta<\/h2><table class="meta stat-table"><thead class="visually-hidden"><tr><th scope="col">Miasto<\/th><th scope="col">Wyświetlenia<\/th><\/tr><\/thead>\n<tbody><tr><th scope="row">Wiązów<\/th>/);
   // Poland and Germany: Europe first; tabs in Polish
   assert.match(text, /id="stat-map-eu" value="eu" checked/);
   assert.match(text, /<label for="stat-map-pl" class="stat-map-tab-pl">Polska<\/label><label for="stat-map-eu" class="stat-map-tab-eu">Europa<\/label><label for="stat-map-world" class="stat-map-tab-world">Świat<\/label>/);
@@ -332,25 +332,25 @@ test('item statistics in Polish: months and countries in Polish, numbers as Poli
   // in English: English names
   const en = await (await get(`/statistics/items/${ITEM}`, 'en')).text();
   assert.match(en, /June 2026/);
-  assert.match(en, /<td>Poland<\/td>/);
+  assert.match(en, /<th scope="row">Poland<\/th>/);
   assert.match(en, /<td class="num">12,345<\/td>/);
 });
 
 test('/statistics: the map first, beside it the lists of the view shown, below it the most viewed items of that view', async () => {
   const text = await (await get('/statistics')).text();
   // the most viewed items an anonymous visitor may find, linked, by the views of each map view (Solr)
-  assert.match(text, /<div class="stat-geo-below stat-below-world"><h3>Najczęściej wyświetlane pozycje<\/h3><table class="meta"><tbody><tr><td><a href="\/items\/22222222-2222-2222-2222-222222222222">Paper<\/a><\/td><td class="num">7<\/td><\/tr><\/tbody><\/table>/);
-  assert.match(text, /<div class="stat-geo-below stat-below-pl"><h3>Najczęściej wyświetlane pozycje: wyświetlenia z Polski<\/h3><table class="meta"><tbody><tr><td><a href="\/items\/22222222-2222-2222-2222-222222222222">Paper<\/a><\/td><td class="num">5<\/td>/);
+  assert.match(text, /<div class="stat-geo-below stat-below-world"><h3>Najczęściej wyświetlane pozycje<\/h3><table class="meta stat-table"><thead class="visually-hidden"><tr><th scope="col">Pozycja<\/th><th scope="col">Wyświetlenia<\/th><\/tr><\/thead>\n<tbody><tr><th scope="row"><a href="\/items\/22222222-2222-2222-2222-222222222222">Paper<\/a><\/th><td class="num">7<\/td><\/tr><\/tbody><\/table>/);
+  assert.match(text, /<div class="stat-geo-below stat-below-pl"><h3>Najczęściej wyświetlane pozycje: wyświetlenia z Polski<\/h3><table class="meta stat-table"><thead class="visually-hidden"><tr><th scope="col">Pozycja<\/th><th scope="col">Wyświetlenia<\/th><\/tr><\/thead>\n<tbody><tr><th scope="row"><a href="\/items\/22222222-2222-2222-2222-222222222222">Paper<\/a><\/th><td class="num">5<\/td>/);
   assert.doesNotMatch(text, /not discoverable|Deleted|Old title|handle\/1\/2/);
   // one Discovery search for the ids of every view (DSpace's own report of the Site is not shown then)
   assert.deepEqual(dspace.state.discoveryQueries, [`search.resourceid:(${ITEM} OR ${HIDDEN} OR ${GONE})`]);
   assert.doesNotMatch(text, /<h2>Najczęściej wyświetlane pozycje<\/h2>/);
   // beside the map, the lists of each view
-  assert.match(text, /<div class="stat-geo-panel stat-panel-world"><h3>Kraje<\/h3><table class="meta"><tbody><tr><td>Polska<\/td><td class="num">146<\/td><\/tr><tr><td>Stany Zjednoczone<\/td><td class="num">3<\/td>/);
-  assert.match(text, /<h3>Miasta<\/h3><table class="meta"><tbody><tr><td>Wiązów<\/td><td class="num">127<\/td><\/tr><tr><td>Ursus<\/td>/);
-  assert.match(text, /<div class="stat-geo-panel stat-panel-pl"><h3>Województwa<\/h3><table class="meta"><tbody><tr><td>dolnośląskie<\/td><td class="num">127<\/td><\/tr><tr><td>mazowieckie<\/td><td class="num">19<\/td>/);
+  assert.match(text, /<div class="stat-geo-panel stat-panel-world"><h3>Kraje<\/h3><table class="meta stat-table"><thead class="visually-hidden"><tr><th scope="col">Kraj<\/th><th scope="col">Wyświetlenia<\/th><\/tr><\/thead>\n<tbody><tr><th scope="row">Polska<\/th><td class="num">146<\/td><\/tr><tr><th scope="row">Stany Zjednoczone<\/th><td class="num">3<\/td>/);
+  assert.match(text, /<h3>Miasta<\/h3><table class="meta stat-table"><thead class="visually-hidden"><tr><th scope="col">Miasto<\/th><th scope="col">Wyświetlenia<\/th><\/tr><\/thead>\n<tbody><tr><th scope="row">Wiązów<\/th><td class="num">127<\/td><\/tr><tr><th scope="row">Ursus<\/th>/);
+  assert.match(text, /<div class="stat-geo-panel stat-panel-pl"><h3>Województwa<\/h3><table class="meta stat-table"><thead class="visually-hidden"><tr><th scope="col">Województwo<\/th><th scope="col">Wyświetlenia<\/th><\/tr><\/thead>\n<tbody><tr><th scope="row">dolnośląskie<\/th><td class="num">127<\/td><\/tr><tr><th scope="row">mazowieckie<\/th><td class="num">19<\/td>/);
   assert.match(text, /<h3>Miasta w Polsce<\/h3>/);
-  assert.match(text, /<div class="stat-geo-panel stat-panel-eu"><h3>Kraje Europy<\/h3><table class="meta"><tbody><tr><td>Polska<\/td><td class="num">146<\/td><\/tr><\/tbody>/);
+  assert.match(text, /<div class="stat-geo-panel stat-panel-eu"><h3>Kraje Europy<\/h3><table class="meta stat-table"><thead class="visually-hidden"><tr><th scope="col">Kraj<\/th><th scope="col">Wyświetlenia<\/th><\/tr><\/thead>\n<tbody><tr><th scope="row">Polska<\/th><td class="num">146<\/td><\/tr><\/tbody>/);
   assert.match(text, /<g class="stat-map-5"><title>Polska: 146<\/title>/);
   // the view's radios belong to the form (its submit keeps the view); the tooltips are on
   assert.match(text, /<input type="radio" class="stat-sr stat-map-radio-world" name="view" id="stat-map-world" value="world" form="stat-filter" checked>/);
@@ -394,10 +394,10 @@ test('world.svg and poland.svg are served as SVG with a long cache life', async 
 test('/statistics with a slow Solr: the page does not wait for it; the answer comes in the background, for the next pages', async () => {
   solrDelayMs = 700; // longer than the page waits (waitMs 300), as 8.7 million events can take
   const first = await (await get('/statistics')).text();
-  assert.doesNotMatch(first, /<td>Polska<\/td><td class="num">146<\/td>/);
+  assert.doesNotMatch(first, /<th scope="row">Polska<\/th><td class="num">146<\/td>/);
   await new Promise((r) => setTimeout(r, 900));
   const second = await (await get('/statistics')).text();
-  assert.match(second, /<td>Polska<\/td><td class="num">146<\/td>/);
+  assert.match(second, /<th scope="row">Polska<\/th><td class="num">146<\/td>/);
   assert.match(second, /<title>Wiązów: 127<\/title>/);
   assert.equal(solr.requests.length, 2); // one query each (countries, items), not one per page
 });
@@ -417,19 +417,19 @@ test('/statistics: lists of 10 by default with a link to all, Poland only, count
   const text = await (await get('/statistics')).text();
   assert.match(text, /Pokazano 10 z 14\. <a href="\/statistics\?rows=all&amp;view=world">Pokaż wszystkie<\/a>/);
   assert.match(text, /Pokazano 10 z 12\. <a href="\/statistics\?rows=all&amp;view=pl">/); // the Polish cities
-  assert.doesNotMatch(text, /<td>Miasto 12<\/td>/);
+  assert.doesNotMatch(text, /<th scope="row">Miasto 12<\/th>/);
   // the most viewed countries but Poland offered to leave out
   assert.match(text, /<input type="checkbox" name="without" value="CN"> Chiny<\/label>/);
   assert.doesNotMatch(text, /name="without" value="PL"/);
 
   const all = await (await get('/statistics?rows=all')).text();
-  assert.match(all, /<td>Miasto 12<\/td>/);
+  assert.match(all, /<th scope="row">Miasto 12<\/th>/);
   assert.match(all, /<option value="all" selected>wszystkie<\/option>/);
 
   const noChina = await (await get('/statistics?without=CN&rows=all')).text();
-  assert.doesNotMatch(noChina, /<td>Chiny<\/td>|<td>Changqiao<\/td>/);
-  assert.match(noChina, /<td>Polska<\/td><td class="num">90<\/td>/);
-  assert.match(noChina, /<td>Boston<\/td>/);
+  assert.doesNotMatch(noChina, /<th scope="row">Chiny<\/th>|<th scope="row">Changqiao<\/th>/);
+  assert.match(noChina, /<th scope="row">Polska<\/th><td class="num">90<\/td>/);
+  assert.match(noChina, /<th scope="row">Boston<\/th>/);
   assert.match(noChina, /name="without" value="CN" checked/);
   assert.match(noChina, /Pominięte: Chiny/);
   // the most viewed items without the views from China
@@ -437,7 +437,7 @@ test('/statistics: lists of 10 by default with a link to all, Poland only, count
   assert.ok(facets.some((f) => f.includes('type:2 AND -countryCode:(CN)')));
 
   const poland = await (await get('/statistics?only=PL&without=CN')).text();
-  assert.doesNotMatch(poland, /<td>Stany Zjednoczone<\/td>|<td>Boston<\/td>|<td>Changqiao<\/td>/);
+  assert.doesNotMatch(poland, /<th scope="row">Stany Zjednoczone<\/th>|<th scope="row">Boston<\/th>|<th scope="row">Changqiao<\/th>/);
   assert.match(poland, /id="stat-map-pl" value="pl" form="stat-filter" checked/);
   assert.match(poland, /Tylko wyświetlenia z Polski/);
   // one answer of countries and cities for every choice; the items by the countries chosen

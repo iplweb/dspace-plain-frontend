@@ -1,4 +1,7 @@
-.reports { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1rem 2rem; }
+.reports { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem 2rem; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* the row's name is its header (for screen readers), shown as an ordinary cell */
+.stat-table tbody th { font-weight: normal; }
 .report h2 { font-size: 1.1rem; }
 .stat-bars { display: flex; flex-direction: column; gap: .25rem; font-size: .9rem; }
 .stat-bar { display: grid; grid-template-columns: 9.5rem 1fr 3.5rem; gap: .5rem; align-items: center; }

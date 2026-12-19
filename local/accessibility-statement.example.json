@@ -1,0 +1,32 @@
+{
+  "_comment": "Copy to <SITE_DIR>/accessibility-statement.json (SITE_DIR defaults to ./site; local/site is usual) and fill in. The page /info/accessibility-statement and its footer link appear when the file exists. Texts are plain text (blank line = new paragraph), either one string or one per language. Dates: YYYY-MM-DD. See docs/accessibility.md, \"Accessibility statement\".",
+  "entity": "Akademia Przykładowa w Przykładowie",
+  "url": "https://repozytorium.example.edu.pl/",
+  "published": "2019-05-01",
+  "updated": "2026-12-19",
+  "prepared": "2026-12-19",
+  "reviewed": "2026-12-19",
+  "status": "partial",
+  "issues": [
+    { "pl": "Część starszych opisów publikacji nie ma streszczenia w języku polskim.", "en": "Some older records have no abstract in Polish." }
+  ],
+  "depositedFiles": true,
+  "exemptions": [
+    {
+      "pl": "Publikacje autorów spoza uczelni, przez nią ani na jej rzecz niewytworzone, niesfinansowane ani nienabyte (art. 3 ust. 2 pkt 5 ustawy), mogą nie być dostępne cyfrowo. Na Twoją prośbę spróbujemy zapewnić do nich dostęp alternatywny.",
+      "en": "Publications by authors from outside the university that it did not produce, finance or acquire (Article 3(2)(5) of the Act) may not be accessible. On request we will try to provide another way to access them."
+    }
+  ],
+  "basis": { "method": "external", "by": "Firma Audytorska sp. z o.o.", "reportUrl": "https://repozytorium.example.edu.pl/raport-dostepnosci.pdf" },
+  "facilities": [],
+  "plans": { "pl": "Błędy opisane wyżej usuniemy do 31 marca 2027 r.", "en": "We will remove the problems described above by 31 March 2027." },
+  "contact": { "name": "Jan Kowalski", "email": "dostepnosc@example.edu.pl", "phone": "+48 12 345 67 89" },
+  "complaints": { "name": "Anna Nowak — Rektor", "address": "ul. Przykładowa 1, 00-001 Przykładowo", "email": "rektorat@example.edu.pl" },
+  "building": {
+    "address": "Akademia Przykładowa — ul. Przykładowa 1, 00-001 Przykładowo",
+    "text": { "pl": "Do budynku prowadzi wejście bez schodów. Na wszystkie piętra można dojechać windą.", "en": "The building has a step-free entrance. A lift reaches every floor." },
+    "url": "https://www.example.edu.pl/dostepnosc-architektoniczna"
+  },
+  "communication": { "pl": "Z pomocy tłumacza polskiego języka migowego (PJM) online można skorzystać w godzinach pracy uczelni, po umówieniu mejlowo. W budynku nie ma pętli indukcyjnych.", "en": "A Polish Sign Language (PJM) interpreter is available online during office hours, by appointment by e-mail. The building has no induction loops." },
+  "apps": []
+}

@@ -7,3 +7,4 @@ __pycache__/
 /local/*
 !/local/README.md
 !/local/plain.env.example
+!/local/accessibility-statement.example.json

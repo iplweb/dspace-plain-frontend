@@ -117,12 +117,18 @@ function bars(points, { t, lang }) {
   })}</div>`;
 }
 
-/** rows: [{ label, href?, views }] */
-function table(rows, { t, lang }) {
+/**
+ * rows: [{ label, href?, views }]. `heading`: what the rows are (countries,
+ * items…), `measure`: what the numbers count. Both name the columns for
+ * screen readers (hidden headers: the section's heading says it on screen),
+ * and each row's name is its header (WCAG 1.3.1).
+ */
+function table(rows, { t, lang }, { heading = t('stats.object'), measure = t('stats.views') } = {}) {
   if (!rows.length) {
     return html`<p class="empty">${t('stats.none')}</p>`;
   }
-  return html`<table class="meta"><tbody>${rows.map((r) => html`<tr><td>${r.href ? html`<a href="${r.href}">${r.label}</a>` : r.label}</td><td class="num">${number(r.views, lang)}</td></tr>`)}</tbody></table>`;
+  return html`<table class="meta stat-table"><thead class="visually-hidden"><tr><th scope="col">${heading}</th><th scope="col">${measure}</th></tr></thead>
+<tbody>${rows.map((r) => html`<tr><th scope="row">${r.href ? html`<a href="${r.href}">${r.label}</a>` : r.label}</th><td class="num">${number(r.views, lang)}</td></tr>`)}</tbody></table>`;
 }
 
 const rowsOf = (points) => points.map((p) => ({ label: p.label ?? '', views: views(p) }));
@@ -202,14 +208,14 @@ export function filterGeo(geo, p) {
 }
 
 /** The first rows of a list (all with 'all'), and a line "10 of 187" with a link to all when some are left out. */
-function limited(rows, p, ctx, link, { partial = false } = {}) {
+function limited(rows, p, ctx, link, { partial = false, heading } = {}) {
   if (p.rows === 'all' || rows.length <= Number(p.rows)) {
-    return table(rows, ctx);
+    return table(rows, ctx, { heading });
   }
   const shown = rows.slice(0, Number(p.rows));
   // partial: only the top of the list is known (the most viewed items), so no total
   const text = partial ? '' : html`${ctx.t('stats.shown', { shown: number(shown.length, ctx.lang), total: number(rows.length, ctx.lang) })} `;
-  return html`${table(shown, ctx)}<p class="stat-more">${text}<a href="${link}">${ctx.t(partial ? 'stats.show.more' : 'stats.show.all')}</a></p>`;
+  return html`${table(shown, ctx, { heading })}<p class="stat-more">${text}<a href="${link}">${ctx.t(partial ? 'stats.show.more' : 'stats.show.all')}</a></p>`;
 }
 
 /** The query of /statistics for these choices (link to the full lists). */
@@ -275,11 +281,11 @@ async function siteGeoSection(ctx, geo) {
     .sort((a, b) => b.views - a.views).map((c) => ({ label: c.label, views: c.views }));
   const regions = [...polandRegions(g.points).regions].sort((a, b) => b[1] - a[1])
     .map(([code, n]) => ({ label: voivodeshipName(code, lang), views: n }));
-  const list = (view, title, data) => html`<h3>${t(title)}</h3>${limited(data, p, ctx, siteQuery(p, 'all', view))}`;
+  const list = (view, title, data, heading) => html`<h3>${t(title)}</h3>${limited(data, p, ctx, siteQuery(p, 'all', view), { heading: t(heading) })}`;
   const panels = {
-    pl: html`${list('pl', 'stats.regions', regions)}${list('pl', 'stats.cities.pl', cities('pl'))}`,
-    eu: html`${list('eu', 'stats.countries.eu', rows.filter((r) => EUROPE.has(r.code)))}${list('eu', 'stats.cities.eu', cities('eu'))}`,
-    world: html`${list('world', 'stats.TopCountries', rows)}${list('world', 'stats.TopCities', cities('world'))}`,
+    pl: html`${list('pl', 'stats.regions', regions, 'stats.region')}${list('pl', 'stats.cities.pl', cities('pl'), 'stats.city')}`,
+    eu: html`${list('eu', 'stats.countries.eu', rows.filter((r) => EUROPE.has(r.code)), 'stats.country')}${list('eu', 'stats.cities.eu', cities('eu'), 'stats.city')}`,
+    world: html`${list('world', 'stats.TopCountries', rows, 'stats.country')}${list('world', 'stats.TopCities', cities('world'), 'stats.city')}`,
   };
   // the most viewed items of each view: views from its countries (Solr), named as they are now (Discovery)
   const items = await viewItems(settings, p);
@@ -290,7 +296,7 @@ async function siteGeoSection(ctx, geo) {
     for (const v of views) {
       const named = items[v].filter((i) => found.get(i.id)?.name)
         .map((i) => ({ label: found.get(i.id).name, href: dsoUrl(found.get(i.id)), views: i.views }));
-      below[v] = html`<h3>${t(`stats.items.${v}`)}</h3>${limited(named, p, ctx, siteQuery(p, 'all', v), { partial: true })}`;
+      below[v] = html`<h3>${t(`stats.items.${v}`)}</h3>${limited(named, p, ctx, siteQuery(p, 'all', v), { partial: true, heading: t('stats.item') })}`;
     }
   }
   const map = statsMap(rows, g.points, {
@@ -316,7 +322,7 @@ function countriesSection(ctx, rows, points) {
     views: settings.mapViews, defaultView: settings.mapDefault, tips: settings.mapTooltips !== false,
   });
   return html`<section class="report report-countries"><h2>${t('stats.TopCountries')}</h2>
-<div class="stat-geo">${map}${table(rows, ctx)}</div></section>`;
+<div class="stat-geo">${map}${table(rows, ctx, { heading: t('stats.country') })}</div></section>`;
 }
 
 async function statisticsPage(ctx, kind, id) {
@@ -355,9 +361,12 @@ async function statisticsPage(ctx, kind, id) {
       if (siteGeo?.hasItems) {
         return ''; // below the map, by the view's countries
       }
-      return html`<section class="report"><h2>${t('stats.TopItems')}</h2>${table(await topItems(ctx, points), ctx)}</section>`;
+      return html`<section class="report"><h2>${t('stats.TopItems')}</h2>${table(await topItems(ctx, points), ctx, { heading: t('stats.item') })}</section>`;
     }
-    const body = type === 'TotalVisitsPerMonth' ? bars(points, ctx) : table(rowsOf(points), ctx);
+    const body = type === 'TotalVisitsPerMonth' ? bars(points, ctx)
+      : table(rowsOf(points), ctx, {
+        TotalDownloads: { heading: t('stats.file'), measure: t('stats.downloads') }, TopCities: { heading: t('stats.city') },
+      }[type]);
     return html`<section class="report"><h2>${t(`stats.${type}`)}</h2>${body}</section>`;
   }));
   if (siteGeo) {
@@ -396,6 +405,8 @@ export default {
         'stats.TotalVisits': 'Total visits', 'stats.TotalVisitsPerMonth': 'Visits per month',
         'stats.TotalDownloads': 'File downloads', 'stats.TopCountries': 'Top countries', 'stats.TopCities': 'Top cities',
         'stats.TopItems': 'Most viewed items',
+        'stats.object': 'Name', 'stats.country': 'Country', 'stats.city': 'City', 'stats.region': 'Voivodeship', 'stats.item': 'Item', 'stats.file': 'File',
+        'stats.views': 'Views', 'stats.downloads': 'Downloads',
         'stats.geo': 'Views by country and city',
         'stats.filter.countries': 'Countries', 'stats.filter.all': 'All', 'stats.filter.poland': 'Poland only',
         'stats.filter.without': 'Leave out', 'stats.filter.rows': 'List length', 'stats.filter.rows.all': 'all',
@@ -431,6 +442,8 @@ export default {
         'stats.items.pl': 'Najczęściej wyświetlane pozycje: wyświetlenia z Polski', 'stats.items.eu': 'Najczęściej wyświetlane pozycje: wyświetlenia z Europy',
         'stats.items.world': 'Najczęściej wyświetlane pozycje',
         'stats.shown': 'Pokazano {shown} z {total}.', 'stats.show.all': 'Pokaż wszystkie', 'stats.show.more': 'Pokaż więcej',
+        'stats.object': 'Nazwa', 'stats.country': 'Kraj', 'stats.city': 'Miasto', 'stats.region': 'Województwo', 'stats.item': 'Pozycja', 'stats.file': 'Plik',
+        'stats.views': 'Wyświetlenia', 'stats.downloads': 'Pobrania',
         'stats.map.summary.world': 'Mapa świata: wyświetlenia według krajów (liczba krajów: {count}; najwięcej: {top}, {views}). Pełne dane są w tabeli.',
         'stats.map.summary.eu': 'Mapa Europy: wyświetlenia według krajów (liczba krajów z wyświetleniami: {count}; najwięcej: {top}, {views}). Pełne dane są w tabeli.',
         'stats.map.summary.pl': 'Mapa Polski (wyświetlenia z Polski: {views}; bez położenia miast). Pełne dane są w tabelach.',
