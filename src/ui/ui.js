@@ -44,6 +44,29 @@
     }
   });
 
+  // Escape closes the header's open menus (<details> dropdowns: browse, language,
+  // log in…) and brings the focus back to the menu's button when it was inside
+  // (WCAG 1.4.13, 2.1.1). Escape inside a field of a menu (the login form)
+  // closes it too. A theme that opens menus on hover listens for "plain:menu-escape".
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) {
+      return;
+    }
+    const open = [...document.querySelectorAll('.site-header details[open]')];
+    if (!open.length) {
+      return;
+    }
+    for (const menu of open) {
+      const focusInside = menu.contains(document.activeElement);
+      menu.open = false;
+      if (focusInside) {
+        menu.querySelector('summary')?.focus();
+      }
+      menu.dispatchEvent(new CustomEvent('plain:menu-escape', { bubbles: true }));
+    }
+    event.preventDefault(); // handled: one Escape closes one layer
+  });
+
   // tabs within a page (uiTabPanels): show one panel, keep the others in the form
   const selectTab = (tab) => {
     const box = tab.closest('[data-tabpanels]');

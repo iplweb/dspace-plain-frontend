@@ -38,7 +38,7 @@ import { html, raw } from '../../src/core/html.mjs';
 import {
   handleOf, handlesInternal, signpostingWithoutHandles, visibleMetadata,
 } from '../../src/core/handles.mjs';
-import { metaAllIn, metaIn, valueLanguage } from '../../src/core/languages.mjs';
+import { metaAllIn, metaIn, otherLanguage, valueLanguage } from '../../src/core/languages.mjs';
 import { cardPeople, dsoUrl, formatSize, hierarchyLeaf, isUuid, itemTitle, searchObjects, siteOrigin } from '../../src/layout/util.mjs';
 import { inboxLinks, joinLinks } from '../common/coar.mjs';
 import { useAngularMessages } from '../common/i18n.mjs';
@@ -528,7 +528,10 @@ function titlePrefix(ctx, data) {
 function heading(ctx, data) {
   const prefix = titlePrefix(ctx, data);
   // a space after the prefix, as Angular's inline block ("Dataset" has no trailing space)
-  return html`<h1>${prefix ? html`<span class="title-prefix">${prefix}</span> ` : ''}${data.type.title(data.item)}</h1>`;
+  // the original title in its own language when that is not the page's (WCAG 3.1.2)
+  const lang = otherLanguage(data.item.metadata?.['dc.title']?.[0], ctx.lang);
+  const title = data.type.title(data.item);
+  return html`<h1>${prefix ? html`<span class="title-prefix">${prefix}</span> ` : ''}${lang ? html`<span lang="${lang}">${title}</span>` : title}</h1>`;
 }
 
 function alerts(ctx, data) {

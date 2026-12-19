@@ -7,7 +7,7 @@ import { Html, escape, html, raw } from '../core/html.mjs';
 import { safeNext } from '../core/server.mjs';
 import { usedNodes } from '../../plugins/browse/used.mjs';
 import { safeHtml } from '../../plugins/common/sanitize.mjs';
-import { metaIn } from '../core/languages.mjs';
+import { cardLanguages, metaIn } from '../core/languages.mjs';
 import { resultsForList } from '../core/result-abstracts.mjs';
 import messages from './messages.mjs';
 import { cardPeople, dsoUrl, hierarchyLabel, hierarchySegments, itemTitle, metaLang, withQuery } from './util.mjs';
@@ -321,6 +321,8 @@ ${page > 0 ? link(page - 1, ctx.t('prev'), 'prev') : ''}${numbers}${page < total
       const abstract = hl['dc.description.abstract']?.[0]
         ? highlight(`…${hl['dc.description.abstract'][0]}…`)
         : metaIn(item, 'dc.description.abstract', ctx.lang).slice(0, 240);
+      // the title's and the abstract's own language when it is not the page's (WCAG 3.1.2)
+      const { titleLang, abstractLang } = cardLanguages(item, ctx.lang);
       const extra = item.entityType === 'Person'
         ? [meta(item, 'person.jobTitle'), meta(item, 'person.affiliation.name')].filter(Boolean).join(' · ')
         : meta(item, 'dc.publisher');
@@ -331,10 +333,10 @@ ${page > 0 ? link(page - 1, ctx.t('prev'), 'prev') : ''}${numbers}${page < total
       return html`<article class="card">
 ${String(thumb) ? html`<a class="thumb-link" href="${dsoUrl(item)}" tabindex="-1" aria-hidden="true">${thumb}</a>` : ''}
 <div class="card-body">
-  ${type}<h3><a href="${dsoUrl(item)}">${title}</a></h3>
+  ${type}<h3><a href="${dsoUrl(item)}"${titleLang ? html` lang="${titleLang}"` : ''}>${title}</a></h3>
   ${people ? html`<p class="authors">${people}</p>` : ''}
   ${date || extra ? html`<p class="sub">${[date, extra].filter(Boolean).join(' · ')}</p>` : ''}
-  ${abstract ? html`<p class="abstract">${abstract}${abstract.length >= 240 ? '…' : ''}</p>` : ''}
+  ${abstract ? html`<p class="abstract"${abstractLang ? html` lang="${abstractLang}"` : ''}>${abstract}${abstract.length >= 240 ? '…' : ''}</p>` : ''}
 </div>
 </article>`;
     });

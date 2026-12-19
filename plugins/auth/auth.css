@@ -6,7 +6,9 @@
 .linklike { display: block; width: 100%; padding: .35rem 1rem; border: 0; background: none; color: var(--text);
   font: inherit; text-align: left; cursor: pointer; }
 .linklike:hover { background: var(--muted-bg); }
-.login-form { display: grid; gap: .35rem; }
+/* one column that may shrink below the fields' own width: no sideways scrolling at 320 px (WCAG 1.4.10) */
+.login-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; }
+.login-form input { min-width: 0; max-width: 100%; }
 .login-form label { font-weight: 600; font-size: .9rem; }
 .login-form input { padding: .5rem .6rem; border: 1px solid var(--border); border-radius: .35rem; font: inherit;
   background: var(--bg); color: var(--text); }

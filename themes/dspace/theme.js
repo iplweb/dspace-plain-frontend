@@ -89,12 +89,21 @@
     }
   };
 
+  const setNav = (toggle, open) => {
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.closest('.site-header').classList.toggle('nav-open', open);
+  };
   document.addEventListener('click', (event) => {
     const toggle = event.target.closest('[data-nav-toggle]');
     if (toggle) {
       const open = toggle.getAttribute('aria-expanded') !== 'true';
-      toggle.setAttribute('aria-expanded', String(open));
-      toggle.closest('.site-header').classList.toggle('nav-open', open);
+      setNav(toggle, open);
+      // the button comes after the navigation in the page: opened from the
+      // keyboard (no pointer: detail 0), the focus goes to its first link, or
+      // Tab would leave the menu behind (WCAG 2.4.3)
+      if (open && event.detail === 0) {
+        document.getElementById(toggle.getAttribute('aria-controls'))?.querySelector('a[href], summary')?.focus();
+      }
       return;
     }
     const tools = event.target.closest('[data-search-tools]');
@@ -109,16 +118,44 @@
     }
   });
 
+  // a hover menu closed with Escape (src/ui/ui.js) stays closed while the
+  // pointer is still over it, until the pointer leaves (WCAG 1.4.13: dismissible)
+  let dismissed = null;
+  document.addEventListener('plain:menu-escape', (event) => {
+    if (event.target.matches?.('.main-nav details.menu')) {
+      dismissed = event.target;
+    }
+  });
   document.addEventListener('mouseover', (event) => {
     const menu = hoverMenus.matches && event.target.closest('.main-nav details.menu');
-    if (menu && !menu.open && !menu.contains(event.relatedTarget)) {
+    if (menu && menu !== dismissed && !menu.open && !menu.contains(event.relatedTarget)) {
       menu.open = true;
     }
   });
   document.addEventListener('mouseout', (event) => {
     const menu = hoverMenus.matches && event.target.closest('.main-nav details.menu');
-    if (menu && menu.open && !menu.contains(event.relatedTarget)) {
-      menu.open = false;
+    if (menu && !menu.contains(event.relatedTarget)) {
+      if (menu === dismissed) {
+        dismissed = null;
+      }
+      if (menu.open) {
+        menu.open = false;
+      }
+    }
+  });
+  // Escape in the phone navigation closes it and gives the focus back to its button
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) {
+      return;
+    }
+    const toggle = document.querySelector('[data-nav-toggle][aria-expanded="true"]');
+    const nav = toggle && document.getElementById(toggle.getAttribute('aria-controls'));
+    if (nav && (nav.contains(document.activeElement) || document.activeElement === toggle)) {
+      if (nav.querySelector('details[open]')) {
+        return; // first Escape: the open submenu (ui.js); the next one: the navigation
+      }
+      setNav(toggle, false);
+      toggle.focus();
     }
   });
 
