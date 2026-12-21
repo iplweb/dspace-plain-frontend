@@ -705,6 +705,7 @@ export function createServer(app) {
     const endpoint = app.findEndpoint(req.method, url.pathname);
     if (endpoint) {
       const ctx = makeContext(req, url, lang, {}, session);
+      ctx.endpoint = endpoint; // { method, path, … }: e.g. error reports name the endpoint, not the URL
       try {
         await endpoint.handler(req, res, ctx);
       } catch (error) {

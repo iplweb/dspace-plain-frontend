@@ -9,6 +9,7 @@ import { after, before, test } from 'node:test';
 import { createApp } from '../src/core/app.mjs';
 import { html } from '../src/core/html.mjs';
 import { createServer } from '../src/core/server.mjs';
+import { proxy } from '../plugins/common/rest.mjs';
 import errorReporting, { createLimiter, createReporter } from '../contrib/plugins/iplweb-error-reporting/index.mjs';
 import {
   createRepeatFilter, isIgnored, scrubEvent, scrubQuery, scrubText, scrubUrl,
@@ -313,6 +314,86 @@ test('REST API down: reported as a warning with status 503', async () => {
     assert.equal(sentry.received[0].event.tags['http.status'], '503');
   } finally {
     await site.close();
+  }
+});
+
+// A backend serving a large file slowly: the first chunk at once, the rest
+// later; breakOff() ends every transfer in progress without finishing it.
+async function slowFileBackend() {
+  const open = new Set();
+  const started = [];
+  const server = http.createServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Length': String(10 * 1024 * 1024) });
+    res.write(Buffer.alloc(64 * 1024));
+    open.add(res);
+    res.on('close', () => open.delete(res));
+    for (const waiter of started.splice(0)) {
+      waiter();
+    }
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  return {
+    url: `http://127.0.0.1:${server.address().port}`,
+    open,
+    started: () => new Promise((r) => started.push(r)),
+    breakOff: () => open.forEach((res) => res.socket.destroy()),
+    close: () => new Promise((r) => { server.closeAllConnections(); server.close(r); }),
+  };
+}
+
+async function untilClosed(set, timeoutMs = 2000) {
+  const deadline = Date.now() + timeoutMs;
+  while (set.size && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  return set.size === 0;
+}
+
+test('a download the visitor breaks off is not an error; one the backend breaks off is, grouped by endpoint', async () => {
+  sentry.received.length = 0;
+  const backend = await slowFileBackend();
+  const errors = [];
+  const site = await startSite({
+    setup(app) {
+      app.endpoint('GET', '/_test/files/*', (req, res, ctx) => proxy(req, res, `${backend.url}${ctx.url.pathname}`));
+    },
+  });
+  const consoleError = console.error;
+  console.error = (...args) => errors.push(args.map(String).join(' '));
+  try {
+    // the visitor goes away after the first bytes (as on repozytorium.apoz.edu.pl,
+    // GlitchTip "Error: aborted", one issue per file UUID)
+    const visitor = new AbortController();
+    const started = backend.started();
+    const download = await fetch(`${site.base}/_test/files/7db0b691-a674-477f-a13e-00afd09b8126/download`, { signal: visitor.signal });
+    assert.equal(download.status, 200);
+    await started;
+    await download.body.getReader().read();
+    visitor.abort();
+    assert.ok(await untilClosed(backend.open), 'the backend transfer is dropped');
+    await new Promise((r) => setTimeout(r, 100));
+    await site.app.errorReporter.flush(500);
+    assert.equal(sentry.received.length, 0, 'nothing reported');
+    assert.deepEqual(errors, [], 'nothing logged');
+
+    // the backend breaks off while the visitor still waits: a real error
+    for (const uuid of ['d3833a9c-e56d-4da1-8d4a-d0ad281278ed', '94f046df-7141-42f9-9b69-ec31178a8162']) {
+      const begun = backend.started();
+      const broken = await fetch(`${site.base}/_test/files/${uuid}/download`);
+      await begun;
+      backend.breakOff();
+      await assert.rejects(broken.arrayBuffer(), 'the visitor gets an incomplete file');
+    }
+    assert.ok(await sentry.waitFor(1));
+    await site.app.errorReporter.flush(500);
+    assert.equal(sentry.received.length, 1, 'two files, one issue: the same error within a minute is sent once');
+    const { event } = sentry.received[0];
+    assert.equal(event.exception.values.at(-1).value, 'aborted');
+    assert.equal(event.transaction, '/_test/files/*', 'grouped by the endpoint, not by the file UUID');
+  } finally {
+    console.error = consoleError;
+    await site.close();
+    await backend.close();
   }
 });
 

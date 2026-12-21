@@ -87,6 +87,17 @@ async function readJson(req, limit) {
   }
 }
 
+/** The name an error report is grouped under: route pattern, endpoint path, else the URL path. */
+export function transactionName(ctx, url) {
+  if (ctx?.route?.pattern) {
+    return String(ctx.route.pattern);
+  }
+  if (ctx?.endpoint?.path) {
+    return String(ctx.endpoint.path);
+  }
+  return url.pathname;
+}
+
 const text = (value, max) => (typeof value === 'string' ? value.slice(0, max) : '');
 
 /**
@@ -170,7 +181,9 @@ export default {
       reporter.captureException(error, {
         level: status === 503 ? 'warning' : 'error',
         tags: { 'http.status': String(status), logged_in: ctx?.session ? 'yes' : 'no' },
-        transaction: ctx?.route?.pattern ? String(ctx.route.pattern) : url.pathname,
+        // the route or endpoint pattern (/items/:id, /bitstreams/*), not the URL:
+        // GlitchTip groups by it, one issue per UUID would be one issue per file
+        transaction: transactionName(ctx, url),
         request: requestData(req, url),
       });
     });
