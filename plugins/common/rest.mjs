@@ -105,6 +105,10 @@ const DROP_RESPONSE = new Set(['connection', 'keep-alive', 'transfer-encoding', 
 /**
  * Streams a backend URL to the visitor. Calls onError(status) instead of
  * sending, when the backend answers with one of the `intercept` statuses.
+ * A visitor who goes away mid-transfer (closed tab, a download manager or a
+ * PDF viewer that switches to range requests, a bot) is not an error: the
+ * backend request is dropped and the promise resolves. Only a backend that
+ * breaks off while the visitor still waits rejects.
  */
 export function proxy(req, res, target, { intercept = [], onError, headers = {}, rewrite } = {}) {
   return new Promise((resolve, reject) => {
@@ -116,6 +120,7 @@ export function proxy(req, res, target, { intercept = [], onError, headers = {},
       }
     }
     const client = url.protocol === 'https:' ? https : http;
+    let visitorGone = false;
     const upstream = client.request(url, { method: req.method === 'HEAD' ? 'HEAD' : 'GET', headers: outgoing }, (answer) => {
       if (intercept.includes(answer.statusCode) && onError) {
         answer.resume();
@@ -134,9 +139,22 @@ export function proxy(req, res, target, { intercept = [], onError, headers = {},
       res.writeHead(answer.statusCode, out);
       answer.pipe(res);
       answer.on('end', resolve);
-      answer.on('error', reject);
+      answer.on('error', (error) => {
+        if (visitorGone) {
+          resolve(); // "aborted" (ECONNRESET) after upstream.destroy() below
+          return;
+        }
+        // the backend broke off: cut the visitor's connection too, or the
+        // browser waits for the rest of Content-Length (keep-alive) forever
+        res.destroy();
+        reject(error);
+      });
     });
     upstream.on('error', (error) => {
+      if (visitorGone) {
+        resolve(); // we cut the backend request ourselves: nobody to answer
+        return;
+      }
       if (!res.headersSent) {
         res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
       }
@@ -147,6 +165,7 @@ export function proxy(req, res, target, { intercept = [], onError, headers = {},
     // the visitor went away: stop reading from the backend
     res.on('close', () => {
       if (!res.writableFinished) {
+        visitorGone = true;
         upstream.destroy();
       }
     });
