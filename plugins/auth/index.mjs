@@ -16,6 +16,7 @@ import { useAngularMessages } from '../common/i18n.mjs';
 import { externalButtons, externalMethods, setupExternalLogin } from './external.mjs';
 import messages from './messages.mjs';
 import { setupExternalRegistration } from './registration.mjs';
+import { secondStepForm, setupTwoFactor } from './two-factor.mjs';
 
 const FEATURES_TTL_MS = 5 * 60 * 1000;
 
@@ -131,6 +132,7 @@ export default {
     app.style(new URL('./user.css', import.meta.url), { scope: 'user' });
     const info = createSiteInfo(app);
     setupExternalLogin(app);
+    setupTwoFactor(app);
     // "Connect to an existing user" on /external-login/<token>: Angular's
     // ds-log-in without the method of the registration, coming back to `next`
     setupExternalRegistration(app, {
@@ -212,16 +214,69 @@ ${loginForm(ctx, { next, email, error })}</section>`,
       try {
         result = await ctx.dspaceAuth.login(email, password);
       } catch (error) {
+        if (error instanceof DSpaceError && error.twoFactor?.ticket) {
+          await sendPage(res, ctx, secondStepPage(ctx, error.twoFactor, next));
+          return;
+        }
         if (error instanceof DSpaceError && (error.status === 401 || error.status === 403)) {
           await page(ctx.t('auth.error.credentials'), 401);
           return;
         }
         throw error;
       }
+      welcome(res, ctx, result, next);
+    });
+
+    /** Logged in: starts the session and goes on to `next`. */
+    function welcome(res, ctx, result, next) {
       const cookie = ctx.beginSession(result);
       ctx.flash(ctx.t('auth.welcome', { name: result.user.name }), 'success');
       res.writeHead(303, { Location: next, 'Set-Cookie': cookie, 'Cache-Control': 'no-store' });
       res.end();
+    }
+
+    // Two-factor login (two-factor.mjs): the password was right, DSpace asks
+    // for a code or a security key. The page carries DSpace's ticket for the
+    // second step; the password is not kept anywhere.
+    function secondStepPage(ctx, step, next) {
+      return {
+        title: ctx.t('twofactor.login.title'),
+        bodyClass: 'page-login',
+        ui: true,
+        scripts: ['two-factor'],
+        body: html`<section class="login-page"><h1>${ctx.t('twofactor.login.title')}</h1>
+${secondStepForm(ctx, step, next)}
+<p class="links"><a href="/login?next=${encodeURIComponent(next)}">${ctx.t('twofactor.login.restart')}</a></p></section>`,
+      };
+    }
+
+    // reloading the page of the second step, or its address typed in
+    app.route('/login/two-factor', (ctx) => ctx.redirect('/login'), { cache: false });
+
+    app.endpoint('POST', '/login/two-factor', async (req, res, ctx) => {
+      const form = await ctx.readForm({ checkToken: false });
+      const next = safeNext(form.get('next'));
+      let result;
+      try {
+        result = await ctx.dspaceAuth.loginSecondStep({
+          ticket: form.get('ticket') ?? '', code: (form.get('code') ?? '').trim(), assertion: form.get('assertion') ?? '',
+        });
+      } catch (error) {
+        if (!(error instanceof DSpaceError) || (error.status !== 401 && error.status !== 403)) {
+          throw error;
+        }
+        if (error.twoFactor?.ticket) {
+          await sendPage(res, ctx, secondStepPage(ctx, error.twoFactor, next), 401);
+          return;
+        }
+        await sendPage(res, ctx, {
+          title: ctx.t('auth.login'),
+          body: html`<section class="login-page"><h1>${ctx.t('auth.login.title')}</h1>
+${loginForm(ctx, { next, error: ctx.t('twofactor.error.expired') })}</section>`,
+        }, 401);
+        return;
+      }
+      welcome(res, ctx, result, next);
     });
 
     app.endpoint('POST', '/logout', async (req, res, ctx) => {

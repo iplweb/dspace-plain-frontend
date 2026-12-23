@@ -78,7 +78,13 @@ export async function fakeDSpace(port = 0) {
         return;
       }
       const form = new URLSearchParams(record.text);
-      if (!(authCookie && user) && (form.get('user') !== state.person.email || form.get('password') !== PASSWORD)) {
+      // state.secondStep(form): the X-DSpace-Two-Factor data of a refused login, or null to go on
+      const step = state.secondStep?.(form);
+      if (step) {
+        send(401, { message: 'Authentication failed' }, { 'X-DSpace-Two-Factor': Buffer.from(JSON.stringify(step)).toString('base64url') });
+        return;
+      }
+      if (!(authCookie && user) && !form.get('twoFactorTicket') && (form.get('user') !== state.person.email || form.get('password') !== PASSWORD)) {
         send(401, { message: 'Authentication failed' });
         return;
       }

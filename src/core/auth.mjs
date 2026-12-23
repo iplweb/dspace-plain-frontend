@@ -77,16 +77,36 @@ export function createDSpaceAuth({ rest, timeoutMs = 15000 }) {
 
   /**
    * Password login. Returns { jwt, csrf, user } or throws DSpaceError
-   * (401 for wrong credentials).
+   * (401 for wrong credentials). When the password was right but the account
+   * has the two-factor login (dspace-iplweb), the error has `twoFactor`:
+   * { ticket, methods: ['totp', 'key', 'recovery'], publicKey?, error? }.
    */
-  async function login(email, password) {
+  function login(email, password) {
+    return startSession({ user: email, password });
+  }
+
+  /**
+   * The second step of a two-factor login: the ticket with a code (of the app
+   * or a recovery code) or a security key's answer (assertion, JSON). Returns
+   * and throws like login(); twoFactor.error: invalid, locked, expired.
+   */
+  function loginSecondStep({ ticket, code = '', assertion = '' }) {
+    return startSession({
+      twoFactorTicket: ticket,
+      ...(assertion ? { twoFactorAssertion: assertion } : { twoFactorCode: code }),
+    });
+  }
+
+  async function startSession(fields) {
     const csrf = await newCsrf();
     const response = await send(csrf, null, 'POST', '/api/authn/login', {
-      body: new URLSearchParams({ user: email, password }).toString(),
+      body: new URLSearchParams(fields).toString(),
       contentType: 'application/x-www-form-urlencoded',
     });
     if (!response.ok) {
-      throw await errorFrom(response);
+      const error = await errorFrom(response);
+      error.twoFactor = parseTwoFactor(response.headers.get('x-dspace-two-factor'));
+      throw error;
     }
     await response.arrayBuffer();
     const jwt = (response.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
@@ -167,7 +187,7 @@ export function createDSpaceAuth({ rest, timeoutMs = 15000 }) {
     return { jwt, csrf: await newCsrf(), user };
   }
 
-  return { newCsrf, send, login, status, refresh, logout, methods, adopt, errorFrom };
+  return { newCsrf, send, login, loginSecondStep, status, refresh, logout, methods, adopt, errorFrom };
 }
 
 /** Metadata field where DSpace keeps a user's acceptance of the end user agreement. */
@@ -207,6 +227,23 @@ export function externalLoginUrl(location, redirectUrl) {
   return match?.[1] && match[1] !== redirectUrl
     ? decoded.replace(/\?redirectUrl=(.*)/g, `?redirectUrl=${redirectUrl}`)
     : decoded;
+}
+
+/** The X-DSpace-Two-Factor header (base64url JSON) of a refused login, or null. */
+export function parseTwoFactor(header) {
+  if (!header) {
+    return null;
+  }
+  try {
+    const data = JSON.parse(Buffer.from(header, 'base64url').toString('utf8'));
+    return data && typeof data === 'object' ? data : null;
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      console.error('login: unreadable X-DSpace-Two-Factor header');
+      return null; // the visitor sees the login as refused
+    }
+    throw error;
+  }
 }
 
 /** Parses "password realm=\"DSpace REST API\", shibboleth realm=\"…\", location=\"…\"". */

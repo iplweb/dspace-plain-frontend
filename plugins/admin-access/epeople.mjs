@@ -16,6 +16,19 @@ const LIST = '/access-control/epeople';
 const epersonName = (e) => e?.name || [e?.metadata?.['eperson.firstname']?.[0]?.value, e?.metadata?.['eperson.lastname']?.[0]?.value]
   .filter(Boolean).join(' ') || e?.email || e?.uuid || '';
 
+/**
+ * May the second login step of this account be turned off here (lost phone)?
+ * dspace-iplweb's REST API only; other backends answer 404. Not for the own
+ * account: /profile/two-factor asks for a confirmation.
+ */
+async function hasTwoFactor(ctx, uuid) {
+  if (uuid === ctx.realUser.uuid) {
+    return false;
+  }
+  const r = await ctx.api.get(`/api/iplweb/two-factor/users/${uuid}`);
+  return r.ok && r.body?.active === true;
+}
+
 /** An EPerson by e-mail, or null (DSpace answers 204 when there is none). */
 export async function epersonByEmail(api, email) {
   const r = await api.get(`/api/eperson/epersons/search/byEmail?email=${encodeURIComponent(email)}`);
@@ -178,12 +191,14 @@ async function formPage(ctx, eperson, { values = valuesOf(eperson), errors = {},
   let actions = '';
   let groups = '';
   if (editing) {
-    const [granted, impersonate] = await Promise.all([
+    const [granted, impersonate, twoFactor] = await Promise.all([
       featuresOf(ctx, 'epersons', eperson.uuid, ['canDelete']),
       ctx.app.canImpersonate ? ctx.app.canImpersonate(ctx, eperson.uuid) : false,
+      hasTwoFactor(ctx, eperson.uuid),
     ]);
     actions = html`<div class="admin-actions">
 ${buttonForm(ctx, { action: `${LIST}/${eperson.uuid}/reset`, label: t(`${P}.actions.reset`), cls: 'button secondary' })}
+${twoFactor ? html`<a class="button secondary" href="${LIST}/${eperson.uuid}/two-factor-reset">${t('access.two-factor.reset')}</a>` : ''}
 ${impersonate ? ctx.c.impersonateButton(eperson, { next: '/' }) : ''}
 ${granted.has('canDelete') ? deleteForm(ctx, eperson, { next: LIST, from: 'form' }) : ''}
 </div>`;
@@ -312,6 +327,28 @@ export function registerEPeople(app) {
     }
     ctx.flash(`${t(`${P}.form.notification.deleted.failure`, { name })} ${r.error.formMessage(t)}`, 'error');
     ctx.redirect(fromForm ? `${LIST}/${uuid}/edit` : back);
+    return null;
+  }, { methods: ['POST'], cache: false });
+
+  // Turn off the two-factor login of somebody who lost the phone and the recovery codes
+  app.route(`${LIST}/:uuid/two-factor-reset`, async (ctx) => {
+    await ctx.requireFeature(ADMIN);
+    const uuid = uuidParam(ctx);
+    const { t } = ctx;
+    const eperson = await getOrFail(ctx, `/api/eperson/epersons/${uuid}`);
+    const back = `${LIST}/${uuid}/edit`;
+    const form = ctx.req.method === 'POST' ? await ctx.readForm() : new URLSearchParams();
+    if (!confirmed(form)) {
+      return ctx.c.uiConfirm({
+        title: t('access.two-factor.reset'),
+        message: t('access.two-factor.question', { name: epersonName(eperson), email: eperson.email }),
+        confirm: t('access.two-factor.reset'),
+        cancel: back,
+      });
+    }
+    const r = await ctx.api.post(`/api/iplweb/two-factor/users/${uuid}/reset`, undefined);
+    ctx.flash(t(r.ok ? 'access.two-factor.done' : 'access.two-factor.failed', { email: eperson.email }), r.ok ? 'success' : 'error');
+    ctx.redirect(back);
     return null;
   }, { methods: ['POST'], cache: false });
 

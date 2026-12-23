@@ -1,0 +1,9 @@
+.two-factor-key { margin: 0 0 .4rem; }
+.two-factor-key p { margin: 0 0 .5rem; }
+.two-factor-or { margin: .4rem 0; font-weight: 600; }
+.two-factor-form #two-factor-code { font-size: 1.2rem; letter-spacing: .08em; }
+.two-factor-form .muted { margin: 0; font-size: .9rem; }
+.two-factor-qr { display: block; width: min(15rem, 100%); height: auto; background: #fff; }
+.two-factor-manual { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+.two-factor-codes { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .3rem 1.5rem; padding: 0; list-style: none;
+  font-family: ui-monospace, monospace; font-size: 1.1rem; }
