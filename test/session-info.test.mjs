@@ -7,7 +7,7 @@ import { after, before, beforeEach, test } from 'node:test';
 import { createApp } from '../src/core/app.mjs';
 import { createServer } from '../src/core/server.mjs';
 import { ANN, PASSWORD, fakeDSpace } from './helpers/fake-dspace.mjs';
-import { ENDPOINT, viaProxy } from '../contrib/plugins/iplweb-session-info/index.mjs';
+import { ENDPOINT, TOKEN_ENDPOINT, viaProxy } from '../contrib/plugins/iplweb-session-info/index.mjs';
 
 let dspace;
 let site;
@@ -27,6 +27,7 @@ before(async () => {
   const config = {
     port: 0, host: '127.0.0.1', rest: dspace.rest, publicRest: 'http://public.example/server', siteName: 'T', languages: ['en', 'pl'],
     colorScheme: 'light', cache: { max: 100, ttlMs: 60000, staleMs: 60000 }, sharedTtlMs: 1, inlineCss: true, pageSize: 10,
+    sessionTokenHandover: '1',
     angularUrl: '', endUserAgreement: false, limits: { formBytes: 1024 * 1024, fileBytes: 1024 * 1024 },
   };
   const app = createApp(config);
@@ -137,4 +138,51 @@ test('not answered through a proxy', async () => {
     assert.equal(body.email, undefined);
   }
   assert.equal(viaProxy({}), false);
+});
+
+async function token(cookie, headers = { 'X-Session-Token': '1' }) {
+  // node's fetch adds Sec-Fetch-Mode, as browsers do: a bare request here
+  const { request } = await import('node:http');
+  return new Promise((resolve, reject) => {
+    request(`${site.base}${TOKEN_ENDPOINT}`, { headers: { ...(cookie ? { Cookie: cookie } : {}), ...headers } }, (r) => {
+      let text = '';
+      r.on('data', (d) => { text += d; });
+      r.on('end', () => resolve({ status: r.statusCode, cache: r.headers['cache-control'], body: JSON.parse(text) }));
+    }).on('error', reject).end();
+  });
+}
+
+test('the token for the MCP server: only for a logged-in session, never cached', async () => {
+  assert.deepEqual((await token(null)).body, { authenticated: false });
+  assert.deepEqual((await token('plain_session=forged')).body, { authenticated: false });
+  const cookie = await login();
+  const { status, cache, body } = await token(cookie);
+  assert.equal(status, 200);
+  assert.equal(cache, 'no-store');
+  assert.deepEqual(body, { authenticated: true, token: site.app.sessions.get(cookie.split('=')[1]).jwt });
+});
+
+test('the token is refused to browsers, through a proxy and while impersonating', async () => {
+  const cookie = await login();
+  const ask = { 'X-Session-Token': '1' };
+  for (const headers of [{}, { ...ask, 'Sec-Fetch-Site': 'same-origin' }, { ...ask, 'Sec-Fetch-Mode': 'cors' },
+    { ...ask, Origin: site.base }, { ...ask, Referer: `${site.base}/` }, { ...ask, 'X-Forwarded-For': '203.0.113.9' }]) {
+    const { status, body } = await token(cookie, headers);
+    assert.equal(status, 404, JSON.stringify(headers));
+    assert.equal(body.token, undefined);
+  }
+  const session = site.app.sessions.get(cookie.split('=')[1]);
+  session.impersonating = { uuid: '99999999-9999-9999-9999-999999999999', name: 'Bob', email: 'bob@example.org' };
+  try {
+    assert.deepEqual((await token(cookie)).body, { authenticated: false });
+  } finally {
+    delete session.impersonating;
+  }
+});
+
+test('the token is not handed over unless turned on', async () => {
+  const { default: plugin } = await import('../contrib/plugins/iplweb-session-info/index.mjs');
+  const paths = [];
+  plugin.setup({ config: {}, endpoint: (method, path) => paths.push(path) });
+  assert.deepEqual(paths, [ENDPOINT]);
 });

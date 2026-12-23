@@ -655,12 +655,14 @@ cookie would be set on the server's request, not in the browser — the hand-
 over needs either a browser-side login call or a redirect through the
 backend. Belongs to the auth/core owner.
 
-#### X3. MCP server — nothing to port
+#### X3. MCP server — recognises plain's login
 
 `dspace-mcp` is a separate service (`/mcp`, OAuth 2.1, acts as the DSpace
 user). Its consent page recognises a user logged in to the **Angular UI**
-via the `dsAuthInfo` cookie; a user logged in only to plain (opaque
-`plain_session`) gets the e-mail/password form instead — acceptable. Optional
+via the `dsAuthInfo` cookie. A user logged in to plain (opaque
+`plain_session`) is recognised through `GET /_iplweb/session-info/token`
+(`SESSION_TOKEN_HANDOVER=1`, `contrib/plugins/iplweb-session-info`), inside the
+stack's network only; else they get the e-mail/password form. Optional
 later: an info page "Connect an AI assistant" (S) linking to `/mcp`.
 
 #### X4. Not present in dspace-iplweb

@@ -31,6 +31,7 @@ import { findRegistration } from '../common/registration.mjs';
 import { describeGroups } from './groups.mjs';
 import messages from './messages.mjs';
 import { findProfile, registerResearcher, researcherCard } from './researcher.mjs';
+import { setupTwoFactorSettings, twoFactorCard } from './two-factor.mjs';
 import {
   agreementOperations, passwordOperations, passwordProblem, profileOperations,
 } from './profile.mjs';
@@ -136,12 +137,13 @@ ${ctx.c.uiCheckbox({ name: 'accept', label: t('ng:info.end-user-agreement.accept
       // Angular: the EPerson, its groups (20 per page), canChangePassword on the
       // EPerson, the special groups of the auth status, researcher-profile.entity-type
       const page = Math.max(0, (Number.parseInt(ctx.query.get('page') ?? '1', 10) || 1) - 1);
-      const [person, groups, canChange, special, researcher] = await Promise.all([
+      const [person, groups, canChange, special, researcher, twoFactor] = await Promise.all([
         ctx.api.get(`/api/eperson/epersons/${uuid}`),
         ctx.api.get(`/api/eperson/epersons/${uuid}/groups?page=${page}&size=20`),
         uriFeatures(ctx.api, ctx.api.objectUri(`/eperson/epersons/${uuid}`), ['canChangePassword']),
         ctx.api.get('/api/authn/status/specialGroups'),
         ctx.publicApi.get('/api/config/properties/researcher-profile.entity-type', ctx.shared),
+        twoFactorCard(ctx),
       ]);
       const researcherEnabled = researcher.ok && researcher.body?.values?.length > 0;
       const profile = researcherEnabled ? await findProfile(ctx) : null;
@@ -173,6 +175,7 @@ ${ctx.c.uiText({ name: 'eperson.phone', type: 'tel', label: t('ng:profile.metada
 ${ctx.c.uiSelect({ name: 'eperson.language', label: t('ng:profile.metadata.form.label.language'), value: v['eperson.language'], empty: true, options: languageOptions(ctx, v['eperson.language']) })}`)}
 ${canChange.has('canChangePassword') ? card(t('ng:profile.card.security'), securityFields(ctx, 'profile.security.form.', { current: true, errors })) : ''}`,
   })}
+${twoFactor ? card(t('twofactor.title'), twoFactor) : ''}
 ${card(t('ng:profile.card.accessibility.header'), html`<p>${t('ng:profile.card.accessibility.content')}</p><p><a href="/info/accessibility">${t('ng:profile.card.accessibility.link')}</a></p>`)}
 ${groupList.length ? html`<h2>${t('ng:profile.groups.head')}</h2><ul class="plain-list profile-groups">${groupList.map((g) => html`<li>${groupLabel(ctx, g)}</li>`)}</ul>
 ${ctx.c.pagination({ page: groups.body?.page?.number ?? 0, totalPages: groups.body?.page?.totalPages ?? 0 })}` : ''}
@@ -191,6 +194,7 @@ ${specialList.length ? html`<h2>${t('ng:profile.special.groups.head')}</h2><ul c
     }
 
     registerResearcher(app);
+    setupTwoFactorSettings(app);
 
     app.route('/profile', async (ctx) => {
       ctx.requireLogin();

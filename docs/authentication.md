@@ -17,6 +17,8 @@ the first of them, is described at the end as an example.
   [External login methods](#external-login-methods-shibboleth-orcid-oidc-saml).
   LDAP logs in through the same password form (DSpace tries its methods in
   turn); IP and X.509 are not interactive and are not shown, as in Angular.
+- **Two-factor login** (dspace-iplweb's backend with `TWO_FACTOR_KEY`): see
+  [Two-factor login](#two-factor-login).
 - **Where the token lives**: the browser gets only an opaque cookie
   `plain_session` (random 256 bits, `HttpOnly`, `SameSite=Lax`, `Secure` behind
   HTTPS — `SECURE_COOKIES=1` or `X-Forwarded-Proto: https`). The DSpace JWT and
@@ -41,6 +43,27 @@ the first of them, is described at the end as an example.
   only the origin check.
 - **Logout**: `POST /logout` with `_token`; logs out at DSpace and deletes the
   session.
+
+## Two-factor login
+
+Code: `plugins/auth/two-factor.mjs` (the second step), `two-factor.js` (security
+keys: WebAuthn in the browser), `plugins/account/two-factor.mjs` (settings in the
+profile). The backend decides and checks everything; the REST API and the
+setup are described in dspace-iplweb's `docs/two-factor.md`. On standard DSpace
+nothing of this is shown.
+
+- After a right password of an account with the second step DSpace answers 401
+  with a ticket (`X-DSpace-Two-Factor`; `error.twoFactor` of `login()`).
+  `POST /login` then shows the form for a code or a security key, which carries
+  the ticket, not the password; `POST /login/two-factor` sends it with
+  `loginSecondStep()` and starts the session. There is no session before that.
+- Codes work without JavaScript; a security key needs it.
+- `/profile/two-factor`: an authenticator app (the QR code is drawn as SVG on
+  the server), security keys, recovery codes, turning it off. Not shown while
+  impersonating.
+- *Access control → People*, an account's page: administrators turn the second
+  step off for somebody who lost the phone (`/access-control/epeople/<uuid>/two-factor-reset`).
+- End-to-end test: `test/e2e/two_factor.py` (real backend, a virtual key).
 
 ## External login methods (Shibboleth, ORCID, OIDC, SAML)
 
